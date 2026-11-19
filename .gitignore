@@ -83,3 +83,6 @@ _audits/
 
 # Capturas de verificación visual: las regenera `npm run screenshots`, no se versionan.
 docs/screenshots/
+
+# Notas de la extensión de feedback: fuera de git, solo en la carpeta principal
+feedback/
