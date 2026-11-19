@@ -1,7 +1,18 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { LearningProgressService } from '../../../core/services/learning-progress.service';
 import { readStored, writeStored } from '../../../core/utils/safe-storage';
-import { INTRO_ID, Level, LEVELS, PROLOGUE_ID, ScriptedScene } from './story.levels';
+import {
+  Chapter,
+  CHAPTERS,
+  currentLevel,
+  INTRO_ID,
+  Level,
+  LEVELS,
+  LevelState,
+  levelState,
+  PROLOGUE_ID,
+  ScriptedScene,
+} from './story.levels';
 import {
   EMPTY_SAVE,
   hasPath,
@@ -45,6 +56,25 @@ const SHAPE: SaveShape = {
   challenges: SCORED.map((l) => l.id),
 };
 
+/** Un nivel como lo muestra el índice: con su estado y sus estrellas ganadas. */
+export interface IndexLevel {
+  id: string;
+  title: string;
+  state: LevelState;
+  /** Estrellas ganadas (de 3), o null si el nivel no da estrellas. */
+  stars: number | null;
+}
+
+/** Un capítulo del índice, con sus niveles. */
+export interface IndexChapter {
+  key: Chapter['key'];
+  /** "01. Entender". */
+  label: string;
+  levels: IndexLevel[];
+  /** Cuántos de sus niveles están superados. */
+  done: number;
+}
+
 function load(): StorySave {
   const raw = readStored(SAVE_KEY);
   if (raw) return parseSave(raw, SHAPE);
@@ -55,14 +85,14 @@ function load(): StorySave {
 
 /**
  * El progreso de la historia: qué niveles están superados, qué caminos se
- * recorrieron y cuántas estrellas hay. Se guarda en el navegador, así el mapa
+ * recorrieron y cuántas estrellas hay. Se guarda en el navegador, así el índice
  * espera como se lo dejó; `reset` lo borra para jugar de cero.
  *
  * Los niveles del registry usan el progreso neutral (`LearningProgressService`:
  * una misión se cumple al recorrer sus caminos `pattern`). Lo que es propio de
  * este juego (los caminos del prólogo y del nivel de entrada, y los retos) va
  * en su guardado (`story.save.ts`). Las reglas son lógica pura; acá solo se
- * guarda el valor y se lo expone como signals: el mapa y la pantalla de nivel
+ * guarda el valor y se lo expone como signals: el índice y la pantalla de nivel
  * se actualizan solos.
  */
 @Injectable({ providedIn: 'root' })
@@ -81,6 +111,31 @@ export class StoryProgress {
       !isEmpty(this.save()) ||
       SCORED.some((level) => goalsOf(level)!.paths.some((id) => this.isPathDone(level.id, id))),
   );
+
+  /** El nivel que toca jugar ahora: el que sigue al último superado. */
+  readonly current = computed(() => currentLevel((id) => this.isDone(id)));
+
+  /** El índice del curso: cada capítulo con sus niveles, su estado y sus estrellas. */
+  readonly chapters = computed<IndexChapter[]>(() => {
+    const isDone = (id: string) => this.isDone(id);
+    return CHAPTERS.map((ch) => {
+      const levels = LEVELS.filter((l) => l.chapter === ch.key).map((l) => {
+        const stars = this.starsOf(l);
+        return {
+          id: l.id,
+          title: l.title,
+          state: levelState(l, isDone),
+          stars: stars ? countStars(stars) : null,
+        };
+      });
+      return {
+        key: ch.key,
+        label: `${String(ch.n).padStart(2, '0')}. ${ch.title}`,
+        levels,
+        done: levels.filter((l) => l.state === 'done').length,
+      };
+    });
+  });
 
   isDone(levelId: string): boolean {
     const own = OWN[levelId];

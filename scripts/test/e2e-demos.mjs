@@ -105,9 +105,8 @@ await check('01 · salir a mitad de corrida no deja el nivel trabado', async (pa
   await page.waitForTimeout(700); // la corrida dura 2,5s: salimos en el medio
   assert(await run.isDisabled(), 'precondición: el botón debería estar deshabilitado en vuelo');
 
-  // La única salida del nivel es el link "Mapa" de arriba (el "Volver al mapa"
-  // del final se fue en 33f307b).
-  await page.getByRole('link', { name: 'Mapa', exact: true }).click();
+  // Se sale por el logo de la barra de arriba, que lleva a la portada.
+  await page.getByRole('link', { name: 'Web Worker Patterns', exact: true }).click();
   await page.waitForURL((url) => !url.pathname.includes('/example/'));
   await page.goBack();
   await page.waitForSelector('article h1');
