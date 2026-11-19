@@ -47,8 +47,8 @@ de que tu editor tenga hooks. Si trabajás en otro harness, esa es la red que te
 
 ## Tarjeta social
 
-`public/tarjeta-social.jpg` es la `og:image` de `src/index.html`: el mapa del juego de día,
-capturado del dev server con `docs/tarjeta-social/capturar.mjs`. Si cambia el mapa o el
+`public/tarjeta-social.jpg` es la `og:image` de `src/index.html`: la portada del curso,
+capturada del dev server con `docs/tarjeta-social/capturar.mjs`. Si cambia la portada o el
 título, hay que regenerarla.
 
 ## Atajos opcionales por herramienta (feedback temprano, no reemplazan los gates)

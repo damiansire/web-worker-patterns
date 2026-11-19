@@ -27,41 +27,6 @@ const TICK_MS = 25;
 /** La preferencia de sonido de la persona (`'off'` = silencio), recordada entre visitas. */
 export const SOUND_KEY = 'wwp-story-sound';
 
-/**
- * Si la persona ya tocó algo en esta página. Desde ese toque el navegador deja
- * sonar, aunque el audio se cree después (al entrar a un nivel desde el mapa).
- * Sin la API, se asume que no: mejor pedir el toque de más que quedar mudo.
- */
-export function pageWasTouched(): boolean {
-  return !!(navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation
-    ?.hasBeenActive;
-}
-
-/**
- * Un arpegio corto que sube, para el play del mapa: confirma con el oído que
- * el sonido quedó activado. Va dentro del clic; su contexto se cierra solo.
- */
-export function playChime(): void {
-  const Ctx = globalThis.AudioContext;
-  if (!Ctx) return;
-  const ctx = new Ctx();
-  const t = ctx.currentTime + 0.02;
-  [72, 79, 84, 88].forEach((m, i) => {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    const at = t + i * 0.08;
-    o.type = 'sine';
-    o.frequency.value = midiToHz(m);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(0.22, at + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
-    o.connect(g).connect(ctx.destination);
-    o.start(at);
-    o.stop(at + 0.95);
-  });
-  setTimeout(() => void ctx.close(), 1600);
-}
-
 export function createLevelAudio(muted: boolean): LevelAudio | null {
   const Ctx = globalThis.AudioContext;
   if (!Ctx) return null;
@@ -78,7 +43,7 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
   sfxBus.connect(master);
 
   // El navegador no deja sonar hasta que la persona toca algo. Si se llegó con
-  // un clic (desde el mapa) ya se puede; si no, arranca con el primer toque.
+  // un clic (desde el índice) ya se puede; si no, arranca con el primer toque.
   const unlock = () => {
     if (ctx.state === 'suspended' && !isMuted) void ctx.resume();
   };

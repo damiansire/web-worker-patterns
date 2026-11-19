@@ -11,7 +11,7 @@ import { ScriptedScene } from './story.levels';
  *    mientras el worker trabaja prueba con las manos que main sigue vivo.
  *
  * Lógica pura (se testea sin TestBed). Qué caminos tiene cada nivel lo define su
- * guion (`story.scripts.ts`); acá se repiten para que el mapa pueda contar
+ * guion (`story.scripts.ts`); acá se repiten para que el índice pueda contar
  * estrellas sin cargar los guiones, y un test vigila que no se desfasen.
  */
 export type StarId = 'solved' | 'explored' | 'challenge';

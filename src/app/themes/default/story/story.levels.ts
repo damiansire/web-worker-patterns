@@ -132,9 +132,9 @@ export function nextLevel(id: string, levels: readonly Level[] = LEVELS): Level 
 }
 
 /**
- * Dónde está main en el mapa: el nivel jugable que sigue al último superado
+ * El nivel que toca jugar: el jugable que sigue al último superado
  * (el primero, si no hay ninguno; el último, si están todos). Así, si se jugó
- * el prólogo sin pasar por el de entrada, main no vuelve atrás.
+ * el prólogo sin pasar por el de entrada, no se vuelve atrás.
  */
 export function currentLevel(
   isDone: (id: string) => boolean,

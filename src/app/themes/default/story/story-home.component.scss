@@ -1,0 +1,245 @@
+/*
+ * La portada. Sin encapsulación (comparte hoja con la escena): todo cuelga de
+ * `.hm`. Las piezas son las del kit `pp-*`; acá va la maquetación.
+ */
+.hm-sheet {
+  display: grid;
+  gap: 14px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 18px 20px 22px;
+  border: 1px solid var(--pp-line);
+  border-radius: 14px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 220px), var(--pp-sheet);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 0 rgba(80, 60, 35, 0.05),
+    0 18px 40px -30px rgba(80, 60, 35, 0.45);
+}
+
+/* ─── Arriba: de qué se trata + main en vivo ─── */
+.hm-top {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 20px;
+  align-items: stretch;
+}
+.hm-head {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 10px;
+  padding: 8px 0;
+}
+.hm-crumb {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.hm-title {
+  font-size: clamp(28px, 3.4vw, 42px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.hm-sub {
+  font-size: 15px;
+  font-weight: 700;
+}
+.hm-sub::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin-top: -8px;
+  background: var(--pp-green-2);
+  opacity: 0.75;
+}
+.hm-pitch {
+  max-width: 52ch;
+  color: var(--pp-ink-2);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.hm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+}
+.hm-play {
+  min-height: 44px;
+  margin-top: 6px;
+  padding-inline: 18px;
+  gap: 18px;
+  font-size: 14px;
+}
+.hm-play b {
+  font-weight: 800;
+}
+
+.hm-stage {
+  position: relative;
+  min-height: 340px;
+  overflow: hidden;
+  background: #faf3e9;
+}
+.hm-scene,
+.hm-scene .jh-stage {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+}
+.hm-hint {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  max-width: calc(100% - 20px);
+  padding: 3px 9px;
+  border: 1px solid var(--pp-line-strong);
+  border-radius: 9px;
+  background: rgba(251, 247, 241, 0.92);
+  color: var(--pp-ink-2);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+/* ─── Cómo se juega: tres pasos en una línea de tiempo ─── */
+.hm-how {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 12px 16px;
+  list-style: none;
+}
+.hm-how li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.hm-how b {
+  font-weight: 800;
+}
+.hm-how-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--pp-green);
+  box-shadow: 1px 1.5px 0 var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* ─── Los capítulos ─── */
+.hm-kicker {
+  margin-top: 4px;
+}
+.hm-chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+  list-style: none;
+}
+.hm-chapter {
+  padding: 12px 12px 10px;
+  background: var(--pp-card-2);
+}
+.hm-chapter-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 4px 8px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.hm-chapter-head span {
+  flex: 1;
+}
+.hm-chapter-head small,
+.hm-level small {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.hm-folder {
+  width: 20px;
+  height: 16px;
+  flex: none;
+  fill: var(--pp-sand);
+  stroke: var(--ink);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.hm-folder[data-chapter='prologue'] {
+  fill: var(--pp-peach-2);
+}
+.hm-folder[data-chapter='understanding'] {
+  fill: #f3d27a;
+}
+.hm-folder[data-chapter='communication'] {
+  fill: #a9c8ee;
+}
+.hm-folder[data-chapter='optimization'] {
+  fill: var(--pp-green-3);
+}
+.hm-folder[data-chapter='management'] {
+  fill: var(--pp-violet-2);
+}
+.hm-folder[data-chapter='advanced'] {
+  fill: #ee9c8f;
+}
+.hm-levels {
+  display: grid;
+  gap: 1px;
+  list-style: none;
+}
+.hm-level {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  padding: 3px 6px 3px 4px;
+  border-radius: 8px;
+  color: var(--pp-ink-2);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+a.hm-level:hover {
+  background: rgba(80, 60, 35, 0.07);
+  color: var(--ink);
+}
+.hm-level-name {
+  flex: 1;
+}
+.hm-level[data-state='locked'] {
+  color: var(--pp-muted-2);
+}
+.hm-level[data-state='locked'] .pp-check {
+  border-style: dashed;
+}
+
+@media (max-width: 900px) {
+  .hm-sheet {
+    padding: 14px 14px 18px;
+  }
+  .hm-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-stage {
+    min-height: 0;
+    height: clamp(210px, 64vw, 380px);
+  }
+  .hm-how {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

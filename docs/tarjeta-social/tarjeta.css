@@ -1,15 +1,61 @@
 /* Solo para la captura de la tarjeta social (ver capturar.mjs). En una miniatura
-   de 500 px el marcador de estrellas es ruido y el título a su tamaño de pantalla
-   se lee justo: va más grande. */
-.sm-score {
+   de 500 px el índice, los pasos y los capítulos son ruido: queda la parte de
+   arriba de la portada (el título, la frase, el botón y main), y el texto va más
+   grande que en pantalla para que se lea. */
+.sh {
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+.sh-top,
+.sh-side,
+.sh-scrim,
+.hm-how,
+.hm-kicker,
+.hm-chapters,
+.hm-crumb,
+.hm-pitch,
+.hm-hint {
   display: none !important;
 }
-.sm-brand {
+.sh-body {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.sh-main {
+  padding: 14px !important;
+  overflow: hidden !important;
+}
+.hm,
+.hm-sheet,
+.hm-top {
+  height: 100%;
+}
+.hm-sheet {
+  max-width: none !important;
+  padding: 26px 30px !important;
+}
+.hm-top {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) !important;
+  gap: 30px !important;
+}
+.hm-head {
+  gap: 18px !important;
+}
+.hm-title {
+  font-size: 66px !important;
+}
+.hm-sub {
+  font-size: 25px !important;
+}
+.hm-sub::after {
+  height: 11px !important;
+  margin-top: -13px !important;
+}
+.hm-tags .pp-tag {
+  min-height: 30px !important;
+  padding: 0 14px !important;
   font-size: 16px !important;
 }
-.sm-title h1 {
-  font-size: 60px !important;
-}
-.sm-tag {
-  font-size: 24px !important;
+.hm-play {
+  min-height: 60px !important;
+  padding-inline: 24px !important;
+  font-size: 21px !important;
 }
