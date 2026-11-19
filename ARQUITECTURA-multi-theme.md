@@ -1,7 +1,7 @@
 # Arquitectura multi-theme · web-worker-patterns
 
 > **Estado actual (un theme, un idioma).** El repo corre hoy con **un solo theme**, `default`
-> (cálido, claro, la identidad "consultorio/pulso"), y **un solo idioma** (`es`). El 2026-11-08 se
+> ("papel y tinta": papel crema, monoespaciada, piezas con borde de tinta), y **un solo idioma** (`es`). El 2026-11-08 se
 > sacaron `midnight` (su contracara nocturna) y `rpg` (el recorrido como juego) para concentrar el
 > trabajo en una sola experiencia: una historia por niveles con main y los workers. Lo que el juego
 > probó y es neutral (misiones con un camino que duele, progreso guardado) sigue en
@@ -467,25 +467,32 @@ export const routes: Routes = [
 
 ## 12. La historia (el juego)
 
-El theme `default` presenta los ejemplos como un juego por niveles. Es **presentación**: vive entero
-en `themes/default/story/` y consume el dominio neutral (workers reales, `ExampleLayoutController`,
-progreso de `core/domain/learning`). Adentro repite, en chico, la misma regla del repo: **la regla
-se escribe como lógica pura y la pantalla solo la dibuja**.
+El theme `default` presenta los ejemplos como un curso que se juega, por niveles. Es
+**presentación**: vive entero en `themes/default/story/` y consume el dominio neutral (workers
+reales, `ExampleLayoutController`, progreso de `core/domain/learning`). Adentro repite, en chico,
+la misma regla del repo: **la regla se escribe como lógica pura y la pantalla solo la dibuja**.
+
+Cómo se ve ("papel y tinta"): el shell pone la barra de arriba y el índice de niveles al costado
+(los capítulos como carpetas; reemplazó al mapa el 2026-11-20). Cada nivel es una lección: la hoja
+con el escenario y la cinta de hilos, y al lado la guía (la pregunta, el diálogo, los caminos), el
+código que se arma paso a paso y las estrellas como lista de metas. Los colores nombran cosas:
+durazno es main, violeta el worker, verde lo que anda y rojo lo que traba. Las piezas (tarjeta,
+botón, etiqueta, aviso, casilla) son clases globales `pp-*` de `themes/default/styles/_theme.scss`;
+los dibujos son relleno plano con borde de tinta, sin degradados.
 
 ```
 themes/default/story/
 ├── story.levels.ts          # qué niveles hay, en qué orden, cuál destraba a cuál
 ├── story.stars.ts           # las tres estrellas por nivel y el reto de cada uno
 ├── story.save.ts            # el guardado propio del juego (lee sin confiar, nunca tira)
-├── story.map.ts             # trazado del mapa: paradas, camino, hitos, cartel de jugar
 ├── story.threads.logic.ts   # la cinta "Hilos del navegador"
 ├── story.intro.logic.ts     # el nivel de entrada: la fila de main, pintar, pasos
 ├── story.music.logic.ts     # la música como partitura
 │      └─ todo lo de arriba: sin Angular ni DOM, con su `*.spec.ts` sin TestBed
 ├── story.scripts.ts         # el guion de cada nivel: qué corre dónde (trabajo real)
-├── story-progress.service.ts# signals + localStorage sobre levels/stars/save
+├── story-progress.service.ts# signals + localStorage sobre levels/stars/save; arma el índice
 ├── scene/                   # el motor de la escena (SVG + GSAP + resortes): solo actúa
-└── story-*.component.ts     # mapa, nivel, intro, noche, cinta: solo dibujan
+└── story-*.component.ts     # portada, nivel, intro, cinta: solo dibujan
 ```
 
 Cómo se reparten las responsabilidades en un nivel:
@@ -506,11 +513,9 @@ Reglas del juego que son tests, no prosa:
   vigila: si se desfasan, falla).
 - El guardado se lee sin confiar: uno roto, viejo o editado a mano arranca de cero y lo que no se
   reconoce se descarta (`story.save.spec.ts`), igual que el progreso neutral.
-- El cartel de jugar mide en unidades del mapa, entra entero y no pisa la última parada
-  (`story.map.spec.ts`).
 
 Sumar un nivel con escena: su guion en `story.scripts.ts`, su entrada en `SCENES`
-(`story.levels.ts`) y sus metas en `GOALS` (`story.stars.ts`). El mapa, el progreso y las
+(`story.levels.ts`) y sus metas en `GOALS` (`story.stars.ts`). El índice, el progreso y las
 estrellas lo toman solos.
 
 ---
