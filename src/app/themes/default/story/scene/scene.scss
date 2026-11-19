@@ -1,39 +1,29 @@
 /*
- * Escena de la historia. Sin encapsulación (la escena crea su SVG por código), así
- * que todo cuelga de `.jh`. La paleta sale de los tokens del theme con
- * color-mix, así sigue al theme si cambian sus colores.
- * Los únicos colores fijos son de la escena, no del theme, y casi todos se
- * mezclan con un token: el blanco (ojos, brillos), la sombra tintada (nunca
- * negro puro), el dorado de la corona, la piel de main, la luz cálida de la
- * lámpara y el hielo del congelamiento.
+ * Escena de la historia, en papel y tinta. Sin encapsulación (la escena crea su
+ * SVG por código), así que todo cuelga de `.jh`. Todo es relleno plano pastel
+ * con borde de tinta (`--jh-ink`); los colores salen de los tokens del theme.
+ * Los únicos fijos son de la escena: el blanco de los ojos, el dorado de la
+ * corona y el hielo del congelamiento.
  */
 .jh {
-  --jh-shade: color-mix(in oklab, var(--worker) 24%, #120a1c);
-  --jh-white: color-mix(in oklab, var(--surface-raised) 20%, #fff);
-  --jh-gold: #f2b632;
-  --jh-gold-dark: color-mix(in oklab, var(--jh-gold) 70%, var(--jh-shade));
+  --jh-ink: var(--ink);
+  --jh-line: 3.2px; // el borde de las piezas grandes (unidades del viewBox)
+  --jh-line-thin: 2.4px;
+  --jh-shade: var(--ink);
+  --jh-white: #fffdf8;
+  --jh-gold: #f3c24f;
+  --jh-gold-dark: var(--pp-gold);
 
-  --jh-wall-top: color-mix(in oklab, var(--surface) 93%, var(--accent));
-  --jh-wall-bot: color-mix(in oklab, var(--surface) 86%, var(--thread-main));
-  --jh-wainscot: color-mix(in oklab, var(--surface) 76%, var(--thread-main));
-  --jh-trim: color-mix(in oklab, var(--surface) 58%, var(--thread-main));
-  --jh-floor-top: color-mix(in oklab, var(--thread-main) 50%, var(--surface));
-  --jh-floor-bot: color-mix(in oklab, var(--thread-main) 62%, var(--jh-shade));
-  --jh-light: color-mix(in oklab, var(--accent) 18%, #fff4cf);
-
-  --jh-main: color-mix(in oklab, var(--thread-main) 45%, #f08a5d);
-  --jh-main-light: color-mix(in oklab, var(--jh-main) 55%, #fff);
-  --jh-main-dark: color-mix(in oklab, var(--jh-main) 68%, var(--jh-shade));
-  --jh-worker-light: color-mix(in oklab, var(--worker) 55%, #fff);
-  --jh-worker-dark: color-mix(in oklab, var(--worker) 65%, var(--jh-shade));
-  --jh-screen: color-mix(in oklab, var(--jh-shade) 90%, var(--accent));
-  --jh-block-top: color-mix(in oklab, var(--thread-main) 70%, var(--jh-shade));
-  --jh-block-bot: color-mix(in oklab, var(--thread-main) 35%, var(--jh-shade));
-  --jh-leaf: color-mix(in oklab, var(--accent) 45%, var(--jh-shade));
-  --jh-leaf-light: color-mix(in oklab, var(--accent) 70%, var(--jh-shade));
+  --jh-main: var(--pp-peach);
+  --jh-main-light: #fdebd8;
+  --jh-main-dark: var(--pp-peach-2);
+  --jh-worker: #d9cbf4;
+  --jh-worker-light: #ebe2fa;
+  --jh-worker-dark: #b9a3ea;
+  --jh-pulse: #3fa456; // el verde de las líneas finas: el pastel no se lee
+  --jh-ice: #dcebfa;
 
   width: 100%;
-  margin: 8px 0 0;
 }
 
 /* ── Escenario ── */
@@ -41,23 +31,14 @@
   position: relative;
   width: 100%;
   aspect-ratio: 1200 / 560;
-  max-height: 62vh;
-  border-radius: var(--radius);
   overflow: hidden;
-  border: var(--border-width) solid var(--border);
-  background: var(--surface-raised);
+  background: #faf3e9;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-@media (max-width: 640px) {
-  .jh-stage {
-    aspect-ratio: 4 / 3;
-  }
-}
 .jh-scene,
-.jh-svg,
-.jh-vignette {
+.jh-svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -67,14 +48,6 @@
   display: block;
   touch-action: pan-y;
 }
-.jh-vignette {
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at 46% 46%,
-    transparent 56%,
-    color-mix(in oklab, var(--jh-shade) 30%, transparent) 100%
-  );
-}
 .jh-main-pose,
 .jh-worker-pose,
 .jh-lamp {
@@ -83,93 +56,74 @@
 .jh-main-pose:active {
   cursor: grabbing;
 }
-
-/* ── Degradados (stop-color por clase: así leen los tokens) ── */
-.jh-s-wall-top {
-  stop-color: var(--jh-wall-top);
-}
-.jh-s-wall-bot {
-  stop-color: var(--jh-wall-bot);
-}
-.jh-s-floor-top {
-  stop-color: var(--jh-floor-top);
-}
-.jh-s-floor-bot {
-  stop-color: var(--jh-floor-bot);
-}
-.jh-s-light {
-  stop-color: var(--jh-light);
-}
-.jh-s-accent {
-  stop-color: var(--accent);
-}
-.jh-s-main {
-  stop-color: var(--jh-main);
-}
-.jh-s-main-light {
-  stop-color: var(--jh-main-light);
-}
-.jh-s-main-dark {
-  stop-color: var(--jh-main-dark);
-}
-.jh-s-worker {
-  stop-color: var(--worker);
-}
-.jh-s-worker-light {
-  stop-color: var(--jh-worker-light);
-}
-.jh-s-worker-dark {
-  stop-color: var(--jh-worker-dark);
-}
-.jh-s-block-top {
-  stop-color: var(--jh-block-top);
-}
-.jh-s-block-bot {
-  stop-color: var(--jh-block-bot);
+/* Todo lo que tiene borde lo tiene igual: tinta, puntas redondas. */
+.jh-svg {
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
-/* ── Fondo ── */
-.jh-wainscot {
-  fill: var(--jh-wainscot);
+/* ── Fondo: papel con grilla, piso de baldosas ── */
+.jh-wall {
+  fill: #faf3e9;
 }
-.jh-panel {
+.jh-grid-wall,
+.jh-grid-floor {
   fill: none;
-  stroke: var(--jh-trim);
-  stroke-width: 3;
-  opacity: 0.55;
+  stroke: var(--pp-grid);
+  stroke-width: 1.2;
+}
+.jh-floor {
+  fill: #f3eadd;
+}
+.jh-grid-floor {
+  stroke: rgba(80, 60, 35, 0.16);
+  stroke-width: 1.4;
+}
+.jh-horizon {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
+}
+.jh-slab-top,
+.jh-slab-side {
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-slab-main .jh-slab-top {
+  fill: #fbf6ef;
+}
+.jh-slab-main .jh-slab-side {
+  fill: var(--pp-peach);
+}
+.jh-slab-worker .jh-slab-top {
+  fill: #fbf6ef;
+}
+.jh-slab-worker .jh-slab-side {
+  fill: var(--pp-violet);
 }
 .jh-trim {
-  fill: var(--jh-trim);
+  fill: var(--pp-sand);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
 }
 .jh-trim-line,
 .jh-cord {
-  stroke: var(--jh-trim);
-  stroke-width: 4;
-  fill: none;
-}
-.jh-cord {
-  stroke: var(--jh-shade);
-  stroke-width: 3;
-}
-.jh-plank {
-  stroke: var(--jh-shade);
-  stroke-opacity: 0.18;
-  stroke-width: 2;
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
   fill: none;
 }
 .jh-white {
   fill: var(--jh-white);
 }
 .jh-shade {
-  fill: var(--jh-shade);
+  fill: var(--jh-ink);
 }
 .jh-red {
   fill: var(--thread-blocked);
 }
 .jh-tick {
-  stroke: var(--jh-shade);
-  stroke-width: 4;
-  stroke-linecap: round;
+  stroke: var(--jh-ink);
+  stroke-width: 3;
 }
 .jh-label,
 .jh-screen-label,
@@ -179,86 +133,126 @@
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  fill: var(--jh-shade);
+  fill: var(--jh-ink);
 }
 .jh-label {
-  opacity: 0.6;
+  opacity: 0.65;
+}
+.jh-clock .jh-white {
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-bezel {
-  fill: var(--jh-trim);
+  fill: var(--pp-well);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
 }
 .jh-screen {
-  fill: var(--jh-screen);
+  fill: var(--pp-green-tile);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-grid-line {
-  stroke: var(--accent);
-  stroke-opacity: 0.12;
+  stroke: var(--jh-ink);
+  stroke-opacity: 0.09;
   stroke-width: 1;
 }
 .jh-ecg-live,
 .jh-ecg-dead {
   fill: none;
-  stroke-width: 2.6;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+  stroke-width: 3;
 }
 .jh-ecg-live {
-  stroke: var(--thread-worker);
+  stroke: var(--jh-pulse);
 }
 .jh-ecg-dead {
   stroke: var(--thread-blocked);
 }
 .jh-screen-label {
-  fill: var(--accent);
+  fill: var(--pp-ink-2);
   font-size: 10px;
-  opacity: 0.8;
 }
 .jh-led {
-  fill: var(--thread-worker);
+  fill: var(--pp-green-3);
+  stroke: var(--jh-ink);
+  stroke-width: 1.6;
 }
 .jh-led.is-dead {
   fill: var(--thread-blocked);
 }
 .jh-door-hole {
-  fill: var(--jh-shade);
+  fill: var(--pp-ink-2);
 }
 .jh-door-panel {
-  fill: color-mix(in oklab, var(--worker) 30%, var(--jh-wainscot));
+  fill: var(--pp-violet);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-door-inset {
-  fill: none;
-  stroke: var(--jh-shade);
-  stroke-opacity: 0.2;
-  stroke-width: 3;
+  fill: var(--jh-worker-light);
+  stroke: var(--jh-ink);
+  stroke-width: 1.8;
 }
 .jh-plaque {
-  fill: var(--jh-white);
-  stroke: var(--jh-trim);
-  stroke-width: 2;
+  fill: var(--pp-well);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-gold {
   fill: var(--jh-gold);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-gold-dark {
   fill: var(--jh-gold-dark);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-gem {
   fill: var(--thread-blocked);
+  stroke: var(--jh-ink);
+  stroke-width: 1.8;
 }
 .jh-lampshade {
-  fill: var(--jh-shade);
+  fill: var(--pp-sand);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
 }
 .jh-bulb {
-  fill: var(--jh-light);
+  fill: #fde3a7;
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-cone {
+  fill: #fde3a7;
+  opacity: 0.2;
   pointer-events: none;
+}
+.jh-pool {
+  fill: #fde3a7;
+  opacity: 0.45;
 }
 
 /* ── Personajes ── */
 .jh-contact {
-  fill: var(--jh-shade);
-  opacity: 0.28;
+  fill: var(--jh-ink);
+  opacity: 0.14;
+}
+.jh-main-skin,
+.jh-worker-skin {
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-main-skin {
+  fill: var(--jh-main);
+}
+.jh-worker-skin {
+  fill: var(--jh-worker);
+}
+.jh-main-dark,
+.jh-worker-dark {
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
 }
 .jh-main-dark {
   fill: var(--jh-main-dark);
@@ -268,179 +262,210 @@
 }
 .jh-main-belly {
   fill: var(--jh-main-light);
-  opacity: 0.55;
 }
 .jh-worker-belly {
   fill: var(--jh-worker-light);
-  opacity: 0.45;
 }
-.jh-shine {
-  fill: #fff;
-  opacity: 0.22;
+/* El brillo era del dibujo con volumen: en tinta plana no va. */
+.jh-shine,
+.jh-hat-hi,
+.jh-ball-hi {
+  display: none;
+}
+.jh-arm,
+.jh-arm-ink {
+  fill: none;
 }
 .jh-arm {
-  fill: none;
-  stroke-width: 20;
-  stroke-linecap: round;
+  stroke-width: 15;
+}
+.jh-arm-ink {
+  stroke: var(--jh-ink);
+  stroke-width: 21.5;
 }
 .jh-arm-main {
   stroke: var(--jh-main);
 }
 .jh-arm-worker {
-  stroke: var(--worker);
-  stroke-width: 15;
+  stroke: var(--jh-worker);
+  stroke-width: 11;
+}
+.jh-arm-ink-worker {
+  stroke-width: 17.5;
 }
 .jh-badge {
   fill: var(--jh-white);
-  opacity: 0.92;
+  stroke: var(--jh-ink);
+  stroke-width: 2;
 }
 .jh-badge-main {
   font-size: 14px;
 }
+.jh-eye .jh-eye-lid > .jh-white {
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
+}
 .jh-brow,
 .jh-mouth {
   fill: none;
-  stroke: var(--jh-shade);
-  stroke-width: 5;
-  stroke-linecap: round;
+  stroke: var(--jh-ink);
+  stroke-width: 4.5;
 }
 .jh-mouth-o {
-  fill: var(--jh-shade);
+  fill: var(--jh-ink);
 }
 .jh-cheek {
-  fill: var(--thread-blocked);
-  opacity: 0.28;
+  fill: #f08d7c;
+  opacity: 0.5;
 }
 .jh-hat-dome,
 .jh-hat-brim {
-  fill: var(--thread-worker);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-hat-dome {
+  fill: #a9d99a;
 }
 .jh-hat-brim {
-  fill: color-mix(in oklab, var(--thread-worker) 70%, var(--jh-shade));
-}
-.jh-hat-hi {
-  fill: #fff;
-  opacity: 0.3;
+  fill: var(--pp-green-3);
 }
 .jh-frost {
-  fill: color-mix(in oklab, var(--worker) 25%, #e8f6ff);
-  stroke: #fff;
-  stroke-width: 4;
+  fill: var(--jh-ice);
+  stroke: #6f9fd0;
+  stroke-width: var(--jh-line);
+  stroke-dasharray: 2 9;
   pointer-events: none;
 }
 .jh-star {
   fill: var(--jh-gold);
-  stroke: var(--jh-shade);
-  stroke-width: 1.5;
+  stroke: var(--jh-ink);
+  stroke-width: 1.8;
 }
 
 /* ── Lo que cae y lo que vuela ── */
 .jh-block-side {
-  fill: var(--jh-shade);
+  fill: var(--jh-ink);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-block-face {
+  fill: var(--pp-ink-2);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
 }
 .jh-strap {
   fill: var(--jh-gold);
-  opacity: 0.85;
 }
 .jh-block-small {
-  fill: var(--jh-white);
+  fill: #f6e6c9;
   font-size: 13px;
 }
 .jh-block-big {
   font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 26px;
+  font-weight: 800;
+  font-size: 24px;
   fill: var(--jh-white);
+}
+.jh-orb-halo {
+  fill: var(--pp-green-2);
+  opacity: 0.55;
 }
 .jh-orb-core {
   fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-ball-fill {
-  stroke: var(--jh-shade);
-  stroke-width: 2.5;
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-ball-0 .jh-ball-fill {
-  fill: var(--accent);
+  fill: var(--pp-green-2);
 }
 .jh-ball-1 .jh-ball-fill {
-  fill: var(--jh-worker-light);
+  fill: var(--pp-violet-2);
 }
 .jh-ball-2 .jh-ball-fill {
   fill: var(--jh-gold);
 }
-.jh-ball-hi {
-  fill: #fff;
-  opacity: 0.5;
-}
 .jh-ball-glyph {
-  fill: var(--jh-shade);
+  fill: var(--jh-ink);
+  stroke: none;
 }
 .jh-ball-glyph-line {
   fill: none;
-  stroke: var(--jh-shade);
+  stroke: var(--jh-ink);
   stroke-width: 2.4;
-  stroke-linecap: round;
 }
 .jh-leaf {
-  fill: var(--jh-leaf);
+  fill: var(--pp-green-2);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
 }
 .jh-leaf-light {
-  fill: var(--jh-leaf-light);
+  fill: var(--pp-green);
 }
 .jh-pot {
   fill: var(--jh-main-dark);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
 }
 .jh-dust {
-  fill: var(--jh-floor-top);
-  opacity: 0.85;
+  fill: var(--pp-line-soft);
+  stroke: var(--pp-line-strong);
+  stroke-width: 1.5;
 }
 .jh-ring {
   fill: none;
-  stroke: var(--jh-light);
-  stroke-width: 3;
+  stroke: var(--jh-ink);
+  stroke-width: 2;
+  stroke-opacity: 0.5;
 }
 .jh-incoming {
-  fill: var(--jh-shade);
+  fill: var(--jh-ink);
   opacity: 0;
 }
 .jh-spark {
-  fill: var(--accent);
+  fill: var(--jh-gold);
+  stroke: var(--jh-ink);
+  stroke-width: 1.4;
 }
 .jh-shard {
-  fill: color-mix(in oklab, var(--worker) 20%, #e8f6ff);
+  fill: var(--jh-ice);
+  stroke: #6f9fd0;
+  stroke-width: 1.4;
 }
 .jh-pop {
   font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 30px;
+  font-weight: 800;
+  font-size: 26px;
   fill: var(--jh-white);
-  stroke: var(--jh-shade);
+  stroke: var(--jh-ink);
   stroke-width: 7;
   paint-order: stroke;
-  stroke-linejoin: round;
   pointer-events: none;
 }
 .jh-pop-strong {
-  font-size: 40px;
+  font-size: 34px;
   fill: var(--jh-gold);
 }
 
 /* ── Lo que agregan los niveles ── */
 .jh-board-value {
   font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 46px;
-  fill: var(--thread-worker);
+  font-weight: 800;
+  font-size: 44px;
+  fill: var(--jh-ink);
 }
 .jh-tic {
-  fill: var(--thread-worker);
-  stroke: var(--jh-shade);
-  stroke-width: 2.5;
+  fill: var(--pp-green-2);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 .jh-queued-fill {
-  fill: var(--accent);
-  stroke: var(--jh-shade);
-  stroke-width: 2.5;
+  fill: var(--pp-green-2);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
 }
 /* Elementos HTML fijados a la escena: la escena los ubica con transform. */
 .jh-pin {
@@ -449,38 +474,4 @@
   top: 0;
   transform-origin: 0 0;
   pointer-events: none;
-}
-
-/* ── Lo que hay a los costados (fuera de CONTENT: solo en pantallas anchas) ── */
-.jh-sky {
-  fill: color-mix(in oklab, var(--worker) 22%, #bfe2fb);
-}
-.jh-sun {
-  fill: #fff3c4;
-}
-.jh-hill {
-  fill: color-mix(in oklab, var(--accent) 40%, #cfe6b4);
-}
-.jh-cloud {
-  fill: #fff;
-  animation: jh-drift 46s linear infinite;
-}
-@keyframes jh-drift {
-  to {
-    transform: translateX(340px);
-  }
-}
-.jh-book-a {
-  fill: color-mix(in oklab, var(--accent) 70%, var(--jh-shade));
-}
-.jh-book-b {
-  fill: var(--jh-gold);
-}
-.jh-book-c {
-  fill: color-mix(in oklab, var(--worker) 75%, var(--jh-shade));
-}
-@media (prefers-reduced-motion: reduce) {
-  .jh-cloud {
-    animation: none;
-  }
 }

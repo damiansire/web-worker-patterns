@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import { CONTENT, DOOR_X, EXT, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
+import { CONTENT, DOOR_X, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
 import { clamp, jugglePoint, MAX_STEP, seeded, spring, Spring, stepSprings } from './scene.physics';
 
 /**
@@ -216,30 +216,6 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
   const hourHand = $('.jh-hour');
 
   // ── Detalle por código (con semilla: sale igual en cada carga) ──
-  const panels = $('.jh-panels');
-  for (let x = 30 - Math.ceil(EXT / 92) * 92; x < 1200 + EXT; x += 92) {
-    el(panels, 'rect', {
-      class: 'jh-panel',
-      x: x + seeded(x) * 6,
-      y: 316,
-      width: 64,
-      height: 96,
-      rx: 6,
-    });
-  }
-  const planks = $('.jh-planks');
-  // Las tablas se separan más hacia adelante (perspectiva) y siguen fuera del viewBox.
-  [452, 478, 512, 552, 600, 660, 732].forEach((y, i) => {
-    el(planks, 'path', {
-      class: 'jh-plank',
-      d: `M${-EXT} ${y}H${1200 + EXT}`,
-      'stroke-opacity': Math.max(0.5 - i * 0.08, 0.1),
-    });
-    for (let k = 0; k < 15; k++) {
-      const x = -600 + seeded(i * 31 + k) * 2400;
-      el(planks, 'path', { class: 'jh-plank', d: `M${x} ${y}V${y + 22 + i * 8}` });
-    }
-  });
   const ticks = $('.jh-ticks');
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
@@ -1570,11 +1546,10 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
     const wide = Math.max(w - (insets.right ?? 0), w * 0.4);
     const room = Math.max(h - insets.top - insets.bottom, h * 0.2);
     const k = Math.min(wide / CONTENT.w, room / CONTENT.h);
-    // Centrado en el ancho libre; a lo alto, con los pies cerca de lo de abajo:
-    // si sobra lugar (pantallas altas y angostas) casi todo queda arriba, como
-    // pared, y un poco de piso separa a main de su diálogo.
+    // Centrado en el hueco libre: si sobra alto (un escenario alto y angosto), la
+    // pared y el piso se reparten lo que sobra.
     const left = (wide - CONTENT.w * k) / 2;
-    const top = insets.top + (room - CONTENT.h * k) * 0.75;
+    const top = insets.top + (room - CONTENT.h * k) * 0.5;
     const viewBox = [CONTENT.x - left / k, CONTENT.y - top / k, w / k, h / k]
       .map((n) => n.toFixed(2))
       .join(' ');

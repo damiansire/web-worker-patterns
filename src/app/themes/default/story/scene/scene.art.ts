@@ -1,8 +1,9 @@
 /**
- * Dibujo de la escena de la historia: un consultorio donde vive
+ * Dibujo de la escena de la historia, en papel y tinta: todo es relleno plano
+ * pastel con borde de tinta, sobre la grilla isométrica del escenario. Ahí vive
  * `main`, el hilo principal, con corona, haciendo malabares con lo que atiende
- * (clics, scroll, animaciones). La luz baja de la lámpara que tiene encima; el
- * monitor de la pared es su pulso; por la puerta de la derecha entra el worker.
+ * (clics, scroll, animaciones), parado en su baldosa; el monitor de la pared
+ * es su pulso; por la puerta de la derecha entra el worker, que tiene la suya.
  *
  * Coordenadas del viewBox 1200 x 560. Cada personaje tiene el origen en los
  * pies y capas anidadas: pose (dónde está), lift (arrastre y vuelo, lo escriben
@@ -50,45 +51,20 @@ const WORKER_BODY =
 export const SCENE_SVG = `
 <svg class="jh-svg" viewBox="0 0 1200 560" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="jh-g-wall" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="430">
-      <stop offset="0" class="jh-s-wall-top"/><stop offset="1" class="jh-s-wall-bot"/>
-    </linearGradient>
-    <linearGradient id="jh-g-floor" gradientUnits="userSpaceOnUse" x1="0" y1="430" x2="0" y2="560">
-      <stop offset="0" class="jh-s-floor-top"/><stop offset="1" class="jh-s-floor-bot"/>
-    </linearGradient>
-    <linearGradient id="jh-g-cone" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" class="jh-s-light" stop-opacity="0.55"/><stop offset="1" class="jh-s-light" stop-opacity="0.02"/>
-    </linearGradient>
-    <radialGradient id="jh-g-pool">
-      <stop offset="0" class="jh-s-light" stop-opacity="0.7"/><stop offset="1" class="jh-s-light" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="jh-g-glow">
-      <stop offset="0" class="jh-s-accent" stop-opacity="0.22"/><stop offset="1" class="jh-s-accent" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="jh-g-main" cx="0.36" cy="0.28" r="0.85">
-      <stop offset="0" class="jh-s-main-light"/><stop offset="0.55" class="jh-s-main"/><stop offset="1" class="jh-s-main-dark"/>
-    </radialGradient>
-    <radialGradient id="jh-g-worker" cx="0.36" cy="0.28" r="0.85">
-      <stop offset="0" class="jh-s-worker-light"/><stop offset="0.55" class="jh-s-worker"/><stop offset="1" class="jh-s-worker-dark"/>
-    </radialGradient>
-    <linearGradient id="jh-g-block" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" class="jh-s-block-top"/><stop offset="1" class="jh-s-block-bot"/>
-    </linearGradient>
-    <radialGradient id="jh-g-orb">
-      <stop offset="0" class="jh-s-light"/><stop offset="0.5" class="jh-s-accent"/><stop offset="1" class="jh-s-accent" stop-opacity="0"/>
-    </radialGradient>
+    <pattern id="jh-p-grid" width="64" height="32" patternUnits="userSpaceOnUse">
+      <path class="jh-grid-wall" d="M0 16L32 0L64 16L32 32Z"/>
+    </pattern>
+    <pattern id="jh-p-tiles" width="128" height="64" patternUnits="userSpaceOnUse" patternTransform="translate(22 46)">
+      <path class="jh-grid-floor" d="M0 32L64 0L128 32L64 64Z"/>
+    </pattern>
     <clipPath id="jh-c-screen"><rect x="656" y="86" width="188" height="98" rx="8"/></clipPath>
     <clipPath id="jh-c-floor"><rect x="${-EXT}" y="430" width="${1200 + EXT * 2}" height="${130 + EXT}"/></clipPath>
-    <clipPath id="jh-c-window"><rect x="-422" y="58" width="238" height="198" rx="4"/></clipPath>
     <clipPath id="jh-c-wall"><rect x="${-EXT}" y="${-EXT}" width="${1200 + EXT * 2}" height="${430 + EXT}"/></clipPath>
   </defs>
 
   <g class="jh-back">
-    <rect class="jh-wall" x="${-EXT}" y="${-EXT}" width="${1200 + EXT * 2}" height="${430 + EXT}" fill="url(#jh-g-wall)"/>
-    <ellipse cx="470" cy="300" rx="380" ry="250" fill="url(#jh-g-glow)"/>
-    <rect class="jh-wainscot" x="${-EXT}" y="300" width="${1200 + EXT * 2}" height="130"/>
-    <g class="jh-panels"></g>
-    <rect class="jh-trim" x="${-EXT}" y="294" width="${1200 + EXT * 2}" height="8" rx="2"/>
+    <rect class="jh-wall" x="${-EXT}" y="${-EXT}" width="${1200 + EXT * 2}" height="${430 + EXT}"/>
+    <rect x="${-EXT}" y="${-EXT}" width="${1200 + EXT * 2}" height="${430 + EXT}" fill="url(#jh-p-grid)"/>
 
     <g class="jh-clock" transform="translate(175 150)">
       <circle class="jh-trim" r="64"/>
@@ -126,62 +102,24 @@ export const SCENE_SVG = `
       <text class="jh-plaque-text" x="1075" y="167" text-anchor="middle">workers</text>
     </g>
 
-    <!-- Fuera de CONTENT: se ve en pantallas anchas y se recorta sola en las angostas. -->
-    <g class="jh-side jh-side-l" transform="translate(220 0)">
-      <rect class="jh-trim" x="-436" y="44" width="266" height="226" rx="10"/>
-      <rect class="jh-sky" x="-422" y="58" width="238" height="198" rx="4"/>
-      <g clip-path="url(#jh-c-window)">
-        <circle class="jh-sun" cx="-236" cy="104" r="24"/>
-        <g transform="translate(-470 118)"><g class="jh-cloud">
-          <ellipse cx="0" cy="0" rx="36" ry="13"/><ellipse cx="-16" cy="-9" rx="18" ry="14"/><ellipse cx="12" cy="-12" rx="20" ry="17"/>
-        </g></g>
-        <path class="jh-hill" d="M-422 256C-380 206 -330 200 -280 226C-244 204 -206 208 -184 222V256Z"/>
-      </g>
-      <path class="jh-trim-line" d="M-303 58V256M-422 158H-184"/>
-      <rect class="jh-trim" x="-450" y="262" width="294" height="14" rx="5"/>
-      <path class="jh-leaf" d="M-214 262C-222 232 -216 206 -204 204C-192 206 -188 232 -196 262Z"/>
-      <path class="jh-leaf-light" d="M-212 236C-226 232 -230 220 -226 214C-218 216 -214 226 -210 230Z"/>
-      <path class="jh-pot" d="M-220 262H-188L-192 248H-216Z"/>
+    <path class="jh-floor" d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z"/>
+    <path d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z" fill="url(#jh-p-tiles)"/>
+    <path class="jh-horizon" d="M${-EXT} 430H${1200 + EXT}"/>
+    <ellipse class="jh-pool" cx="470" cy="494" rx="230" ry="36"/>
+    <g class="jh-slab jh-slab-worker" transform="translate(${WORKER_AT.x} ${WORKER_AT.y + 2})">
+      <path class="jh-slab-side" d="M-112 0L0 34L112 0V12L0 46L-112 12Z"/>
+      <path class="jh-slab-top" d="M-112 0L0 -34L112 0L0 34Z"/>
     </g>
-
-    <g class="jh-side jh-side-r" transform="translate(-58 0)">
-      <path class="jh-trim-line" d="M1272 98L1316 64L1360 98"/>
-      <circle class="jh-gold" cx="1316" cy="62" r="5"/>
-      <rect class="jh-bezel" x="1250" y="96" width="132" height="156" rx="10"/>
-      <rect class="jh-white" x="1262" y="108" width="108" height="106" rx="4"/>
-      <g transform="translate(1316 212) scale(0.6)">
-        <path d="${WORKER_BODY}" fill="url(#jh-g-worker)"/>
-        ${eye('', -10, -96, 10)}
-        ${eye('', 22, -97, 12)}
-        <path class="jh-mouth" d="M-2 -76Q8 -66 18 -76"/>
-        <g transform="translate(8 -138)">
-          <path class="jh-hat-dome" d="M-52 4C-52 -30 -28 -48 0 -48C28 -48 52 -30 52 4Z"/>
-          <rect class="jh-hat-brim" x="-62" y="0" width="124" height="12" rx="6"/>
-          <circle class="jh-gold" cx="0" cy="-22" r="9"/>
-        </g>
-      </g>
-      <rect class="jh-plaque" x="1262" y="220" width="108" height="22" rx="6"/>
-      <text class="jh-plaque-text" x="1316" y="235" text-anchor="middle">worker del mes</text>
+    <g class="jh-slab jh-slab-main" transform="translate(${MAIN_AT.x} ${MAIN_AT.y + 2})">
+      <path class="jh-slab-side" d="M-160 0L0 46L160 0V14L0 60L-160 14Z"/>
+      <path class="jh-slab-top" d="M-160 0L0 -46L160 0L0 46Z"/>
     </g>
-    <g class="jh-side jh-side-r" transform="translate(-86 0)">
-      <rect class="jh-trim" x="1424" y="190" width="108" height="10" rx="3"/>
-      <path class="jh-trim-line" d="M1436 200L1446 216M1520 200L1510 216"/>
-      <rect class="jh-book jh-book-a" x="1438" y="128" width="18" height="62" rx="3"/>
-      <rect class="jh-book jh-book-b" x="1458" y="140" width="15" height="50" rx="3"/>
-      <rect class="jh-book jh-book-c" x="1475" y="122" width="21" height="68" rx="3"/>
-      <rect class="jh-book jh-book-a" x="1500" y="146" width="14" height="44" rx="3" transform="rotate(14 1514 190)"/>
-    </g>
-
-    <path class="jh-floor" d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z" fill="url(#jh-g-floor)"/>
-    <g class="jh-planks"></g>
-    <rect class="jh-trim" x="${-EXT}" y="424" width="${1200 + EXT * 2}" height="10" rx="2"/>
-    <ellipse class="jh-pool" cx="470" cy="494" rx="230" ry="36" fill="url(#jh-g-pool)"/>
     <g class="jh-fx-wall" clip-path="url(#jh-c-wall)"></g>
     <g class="jh-fx-floor" clip-path="url(#jh-c-floor)"></g>
   </g>
 
   <g class="jh-lamp">
-    <path class="jh-cone" d="M436 112L504 112L660 492L280 492Z" fill="url(#jh-g-cone)"/>
+    <path class="jh-cone" d="M436 112L504 112L660 492L280 492Z"/>
     <path class="jh-cord" d="M470 ${-EXT}V72"/>
     <path class="jh-lampshade" d="M436 112C436 88 450 72 470 72C490 72 504 88 504 112Z"/>
     <ellipse class="jh-bulb" cx="470" cy="112" rx="20" ry="6"/>
@@ -194,15 +132,15 @@ export const SCENE_SVG = `
         <g class="jh-worker-all">
           <ellipse class="jh-worker-dark" cx="-26" cy="-2" rx="20" ry="9"/>
           <ellipse class="jh-worker-dark" cx="30" cy="-2" rx="20" ry="9"/>
-          <g transform="translate(-54 -72)"><g class="jh-worker-arm-l"><path class="jh-arm jh-arm-worker" d="M0 0C-14 10 -20 28 -16 46"/><circle class="jh-worker-dark" cx="-16" cy="48" r="11"/></g></g>
+          <g transform="translate(-54 -72)"><g class="jh-worker-arm-l"><path class="jh-arm-ink jh-arm-ink-worker" d="M0 0C-14 10 -20 28 -16 46"/><path class="jh-arm jh-arm-worker" d="M0 0C-14 10 -20 28 -16 46"/><circle class="jh-worker-dark" cx="-16" cy="48" r="11"/></g></g>
           <g class="jh-worker-body">
-            <path d="${WORKER_BODY}" fill="url(#jh-g-worker)"/>
+            <path class="jh-worker-skin" d="${WORKER_BODY}"/>
             <path class="jh-shine" d="M-46 -60C-50 -96 -34 -124 -6 -134C-30 -118 -40 -92 -38 -62Z"/>
             <ellipse class="jh-worker-belly" cx="8" cy="-42" rx="34" ry="28"/>
             <rect class="jh-badge" x="-26" y="-56" width="66" height="20" rx="10"/>
             <text class="jh-badge-text" x="7" y="-41" text-anchor="middle">worker</text>
           </g>
-          <g transform="translate(58 -72)"><g class="jh-worker-arm-r"><path class="jh-arm jh-arm-worker" d="M0 0C14 10 20 28 16 46"/><circle class="jh-worker-dark" cx="16" cy="48" r="11"/></g></g>
+          <g transform="translate(58 -72)"><g class="jh-worker-arm-r"><path class="jh-arm-ink jh-arm-ink-worker" d="M0 0C14 10 20 28 16 46"/><path class="jh-arm jh-arm-worker" d="M0 0C14 10 20 28 16 46"/><circle class="jh-worker-dark" cx="16" cy="48" r="11"/></g></g>
           <g transform="translate(10 -96)"><g class="jh-worker-headspring"><g class="jh-worker-head">
             ${eye('jh-eye-far', -20, 0, 11)}
             ${eye('jh-eye-near', 20, -1, 14)}
@@ -231,14 +169,14 @@ export const SCENE_SVG = `
           <ellipse class="jh-main-dark" cx="-38" cy="-2" rx="28" ry="12"/>
           <ellipse class="jh-main-dark" cx="44" cy="-2" rx="28" ry="12"/>
           <g class="jh-main-body">
-            <path d="${MAIN_BODY}" fill="url(#jh-g-main)"/>
+            <path class="jh-main-skin" d="${MAIN_BODY}"/>
             <path class="jh-shine" d="M-70 -80C-76 -132 -52 -178 -14 -194C-48 -168 -62 -128 -58 -84Z"/>
             <ellipse class="jh-main-belly" cx="10" cy="-58" rx="50" ry="40"/>
             <rect class="jh-badge" x="-22" y="-72" width="64" height="24" rx="12"/>
             <text class="jh-badge-text jh-badge-main" x="10" y="-55" text-anchor="middle">main</text>
           </g>
-          <g transform="translate(-80 -96)"><g class="jh-main-arm-l"><path class="jh-arm jh-arm-main" d="M0 0C-16 10 -22 22 -14 34"/><circle class="jh-main-dark" cx="-13" cy="36" r="13"/></g></g>
-          <g transform="translate(84 -96)"><g class="jh-main-arm-r"><path class="jh-arm jh-arm-main" d="M0 0C16 10 22 22 14 34"/><circle class="jh-main-dark" cx="13" cy="36" r="13"/></g></g>
+          <g transform="translate(-80 -96)"><g class="jh-main-arm-l"><path class="jh-arm-ink jh-arm-ink-main" d="M0 0C-16 10 -22 22 -14 34"/><path class="jh-arm jh-arm-main" d="M0 0C-16 10 -22 22 -14 34"/><circle class="jh-main-dark" cx="-13" cy="36" r="13"/></g></g>
+          <g transform="translate(84 -96)"><g class="jh-main-arm-r"><path class="jh-arm-ink jh-arm-ink-main" d="M0 0C16 10 22 22 14 34"/><path class="jh-arm jh-arm-main" d="M0 0C16 10 22 22 14 34"/><circle class="jh-main-dark" cx="13" cy="36" r="13"/></g></g>
           <g transform="translate(14 -140)"><g class="jh-main-headspring"><g class="jh-main-head">
             ${eye('jh-eye-far', -28, 2, 15)}
             ${eye('jh-eye-near', 28, 0, 19)}
@@ -264,12 +202,12 @@ export const SCENE_SVG = `
   <g class="jh-block-layer">
     <g class="jh-block">
       <rect class="jh-block-side" x="-74" y="-112" width="148" height="112" rx="12"/>
-      <rect x="-74" y="-112" width="148" height="104" rx="12" fill="url(#jh-g-block)"/>
+      <rect class="jh-block-face" x="-74" y="-112" width="148" height="104" rx="12"/>
       <rect class="jh-strap" x="-74" y="-82" width="148" height="10"/>
       <text class="jh-block-small" x="0" y="-48" text-anchor="middle">contar primos</text>
       <text class="jh-block-big" x="0" y="-20" text-anchor="middle">5 000 000</text>
     </g>
-    <g class="jh-orb"><circle r="34" fill="url(#jh-g-orb)"/><circle class="jh-orb-core" r="12"/></g>
+    <g class="jh-orb"><circle class="jh-orb-halo" r="34"/><circle class="jh-orb-core" r="12"/></g>
   </g>
 
   <g class="jh-balls"></g>
