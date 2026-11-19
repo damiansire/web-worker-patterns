@@ -20,8 +20,8 @@ export const DOOR_X = 1075;
  * y abajo es esta sala que continúa.
  */
 export const EXT = 1600;
-/** Lo que siempre tiene que verse: del reloj a la puerta, de la lámpara a los pies. */
-export const CONTENT = { x: 60, y: 30, w: 1090, h: 485 } as const;
+/** Lo que siempre tiene que verse: del reloj a la puerta, de la lámpara al borde de las baldosas. */
+export const CONTENT = { x: 60, y: 30, w: 1090, h: 530 } as const;
 
 const eye = (cls: string, x: number, y: number, r: number) => `
   <g class="jh-eye ${cls}" transform="translate(${x} ${y})">

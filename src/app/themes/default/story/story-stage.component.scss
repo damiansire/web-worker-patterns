@@ -110,12 +110,16 @@
 }
 .lv-legend {
   position: absolute;
-  left: 12px;
+  left: 10px;
   bottom: 9px;
   display: flex;
   gap: 14px;
+  padding: 3px 10px;
+  border: 1px solid var(--pp-line-strong);
+  border-radius: 9px;
+  background: rgba(251, 247, 241, 0.92);
   list-style: none;
-  color: var(--ink-muted);
+  color: var(--pp-ink-2);
   font-size: 10.5px;
   pointer-events: none;
 }

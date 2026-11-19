@@ -272,8 +272,8 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
   };
   for (let i = 0; i < 9; i++) leaf(plantL, 40, i, i % 2 ? 1 : 0.6);
   for (let i = 0; i < 8; i++) leaf(plantR, 1170, i + 40, i % 2 ? -1 : -0.6);
-  el(plantL, 'path', { class: 'jh-pot', d: 'M-10 560L100 560L88 486L2 486Z' });
-  el(plantR, 'path', { class: 'jh-pot', d: 'M1110 560L1220 560L1216 494L1114 494Z' });
+  el(plantL, 'path', { class: 'jh-pot', d: 'M-14 620L104 620L88 486L2 486Z' });
+  el(plantR, 'path', { class: 'jh-pot', d: 'M1106 620L1224 620L1216 494L1114 494Z' });
 
   // Pelotas del malabar: lo que main atiende (clic, scroll, animación).
   const glyphs = [

@@ -5,7 +5,7 @@
 .hm-sheet {
   display: grid;
   gap: 14px;
-  max-width: 1180px;
+  max-width: 1480px;
   margin: 0 auto;
   padding: 18px 20px 22px;
   border: 1px solid var(--pp-line);
@@ -37,7 +37,7 @@
   font-size: 12px;
 }
 .hm-title {
-  font-size: clamp(28px, 3.4vw, 42px);
+  font-size: clamp(28px, 3.2vw, 54px);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.02em;
@@ -80,7 +80,8 @@
 
 .hm-stage {
   position: relative;
-  min-height: 340px;
+  /* Crece con la ventana: en un monitor grande main se ve grande. */
+  min-height: clamp(340px, 44vh, 600px);
   overflow: hidden;
   background: #faf3e9;
 }
@@ -144,7 +145,7 @@
 }
 .hm-chapters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
   gap: 12px;
   list-style: none;
 }
