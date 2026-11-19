@@ -1,33 +1,76 @@
 /**
- * Tokens del theme `default`: vibe "cálido / consultorio" (dirección elegida,
- * explorable explainable estilo ncase). Papel cálido, tinta casi negra, el
- * acento es el VERDE del pulso (vida); el rojo es el flatline/freeze; el índigo
- * es el worker ayudante. Se activan con `<html data-theme='default'>`.
+ * Tokens del theme `default`: "papel y tinta". Papel crema, tinta casi negra,
+ * todo en monoespaciada, bordes finos y piezas con borde de tinta y sombra
+ * dura (el botón que "salta"). Los colores son pasteles que nombran cosas:
+ * el durazno es main, el violeta es el worker, el verde es lo que anda (el
+ * pulso, lo elegido, lo superado) y el rojo es el congelamiento.
+ * Se activan con `<html data-theme='default'>`.
  */
 [data-theme='default'] {
-  --surface: #f4f0e8; // papel cálido
-  --surface-raised: #fbfaf6; // tarjeta
+  // ─── Contrato semántico (lo que leen los primitivos y los ejemplos) ───
+  --surface: #f4ebe0; // papel
+  --surface-raised: #f8f0e6; // tarjeta
 
-  --ink: #1a1a17;
-  --ink-muted: #6b6b62;
+  --ink: #1d1b18;
+  --ink-muted: #6f6961;
 
-  --accent: #16a860; // verde = vivo / pulso (el color firma; uso GRÁFICO)
-  --accent-ink: #0f7a45; // verde para TEXTO (WCAG AA sobre papel; el brillante no llega)
+  --accent: #7fc278; // verde = vivo (uso GRÁFICO)
+  --accent-ink: #2a7a3d; // verde para TEXTO (AA sobre papel)
 
-  // Monitor de hilos: worker = pulso verde, main = neutro cálido, blocked = alerta.
-  --thread-main: #a89f8c;
-  --thread-worker: #16a860;
-  --thread-blocked: #e5484d;
-  --thread-idle: rgba(26, 26, 23, 0.08);
+  --thread-main: #e8a268; // durazno fuerte: lo que hace main
+  --thread-worker: #9b86dc; // violeta fuerte: lo que hace el worker
+  --thread-blocked: #e5534b;
+  --thread-idle: rgba(80, 60, 35, 0.1);
 
-  // Worker ayudante (personaje): índigo. Usado por los ejemplos interactivos.
-  --worker: #5b54d6;
+  --worker: #7c63d0;
 
-  --border: rgba(26, 26, 23, 0.12);
+  --border: #ddd3c5;
   --border-width: 1px;
-  --radius: 14px;
+  --radius: 12px;
 
-  --font-display: ui-rounded, 'Segoe UI Rounded', 'Segoe UI', system-ui, sans-serif;
-  --font-body: ui-rounded, 'Segoe UI Rounded', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+  --font-display: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Consolas, monospace;
+  --font-body: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Consolas, monospace;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Consolas, monospace;
+
+  // ─── Papel: superficies y líneas ───
+  --pp-paper: #f4ebe0;
+  --pp-sheet: #f9f2e8; // la hoja donde va el contenido
+  --pp-card: #f8f0e6;
+  --pp-card-2: #f6eee3;
+  --pp-well: #fbf7f1; // lo más claro: campos, botones lisos
+  --pp-line: #ddd3c5;
+  --pp-line-soft: #e6ddd0;
+  --pp-line-strong: #c6bbac;
+  --pp-grid: rgba(80, 60, 35, 0.09); // la grilla isométrica del escenario
+
+  // ─── Tinta ───
+  --pp-ink-2: #34302b; // el borde de las piezas chicas
+  --pp-muted-2: #8b847a;
+
+  // ─── Pasteles (relleno) y su línea ───
+  --pp-green: #cfe3b2;
+  --pp-green-2: #b2d491;
+  --pp-green-3: #7fc278;
+  --pp-green-tile: #e8efd9;
+  --pp-green-line: #c9d6b3;
+  --pp-violet: #e7ddf5;
+  --pp-violet-2: #c9b8ec;
+  --pp-violet-tile: #ebe3f1;
+  --pp-violet-line: #d5c8e2;
+  --pp-peach: #fcdcbd;
+  --pp-peach-2: #f3b47f;
+  --pp-sand: #f6e6c9;
+  --pp-gold: #e8a33a;
+  --pp-mint: #dff0de;
+  --pp-sky: #d6e5f6;
+  --pp-red: #f8d5cf;
+  --pp-red-ink: #7d241d;
+  --pp-rust: #d0683a;
+
+  // ─── Sombras ───
+  --pp-pop: 1.5px 2.5px 0 var(--ink);
+  --pp-flat: 0 1.5px 0 var(--pp-ink-2);
+  --pp-card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 1px 0 rgba(80, 60, 35, 0.06),
+    0 10px 22px -16px rgba(80, 60, 35, 0.35);
 }

@@ -5,7 +5,7 @@ import { CodeBlockContract } from '../../../ui-contracts/code-block.contract';
 
 hljs.registerLanguage('typescript', typescript);
 
-/** Bloque de código default: tipográfico, marco fino, etiqueta serif. */
+/** Bloque de código default: una ficha de papel con el nombre del archivo arriba. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-code-block',
@@ -26,27 +26,31 @@ hljs.registerLanguage('typescript', typescript);
       }
       .e-code {
         margin: 0;
-        background: var(--surface-raised);
-        border: var(--border-width) solid var(--border);
-        border-radius: var(--radius);
+        background: var(--pp-well);
+        border: 1px solid var(--pp-ink-2);
+        border-radius: 9px;
+        box-shadow: var(--pp-flat);
         overflow: hidden;
       }
       figcaption {
-        font-family: var(--font-display);
-        font-style: italic;
-        font-size: 13px;
+        padding: 5px 12px;
+        border-bottom: 1px solid var(--pp-line-strong);
+        background: var(--pp-card-2);
         color: var(--ink-muted);
-        padding: 8px 16px;
-        border-bottom: var(--border-width) solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
       }
       pre {
         margin: 0;
-        padding: 16px 18px;
+        padding: 11px 12px;
         overflow-x: auto;
+        scrollbar-width: thin;
       }
       code {
         font-family: var(--font-mono);
-        font-size: 13px;
+        font-size: 12px;
+        line-height: 1.6;
         color: var(--ink);
         white-space: pre;
       }

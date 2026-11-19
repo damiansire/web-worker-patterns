@@ -69,6 +69,7 @@
     "@angular/forms": "^22.2.3",
     "@angular/platform-browser": "^22.2.3",
     "@angular/router": "^22.2.3",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@jsverse/transloco": "^8.4.0",
     "gsap": "^3.15.1",
     "highlight.js": "^11.12.0",

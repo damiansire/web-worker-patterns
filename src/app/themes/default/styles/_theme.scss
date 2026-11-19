@@ -1,8 +1,303 @@
-/** Estilos globales del theme default, en su cascade layer (§7a). */
-@layer theme-default {
-  [data-theme='default'] body {
-    background: var(--surface);
+/**
+ * Estilos globales del theme default: el fondo de papel y el kit de piezas
+ * `pp-*` (tarjeta, botón, etiqueta, aviso, casilla) que usan todas las
+ * pantallas. Van sin cascade layer a propósito: el reset global de
+ * `styles.scss` (`* { margin: 0; padding: 0 }`) no está en una capa y le
+ * ganaría a cualquier regla que sí lo esté.
+ */
+[data-theme='default'] {
+  body {
+    background: var(--pp-paper);
     color: var(--ink);
     font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+
+    &::-webkit-scrollbar-track {
+      background: var(--pp-paper);
+      border-left: 1px solid var(--pp-line);
+    }
+    &::-webkit-scrollbar-thumb {
+      background: var(--pp-line-strong);
+      border-radius: 4px;
+    }
+    &::-webkit-scrollbar-thumb:hover {
+      background: var(--pp-muted-2);
+    }
+  }
+
+  ::selection {
+    background: var(--pp-green-2);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  // ─── Tarjeta ───
+  .pp-card {
+    background: var(--pp-card);
+    border: 1px solid var(--pp-line);
+    border-radius: 12px;
+    box-shadow: var(--pp-card-shadow);
+  }
+
+  // ─── Rótulo chico, en mayúsculas ───
+  .pp-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  // ─── Botón: liso por defecto, `--pop` el que hay que tocar ───
+  .pp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 5px 14px;
+    border: 1px solid var(--pp-ink-2);
+    border-radius: 8px;
+    background: var(--pp-well);
+    box-shadow: var(--pp-flat);
+    color: var(--ink);
+    font: 600 13px/1.25 var(--font-body);
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      transform 0.12s ease,
+      box-shadow 0.12s ease,
+      background-color 0.12s ease;
+
+    &:hover:not(:disabled) {
+      background: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 2.5px 0 var(--pp-ink-2);
+    }
+    &:active:not(:disabled) {
+      transform: translateY(1.5px);
+      box-shadow: 0 0 0 var(--pp-ink-2);
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+  .pp-btn--pop {
+    border: 1.5px solid var(--ink);
+    background: var(--pp-green);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      var(--pp-pop);
+    font-weight: 700;
+
+    &:hover:not(:disabled) {
+      background: var(--pp-green-2);
+      transform: translate(-0.5px, -1px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        2.5px 4px 0 var(--ink);
+    }
+    &:active:not(:disabled) {
+      transform: translate(1.5px, 2.5px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+  }
+  .pp-btn--block {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+  }
+  // Solo un ícono: cuadrado.
+  .pp-btn--icon {
+    width: 34px;
+    padding: 0;
+
+    svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  // ─── Etiqueta ───
+  .pp-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    padding: 0 10px;
+    border: 1px solid var(--pp-ink-2);
+    border-radius: 13px;
+    background: var(--pp-well);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
+      var(--pp-flat);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pp-tag--sand {
+    background: var(--pp-sand);
+  }
+  .pp-tag--mint {
+    background: var(--pp-mint);
+  }
+  .pp-tag--violet {
+    background: var(--pp-violet);
+  }
+  .pp-tag--peach {
+    background: var(--pp-peach);
+  }
+  .pp-tag--green {
+    background: var(--pp-green);
+  }
+  .pp-tag--red {
+    background: var(--pp-red);
+    color: var(--pp-red-ink);
+  }
+  // La que nombra un momento ("El problema", "Resuelto"): gritada.
+  .pp-tag--loud {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  // ─── Aviso ───
+  .pp-callout {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--pp-violet-line);
+    border-radius: 10px;
+    background: var(--pp-violet-tile);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .pp-callout--green {
+    border-color: var(--pp-green-line);
+    background: var(--pp-green-tile);
+  }
+  .pp-callout-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--pp-ink-2);
+    border-radius: 8px;
+    background: var(--pp-violet);
+    font-size: 13px;
+    line-height: 1;
+  }
+  .pp-callout--green .pp-callout-icon {
+    background: var(--pp-green);
+  }
+
+  // ─── Casilla (lista de metas) ───
+  .pp-check {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border: 1px solid #8f877c;
+    border-radius: 4px;
+    background: var(--pp-well);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    color: transparent;
+
+    &.is-on {
+      border-color: var(--ink);
+      background: var(--pp-green-2);
+      box-shadow: 1px 1.5px 0 var(--ink);
+      color: var(--ink);
+    }
+  }
+
+  // ─── Tecla ───
+  .pp-kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border: 1px solid var(--pp-line-strong);
+    border-radius: 5px;
+    background: var(--pp-card-2);
+    color: var(--ink-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+
+  // ─── La grilla isométrica del escenario ───
+  .pp-iso-grid {
+    background-color: #faf3e9;
+    background-image:
+      repeating-linear-gradient(26.565deg, transparent 0 31px, var(--pp-grid) 31px 32px),
+      repeating-linear-gradient(-26.565deg, transparent 0 31px, var(--pp-grid) 31px 32px);
+  }
+}
+
+// ─── Código: los colores del resaltado, sobre papel ───
+// highlight.js solo pone las clases; estos son sus colores (AA sobre `--pp-well`).
+[data-theme='default'] {
+  .hljs-comment,
+  .hljs-quote {
+    color: #8f887e;
+    font-style: italic;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-meta,
+  .hljs-doctag {
+    color: #5a43a6;
+    font-weight: 600;
+  }
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-template-variable,
+  .hljs-addition {
+    color: #2a7a3d;
+  }
+  .hljs-number,
+  .hljs-literal,
+  .hljs-symbol,
+  .hljs-bullet {
+    color: #a5650c;
+  }
+  .hljs-title,
+  .hljs-title.function_,
+  .hljs-section {
+    color: #1f63a0;
+  }
+  .hljs-title.class_,
+  .hljs-built_in,
+  .hljs-type {
+    color: #1d7066;
+  }
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-property,
+  .hljs-variable.language_ {
+    color: #a83a58;
+  }
+  .hljs-deletion {
+    color: #8f2a22;
   }
 }
