@@ -1,5 +1,15 @@
 import { EXAMPLES } from '../../../core/domain/examples/examples.registry';
-import { currentLevel, INTRO_ID, LEVELS, levelState, nextLevel, PROLOGUE_ID } from './story.levels';
+import {
+  chapterLabel,
+  CHAPTERS,
+  currentLevel,
+  INTRO_ID,
+  levelCrumb,
+  LEVELS,
+  levelState,
+  nextLevel,
+  PROLOGUE_ID,
+} from './story.levels';
 
 describe('story levels', () => {
   it('arranca con el de entrada y el prólogo, y tiene un nivel por ejemplo del registry', () => {
@@ -14,6 +24,16 @@ describe('story levels', () => {
     const ch1 = LEVELS.filter((l) => l.chapter === 'understanding').map((l) => l.id);
     expect(ch1).toEqual(['01-setinterval-counter', '02-main-thread', '16-compositor-vs-main']);
     expect(LEVELS.filter((l) => l.chapter === 'understanding').every((l) => l.scene)).toBe(true);
+  });
+
+  it('la miga dice el capítulo y la posición del nivel adentro', () => {
+    const byId = (id: string) => LEVELS.find((l) => l.id === id)!;
+    expect(chapterLabel(CHAPTERS[0])).toBe('00. Prólogo');
+    expect(levelCrumb(byId(INTRO_ID))).toBe('00. Prólogo / Nivel 1 / 2');
+    expect(levelCrumb(byId('02-main-thread'))).toBe('01. Entender / Nivel 2 / 3');
+    // Todos los niveles tienen miga: ninguno queda sin capítulo.
+    for (const level of LEVELS)
+      expect(levelCrumb(level)).toMatch(/^\d\d\. .+ \/ Nivel \d+ \/ \d+$/);
   });
 
   it('cada nivel con escena se destraba al superar el anterior', () => {

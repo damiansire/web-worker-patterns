@@ -21,7 +21,7 @@ import { createScene, Scene, SceneCue } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
 import { StoryThreadsComponent } from './story-threads.component';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
-import { CHAPTERS, Level, LEVELS, nextLevel, PROLOGUE_ID, ScriptedScene } from './story.levels';
+import { Level, levelCrumb, nextLevel, PROLOGUE_ID, ScriptedScene } from './story.levels';
 import { LevelContext, Line, PRIMES_EXAMPLE, SCRIPTS } from './story.scripts';
 import { countStars, nextStar, StarId } from './story.stars';
 import {
@@ -327,13 +327,7 @@ export class StoryStageComponent {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /** Dónde está el nivel: "01. Entender / Nivel 1 / 3". */
-  protected readonly where = computed(() => {
-    const lv = this.level();
-    const ch = CHAPTERS.find((c) => c.key === lv.chapter)!;
-    const mates = LEVELS.filter((l) => l.chapter === lv.chapter);
-    const chapter = `${String(ch.n).padStart(2, '0')}. ${ch.title}`;
-    return `${chapter} / Nivel ${mates.indexOf(lv) + 1} / ${mates.length}`;
-  });
+  protected readonly where = computed(() => levelCrumb(this.level()));
   protected readonly next = computed(() => nextLevel(this.level().id));
   protected readonly nextLink = computed(() => {
     const nx = this.next();

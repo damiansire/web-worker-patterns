@@ -3,6 +3,7 @@ import { LearningProgressService } from '../../../core/services/learning-progres
 import { readStored, writeStored } from '../../../core/utils/safe-storage';
 import {
   Chapter,
+  chapterLabel,
   CHAPTERS,
   currentLevel,
   INTRO_ID,
@@ -130,7 +131,7 @@ export class StoryProgress {
       });
       return {
         key: ch.key,
-        label: `${String(ch.n).padStart(2, '0')}. ${ch.title}`,
+        label: chapterLabel(ch),
         levels,
         done: levels.filter((l) => l.state === 'done').length,
       };

@@ -19,7 +19,7 @@ import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
 import { DefaultPulseMonitor } from '../primitives/default-pulse-monitor.component';
 import { DEFAULT_PROVIDERS } from '../default.providers';
-import { CHAPTERS, findLevel, LEVELS } from '../story/story.levels';
+import { findLevel, levelCrumb } from '../story/story.levels';
 
 /**
  * Example-layout default: la versión clásica de un nivel (los que todavía no
@@ -1089,7 +1089,7 @@ import { CHAPTERS, findLevel, LEVELS } from '../story/story.levels';
         display: block;
       }
       .e-ex {
-        max-width: 1180px;
+        max-width: 1480px;
         margin: 0 auto;
         /* Las columnas dependen del ancho de la hoja, no del de la ventana:
            la barra de niveles del shell puede estar abierta o cerrada. */
@@ -1981,11 +1981,7 @@ export class DefaultExampleLayoutComponent {
   /** Dónde está el nivel: "03. Optimizar / Nivel 1 / 5" (vacío si el ejemplo no es un nivel). */
   protected readonly where = computed(() => {
     const lv = this.level();
-    const ch = CHAPTERS.find((c) => c.key === lv?.chapter);
-    if (!lv || !ch) return '';
-    const mates = LEVELS.filter((l) => l.chapter === lv.chapter);
-    const chapter = `${String(ch.n).padStart(2, '0')}. ${ch.title}`;
-    return `${chapter} / Nivel ${mates.indexOf(lv) + 1} / ${mates.length}`;
+    return lv ? levelCrumb(lv) : '';
   });
 
   // thread-block (01)

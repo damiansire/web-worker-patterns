@@ -107,6 +107,18 @@ export function findLevel(id: string): Level | undefined {
   return LEVELS.find((l) => l.id === id);
 }
 
+/** El capítulo como lo nombra el índice: "01. Entender". */
+export function chapterLabel(chapter: Chapter): string {
+  return `${String(chapter.n).padStart(2, '0')}. ${chapter.title}`;
+}
+
+/** Dónde está un nivel, para la miga de su pantalla: "01. Entender / Nivel 1 / 3". */
+export function levelCrumb(level: Level, levels: readonly Level[] = LEVELS): string {
+  const chapter = CHAPTERS.find((c) => c.key === level.chapter)!;
+  const mates = levels.filter((l) => l.chapter === level.chapter);
+  return `${chapterLabel(chapter)} / Nivel ${mates.indexOf(level) + 1} / ${mates.length}`;
+}
+
 /**
  * Estado de un nivel según cuáles están superados. Lo destraba el anterior con
  * escena; el de entrada no traba a nadie (no hay nada que superar en él).
