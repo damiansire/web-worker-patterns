@@ -59,7 +59,7 @@ const secs = (ms: number) => (ms / 1000).toLocaleString('es', { maximumFractionD
   selector: 'story-threads',
   template: `
     <div class="th-head">
-      <p class="th-kicker">✦ Hilos del navegador ✦</p>
+      <p class="th-kicker">Hilos del navegador</p>
       <button
         type="button"
         class="th-pause"

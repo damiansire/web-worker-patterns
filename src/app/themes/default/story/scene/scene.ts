@@ -80,9 +80,9 @@ export interface Scene {
    */
   pin(node: HTMLElement, x: number, y: number): () => void;
   /**
-   * Encuadra la escena a pantalla completa: lo importante (`CONTENT`) entra
-   * entero en el hueco que dejan arriba y abajo los textos y botones (en px), y
-   * la sala sigue hasta los bordes. Se recalcula al cambiar el tamaño.
+   * Encuadra la escena en su contenedor: lo importante (`CONTENT`) entra entero
+   * en el hueco que dejan libre los bordes (`insets`, en px) y la sala sigue
+   * hasta los bordes. Se recalcula al cambiar el tamaño.
    */
   frame(insets: FrameInsets, pan?: boolean): void;
   destroy(): void;
@@ -94,7 +94,7 @@ export type JuggleBall = 0 | 1 | 2;
 export interface FrameInsets {
   top: number;
   bottom: number;
-  /** Lo que tapa el costado derecho (la hoja del código al final del nivel). */
+  /** Lo que tapa el costado derecho, si algo lo tapa. */
   right?: number;
 }
 /** Las dos líneas del bloque que cae: chica arriba, grande abajo. */

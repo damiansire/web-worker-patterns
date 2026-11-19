@@ -12,25 +12,16 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
 import { readStored, writeStored } from '../../../core/utils/safe-storage';
 import { ThemeService } from '../../../theming/theme.service';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
-import { createScene, Scene, SceneCue, Who } from './scene/scene';
-import { CHOICE_AT, MAIN_AT, WORKER_AT } from './scene/scene.art';
+import { createScene, Scene, SceneCue } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
 import { StoryThreadsComponent } from './story-threads.component';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
-import {
-  CHAPTERS,
-  Level,
-  LEVELS,
-  levelState,
-  nextLevel,
-  PROLOGUE_ID,
-  ScriptedScene,
-} from './story.levels';
+import { CHAPTERS, Level, LEVELS, nextLevel, PROLOGUE_ID, ScriptedScene } from './story.levels';
 import { LevelContext, Line, PRIMES_EXAMPLE, SCRIPTS } from './story.scripts';
 import { countStars, nextStar, StarId } from './story.stars';
 import {
@@ -45,36 +36,13 @@ import {
   ThreadLog,
 } from './story.threads.logic';
 
-/**
- * Cuándo tocó "Siguiente" el nivel que se fue. El que entra, si nace enseguida,
- * abre con el iris: la pantalla vieja y la nueva no comparten nada más que esto.
- */
-let leftForNextAt = -Infinity;
-/** Cuánto dura cerrar el iris, en ms (igual que `lv-iris-close` en el SCSS). */
-const IRIS_CLOSE_MS = 900;
-/** Desde que entra el nivel hasta que el iris quedó abierto (`lv-iris-open` + su espera). */
-const IRIS_OPEN_MS = 1900;
-
 /** Qué atiende main con cada pelota del malabar. */
 const JUGGLED: readonly TaskKind[] = ['click', 'scroll', 'frame'];
 
-/** Dónde caen, en píxeles de la pantalla, las cosas de la escena que la pantalla señala. */
-interface Anchors {
-  width: number;
-  choice: Record<'main' | 'door', { x: number; y: number }>;
-  speaker: Record<Who, number>;
-  /**
-   * La cara de main, donde se cierra y se abre el iris: el radio que la enmarca
-   * y el que llega justo a la esquina más lejana (con ese arranca a cerrarse,
-   * así se mueve desde el primer cuadro).
-   */
-  face: { x: number; y: number; r: number; far: number };
-}
+/** Lo que el marco del escenario le tapa a la escena (px): las herramientas arriba, la leyenda abajo. */
+const STAGE_INSETS = { top: 46, bottom: 34 } as const;
 
-/** El iris entre niveles: se cierra sobre main al irse y se abre sobre main al llegar. */
-type Iris = 'closing' | 'opening';
-
-/** La estrella de cinco puntas del cartel, en un viewBox de -12 a 12. */
+/** La estrella de cinco puntas, en un viewBox de -12 a 12. */
 const STAR_PATH =
   'M0 -10.5L3.1 -3.6L10.6 -2.9L4.9 2.1L6.6 9.5L0 5.6L-6.6 9.5L-4.9 2.1L-10.6 -2.9L-3.1 -3.6Z';
 
@@ -85,22 +53,17 @@ interface TouchCount {
 }
 
 /**
- * Pantalla de un nivel con escena, a pantalla completa como el mapa y como un
- * juego: la sala llena la ventana y todo vive en el mundo.
- *  - Arriba: el título del nivel, la vuelta al mapa y las paradas del capítulo.
- *  - Colgado en el centro: el problema del nivel, en grande (al ganar, el mismo
- *    cartel dice "¡Nivel superado!"), con las tres estrellas del nivel y una
- *    línea que dice qué hacer ahora: elegir, el reto, o la estrella que falta.
- *  - Debajo del cartel: "Hilos del navegador", lo que hace cada hilo en una
- *    cinta de tiempo (main, su fila de tareas, el worker y, si el nivel lo
- *    usa, el compositor).
- *  - En la escena: las opciones, como etiquetas sobre quien haría el trabajo
- *    (main, o la puerta por donde entra el worker); al ganar, en el mismo lugar,
- *    la etiqueta para seguir. No hay botones en el diálogo.
- *  - Abajo, sobre el piso: el diálogo, con quién habla y la colita hacia él.
- *  - A la derecha, a medida que se juega: el código, paso a paso, cada pedazo
- *    con lo que hace; la cámara se corre para dejarle lugar.
- * La escena se encuadra sola (`Scene.frame`) para que nada de esto la tape.
+ * Pantalla de un nivel con escena, como una lección: a la izquierda la hoja
+ * con el escenario, a la derecha la guía.
+ *  - Encabezado: dónde está el nivel, su nombre, lo que hay que resolver y un
+ *    par de etiquetas (estrellas, caminos, pasos de código).
+ *  - El escenario: la escena, en su tarjeta; main se puede tocar y arrastrar.
+ *  - "Hilos del navegador": lo que hace cada hilo, en una cinta de tiempo
+ *    (main, su fila de tareas, el worker y, si el nivel lo usa, el compositor).
+ *  - La guía: la pregunta del nivel, lo que dice quien habla, qué hacer ahora
+ *    y los botones para elegir un camino (al ganar, el de seguir).
+ *  - El código, paso a paso: cada pedazo aparece cuando pasa lo que hace.
+ *  - Las estrellas del nivel, como una lista de metas.
  * Sin encapsulación: la escena crea su SVG por código y su CSS cuelga de `.jh`;
  * el de esta pantalla, de `.lv`.
  */
@@ -111,36 +74,44 @@ interface TouchCount {
   imports: [RouterLink, DefaultCodeBlock, StoryThreadsComponent],
   providers: [ExampleLayoutController],
   template: `
-    <article
-      #room
-      class="lv"
-      [attr.data-chapter]="level().chapter"
-      [class.is-won]="won()"
-      [class.has-sheet]="steps().length > 0"
-      [style.--lv-tail-x]="tailX() + 'px'"
-    >
-      <div class="jh lv-scene">
-        <div #stage class="jh-stage">
-          <div #scene class="jh-scene" aria-hidden="true"></div>
-          <div class="jh-vignette"></div>
-        </div>
-      </div>
+    <article class="lv" [attr.data-chapter]="level().chapter" [class.is-won]="won()">
+      <div class="lv-sheet">
+        <header class="lv-head">
+          <p class="lv-crumb">{{ where() }}</p>
+          <div class="lv-title-row">
+            <h1 class="lv-title">{{ level().title }}</h1>
+            <ul class="lv-tags" aria-label="Sobre este nivel">
+              <li class="pp-tag pp-tag--sand">
+                <svg class="lv-tag-star" viewBox="-12 -12 24 24" aria-hidden="true">
+                  <path [attr.d]="starPath" />
+                </svg>
+                {{ starCount() }} / 3
+              </li>
+              <li class="pp-tag pp-tag--mint">
+                {{ script().paths.length === 1 ? '1 camino' : script().paths.length + ' caminos' }}
+              </li>
+              <li class="pp-tag pp-tag--violet">{{ script().code.length }} pasos de código</li>
+            </ul>
+          </div>
+          <p class="lv-sub">{{ script().problem.what }}</p>
+        </header>
 
-      <!-- Arriba, en un bloque: en angosto el cartel cuelga debajo del encabezado. -->
-      <div class="lv-head">
-        <header #top class="lv-top">
-          <a class="lv-back" [routerLink]="['/t', themeId()]">
-            <span class="lv-back-arrow" aria-hidden="true"></span>
-            Mapa
-          </a>
-          <!-- El nombre del nivel ya está en el mapa y en el cartel: en pantalla
-               solo ocupaba lugar. Queda para lectores de pantalla. -->
-          <h1 class="lv-sr">{{ where() }}: {{ level().title }}</h1>
-          <div class="lv-top-end">
+        <section class="pp-card lv-stage" aria-label="El escenario">
+          <div class="jh lv-scene">
+            <div #stage class="jh-stage">
+              <div #scene class="jh-scene" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="lv-tools">
+            @if (won()) {
+              <button type="button" class="pp-btn lv-tool" (click)="setWon(false)">
+                ↺ Jugar otra vez
+              </button>
+            }
             @if (script().sound) {
               <button
                 type="button"
-                class="lv-sound"
+                class="pp-btn pp-btn--icon lv-tool"
                 [attr.aria-pressed]="soundOn()"
                 [attr.aria-label]="
                   soundOn() ? 'Silenciar música y sonidos' : 'Activar música y sonidos'
@@ -149,198 +120,143 @@ interface TouchCount {
                 (click)="toggleSound()"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path class="lv-sound-cone" d="M4 9h4l5-4v14l-5-4H4z" />
+                  <path d="M4 9h4l5-4v14l-5-4H4z" />
                   @if (soundOn()) {
-                    <path
-                      class="lv-sound-wave"
-                      d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"
-                    />
+                    <path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
                   } @else {
-                    <path class="lv-sound-wave" d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+                    <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
                   }
                 </svg>
               </button>
             }
-            @if (won()) {
-              <button type="button" class="lv-chip" (click)="setWon(false)">
-                ↺ Jugar otra vez
-              </button>
-            }
-            @if (dots().length > 1) {
-              <ol class="lv-stops" aria-label="Paradas de este capítulo">
-                @for (d of dots(); track d.id; let i = $index) {
-                  <li>
-                    @if (d.state === 'locked') {
-                      <span
-                        class="lv-stop"
-                        data-state="locked"
-                        [attr.aria-label]="d.title + ', bloqueado'"
-                      >
-                        {{ i + 1 }}
-                      </span>
-                    } @else {
-                      <a
-                        class="lv-stop"
-                        [routerLink]="['/t', themeId(), 'example', d.id]"
-                        [attr.data-state]="d.state"
-                        [class.is-here]="d.id === level().id"
-                        [attr.aria-current]="d.id === level().id ? 'step' : null"
-                        [attr.aria-label]="d.title + (d.state === 'done' ? ', superado' : '')"
-                        [title]="d.title"
-                      >
-                        {{ d.state === 'done' ? '✓' : i + 1 }}
-                      </a>
-                    }
-                  </li>
-                }
-              </ol>
-            }
           </div>
-        </header>
+          <ul class="lv-legend" aria-hidden="true">
+            <li><i data-who="main"></i>main</li>
+            @if (hasWorker()) {
+              <li><i data-who="worker"></i>worker</li>
+            }
+            <li><i data-who="frozen"></i>congelado</li>
+          </ul>
+        </section>
 
-        <div #hang class="lv-hang">
-          <section class="lv-sign" [class.is-solved]="won()" aria-labelledby="lv-sign-ask">
-            <p class="lv-sign-kicker">
-              {{ won() ? '✦ Problema resuelto ✦' : '✦ El problema ✦' }}
-            </p>
-            <p class="lv-sign-what">{{ script().problem.what }}</p>
-            <h2 id="lv-sign-ask" class="lv-sign-ask">
-              {{ won() ? '¡Nivel superado!' : script().problem.ask }}
-            </h2>
-            <div class="lv-goal">
-              <ul class="lv-stars" role="img" [attr.aria-label]="starCount() + ' de 3 estrellas'">
-                @for (s of stars(); track s.id) {
-                  <li
-                    class="lv-star"
-                    [class.is-earned]="s.earned"
-                    [class.is-new]="freshStars().has(s.id)"
-                    [style.--lv-star-i]="$index"
-                    [title]="s.text"
-                  >
-                    <svg viewBox="-12 -12 24 24" aria-hidden="true">
-                      <path [attr.d]="starPath" />
-                    </svg>
-                  </li>
-                }
-              </ul>
-              <!-- Qué hacer ahora, en una línea: se rearma (y entra animada) al cambiar. -->
-              @for (text of goalLine(); track text) {
-                <p class="lv-goal-text" aria-live="polite">{{ text }}</p>
-              }
-            </div>
-          </section>
-          <story-threads
-            class="lv-threads"
-            [log]="threadLog()"
-            [hasWorker]="hasWorker()"
-            [compositor]="script().compositor ?? null"
-            [(pausedAt)]="tapePausedAt"
-          />
-        </div>
+        <story-threads
+          class="pp-card lv-threads"
+          [log]="threadLog()"
+          [hasWorker]="hasWorker()"
+          [compositor]="script().compositor ?? null"
+          [(pausedAt)]="tapePausedAt"
+        />
       </div>
 
-      @for (c of choices(); track c.id) {
-        <button
-          type="button"
-          class="lv-choice"
-          [class.lv-choice--gold]="c.primary"
-          [class.is-away]="busy() || won()"
-          [attr.data-at]="c.at"
-          [attr.aria-label]="c.label + (c.done ? ', ya probado' : '')"
-          [disabled]="busy() || won()"
-          [style.left.px]="c.x"
-          [style.top.px]="c.y"
-          [style.--lv-x]="c.x + 'px'"
-          (click)="run(c.id)"
-        >
-          <span class="lv-choice-bob">
-            ✦ {{ c.label }} ✦
-            @if (c.done) {
-              <span class="lv-choice-check" aria-hidden="true">✓</span>
-            }
-          </span>
-        </button>
-      }
-
-      @if (won() && nextAt(); as at) {
-        <a
-          #nextBtn
-          class="lv-choice lv-choice--gold lv-next"
-          [attr.data-at]="at.at"
-          [style.left.px]="at.x"
-          [style.top.px]="at.y"
-          [style.--lv-x]="at.x + 'px'"
-          [attr.href]="nextHref()"
-          (click)="leave($event)"
-        >
-          <span class="lv-choice-bob">
-            <span class="lv-pill-tri" aria-hidden="true"></span>
-            <span class="lv-next-text">
-              <b>{{ next() ? 'Siguiente' : 'Listo' }}</b>
-              {{ next()?.title ?? 'Volver al mapa' }}
+      <div class="lv-side">
+        <section class="pp-card lv-guide" aria-labelledby="lv-ask">
+          <div class="lv-guide-top">
+            <span class="pp-kicker">{{ won() ? 'Problema resuelto' : 'El problema' }}</span>
+            <span class="pp-tag pp-tag--loud" [class]="won() ? 'pp-tag--green' : 'pp-tag--red'">
+              {{ won() ? 'Superado' : busy() ? 'En marcha' : 'Elegí' }}
             </span>
-          </span>
-        </a>
-      }
+          </div>
+          <h2 id="lv-ask" class="lv-ask">
+            {{ won() ? '¡Nivel superado!' : script().problem.ask }}
+          </h2>
 
-      @if (steps().length) {
-        <section #sheet class="lv-sheet" aria-labelledby="lv-sheet-title">
-          <p class="lv-sheet-kicker">✦ Así se escribe ✦</p>
-          <h2 id="lv-sheet-title" class="lv-sheet-title">El código, paso a paso</h2>
-          <ol class="lv-steps">
-            @for (s of steps(); track s.id) {
-              <li class="lv-step" [class.is-new]="s.id === latestStep()" [attr.data-step]="s.id">
-                <p class="lv-step-note">
-                  <b class="lv-step-n">{{ $index + 1 }}</b>
-                  <span>{{ s.note }}</span>
-                </p>
-                <default-code-block [label]="s.file" [code]="s.code" />
-              </li>
+          <div class="lv-talk" [attr.data-who]="caption().who">
+            <p class="lv-sr" aria-live="polite">{{ caption().who }}: {{ caption().text }}</p>
+            <span
+              class="pp-tag lv-who"
+              [class]="caption().who === 'main' ? 'pp-tag--peach' : 'pp-tag--violet'"
+              aria-hidden="true"
+            >
+              {{ caption().who }}
+            </span>
+            @for (text of shownLine(); track text) {
+              <p class="lv-line" aria-hidden="true">{{ text }}</p>
             }
-          </ol>
-          @if (!won()) {
-            <p class="lv-steps-more">Seguí jugando: el código se arma con lo que va pasando.</p>
-          }
-        </section>
-      }
+          </div>
 
-      @if (iris(); as mode) {
-        <!-- Entre niveles: el iris de los dibujos animados, centrado en main. -->
-        <div
-          class="lv-iris"
-          [attr.data-mode]="mode"
-          [style.--lv-iris-x]="irisAt().x + 'px'"
-          [style.--lv-iris-y]="irisAt().y + 'px'"
-          [style.--lv-iris-r]="irisAt().r + 'px'"
-          [style.--lv-iris-far]="irisAt().far + 'px'"
-          aria-hidden="true"
-        >
-          <div class="lv-iris-hole"></div>
-          @if (mode === 'opening') {
-            <div class="lv-iris-card">
-              <p class="lv-iris-where">{{ where() }}</p>
-              <p class="lv-iris-title">{{ level().title }}</p>
+          <!-- Qué hacer ahora, en una línea: se rearma (y entra animada) al cambiar. -->
+          @for (text of goalLine(); track text) {
+            <div class="pp-callout lv-now" aria-live="polite">
+              <span class="pp-callout-icon" aria-hidden="true">★</span>
+              <p>{{ text }}</p>
             </div>
           }
-        </div>
-      }
 
-      <section
-        #talk
-        class="lv-talk"
-        [attr.data-who]="caption().who"
-        [attr.aria-label]="'Habla ' + caption().who"
-        (transitionend)="onTalkMoved($event)"
-      >
-        <p class="lv-sr" aria-live="polite">{{ caption().text }}</p>
-        <span class="lv-who" aria-hidden="true">{{ caption().who }}</span>
-        @for (text of shownLine(); track text) {
-          <p class="lv-line" aria-hidden="true">{{ text }}</p>
-        }
-      </section>
+          <div class="lv-actions">
+            @if (won()) {
+              <a #nextBtn class="pp-btn pp-btn--pop pp-btn--block" [routerLink]="nextLink()">
+                <span>
+                  <b>{{ next() ? 'Siguiente:' : 'Listo:' }}</b>
+                  {{ next()?.title ?? 'volver al inicio' }}
+                </span>
+                <span aria-hidden="true">→</span>
+              </a>
+            } @else {
+              @for (c of choices(); track c.id) {
+                <button
+                  type="button"
+                  class="pp-btn pp-btn--block"
+                  [class.pp-btn--pop]="c.primary"
+                  [attr.aria-label]="c.label + (c.done ? ', ya probado' : '')"
+                  [disabled]="busy()"
+                  (click)="run(c.id)"
+                >
+                  <span>{{ c.label }}</span>
+                  <span aria-hidden="true">{{ c.done ? '✓' : '→' }}</span>
+                </button>
+              }
+            }
+          </div>
+        </section>
+
+        <section #sheet class="pp-card lv-code" aria-labelledby="lv-code-title">
+          <div class="lv-code-head">
+            <h2 id="lv-code-title" class="pp-kicker">El código, paso a paso</h2>
+            <span class="lv-code-count">{{ steps().length }} / {{ script().code.length }}</span>
+          </div>
+          @if (steps().length) {
+            <ol class="lv-steps">
+              @for (s of steps(); track s.id) {
+                <li class="lv-step" [class.is-new]="s.id === latestStep()" [attr.data-step]="s.id">
+                  <p class="lv-step-note">
+                    <b class="lv-step-n">{{ $index + 1 }}</b>
+                    <span>{{ s.note }}</span>
+                  </p>
+                  <default-code-block [label]="s.file" [code]="s.code" />
+                </li>
+              }
+            </ol>
+          }
+          @if (!won()) {
+            <p class="lv-steps-more">
+              {{
+                steps().length
+                  ? 'Seguí jugando: el código se arma con lo que va pasando.'
+                  : 'Todavía vacío. Elegí un camino: cada pedazo aparece cuando pasa lo que hace.'
+              }}
+            </p>
+          }
+        </section>
+
+        <section class="pp-card lv-goals" aria-labelledby="lv-goals-title">
+          <h2 id="lv-goals-title" class="pp-kicker">Estrellas del nivel</h2>
+          <ul class="lv-stars" [attr.aria-label]="starCount() + ' de 3 estrellas'">
+            @for (s of stars(); track s.id) {
+              <li
+                class="lv-star"
+                [class.is-earned]="s.earned"
+                [class.is-new]="freshStars().has(s.id)"
+              >
+                <span class="pp-check" [class.is-on]="s.earned" aria-hidden="true">✓</span>
+                <span>{{ s.text }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      </div>
     </article>
   `,
-  styleUrls: ['./scene/scene.scss', './story-stage.component.scss', './story-stage.iris.scss'],
+  styleUrls: ['./scene/scene.scss', './story-stage.component.scss'],
 })
 export class StoryStageComponent {
   readonly level = input.required<Level>();
@@ -348,16 +264,11 @@ export class StoryStageComponent {
   private readonly ctl = inject(ExampleLayoutController);
   private readonly progress = inject(StoryProgress);
   private readonly injector = inject(Injector);
-  private readonly router = inject(Router);
   protected readonly themeId = inject(ThemeService).activeId;
   private readonly sceneHost = viewChild.required<ElementRef<HTMLElement>>('scene');
   private readonly stageEl = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly nextBtn = viewChild<ElementRef<HTMLElement>>('nextBtn');
-  private readonly roomEl = viewChild.required<ElementRef<HTMLElement>>('room');
-  private readonly topEl = viewChild.required<ElementRef<HTMLElement>>('top');
-  private readonly hangEl = viewChild.required<ElementRef<HTMLElement>>('hang');
-  private readonly talkEl = viewChild.required<ElementRef<HTMLElement>>('talk');
-  private readonly sheetEl = viewChild<ElementRef<HTMLElement>>('sheet');
+  private readonly sheetEl = viewChild.required<ElementRef<HTMLElement>>('sheet');
 
   protected readonly script = computed(() => SCRIPTS[this.level().scene as ScriptedScene]);
   protected readonly caption = signal<Line>({ who: 'main', text: '' });
@@ -367,8 +278,6 @@ export class StoryStageComponent {
   protected readonly tapePausedAt = signal<number | null>(null);
   /** Lo último que contó el guion a los hilos: hasta ahí se rebobina al terminar. */
   private lastThreadEvent = 0;
-  /** Lo que tapa la hoja del código a la derecha (px), según el último encuadre. */
-  private sceneRight = 0;
   /** El nivel tiene worker si alguna opción se elige en su puerta. */
   protected readonly hasWorker = computed(() => this.script().paths.some((p) => p.at === 'door'));
   /** Los pasos del código que ya aparecieron, en el orden del guion; el último, resaltado. */
@@ -394,7 +303,7 @@ export class StoryStageComponent {
   /** Si en esta visita ya se eligió algún camino (antes de eso, el cartel invita a elegir). */
   private readonly tried = signal(false);
   /**
-   * Qué hacer ahora, en una línea debajo de las estrellas: primero elegir;
+   * Qué hacer ahora, en una línea debajo del diálogo: primero elegir;
    * después, el reto del nivel; al ganar, la estrella que falta. En un arreglo
    * para rearmar el párrafo (y su entrada) cuando cambia.
    */
@@ -402,80 +311,34 @@ export class StoryStageComponent {
     const stars = this.stars();
     const missing = nextStar(stars);
     if (this.won()) return [missing ? `Te falta: ${missing.text}` : '¡Las tres estrellas!'];
-    if (!this.tried()) return ['👆 Elegí una opción en la escena'];
+    if (!this.tried()) return ['Elegí un camino acá abajo. Mientras, tocá a main.'];
     const challenge = stars.find((s) => s.id === 'challenge');
     return challenge && !challenge.earned ? [`Reto: ${challenge.text}`] : [];
   });
 
-  private readonly anchors = signal<Anchors | null>(null);
-  /** Las opciones del nivel, puestas sobre main o sobre la puerta. */
-  protected readonly choices = computed(() => {
-    const a = this.anchors();
-    if (!a) return [];
-    return this.script().paths.map((p) => {
-      const at = a.choice[p.at];
-      // La de la puerta queda cerca del borde en pantallas angostas: no se sale.
-      // En celular la escena es chica y las dos etiquetas quedarían a la misma
-      // altura: la de la puerta sube por encima de la de main.
-      const door = p.at === 'door';
-      const x = door ? Math.min(Math.max(at.x, 150), a.width - 150) : at.x;
-      const y = door && a.width < 640 ? at.y - 56 : at.y;
-      return { ...p, x, y, done: this.progress.isPathDone(this.level().id, p.id) };
-    });
-  });
-  /**
-   * Al ganar, la etiqueta para seguir va donde estaba la opción de main. En
-   * celular a la izquierda de main no entra: va arriba de la puerta.
-   */
-  protected readonly nextAt = computed(() => {
-    const a = this.anchors();
-    if (!a) return null;
-    if (a.width >= 640) return { ...a.choice.main, at: 'main' };
-    const door = a.choice.door;
-    return { x: Math.min(Math.max(door.x, 125), a.width - 125), y: door.y - 56, at: 'door' };
-  });
-  /** Calma: sin iris, se pasa de un nivel a otro directo. */
+  /** Los caminos del nivel, con si ya se recorrieron. */
+  protected readonly choices = computed(() =>
+    this.script().paths.map((p) => ({
+      ...p,
+      done: this.progress.isPathDone(this.level().id, p.id),
+    })),
+  );
+  /** Calma: la escena no anima sus saltos. */
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /** Si este nivel llegó desde el "Siguiente" del anterior, entra abriendo el iris. */
-  protected readonly iris = signal<Iris | null>(
-    !this.calm && performance.now() - leftForNextAt < 2000 ? 'opening' : null,
-  );
-  /** Antes de medir la escena, el iris se centra donde suele estar main. */
-  protected readonly irisAt = computed(
-    () =>
-      this.anchors()?.face ?? {
-        x: innerWidth * 0.45,
-        y: innerHeight * 0.62,
-        r: 150,
-        far: Math.hypot(innerWidth, innerHeight),
-      },
-  );
-  /** Hacia dónde apunta la colita del diálogo: quien habla. */
-  protected readonly tailX = computed(() => this.anchors()?.speaker[this.caption().who] ?? 0);
 
+  /** Dónde está el nivel: "01. Entender / Nivel 1 / 3". */
   protected readonly where = computed(() => {
     const lv = this.level();
     const ch = CHAPTERS.find((c) => c.key === lv.chapter)!;
-    if (!ch.n) return ch.title;
     const mates = LEVELS.filter((l) => l.chapter === lv.chapter);
-    return `Capítulo ${ch.n} · ${ch.title} · Nivel ${mates.indexOf(lv) + 1} de ${mates.length}`;
-  });
-  protected readonly dots = computed(() => {
-    const isDone = (id: string) => this.progress.isDone(id);
-    return LEVELS.filter((l) => l.chapter === this.level().chapter).map((l) => ({
-      id: l.id,
-      title: l.title,
-      state: levelState(l, isDone),
-    }));
+    const chapter = `${String(ch.n).padStart(2, '0')}. ${ch.title}`;
+    return `${chapter} / Nivel ${mates.indexOf(lv) + 1} / ${mates.length}`;
   });
   protected readonly next = computed(() => nextLevel(this.level().id));
   protected readonly nextLink = computed(() => {
     const nx = this.next();
     return nx ? ['/t', this.themeId(), 'example', nx.id] : ['/t', this.themeId()];
   });
-  protected readonly nextHref = computed(() =>
-    this.router.serializeUrl(this.router.createUrlTree(this.nextLink())),
-  );
 
   private scene?: Scene;
   private ctx?: LevelContext;
@@ -493,12 +356,10 @@ export class StoryStageComponent {
       this.ctl.useExample(lv.id === PROLOGUE_ID ? PRIMES_EXAMPLE : lv.id);
       const scene = createScene(this.sceneHost().nativeElement, this.calm);
       this.scene = scene;
-      scene.onView(() => this.measureAnchors());
       this.caption.set(this.script().intro);
-      this.frameScene();
-      const resize = new ResizeObserver(() => this.frameScene());
-      resize.observe(this.roomEl().nativeElement);
-      destroyRef.onDestroy(() => resize.disconnect());
+      // La escena se encuadra sola al cambiar de tamaño: solo hay que decirle
+      // qué le tapa el marco del escenario.
+      scene.frame(STAGE_INSETS);
       const ctx: LevelContext = {
         scene,
         ctl: this.ctl,
@@ -559,10 +420,6 @@ export class StoryStageComponent {
       this.ctx = ctx;
       const teardown = this.script().setup?.(ctx);
       destroyRef.onDestroy(() => teardown?.());
-      if (this.iris() === 'opening') {
-        const opened = setTimeout(() => this.iris.set(null), IRIS_OPEN_MS);
-        destroyRef.onDestroy(() => clearTimeout(opened));
-      }
     });
     destroyRef.onDestroy(() => {
       this.dead = true;
@@ -570,60 +427,6 @@ export class StoryStageComponent {
       this.scene?.destroy();
       this.audio?.destroy();
     });
-  }
-
-  private measureAnchors(): void {
-    const scene = this.scene;
-    if (!scene || this.dead) return;
-    const head = (x: number) => scene.toScreen(x, MAIN_AT.y).x;
-    // La cara de main (el cuerpo sube ~250 desde los pies) y un radio que la enmarca.
-    const face = scene.toScreen(MAIN_AT.x + 10, MAIN_AT.y - 125);
-    const rim = scene.toScreen(MAIN_AT.x + 10, MAIN_AT.y - 125 - 175);
-    const room = this.roomEl().nativeElement;
-    const far = Math.hypot(
-      Math.max(face.x, room.clientWidth - face.x),
-      Math.max(face.y, room.clientHeight - face.y),
-    );
-    this.anchors.set({
-      face: { ...face, r: Math.max(90, face.y - rim.y), far: Math.ceil(far) + 40 },
-      // El ancho que se ve de la escena: sin lo que tapa la hoja del código.
-      width: this.roomEl().nativeElement.clientWidth - this.sceneRight,
-      choice: {
-        main: scene.toScreen(CHOICE_AT.main.x, CHOICE_AT.main.y),
-        door: scene.toScreen(CHOICE_AT.door.x, CHOICE_AT.door.y),
-      },
-      speaker: { main: head(MAIN_AT.x), worker: head(WORKER_AT.x) },
-    });
-  }
-
-  /**
-   * Le dice a la escena qué le tapan el título y el cartel del problema
-   * (arriba), el diálogo (abajo) y, al final del nivel, la hoja del código (a
-   * la derecha en pantallas anchas, abajo en las angostas). Se mide al entrar,
-   * al cambiar el tamaño de la ventana y al ganar o volver a jugar; no cuando
-   * cambia el texto, para que la sala no salte con cada línea. Al ganar, la
-   * cámara viaja (`pan`).
-   */
-  private frameScene(pan = false): void {
-    // Medidas de maquetación (offset*), no de pantalla: el cartel y la hoja
-    // entran animados y su rectángulo en ese momento todavía está corrido.
-    // Todo cuelga de `.lv` (el bloque de arriba está pegado a su borde superior).
-    const room = this.roomEl().nativeElement;
-    const w = room.clientWidth;
-    const h = room.clientHeight;
-    const bottomOf = (el: HTMLElement) => el.offsetTop + el.offsetHeight;
-    // El cartel y los hilos cuelgan juntos de un bloque pegado arriba.
-    const top = Math.max(
-      bottomOf(this.topEl().nativeElement),
-      bottomOf(this.hangEl().nativeElement),
-    );
-    const sheet = this.sheetEl()?.nativeElement;
-    let right = 0;
-    let floor = this.talkEl().nativeElement.offsetTop;
-    if (sheet && sheet.offsetLeft > w * 0.35) right = w - sheet.offsetLeft + 16;
-    else if (sheet) floor = Math.min(floor, sheet.offsetTop);
-    this.sceneRight = right;
-    this.scene?.frame({ top: top + 8, bottom: Math.min(h - floor + 4, h * 0.6), right }, pan);
   }
 
   /**
@@ -651,41 +454,24 @@ export class StoryStageComponent {
     this.threadLog.update((log) => prune(change(log, now), this.tapePausedAt() ?? now));
   }
 
-  /**
-   * Muestra un paso del código (si ya estaba, lo vuelve a resaltar). La primera
-   * vez se abre la hoja y la cámara se corre; después, la hoja baja hasta él.
-   */
+  /** Muestra un paso del código (si ya estaba, lo vuelve a resaltar) y baja la hoja hasta él. */
   private showStep(stepId: string): void {
     if (this.dead || !this.script().code.some((s) => s.id === stepId)) return;
-    const opening = this.revealed().size === 0;
     this.revealed.update((shown) => new Set(shown).add(stepId));
     this.latestStep.set(stepId);
     afterNextRender(
       () => {
         if (this.dead) return;
-        if (opening) this.frameScene(true);
-        // Solo se mueve la hoja por dentro (en ancho tiene su propio scroll). En
-        // angosto la hoja asoma debajo de la escena y la pantalla no se mueve:
-        // scrollIntoView movería todo y se perdería la escena.
-        const sheet = this.sheetEl()?.nativeElement;
-        const step = sheet?.querySelector<HTMLElement>(`[data-step="${stepId}"]`);
-        if (sheet && step && sheet.scrollHeight > sheet.clientHeight) {
+        // Solo se mueve la hoja por dentro: scrollIntoView movería la pantalla
+        // entera en angosto y se perdería la escena.
+        const sheet = this.sheetEl().nativeElement;
+        const step = sheet.querySelector<HTMLElement>(`[data-step="${stepId}"]`);
+        if (step && sheet.scrollHeight > sheet.clientHeight) {
           sheet.scrollTo({ top: step.offsetTop - 12, behavior: 'smooth' });
         }
       },
       { injector: this.injector },
     );
-  }
-
-  /**
-   * El diálogo cambia de ancho con una transición (al abrirse o cerrarse la
-   * hoja, o al cambiar el tamaño de la ventana) y, con él, de alto: el encuadre
-   * medido al empezar queda viejo. Al terminar, la cámara se acomoda.
-   */
-  protected onTalkMoved(event: TransitionEvent): void {
-    if (event.target === event.currentTarget && event.propertyName === 'width') {
-      this.frameScene(true);
-    }
   }
 
   protected toggleSound(): void {
@@ -695,7 +481,7 @@ export class StoryStageComponent {
     this.audio?.setMuted(!on);
   }
 
-  /** Gana (o vuelve a jugar): cambian el cartel y la hoja, main dice la lección y la cámara se acomoda. */
+  /** Gana (o vuelve a jugar): cambia la guía, aparece el código entero y main dice la lección. */
   protected setWon(won: boolean): void {
     this.won.set(won);
     // Al volver a jugar, las estrellas ya ganadas quedan quietas.
@@ -708,42 +494,16 @@ export class StoryStageComponent {
     }
     if (won) this.audio?.cue({ kind: 'win' });
     this.audio?.mood(won ? 'won' : 'main');
+    if (!won) return;
     afterNextRender(
       () => {
         if (this.dead) return;
-        this.frameScene(true);
-        if (won) {
-          this.nextBtn()?.nativeElement.focus();
-          // El código completo se lee desde arriba.
-          this.sheetEl()?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
-        }
+        this.nextBtn()?.nativeElement.focus({ preventScroll: true });
+        // El código completo se lee desde arriba.
+        this.sheetEl().nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
       },
       { injector: this.injector },
     );
-  }
-
-  /**
-   * "Siguiente": el iris se cierra sobre main y recién en lo oscuro cambia el
-   * nivel; el que entra lo abre (ver `iris`). Con clic modificado (pestaña
-   * nueva) o sin movimiento, el enlace hace lo de siempre.
-   */
-  protected leave(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    if (this.iris() === 'closing') return;
-    const link = this.nextLink();
-    if (this.calm || !this.next()) {
-      void this.router.navigate(link);
-      return;
-    }
-    this.iris.set('closing');
-    setTimeout(() => {
-      if (this.dead) return;
-      leftForNextAt = performance.now();
-      void this.router.navigate(link);
-    }, IRIS_CLOSE_MS);
   }
 
   protected async run(pathId: string): Promise<void> {
@@ -773,11 +533,11 @@ export class StoryStageComponent {
     if (result.challenge) this.progress.completeChallenge(id);
     const fresh = new Set([...this.earnedStars()].filter((star) => !starsBefore.has(star)));
     this.busy.set(false);
-    // El cartel de "superado" vuelve con el camino del patrón o con una estrella
+    // El "superado" vuelve con el camino del patrón o con una estrella
     // nueva (la del otro camino se gana después de haber superado el nivel).
     if (this.progress.isDone(id) && (path?.primary || fresh.size)) {
       if (!wasDone || fresh.size) ctx.scene.celebrate();
-      // Un respiro para ver el festejo antes del cartel.
+      // Un respiro para ver el festejo antes de cambiar la guía.
       setTimeout(() => {
         if (this.dead) return;
         this.freshStars.set(fresh);
