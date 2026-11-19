@@ -71,6 +71,10 @@ try {
 
     const state = await page.evaluate(() => ({
       heading: document.querySelector('article h1, main h1')?.textContent?.trim() ?? '',
+      // En la versión clásica el <h1> es el nombre del nivel; el título que sale del
+      // i18n es el subtítulo.
+      subtitle: document.querySelector('.e-subtitle')?.textContent?.trim() ?? '',
+      classic: !!document.querySelector('.e-crumb'),
       printOnlySheets: [...document.querySelectorAll('link[rel="stylesheet"]')]
         .filter((link) => link.media === 'print')
         .map((link) => link.getAttribute('href')),
@@ -79,8 +83,13 @@ try {
     if (route.exampleId) {
       checkedExamples += 1;
       if (!state.heading) problems.push('no hay <h1> en el ejemplo');
-      if (state.heading === route.exampleId) {
-        problems.push(`el título es el id crudo ("${state.heading}"): el contenido i18n no cargó`);
+      if (state.heading === route.exampleId || state.subtitle === route.exampleId) {
+        problems.push(
+          `el título es el id crudo ("${route.exampleId}"): el contenido i18n no cargó`,
+        );
+      }
+      if (state.classic && !state.subtitle) {
+        problems.push('la versión clásica no muestra el título del ejemplo: el i18n no cargó');
       }
     }
     if (state.printOnlySheets.length > 0) {

@@ -8,7 +8,7 @@ export { type CloneCostPoint, formatBytes };
  * por tokens: a diferencia del ThreadVisualizer (estructuralmente distinto por
  * theme), un scatter de puntos tiene la misma estructura en todos lados y solo
  * cambia el estilo. Por eso vive fuera de `themes/` y se pinta con tokens
- * semánticos (--accent, --ink-muted, --border, --surface, --font-mono).
+ * semánticos (--thread-worker, --ink, --ink-muted, --font-mono).
  *
  * No conoce el dominio: recibe puntos {x, y} ya medidos y los dibuja. El eje X es
  * el tamaño serializado (bytes), el eje Y el round-trip medido (ms). El punto y
@@ -87,30 +87,32 @@ export { type CloneCostPoint, formatBytes };
         height: auto;
         font-family: var(--font-mono, ui-monospace, monospace);
       }
+      /* Ejes en tinta, curva del color del worker (lo que se mide es su ida y
+         vuelta) y puntos rellenos con borde de tinta: todo plano. */
       .cc-axis {
-        stroke: var(--border, rgba(0, 0, 0, 0.3));
+        stroke: var(--ink, #111);
         stroke-width: 1;
       }
       .cc-line {
         fill: none;
-        stroke: var(--accent, #e63924);
+        stroke: var(--thread-worker, #e63924);
         stroke-width: 2;
         stroke-linejoin: round;
         stroke-linecap: round;
       }
       .cc-dot {
-        fill: var(--accent, #e63924);
-        stroke: var(--surface, #fff);
-        stroke-width: 1.2;
+        fill: var(--thread-worker, #e63924);
+        stroke: var(--ink, #111);
+        stroke-width: 1.1;
       }
+      /* 10 unidades del viewBox: en un celular (la gráfica mide ~300px) quedan legibles. */
       .cc-tick {
         fill: var(--ink-muted, #666);
-        font-size: 9px;
+        font-size: 10px;
       }
       .cc-axislabel {
         fill: var(--ink-muted, #666);
-        font-size: 9px;
-        letter-spacing: 0.03em;
+        font-size: 10px;
       }
       .cc-empty {
         fill: var(--ink-muted, #999);

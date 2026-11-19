@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ButtonBehavior } from '../../../ui-contracts/button-behavior.directive';
 
-/** Botón default: pill suave, tipografía de display, acento cálido. */
+/**
+ * Botón default: la pieza `pp-btn` del kit del theme (liso por defecto; el
+ * `solid`, que es la acción recomendada, salta con `pp-btn--pop`). El aspecto
+ * vive en `styles/_theme.scss`; acá solo se acomoda el botón dentro de su host.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-button',
@@ -11,7 +15,8 @@ import { ButtonBehavior } from '../../../ui-contracts/button-behavior.directive'
   template: `
     <button
       type="button"
-      class="e-btn"
+      class="e-btn pp-btn"
+      [class.pp-btn--pop]="behavior.variant() === 'solid'"
       [attr.data-variant]="behavior.variant()"
       [disabled]="behavior.disabled()"
       (click)="behavior.pressed.emit()"
@@ -21,42 +26,14 @@ import { ButtonBehavior } from '../../../ui-contracts/button-behavior.directive'
   `,
   styles: [
     `
+      /* El host mide lo que el botón; si lo estiran (una fila de dos), el botón lo llena. */
+      :host {
+        display: inline-flex;
+        max-width: 100%;
+      }
       .e-btn {
-        font-family: var(--font-display);
-        font-weight: 600;
-        font-size: 14px;
-        padding: 10px 20px;
-        background: transparent;
-        color: var(--ink);
-        border: var(--border-width) solid var(--ink);
-        border-radius: var(--radius);
-        cursor: pointer;
-        transition:
-          background 0.18s,
-          color 0.18s;
-      }
-      .e-btn[data-variant='solid'] {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--surface-raised);
-      }
-      .e-btn:hover:not(:disabled) {
-        background: var(--ink);
-        color: var(--surface-raised);
-      }
-      .e-btn[data-variant='solid']:hover:not(:disabled) {
-        background: var(--ink);
-        border-color: var(--ink);
-      }
-      .e-btn:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-      }
-      .e-btn:disabled {
-        background: transparent;
-        color: var(--ink-muted);
-        border-color: var(--ink-muted);
-        cursor: not-allowed;
+        flex: 1;
+        min-width: 0;
       }
     `,
   ],

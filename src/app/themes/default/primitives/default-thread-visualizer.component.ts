@@ -4,8 +4,9 @@ import { ThreadLane, ThreadSegment } from '../../../core/domain/thread-lane';
 import { ThreadVisualizerContract } from '../../../ui-contracts/thread-visualizer.contract';
 
 /**
- * ThreadVisualizer del theme `default`: un carril por hilo, barras rectas y
- * neutras. Lee solo tokens semánticos.
+ * ThreadVisualizer del theme `default`: un carril por hilo, sobre papel. Cada
+ * carril es una cinta con borde de tinta; lo que hizo main va en durazno, lo
+ * del worker en violeta y lo trabado en rojo, en rellenos planos.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,25 +29,35 @@ import { ThreadVisualizerContract } from '../../../ui-contracts/thread-visualize
   `,
   styles: [
     `
+      :host {
+        display: block;
+        min-width: 0;
+      }
       .e-viz {
         display: grid;
-        gap: 12px;
+        gap: 8px;
       }
       .e-lane {
         display: grid;
-        grid-template-columns: 100px 1fr;
+        grid-template-columns: minmax(52px, auto) minmax(0, 1fr);
         align-items: center;
-        gap: 16px;
+        gap: 10px;
       }
       .e-lane-label {
-        font-family: var(--font-display);
-        font-size: 13px;
-        color: var(--ink-muted);
+        color: var(--pp-ink-2);
+        font-size: 12px;
+        font-weight: 700;
       }
       .e-track {
         display: flex;
-        gap: 4px;
-        height: 28px;
+        gap: 2px;
+        height: 26px;
+        padding: 3px;
+        border: 1px solid var(--pp-ink-2);
+        border-radius: 7px;
+        background: var(--pp-well);
+        box-shadow: var(--pp-flat);
+        overflow: hidden;
       }
       .e-seg {
         flex: 1 1 0;
@@ -66,11 +77,9 @@ import { ThreadVisualizerContract } from '../../../ui-contracts/thread-visualize
         background: var(--thread-blocked);
       }
       .e-clock {
-        font-family: var(--font-display);
-        font-style: italic;
-        font-size: 13px;
         color: var(--ink-muted);
-        margin: 0;
+        font-size: 11.5px;
+        font-weight: 600;
       }
     `,
   ],
