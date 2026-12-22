@@ -364,28 +364,13 @@
   pointer-events: auto;
 }
 .in-bubble {
-  position: relative;
   align-self: end;
-  padding: 1em 1.2em 1.05em;
-  border: max(2px, 0.13em) solid var(--ink);
-  border-radius: 1.1em;
-  background: var(--pp-well);
 }
-/* Its open side covers the bubble's border: bubble and tail are one piece. */
 .in-tail {
-  position: absolute;
   bottom: 1.1em;
   left: 100%;
   width: 4em;
   height: 2em;
-  overflow: visible;
-}
-.in-tail path {
-  fill: var(--pp-well);
-  stroke: var(--ink);
-  stroke-width: max(2px, 0.13em);
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }
 .in-words {
   display: grid;
@@ -409,16 +394,6 @@
   font-size: 0.84em;
   line-height: 1.4;
 }
-/* Frozen, main doesn't talk: the bubble turns to ice and loses its tail. */
-.in.is-frozen .in-bubble {
-  border-style: dashed;
-  border-color: #6f9fd0;
-  background: var(--in-ice);
-}
-.in.is-frozen .in-tail {
-  display: none;
-}
-
 .in-replies {
   display: flex;
   flex-wrap: wrap;
@@ -433,15 +408,6 @@
 }
 .in-replies .in-reply.is-heavy {
   background: var(--pp-red);
-}
-/* Waiting for main: faded, but solid, so the scene doesn't show through. */
-.in-replies .in-reply[aria-disabled='true'] {
-  border-color: var(--pp-line-strong);
-  background: var(--pp-card);
-  box-shadow: none;
-  color: var(--ink-muted);
-  cursor: default;
-  transform: none;
 }
 .in-reply b {
   font-weight: 800;

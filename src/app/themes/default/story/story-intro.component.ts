@@ -810,8 +810,8 @@ const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
 
           <!-- The talk: what main says and, below, what you can answer. -->
           <section class="in-talk" aria-label="La charla con main">
-            <div class="in-bubble">
-              <svg class="in-tail" viewBox="0 0 80 40" aria-hidden="true">
+            <div class="pp-bubble in-bubble" [class.pp-bubble--ice]="frozen()">
+              <svg class="pp-bubble-tail in-tail" viewBox="0 0 80 40" aria-hidden="true">
                 <path d="M0 4L76 24L0 34" />
               </svg>
               <!-- The live region is never rebuilt: what changes is what is inside. -->

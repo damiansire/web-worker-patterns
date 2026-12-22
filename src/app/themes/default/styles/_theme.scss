@@ -131,6 +131,55 @@
     }
   }
 
+  // Waiting for something: faded but solid, so what is behind doesn't show through, and it
+  // keeps the focus (a `disabled` button loses it).
+  .pp-btn[aria-disabled='true'],
+  .pp-btn[aria-disabled='true']:hover,
+  .pp-btn[aria-disabled='true']:active {
+    border-color: var(--pp-line-strong);
+    background: var(--pp-card);
+    box-shadow: none;
+    color: var(--ink-muted);
+    cursor: default;
+    transform: none;
+  }
+
+  // ─── Globo: lo que dice un personaje. Dónde va la punta lo pone cada pantalla ───
+  .pp-bubble {
+    --bubble: var(--pp-well);
+    position: relative;
+    padding: 1em 1.2em 1.05em;
+    border: max(2px, 0.13em) solid var(--ink);
+    border-radius: 1.1em;
+    background: var(--bubble);
+  }
+  // Its open side covers the border of the bubble: the two are one piece.
+  .pp-bubble-tail {
+    position: absolute;
+    overflow: visible;
+
+    path {
+      fill: var(--bubble);
+      stroke: var(--ink);
+      stroke-width: max(2px, 0.13em);
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+  }
+  .pp-bubble--violet {
+    --bubble: var(--pp-violet-tile);
+  }
+  // Frozen, nobody is talking: ice and no tail.
+  .pp-bubble--ice {
+    --bubble: #dcebfa;
+    border-style: dashed;
+    border-color: #6f9fd0;
+
+    .pp-bubble-tail {
+      display: none;
+    }
+  }
+
   // ─── Etiqueta ───
   .pp-tag {
     display: inline-flex;
