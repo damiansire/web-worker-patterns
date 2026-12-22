@@ -357,6 +357,15 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
           padding: 4px 8px 10px;
         }
       }
+      /* The smallest phones: the name fits, the drawing next to it doesn't. */
+      @media (max-width: 350px) {
+        .sh-logo {
+          font-size: 13px;
+        }
+        .sh-logo-mark {
+          display: none;
+        }
+      }
 
       .sh-side-head {
         display: grid;
