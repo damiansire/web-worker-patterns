@@ -143,8 +143,9 @@ await check('niveles · la charla va de la pregunta a la explicación de main', 
   await page.waitForSelector('text=Probá con un worker', { timeout: 60_000 });
   await reply('Que lo haga un worker').click();
   await reply('¿Y por qué con el worker no te congelaste?').click({ timeout: 60_000 });
-  assert(await page.getByRole('link', { name: /^Siguiente:/ }).isVisible(), 'falta la salida');
-  assert(await reply(/^Otra vez/).isVisible(), 'falta poder jugarlo de nuevo');
+  // The new replies are drawn right after the click, not during it: wait for them.
+  await page.getByRole('link', { name: /^Siguiente:/ }).waitFor({ timeout: 10_000 });
+  await reply(/^Otra vez/).waitFor({ timeout: 10_000 });
 });
 
 await check('01 · salir a mitad de corrida no deja el nivel trabado', async (page) => {
