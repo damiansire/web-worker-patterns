@@ -2,12 +2,20 @@
  * La portada. Sin encapsulación (comparte hoja con la escena): todo cuelga de
  * `.hm`. Las piezas son las del kit `pp-*`; acá va la maquetación.
  */
+.hm {
+  /* Text and air grow with the window: a big monitor gets a big page, not a small one with
+     empty sides. */
+  --hm-text: clamp(14.5px, 0.42vw + 8.6px, 21px);
+  --hm-air: clamp(20px, 2.9vw, 88px);
+  padding-top: 6px;
+  font-size: var(--hm-text);
+}
 .hm-sheet {
   display: grid;
-  gap: 14px;
-  max-width: 1480px;
+  gap: calc(var(--hm-air) * 1.15);
+  max-width: 2400px;
   margin: 0 auto;
-  padding: 18px 20px 22px;
+  padding: var(--hm-air);
   border: 1px solid var(--pp-line);
   border-radius: 14px;
   background:
@@ -21,52 +29,46 @@
 /* ─── Arriba: de qué se trata + main en vivo ─── */
 .hm-top {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--hm-air);
   align-items: stretch;
 }
 .hm-head {
   display: grid;
   align-content: center;
   justify-items: start;
-  gap: 10px;
-  padding: 8px 0;
+  gap: 1.15em;
 }
 .hm-crumb {
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: 0.9em;
 }
 .hm-title {
-  font-size: clamp(28px, 3.2vw, 54px);
+  font-size: clamp(34px, 3.7vw, 104px);
   font-weight: 800;
-  line-height: 1.08;
+  line-height: 1.06;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 .hm-sub {
   padding: 0 2px;
   /* The marker goes behind the letters, not over them. */
   background: linear-gradient(transparent 58%, var(--pp-green-2) 58% 92%, transparent 92%);
-  font-size: 15px;
+  font-size: 1.25em;
   font-weight: 700;
 }
 .hm-pitch {
-  max-width: 52ch;
+  max-width: 46ch;
   color: var(--pp-ink-2);
-  font-size: 13px;
-  line-height: 1.65;
+  line-height: 1.7;
 }
-.hm-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-}
-.hm-play {
-  min-height: 44px;
-  margin-top: 6px;
-  padding-inline: 18px;
-  gap: 18px;
-  font-size: 14px;
+.hm a.hm-play {
+  min-height: 3.4em;
+  margin-top: 0.7em;
+  padding-inline: 1.4em;
+  gap: 1.2em;
+  border-radius: 10px;
+  font-size: calc(var(--hm-text) * 1.05);
 }
 .hm-play b {
   font-weight: 800;
@@ -75,7 +77,7 @@
 .hm-stage {
   position: relative;
   /* Crece con la ventana: en un monitor grande main se ve grande. */
-  min-height: clamp(340px, 44vh, 600px);
+  min-height: clamp(360px, 54vh, 780px);
   overflow: hidden;
   background: #faf3e9;
 }
@@ -88,33 +90,30 @@
 }
 .hm-hint {
   position: absolute;
-  left: 10px;
-  bottom: 9px;
-  max-width: calc(100% - 20px);
-  padding: 3px 9px;
+  left: 14px;
+  bottom: 13px;
+  max-width: calc(100% - 28px);
+  padding: 5px 12px;
   border: 1px solid var(--pp-line-strong);
-  border-radius: 9px;
+  border-radius: 11px;
   background: rgba(251, 247, 241, 0.92);
   color: var(--pp-ink-2);
-  font-size: 11px;
+  font-size: 0.86em;
   pointer-events: none;
 }
 
-/* ─── Cómo se juega: tres pasos en una línea de tiempo ─── */
+/* ─── How it is played: three steps, loose on the sheet ─── */
 .hm-how {
-  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding: 12px 16px;
+  gap: var(--hm-air);
   list-style: none;
 }
 .hm-how li {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  font-size: 12.5px;
-  line-height: 1.5;
+  gap: 1em;
+  line-height: 1.6;
 }
 .hm-how b {
   font-weight: 800;
@@ -123,45 +122,53 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 2.3em;
+  height: 2.3em;
+  margin-top: -0.3em;
   border: 1.5px solid var(--ink);
   border-radius: 50%;
   background: var(--pp-green);
   box-shadow: 1px 1.5px 0 var(--ink);
-  font-size: 11.5px;
   font-weight: 700;
 }
 
 /* ─── Los capítulos ─── */
 .hm-kicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
-  margin-top: 4px;
+  display: grid;
+  gap: 0.5em;
+  /* Closer to its cards than to what comes before. */
+  margin-bottom: calc(var(--hm-air) * -0.5);
+}
+.hm-h2 {
+  font-size: 1.6em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 .hm-kicker p {
   color: var(--pp-ink-2);
-  font-size: 12.5px;
+  line-height: 1.6;
+}
+.hm-kicker b {
+  color: var(--ink);
+  font-weight: 700;
 }
 /* Six chapters: 3 and 3, so that no row is left with a single card. */
 .hm-chapters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: calc(var(--hm-air) * 0.5);
   list-style: none;
 }
 .hm-chapter {
-  padding: 12px 12px 10px;
+  padding: 1.4em 1.3em 1.2em;
   background: var(--pp-card-2);
 }
 .hm-chapter-head {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 4px 8px;
-  font-size: 13.5px;
+  gap: 0.7em;
+  padding: 0 0.4em 0.9em;
+  font-size: 1.08em;
   font-weight: 800;
 }
 .hm-chapter-head span {
@@ -171,7 +178,7 @@
 .hm-level small {
   flex: none;
   color: var(--ink-muted);
-  font-size: 10.5px;
+  font-size: max(11px, 0.78em);
   font-weight: 600;
 }
 .hm-folder {
@@ -203,18 +210,17 @@
 }
 .hm-levels {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   list-style: none;
 }
 .hm-level {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 30px;
-  padding: 3px 6px 3px 4px;
+  gap: 0.8em;
+  min-height: 2.7em;
+  padding: 0.3em 0.5em;
   border-radius: 8px;
   color: var(--pp-ink-2);
-  font-size: 12.5px;
   text-decoration: none;
 }
 a.hm-level:hover {
@@ -251,9 +257,6 @@ a.hm-level:hover {
   }
 }
 @media (max-width: 900px) {
-  .hm-sheet {
-    padding: 14px 14px 18px;
-  }
   .hm-top {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -263,6 +266,6 @@ a.hm-level:hover {
   }
   .hm-how {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 18px;
   }
 }

@@ -14,8 +14,8 @@ import { createScene } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
 import { LESSON_COUNT, PLAYABLE_COUNT } from './story.levels';
 
-/** Lo que el marco del escenario le tapa a la escena (px): abajo va la pista. */
-const STAGE_INSETS = { top: 10, bottom: 36 } as const;
+/** What the stage's frame covers of the scene (px): main's invitation goes at the bottom. */
+const STAGE_INSETS = { top: 10, bottom: 44 } as const;
 
 /** Cómo se juega un nivel, en tres pasos. */
 const HOW = [
@@ -42,22 +42,16 @@ const HOW = [
       <div class="hm-sheet">
         <div class="hm-top">
           <header class="hm-head">
-            <p class="hm-crumb">Web Worker Patterns / Un curso que se juega</p>
+            <p class="hm-crumb">Un curso que se juega</p>
             <h1 class="hm-title">La historia de main</h1>
             <p class="hm-sub">Ayudá a main a no congelarse.</p>
             <p class="hm-pitch">
               Main es el hilo principal de tu página: atiende los clics, el scroll y las
-              animaciones, de a una cosa por vez. Si le cae un trabajo largo, la página se congela
-              hasta que termina.
+              animaciones, de a una cosa por vez. Con un trabajo largo, la página se congela.
             </p>
             <p class="hm-pitch">
-              Un worker es otro hilo: hace ese trabajo aparte y main queda libre. Acá los dos son de
-              verdad, así que cuando la página se congela, se congela en serio.
+              Un worker es otro hilo: hace ese trabajo aparte y main queda libre.
             </p>
-            <ul class="hm-tags" aria-label="Sobre el curso">
-              <li class="pp-tag pp-tag--sand">{{ playableCount }} niveles para jugar</li>
-              <li class="pp-tag pp-tag--mint">{{ lessonCount }} lecciones para leer y probar</li>
-            </ul>
             <a
               class="pp-btn pp-btn--pop hm-play"
               [routerLink]="['/t', themeId(), 'example', progress.current().id]"
@@ -76,11 +70,11 @@ const HOW = [
                 <div #scene class="jh-scene" aria-hidden="true"></div>
               </div>
             </div>
-            <p class="hm-hint">Tocá a main, o arrastralo: responde mientras no esté congelado.</p>
+            <p class="hm-hint"><b>main:</b> ¡Hola! Tocame o arrastrame.</p>
           </section>
         </div>
 
-        <ol class="pp-card hm-how" aria-label="Cómo se juega">
+        <ol class="hm-how" aria-label="Cómo se juega">
           @for (step of how; track step.title) {
             <li>
               <span class="hm-how-n" aria-hidden="true">{{ $index + 1 }}</span>
@@ -92,10 +86,10 @@ const HOW = [
         </ol>
 
         <div class="hm-kicker">
-          <h2 class="pp-kicker">Los capítulos</h2>
+          <h2 class="hm-h2">Los capítulos</h2>
           <p>
-            Los niveles se juegan en orden y dan estrellas. Las lecciones se leen y se prueban en
-            cualquier orden.
+            <b>{{ playableCount }} niveles para jugar</b>, en orden y con estrellas.
+            <b>{{ lessonCount }} lecciones para leer y probar</b>, en el orden que quieras.
           </p>
         </div>
         <ol class="hm-chapters">
