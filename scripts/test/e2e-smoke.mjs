@@ -71,10 +71,10 @@ try {
 
     const state = await page.evaluate(() => ({
       heading: document.querySelector('article h1, main h1')?.textContent?.trim() ?? '',
-      // En la versión clásica el <h1> es el nombre del nivel; el título que sale del
-      // i18n es el subtítulo.
+      // In a lesson the <h1> is its story name; the title that comes from the i18n is
+      // the subtitle.
       subtitle: document.querySelector('.e-subtitle')?.textContent?.trim() ?? '',
-      classic: !!document.querySelector('.e-crumb'),
+      lesson: !!document.querySelector('.e-crumb'),
       printOnlySheets: [...document.querySelectorAll('link[rel="stylesheet"]')]
         .filter((link) => link.media === 'print')
         .map((link) => link.getAttribute('href')),
@@ -88,8 +88,8 @@ try {
           `el título es el id crudo ("${route.exampleId}"): el contenido i18n no cargó`,
         );
       }
-      if (state.classic && !state.subtitle) {
-        problems.push('la versión clásica no muestra el título del ejemplo: el i18n no cargó');
+      if (state.lesson && !state.subtitle) {
+        problems.push('la lección no muestra el título del ejemplo: el i18n no cargó');
       }
     }
     if (state.printOnlySheets.length > 0) {

@@ -87,9 +87,9 @@ for (const t of themes) {
   page = await ctx.newPage();
   await page.goto(`${base}/t/${t}/example/04-offloading-computation`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /(calcular|correr).*en worker/i }).first().click();
+  await page.getByRole('button', { name: /que lo haga un worker/i }).first().click();
   await page.waitForTimeout(1500); // deja terminar el worker y asentar el resultado
-  await page.getByRole('button', { name: /(calcular en el main|bloquear main)/i }).first().click();
+  await page.getByRole('button', { name: /que lo haga main/i }).first().click();
   await page.waitForTimeout(1200); // el main congela y termina; el screenshot va después
   await page.screenshot({ path: `${dir04}/${t}.png`, fullPage: true });
   await page.close();
@@ -125,9 +125,9 @@ for (const t of themes) {
   page = await ctx.newPage();
   await page.goto(`${base}/t/${t}/example/07-transferable-objects`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /transferir/i }).first().click();
+  await page.getByRole('button', { name: /transferir los datos/i }).first().click();
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /clonar/i }).first().click();
+  await page.getByRole('button', { name: /copiar los datos/i }).first().click();
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${dir07}/${t}.png`, fullPage: true });
   await page.close();
@@ -154,7 +154,7 @@ for (const t of themes) {
   page = await ctx.newPage();
   await page.goto(`${base}/t/${t}/example/09-worker-limits`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /correr (la )?escala|correr escala/i }).first().click();
+  await page.getByRole('button', { name: /medir con/i }).first().click();
   // la escala completa tarda ~2-4s según la máquina; esperamos con margen
   // y hasta que aparezca la última fila (32×).
   await page.getByText('32×').first().waitFor({ timeout: 25000 }).catch(() => {});
@@ -177,9 +177,9 @@ for (const t of themes) {
   page = await ctx.newPage();
   await page.goto(`${base}/t/${t}/example/11-backpressure-scheduling`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /disparar todo/i }).first().click();
+  await page.getByRole('button', { name: /mandar todo junto/i }).first().click();
   await page.waitForTimeout(2200); // deja drenar la cola naive
-  await page.getByRole('button', { name: /control de flujo/i }).first().click();
+  await page.getByRole('button', { name: /mandar de a poco/i }).first().click();
   await page.waitForTimeout(2600); // deja drenar con backpressure
   await page.screenshot({ path: `${dir11}/${t}.png`, fullPage: true });
   await page.close();
@@ -199,7 +199,7 @@ for (const t of themes) {
   page = await ctx.newPage();
   await page.goto(`${base}/t/${t}/example/13-graceful-degradation`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /simular .* sin worker|simular sin worker/i }).first().click();
+  await page.getByRole('button', { name: /hacer de cuenta/i }).first().click();
   await page.waitForTimeout(200);
   await page.getByRole('button', { name: /^▶?\s*procesar$|procesar/i }).first().click();
   await page.waitForTimeout(1200);
@@ -213,7 +213,7 @@ for (const t of themes) {
   await page.waitForTimeout(700);
   await page.getByRole('button', { name: /iniciar/i }).first().click();
   await page.waitForTimeout(1300);
-  await page.getByRole('button', { name: /bloquear main|block main/i }).first().click().catch(() => {});
+  await page.getByRole('button', { name: /congelar a main/i }).first().click().catch(() => {});
   await page.waitForTimeout(3000);
   await page.screenshot({ path: `${dir14}/${t}.png`, fullPage: true });
   await page.close();

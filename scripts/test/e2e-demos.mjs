@@ -5,6 +5,8 @@
 //
 // Cada caso nació de un bug real que los tests unitarios dejaban pasar:
 //   04  el estado "CONGELADO" nunca se pintaba (cambio de estado y freeze en la misma tarea)
+//   04  corriendo el worker y después main, el resultado de main no se veía nunca
+//   --  la lección siguiente se abría con el scroll de la anterior
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   13  con el worker caído no había fallback: la demo quedaba sin resultado
@@ -78,7 +80,7 @@ await check('04 · el estado CONGELADO se pinta antes de que el main se bloquee'
   });
 
   await page.fill('#e-n', '3000000');
-  await page.getByRole('button', { name: 'Que lo haga el main' }).click();
+  await page.getByRole('button', { name: 'Que lo haga main' }).click();
   await page.waitForFunction(() => window.__probe.longTasks.some((t) => t.duration > 150), {
     timeout: 30_000,
   });
@@ -96,6 +98,28 @@ await check('04 · el estado CONGELADO se pinta antes de que el main se bloquee'
     'el navegador no llegó a renderizar entre el cambio de estado y el freeze',
   );
   return `freeze de ${freeze.duration.toFixed(0)}ms, renderizado ${(freeze.start - probe.renderedAt).toFixed(0)}ms antes`;
+});
+
+await check('04 · el resultado del worker y el de main quedan los dos a la vista', async (page) => {
+  await openExample(page, '04-offloading-computation');
+  await page.fill('#e-n', '200000');
+  await page.getByRole('button', { name: 'Que lo haga un worker' }).click();
+  await page.waitForSelector('text=Con el worker:', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Que lo haga main' }).click();
+  await page.waitForSelector('text=Con main:', { timeout: 30_000 });
+  assert(await page.getByText('Con el worker:').isVisible(), 'se perdió el resultado del worker');
+});
+
+await check('app · la lección siguiente se abre desde arriba', async (page) => {
+  await openExample(page, '03-basic-communication');
+  const next = page.getByRole('link', { name: /^Siguiente:/ });
+  await next.scrollIntoViewIfNeeded();
+  const scrolled = () => page.evaluate(() => document.querySelector('.sh-main').scrollTop);
+  assert((await scrolled()) > 0, 'precondición: la lección tendría que tener scroll');
+  await next.click();
+  await page.waitForURL(/08-shared-worker/);
+  await page.waitForTimeout(500);
+  assert((await scrolled()) === 0, 'la lección nueva quedó con el scroll de la anterior');
 });
 
 await check('01 · salir a mitad de corrida no deja el nivel trabado', async (page) => {
@@ -118,20 +142,23 @@ await check('01 · salir a mitad de corrida no deja el nivel trabado', async (pa
 await check('07 · transferir mide menos que clonar (ida y vuelta real)', async (page) => {
   await openExample(page, '07-transferable-objects');
   const readMs = async (heading) => {
-    const column = page.locator('section.e-col', { hasText: heading });
-    const text = await column.locator('p.e-foot', { hasText: 'round-trip' }).first().innerText();
-    return Number(text.match(/round-trip ([\d.]+) ms/)?.[1]);
+    const title = page.getByRole('heading', { name: heading, exact: true });
+    const column = page.locator('section.e-col', { has: title });
+    const text = await column.locator('p.e-foot', { hasText: 'ida y vuelta' }).first().innerText();
+    // The page writes numbers in Spanish: "1.234" is a thousand and "0,7" is less than one.
+    const shown = text.match(/ida y vuelta: ([\d.,]+) ms/)?.[1];
+    return Number(shown?.replaceAll('.', '').replace(',', '.'));
   };
 
   // Transferir PRIMERO y en frío: es el caso que antes salía igual o peor que clonar,
   // porque el número incluía bajar y arrancar el worker.
-  await page.getByRole('button', { name: 'Transferir buffer' }).click();
-  await page.waitForSelector('text=quedó detached', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Transferir los datos' }).click();
+  await page.waitForSelector('text=Ahora son del worker', { timeout: 30_000 });
   const transferMs = await readMs('Transferir');
 
-  await page.getByRole('button', { name: 'Clonar buffer' }).click();
-  await page.waitForSelector('text=conserva su copia', { timeout: 30_000 });
-  const cloneMs = await readMs('Clonar');
+  await page.getByRole('button', { name: 'Copiar los datos' }).click();
+  await page.waitForSelector('text=Main conserva los suyos', { timeout: 30_000 });
+  const cloneMs = await readMs('Copiar');
 
   assert(Number.isFinite(transferMs) && Number.isFinite(cloneMs), 'no pude leer los ms');
   assert(
@@ -152,7 +179,7 @@ await check(
       return route.abort();
     });
     await page.getByRole('button', { name: 'Procesar' }).click();
-    await page.waitForSelector('text=Fallback: corrió en el main', { timeout: 30_000 });
+    await page.waitForSelector('text=Plan B, corrió en main', { timeout: 30_000 });
     // Sin esto el caso pasaría en falso si el worker hubiera cargado igual.
     assert(blocked > 0, 'el pedido del worker no pasó por el bloqueo: el caso no probó nada');
   },
@@ -178,7 +205,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 5;
+const EXPECTED_CHECKS = 7;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
