@@ -1,3 +1,5 @@
+import { formatNumber } from '../utils/format-number';
+
 /**
  * Dominio del costo de clonación (ejemplo 15), neutral y sin Angular.
  *
@@ -21,10 +23,10 @@ export interface CloneCostPoint {
 /** Formatea bytes a B/KB/MB. Compartido por el chart y los layouts (pie de medición). */
 export function formatBytes(n: number): string {
   if (n >= 1024 * 1024) {
-    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    return `${formatNumber(n / (1024 * 1024), 1)} MB`;
   }
   if (n >= 1024) {
-    return `${(n / 1024).toFixed(1)} KB`;
+    return `${formatNumber(n / 1024, 1)} KB`;
   }
   return `${Math.round(n)} B`;
 }

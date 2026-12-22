@@ -47,12 +47,11 @@ export class MessageExchangeService {
       return;
     }
     const id = this.nextId++;
-    this._messages.update((m) => [
-      ...m,
-      { id, direction: 'out', text: trimmed, atMs: this.clock() },
-    ]);
-    this.pending.set(true);
+    const atMs = this.clock();
+    // Posted before the screen changes, so the time shown is not the time main spends drawing.
     this.host.post({ id, text: trimmed });
+    this._messages.update((m) => [...m, { id, direction: 'out', text: trimmed, atMs }]);
+    this.pending.set(true);
   }
 
   /**
@@ -83,7 +82,10 @@ export class MessageExchangeService {
       // siempre 0. Mostramos 2 decimales para que se vea el costo honesto de cruzar el hilo.
       const roundTripMs = out ? Math.round((at - out.atMs) * 100) / 100 : undefined;
       const text = String(data.text ?? '');
-      const meta = data.length != null ? `${data.length} chars` : undefined;
+      const meta =
+        data.length != null
+          ? `${data.length} ${data.length === 1 ? 'letra' : 'letras'}`
+          : undefined;
       return [...m, { id: data.id ?? -1, direction: 'in', text, meta, atMs: at, roundTripMs }];
     });
     this.pending.set(false);

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { type CloneCostPoint, formatBytes } from '../core/domain/clone-cost';
+import { formatNumber } from '../core/utils/format-number';
 
 export { type CloneCostPoint, formatBytes };
 
@@ -123,8 +124,8 @@ export { type CloneCostPoint, formatBytes };
 })
 export class CloneCostChartComponent {
   readonly points = input<CloneCostPoint[]>([]);
-  readonly xLabel = input('bytes serializados →');
-  readonly yLabel = input('round-trip (ms) →');
+  readonly xLabel = input('cuántos datos →');
+  readonly yLabel = input('ida y vuelta (ms) →');
 
   protected readonly W = 360;
   protected readonly H = 220;
@@ -167,7 +168,7 @@ export class CloneCostChartComponent {
       dots,
       polyline: dots.map((d) => `${d.cx},${d.cy}`).join(' '),
       xMaxLabel: formatBytes(xMax),
-      yMaxLabel: `${yMax.toFixed(yMax < 10 ? 1 : 0)} ms`,
+      yMaxLabel: `${formatNumber(yMax, yMax < 10 ? 1 : 0)} ms`,
     };
   });
 }

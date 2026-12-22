@@ -18,9 +18,9 @@ describe('offscreen-canvas worker logic', () => {
   });
 
   it('formatElapsed: tiempo monotónico con 2 decimales, sin negativos', () => {
-    expect(formatElapsed(0)).toBe('0.00s');
-    expect(formatElapsed(12340)).toBe('12.34s');
-    expect(formatElapsed(-50)).toBe('0.00s');
+    expect(formatElapsed(0)).toBe('0,00 s');
+    expect(formatElapsed(12340)).toBe('12,34 s');
+    expect(formatElapsed(-50)).toBe('0,00 s');
   });
 
   it('observedFrameBudgetMs: deriva el presupuesto por frame de la cadencia real (no 60Hz fijo)', () => {
@@ -44,6 +44,7 @@ describe('offscreen-canvas worker logic', () => {
 
   it('drawClock: limpia el frame e imprime el tiempo y el contador de frames en el píxel', () => {
     const texts: string[] = [];
+    const heights: number[] = [];
     let cleared = false;
     const ctx = {
       clearRect: () => (cleared = true),
@@ -54,7 +55,10 @@ describe('offscreen-canvas worker logic', () => {
       stroke: () => {},
       fill: () => {},
       fillRect: () => {},
-      fillText: (t: string) => texts.push(t),
+      fillText: (t: string, _x: number, y: number) => {
+        texts.push(t);
+        heights.push(y);
+      },
       save: () => {},
       restore: () => {},
       translate: () => {},
@@ -77,8 +81,10 @@ describe('offscreen-canvas worker logic', () => {
     drawClock(ctx, { elapsedMs: 12340, frames: 99, size: 200 }, palette);
 
     expect(cleared).toBe(true);
-    expect(texts).toContain('12.34s'); // el tiempo transcurrido, impreso
-    expect(texts).toContain('frame 99'); // el contador de frames, impreso
+    expect(texts).toContain('12,34 s'); // the elapsed time, printed
+    expect(texts).toContain('cuadro 99'); // the frame count, printed
     expect(texts).toContain('worker'); // la etiqueta del lado
+    // Every text lands inside the canvas: the frame count used to be drawn below its edge.
+    expect(heights.every((y) => y > 0 && y < 200)).toBe(true);
   });
 });

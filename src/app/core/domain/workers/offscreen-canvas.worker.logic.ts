@@ -57,9 +57,9 @@ export function handAngle(elapsedMs: number): number {
   return fraction * TAU - Math.PI / 2;
 }
 
-/** Tiempo transcurrido como texto monotónico (sin zona horaria): '12.34s'. */
+/** Elapsed time as monotonic text (no time zone), the way Spanish writes it: '12,34 s'. */
 export function formatElapsed(elapsedMs: number): string {
-  return `${(Math.max(0, elapsedMs) / 1000).toFixed(2)}s`;
+  return `${(Math.max(0, elapsedMs) / 1000).toFixed(2).replace('.', ',')} s`;
 }
 
 /** Presupuesto por frame (ms) por defecto: 60Hz. */
@@ -98,7 +98,9 @@ export function skippedFrames(
 export function drawClock(ctx: Ctx2D, state: ClockState, palette: ClockPalette): void {
   const { size, elapsedMs, frames } = state;
   const c = size / 2;
-  const r = size * 0.36;
+  // The clock sits above the middle: the time and the frame count go below it, inside the canvas.
+  const cy = size * 0.44;
+  const r = size * 0.32;
 
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = palette.surface;
@@ -106,7 +108,7 @@ export function drawClock(ctx: Ctx2D, state: ClockState, palette: ClockPalette):
 
   // Cara
   ctx.beginPath();
-  ctx.arc(c, c, r, 0, TAU);
+  ctx.arc(c, cy, r, 0, TAU);
   ctx.strokeStyle = palette.ink;
   ctx.lineWidth = Math.max(2, size * 0.012);
   ctx.stroke();
@@ -118,15 +120,15 @@ export function drawClock(ctx: Ctx2D, state: ClockState, palette: ClockPalette):
     const inner = r * 0.86;
     ctx.beginPath();
     ctx.lineWidth = Math.max(1, size * 0.008);
-    ctx.moveTo(c + Math.cos(a) * inner, c + Math.sin(a) * inner);
-    ctx.lineTo(c + Math.cos(a) * r * 0.97, c + Math.sin(a) * r * 0.97);
+    ctx.moveTo(c + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    ctx.lineTo(c + Math.cos(a) * r * 0.97, cy + Math.sin(a) * r * 0.97);
     ctx.stroke();
   }
 
   // Arco de progreso del minuto en curso (acento)
   const prog = handAngle(elapsedMs);
   ctx.beginPath();
-  ctx.arc(c, c, r * 1.06, -Math.PI / 2, prog);
+  ctx.arc(c, cy, r * 1.06, -Math.PI / 2, prog);
   ctx.strokeStyle = palette.accent;
   ctx.lineWidth = Math.max(2, size * 0.02);
   ctx.lineCap = 'round';
@@ -134,7 +136,7 @@ export function drawClock(ctx: Ctx2D, state: ClockState, palette: ClockPalette):
 
   // Manecilla de segundos
   ctx.save();
-  ctx.translate(c, c);
+  ctx.translate(c, cy);
   ctx.rotate(prog + Math.PI / 2); // rotate usa 0 = arriba tras sumar PI/2
   ctx.beginPath();
   ctx.moveTo(0, r * 0.1);
@@ -147,7 +149,7 @@ export function drawClock(ctx: Ctx2D, state: ClockState, palette: ClockPalette):
 
   // Centro
   ctx.beginPath();
-  ctx.arc(c, c, Math.max(2, size * 0.02), 0, TAU);
+  ctx.arc(c, cy, Math.max(2, size * 0.02), 0, TAU);
   ctx.fillStyle = palette.hand;
   ctx.fill();
 
@@ -155,13 +157,13 @@ export function drawClock(ctx: Ctx2D, state: ClockState, palette: ClockPalette):
   ctx.fillStyle = palette.ink;
   ctx.textAlign = 'center';
   ctx.font = `600 ${Math.round(size * 0.11)}px ui-monospace, monospace`;
-  ctx.fillText(formatElapsed(elapsedMs), c, c + r + size * 0.13);
+  ctx.fillText(formatElapsed(elapsedMs), c, size * 0.9);
   ctx.fillStyle = palette.accent;
   ctx.font = `${Math.round(size * 0.06)}px ui-monospace, monospace`;
-  ctx.fillText(`frame ${frames}`, c, c + r + size * 0.21);
+  ctx.fillText(`cuadro ${frames}`, c, size * 0.975);
 
   // Etiqueta del lado, tenue arriba
   ctx.fillStyle = palette.ink;
   ctx.font = `${Math.round(size * 0.055)}px ui-monospace, monospace`;
-  ctx.fillText(palette.label, c, c - r - size * 0.08);
+  ctx.fillText(palette.label, c, size * 0.07);
 }
