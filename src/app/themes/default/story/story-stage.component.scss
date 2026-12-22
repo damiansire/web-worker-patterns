@@ -10,7 +10,7 @@
  */
 .lv {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 380px);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 440px);
   gap: 12px;
   height: 100%;
   min-height: 600px;
@@ -108,6 +108,92 @@
 .lv-tool.pp-btn--icon {
   width: 30px;
 }
+.lv-parts-open {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  gap: 7px;
+}
+.lv-parts-open b {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1.4px solid var(--ink);
+  border-radius: 50%;
+  background: var(--pp-sand);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* ─── "¿Qué es cada cosa?": every part of the screen, named ─── */
+.lv-parts {
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(760px, calc(100dvh - 24px));
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+.lv-parts::backdrop {
+  background: rgba(29, 27, 24, 0.34);
+}
+/* The title takes the focus so the card opens at its top; it is not a control. */
+#lv-parts-title:focus {
+  outline: none;
+}
+.lv-parts-body {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+}
+.lv-parts-list {
+  display: grid;
+  gap: 12px;
+}
+.lv-parts-list dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.lv-parts-list dt i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--pp-sand);
+}
+.lv-parts-list dt i[data-part='main'] {
+  background: var(--pp-peach-2);
+}
+.lv-parts-list dt i[data-part='worker'] {
+  background: var(--pp-violet-2);
+}
+.lv-parts-list dt i[data-part='balls'],
+.lv-parts-list dt i[data-part='fan'] {
+  background: var(--pp-green-2);
+}
+.lv-parts-list dt i[data-part='block'] {
+  border-radius: 3px;
+  background: var(--ink);
+}
+.lv-parts-list dt i:is([data-part='board'], [data-part='threads'], [data-part='code']) {
+  border-radius: 3px;
+}
+.lv-parts-list dt i[data-part='queue'] {
+  border-style: dashed;
+  background: var(--pp-well);
+}
+.lv-parts-list dd {
+  margin: 3px 0 0 23px;
+  color: var(--pp-ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .lv-legend {
   position: absolute;
   left: 10px;
@@ -179,6 +265,7 @@
 }
 .lv-talk {
   display: grid;
+  align-content: start;
   justify-items: start;
   gap: 6px;
   /* Tres renglones: la tarjeta no cambia de alto con cada línea del diálogo. */
@@ -210,23 +297,49 @@
 .lv-actions b {
   font-weight: 800;
 }
+.lv-choice {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+}
+.lv-choice small {
+  color: var(--pp-ink-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
 
 /* ─── El código, paso a paso ─── */
 .lv-code {
+  /* The steps measure their offsetTop from here (see `showStep`). */
+  position: relative;
   flex: 1;
   min-height: 120px;
-  padding: 12px 14px 14px;
+  padding: 0 14px 14px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--pp-line-strong) transparent;
 }
+/* Sticky: the switch between JavaScript and Angular is always at hand. */
 .lv-code-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-inline: -14px;
+  padding: 9px 14px 8px;
+  background: var(--pp-card);
+}
+/* On its own line when the title leaves it no room. */
+.lv-code-flavor {
+  flex: 1 1 190px;
+  max-width: 260px;
 }
 .lv-code-count {
+  margin-right: auto;
   color: var(--ink-muted);
   font-size: 11px;
   font-weight: 700;
@@ -234,7 +347,7 @@
 .lv-steps {
   display: grid;
   gap: 14px;
-  margin-top: 10px;
+  margin-top: 4px;
   list-style: none;
 }
 .lv-step {

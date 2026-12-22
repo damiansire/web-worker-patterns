@@ -31,7 +31,38 @@
   color: var(--ink-muted);
 }
 
+.th-legend {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  list-style: none;
+  color: var(--pp-ink-2);
+  font-size: 11px;
+}
+.th-legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.th-legend .th-ball {
+  position: static;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  animation: none;
+}
+.th-legend-long {
+  width: 22px;
+  height: 12px;
+  border: 1.5px solid var(--lv-shade);
+  border-radius: 4px;
+  background: repeating-linear-gradient(-45deg, #f6b9b0 0 5px, var(--pp-red) 5px 10px);
+}
+
 .th-pause {
+  flex: none;
   min-height: 24px;
   padding: 0 10px;
   border: 1px solid var(--pp-ink-2);
@@ -365,6 +396,14 @@
 @media (max-width: 640px) {
   :host {
     padding: 6px 10px 10px;
+  }
+  /* The legend goes below, on its own line. */
+  .th-head {
+    flex-wrap: wrap;
+  }
+  .th-legend {
+    order: 1;
+    flex-basis: 100%;
   }
   .th-name {
     font-size: 10.5px;

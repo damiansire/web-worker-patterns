@@ -22,12 +22,22 @@ import {
 } from './story.threads.logic';
 
 /** Los dibujitos de cada tarea: los mismos de las pelotas del malabar. */
-const GLYPHS: Partial<Record<TaskKind, { d: string; line?: boolean }>> = {
+interface Glyph {
+  d: string;
+  line?: boolean;
+}
+const GLYPHS: Partial<Record<TaskKind, Glyph>> = {
   click: { d: 'M-5 -8L-5 7L-1 3L2 9L5 7L2 1L7 1Z' },
   scroll: { d: 'M-4 -7H4M-6 -2H6M-6 3H6M-4 8H4', line: true },
   frame: { d: 'M-4 -7L7 0L-4 7Z' },
   message: { d: 'M-7 -5H7V5H-7ZM-7 -5L0 1L7 -5', line: true },
 };
+const LEGEND: readonly { kind: TaskKind; name: string; glyph: Glyph }[] = [
+  { kind: 'click', name: 'clic', glyph: GLYPHS.click! },
+  { kind: 'scroll', name: 'scroll', glyph: GLYPHS.scroll! },
+  { kind: 'frame', name: 'animación', glyph: GLYPHS.frame! },
+  { kind: 'message', name: 'mensaje', glyph: GLYPHS.message! },
+];
 const pct = (fraction: number) => `${(fraction * 100).toFixed(3)}%`;
 const secs = (ms: number) => (ms / 1000).toLocaleString('es', { maximumFractionDigits: 1 });
 
@@ -35,7 +45,7 @@ const secs = (ms: number) => (ms / 1000).toLocaleString('es', { maximumFractionD
  * "Hilos del navegador": lo que hace cada hilo, en una cinta de tiempo que
  * corre como el panel de rendimiento de las DevTools, pero con las pelotas
  * del malabar.
- *  - Main thread: cada pelota que main atrapa es algo que atendió (un clic, el
+ *  - Main: cada pelota que main atrapa es algo que atendió (un clic, el
  *    scroll, una animación); un trabajo largo es una barra que lo ocupa entero.
  *  - Fila de tareas: lo que llegó mientras main estaba ocupado. Cada pelota
  *    queda en la hora en que llegó y una línea punteada la lleva hasta la hora
@@ -60,6 +70,20 @@ const secs = (ms: number) => (ms / 1000).toLocaleString('es', { maximumFractionD
   template: `
     <div class="th-head">
       <p class="th-kicker">Hilos del navegador</p>
+      <!-- What each mark on the lanes is. -->
+      <ul class="th-legend" aria-hidden="true">
+        @for (l of legend; track l.kind) {
+          <li>
+            <span class="th-ball" [attr.data-kind]="l.kind">
+              <svg viewBox="-10 -10 20 20">
+                <path [attr.d]="l.glyph.d" [class.is-line]="l.glyph.line" />
+              </svg>
+            </span>
+            {{ l.name }}
+          </li>
+        }
+        <li><span class="th-legend-long"></span>trabajo largo</li>
+      </ul>
       <button
         type="button"
         class="th-pause"
@@ -70,7 +94,7 @@ const secs = (ms: number) => (ms / 1000).toLocaleString('es', { maximumFractionD
       </button>
     </div>
     <div class="th-lanes" aria-hidden="true">
-      <span class="th-name" data-lane="main">Main thread</span>
+      <span class="th-name" data-lane="main">Main</span>
       <div class="th-track" data-lane="main">
         <div class="th-tape">
           @for (t of mainTasks(); track t.id) {
@@ -118,14 +142,14 @@ const secs = (ms: number) => (ms / 1000).toLocaleString('es', { maximumFractionD
               @if (q.glyph; as g) {
                 <svg viewBox="-10 -10 20 20"><path [attr.d]="g.d" [class.is-line]="g.line" /></svg>
               } @else {
-                <i>{{ '' }}</i>
+                <i>{{ q.kind === 'tick' ? 'tic' : '' }}</i>
               }
             </span>
           }
         </div>
         <span class="th-now" [style.left]="nowLeft"></span>
         @if (!waiting().length) {
-          <span class="th-note">vacía: main atiende cada cosa apenas llega</span>
+          <span class="th-note">vacía: nadie espera</span>
         }
       </div>
 
@@ -163,7 +187,7 @@ const secs = (ms: number) => (ms / 1000).toLocaleString('es', { maximumFractionD
             <span class="th-note">todavía no hay ningún worker</span>
           }
         } @else {
-          <span class="th-note">en este nivel no hay ningún worker: todo lo hace main</span>
+          <span class="th-note">en este nivel no hay worker</span>
         }
       </div>
 
@@ -196,6 +220,7 @@ export class StoryThreadsComponent {
   /** La hora en que la cinta está quieta, o null si corre en vivo. */
   readonly pausedAt = model<number | null>(null);
 
+  protected readonly legend = LEGEND;
   protected readonly span = SPAN_MS;
   protected readonly nowLeft = pct(NOW_AT);
   protected readonly nowAt = NOW_AT;
@@ -203,16 +228,19 @@ export class StoryThreadsComponent {
   private readonly origin = performance.now();
 
   private readonly place = (lane: 'main' | 'worker') =>
-    computed(() =>
-      this.log()
-        .tasks.filter((t) => t.lane === lane)
+    computed(() => {
+      // Held still, the tape ends where the pause line is: what main did later would
+      // show up in the future, on top of the "en pausa" label.
+      const held = this.pausedAt() ?? Infinity;
+      return this.log()
+        .tasks.filter((t) => t.lane === lane && t.start <= held)
         .map((t) => ({
           ...t,
           left: pct(tapeX(t.start, this.origin)),
           width: pct(taskWidth(t)),
           glyph: GLYPHS[t.kind] ?? null,
-        })),
-    );
+        }));
+    });
   protected readonly mainTasks = this.place('main');
   protected readonly workerTasks = this.place('worker');
 
@@ -240,11 +268,11 @@ export class StoryThreadsComponent {
     // Lo que todavía espera manda: el carril se ve lleno, el resumen no dice "vacía".
     const pending = this.log().queue.filter((q) => q.taken === null).length;
     const parts = [
-      busy ? `Main thread ocupado: ${busy.label}.` : 'Main thread atendiendo de a una cosa.',
+      busy ? `Main ocupado: ${busy.label}.` : 'Main atendiendo de a una cosa.',
       pending
-        ? `${pending} ${pending === 1 ? 'clic espera' : 'clics esperan'} en la fila.`
+        ? `${pending} ${pending === 1 ? 'tarea espera' : 'tareas esperan'} en la fila.`
         : waited
-          ? `En la fila, un clic esperó ${waited.waited} s.`
+          ? `En la fila, una tarea esperó ${waited.waited} s.`
           : 'Fila de tareas vacía.',
       this.hasWorker() ? '' : 'Sin worker en este nivel.',
       this.compositor() ? `El compositor, otro hilo, sigue: ${this.compositor()}.` : '',

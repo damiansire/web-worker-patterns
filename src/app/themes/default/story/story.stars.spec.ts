@@ -58,4 +58,9 @@ describe('story stars', () => {
     expect(countStars(stars)).toBe(2);
     expect(nextStar(stars)?.id).toBe('challenge');
   });
+
+  it('un nivel de un solo camino no manda a probar "el otro"', () => {
+    const [, explored] = starsOf(GOALS.queue, facts());
+    expect(explored).toMatchObject({ earned: false, text: 'Mirá hasta el final' });
+  });
 });

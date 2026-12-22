@@ -1,3 +1,4 @@
+import { Snippet } from '../../../core/domain/examples/code-flavor';
 import { EXAMPLES } from '../../../core/domain/examples/examples.registry';
 import { afterNextPaint, busyBlock } from '../../../core/domain/thread-demo';
 import { countPrimesUpTo } from '../../../core/domain/workers/primes.worker.logic';
@@ -41,18 +42,17 @@ export interface LevelPath {
   label: string;
   /** Dónde se elige: sobre main, o en la puerta por donde entra el worker. */
   at: 'main' | 'door';
+  /** Who that is, or what will happen: one short line below the label. */
+  hint: string;
   /** El camino que aplica el patrón: etiqueta dorada. */
   primary?: boolean;
 }
 
 /** Un pedazo del código del nivel: aparece cuando pasa lo que hace. */
-export interface CodeStep {
+export interface CodeStep extends Snippet {
   id: string;
-  /** El archivo donde va. */
-  file: string;
   /** Qué hace, en una o dos frases, para quien lo ve por primera vez. */
   note: string;
-  code: string;
 }
 
 /** Lo que el nivel le cuenta al panel "Hilos del navegador". */
@@ -136,8 +136,12 @@ export async function until(ready: () => boolean, timeoutMs = 30_000, stepMs = 5
   while (!ready() && Date.now() < end) await wait(stepMs);
 }
 
-const FREEZE: readonly [string, string] = ['bucle', '2,5 s'];
+const FREEZE: readonly [string, string] = ['trabajo largo', '2,5 s'];
+/** The same job, as the threads panel names it. */
+const FREEZE_BAR = 'trabajo largo · 2,5 s';
 const FREEZE_MS = 2500;
+/** How often the clock of "Tic, tac" has to tick. */
+const TICK_MS = 500;
 /** Por debajo de esto el atraso no se informa (el navegador no dio la hora real del toque). */
 const LATE_MIN_MS = 150;
 
@@ -150,10 +154,19 @@ const prologue: LevelScript = {
   intro: main(
     '¡Hola! Soy main, el hilo principal: hago malabares con cada clic, el scroll y las animaciones de la página. Tocame o arrastrame.',
   ),
-  problem: { what: `Contar los primos hasta ${fmt(PRIMES)}`, ask: '¿Quién lo hace?' },
+  problem: {
+    what: `Hay que contar los números primos hasta ${fmt(PRIMES)}`,
+    ask: '¿Quién hace la cuenta: main o un worker?',
+  },
   paths: [
-    { id: 'main', label: 'Main', at: 'main' },
-    { id: 'worker', label: 'Un worker', at: 'door', primary: true },
+    { id: 'main', label: 'Main', at: 'main', hint: 'el hilo que mueve toda la página' },
+    {
+      id: 'worker',
+      label: 'Un worker',
+      at: 'door',
+      hint: 'otro hilo, que trabaja aparte y avisa al terminar',
+      primary: true,
+    },
   ],
   lesson:
     'Todo lo que hace la página pasa por main. Si le das un trabajo largo, se congela entera. Un worker es otro hilo: hace el trabajo pesado y main sigue atendiendo.',
@@ -161,42 +174,109 @@ const prologue: LevelScript = {
   code: [
     {
       id: 'main',
-      file: 'en-main.ts',
+      file: 'en-main.js',
       note: 'Si main hace la cuenta, nadie más usa su hilo hasta que termine: ni clics, ni scroll, ni animaciones.',
-      code: `// Corre en main: la página queda congelada hasta que vuelve.
+      code: `// Corre en main: la página se congela
+// hasta que termina.
 const total = contarPrimos(5_000_000);
 mostrar(total);`,
+      angular: {
+        file: 'primos-en-main.ts',
+        note: 'Angular también corre en main: con signals y todo, la página se congela igual.',
+        code: `@Component({
+  selector: 'app-primos-en-main',
+  template: \`
+    <button (click)="contar()">Contar</button>
+    <p>{{ total() }} primos</p>
+  \`,
+})
+export class PrimosEnMain {
+  readonly total = signal(0);
+
+  contar() {
+    // Acá se congela todo, Angular incluido.
+    this.total.set(contarPrimos(5_000_000));
+  }
+}`,
+      },
     },
     {
       id: 'create',
-      file: 'main.ts',
+      file: 'main.js',
       note: 'new Worker arranca otro hilo, con su propio archivo. Desde acá, main y el worker corren a la vez.',
-      code: `const url = new URL('./primos.worker.ts', import.meta.url);
-const worker = new Worker(url, { type: 'module' });`,
+      code: `const worker = new Worker(
+  new URL('./primos.worker.js', import.meta.url),
+  { type: 'module' },
+);`,
+      angular: {
+        file: 'primos.ts',
+        note: 'El componente crea el worker y guarda la respuesta en un signal: cuando llega, la pantalla cambia sola.',
+        code: `@Component({
+  selector: 'app-primos',
+  template: \`
+    <button (click)="contar()">Contar</button>
+    <p>{{ total() }} primos</p>
+  \`,
+})
+export class Primos {
+  readonly total = signal(0);
+  private readonly worker = new Worker(
+    new URL('./primos.worker', import.meta.url),
+    { type: 'module' },
+  );`,
+      },
     },
     {
       id: 'receive',
-      file: 'main.ts',
+      file: 'main.js',
       note: 'La respuesta le llega a main como un mensaje: una tarea más de su fila, que atiende enseguida porque está libre.',
       code: `worker.onmessage = ({ data }) => {
   mostrar(data.count);
-  worker.terminate(); // listo: se cierra el hilo
+  worker.terminate(); // listo: se cierra
 };`,
+      angular: {
+        file: 'primos.ts',
+        note: 'La respuesta va al signal. DestroyRef avisa cuando se va el componente: ahí se cierra el hilo.',
+        code: `  constructor() {
+    this.worker.onmessage = ({ data }) =>
+      this.total.set(data.count);
+
+    inject(DestroyRef).onDestroy(() =>
+      this.worker.terminate(),
+    );
+  }`,
+      },
     },
     {
       id: 'send',
-      file: 'main.ts',
+      file: 'main.js',
       note: 'postMessage le pasa el trabajo al worker (el dato viaja copiado) y main vuelve a lo suyo al instante.',
-      code: `worker.postMessage({ command: 'compute', limit: 5_000_000 });`,
+      code: `worker.postMessage({
+  command: 'compute',
+  limit: 5_000_000,
+});`,
+      angular: {
+        file: 'primos.ts',
+        note: 'El botón solo manda un mensaje: main vuelve a lo suyo al instante.',
+        code: `  contar() {
+    this.worker.postMessage({
+      command: 'compute',
+      limit: 5_000_000,
+    });
+  }
+}`,
+      },
     },
     {
       id: 'work',
-      file: 'primos.worker.ts',
+      file: 'primos.worker.js',
       note: 'Del otro lado, el worker escucha el mensaje, hace la cuenta en su hilo y contesta con otro postMessage.',
       code: `addEventListener('message', ({ data }) => {
-  const count = contarPrimos(data.limit); // pesado, en su hilo
+  // Lo pesado, en su propio hilo.
+  const count = contarPrimos(data.limit);
   postMessage({ type: 'result', count });
 });`,
+      angular: 'same',
     },
   ],
   async run(pathId, { scene, narrate, own, music, threads, code, touches }) {
@@ -271,51 +351,129 @@ const counter: LevelScript = {
   intro: main(
     'Tengo que marcar un tic cada medio segundo con setInterval. Cinco tics y listo. Fácil… si nadie me interrumpe.',
   ),
-  problem: { what: 'Cinco tics, uno cada medio segundo', ask: '¿Quién lleva la cuenta?' },
+  problem: {
+    what: 'Hay que marcar cinco tics, uno cada medio segundo',
+    ask: '¿Quién marca los tics: main o un worker?',
+  },
   paths: [
-    { id: 'main', label: 'Main, con un bucle de 2,5 s', at: 'main' },
-    { id: 'worker', label: 'Un worker', at: 'door', primary: true },
+    { id: 'main', label: 'Main', at: 'main', hint: 'justo le cae un trabajo de 2,5 segundos' },
+    {
+      id: 'worker',
+      label: 'Un worker',
+      at: 'door',
+      hint: 'otro hilo, con su propio reloj',
+      primary: true,
+    },
   ],
   lesson:
-    'setInterval no es otro hilo: sus tics corren en el hilo que lo creó. Si ese hilo se traba, el tic espera. En un worker, el reloj sigue aunque main esté ocupado.',
+    'setInterval no es otro hilo: sus tics corren en el hilo que lo creó. Si ese hilo se congela, espera un solo tic y los demás se pierden. En un worker, el reloj sigue aunque main esté ocupado.',
   code: [
     {
       id: 'interval',
-      file: 'en-main.ts',
+      file: 'en-main.js',
       note: 'setInterval no crea otro hilo: le pide al navegador que, cada 500 ms, ponga un tic en la fila de main.',
       code: `let tics = 0;
-setInterval(() => mostrar(++tics), 500); // cada tic es una tarea de main`,
+// Cada tic es una tarea de main.
+setInterval(() => mostrar(++tics), 500);`,
+      angular: {
+        file: 'reloj-en-main.ts',
+        note: 'El mismo setInterval, adentro del componente. DestroyRef lo apaga cuando el componente se va.',
+        code: `@Component({
+  selector: 'app-reloj-en-main',
+  template: \`
+    <p>{{ tics() }} tics</p>
+    <button (click)="congelar()">Congelar</button>
+  \`,
+})
+export class RelojEnMain {
+  readonly tics = signal(0);
+
+  constructor() {
+    // Cada tic es una tarea de main.
+    const id = setInterval(() => {
+      this.tics.update((n) => n + 1);
+    }, 500);
+    inject(DestroyRef).onDestroy(() =>
+      clearInterval(id),
+    );
+  }`,
+      },
     },
     {
       id: 'block',
-      file: 'en-main.ts',
-      note: 'Si main está trabado, el tic vence pero no corre: espera en la fila hasta que main se suelte.',
+      file: 'en-main.js',
+      note: 'Si main está congelado, el tic vence pero no corre: espera en la fila hasta que main se suelte. Y espera uno solo: los demás se pierden.',
       code: `bloquearMain(2500); // 2,5 s sin tics`,
+      angular: {
+        file: 'reloj-en-main.ts',
+        code: `  congelar() {
+    bloquearMain(2500); // 2,5 s sin tics
+  }
+}`,
+      },
     },
     {
       id: 'create',
-      file: 'main.ts',
+      file: 'main.js',
       note: 'El worker trae su propio reloj: corre en otro hilo y no depende de que main esté libre.',
-      code: `const worker = new Worker(new URL('./reloj.worker.ts', import.meta.url), {
-  type: 'module',
-});`,
+      code: `const worker = new Worker(
+  new URL('./reloj.worker.js', import.meta.url),
+  { type: 'module' },
+);`,
+      angular: {
+        file: 'reloj.ts',
+        note: 'El componente crea el worker, que trae su propio reloj: no depende de que main esté libre.',
+        code: `@Component({
+  selector: 'app-reloj',
+  template: \`<p>{{ tics() }} tics</p>\`,
+})
+export class Reloj {
+  readonly tics = signal(0);
+  private readonly worker = new Worker(
+    new URL('./reloj.worker', import.meta.url),
+    { type: 'module' },
+  );`,
+      },
     },
     {
       id: 'listen',
-      file: 'main.ts',
+      file: 'main.js',
       note: 'Main solo recibe el aviso y lo muestra: una tarea cortita por tic.',
-      code: `worker.onmessage = ({ data }) => mostrar(data);
-worker.postMessage({ command: 'start', intervalMs: 500 });`,
+      code: `worker.onmessage = ({ data }) =>
+  mostrar(data);
+worker.postMessage({
+  command: 'start',
+  intervalMs: 500,
+});`,
+      angular: {
+        file: 'reloj.ts',
+        note: 'Cada aviso va al signal: una tarea cortita de main por tic.',
+        code: `  constructor() {
+    this.worker.onmessage = ({ data }) =>
+      this.tics.set(data);
+    this.worker.postMessage({
+      command: 'start',
+      intervalMs: 500,
+    });
+    inject(DestroyRef).onDestroy(() =>
+      this.worker.terminate(),
+    );
+  }
+}`,
+      },
     },
     {
       id: 'tick',
-      file: 'reloj.worker.ts',
+      file: 'reloj.worker.js',
       note: 'Adentro del worker, el mismo setInterval, pero en su hilo. Cada tic se lo avisa a main con postMessage.',
       code: `addEventListener('message', ({ data }) => {
-  if (data.command !== 'start') return;
   let tics = 0;
-  setInterval(() => postMessage(++tics), data.intervalMs);
+  setInterval(
+    () => postMessage(++tics),
+    data.intervalMs,
+  );
 });`,
+      angular: 'same',
     },
   ],
   setup: ({ scene }) => {
@@ -326,19 +484,30 @@ worker.postMessage({ command: 'start', intervalMs: 500 });`,
     if (pathId === 'main') {
       scene.board('tics de main', '0');
       code('interval');
-      narrate('Arranco mi setInterval… ¡y me cae un bucle de 2,5 s encima!');
+      narrate('Arranco mi setInterval… ¡y me cae un trabajo de 2,5 s encima!');
       code('block');
       await scene.dropOnMain(FREEZE);
-      // runMain congela a main después del próximo cuadro: la barra ya está.
-      const done = threads.work('main', 'bucle síncrono · 2,5 s');
-      ctl.runMain();
-      await until(() => ctl.phase() !== 'main');
+      const done = threads.work('main', FREEZE_BAR);
+      await settle();
+      // A real setInterval, frozen for real: the number on the board is whatever got through.
+      let ticks = 0;
+      let handled = 0;
+      const start = performance.now();
+      const timer = setInterval(() => {
+        ticks++;
+        handled ||= performance.now();
+      }, TICK_MS);
+      busyBlock(FREEZE_MS); // <- everything freezes here
       done();
-      await scene.boardValue(String(ctl.mainTicks()));
+      await wait(80);
+      clearInterval(timer);
+      if (ticks) threads.take(threads.enqueue('tick', start + TICK_MS), 'tic', handled);
+      await scene.boardValue(String(ticks));
       await scene.thaw();
+      const due = FREEZE_MS / TICK_MS;
       return {
         caption: main(
-          'Durante 2,5 s no marqué ni un tic: estaba trabado y mi setInterval esperaba en la fila. Al soltarme, los atrasados llegaron de golpe. Probá con un worker.',
+          `Tenían que salir ${due} tics y ${ticks === 1 ? 'salió 1' : `salieron ${ticks}`}, tarde. Congelado no puedo marcar, y en mi fila espera un solo tic: los demás se pierden. Probá con un worker.`,
         ),
         completed: true,
       };
@@ -383,49 +552,137 @@ const queue: LevelScript = {
   intro: main(
     'Atiendo todo de a una cosa por vez, en fila: tus clics, el scroll, las animaciones. Congelame y, mientras tanto, tocá la escena varias veces.',
   ),
-  problem: { what: 'Main va a quedar congelado 2,5 s', ask: '¿Qué pasa con tus clics?' },
-  paths: [{ id: 'block', label: 'Congelar a main', at: 'main', primary: true }],
+  problem: {
+    what: 'Main va a quedar congelado 2,5 segundos',
+    ask: '¿Se pierden los clics que hagas mientras tanto?',
+  },
+  paths: [
+    {
+      id: 'block',
+      label: 'Congelar a main',
+      at: 'main',
+      hint: 'y enseguida tocá la escena varias veces',
+      primary: true,
+    },
+  ],
   lesson:
     'Los clics no se pierden: esperan en la fila de tareas (el event loop). Pero main los atiende recién cuando termina lo que estaba haciendo, y para quien tocó eso se siente como una página rota.',
   code: [
     {
       id: 'listen',
-      file: 'la-fila.ts',
-      note: 'Cada clic es una tarea: el navegador la pone en la fila de main, y main corre este oyente cuando le toca.',
-      code: `document.addEventListener('pointerdown', (e) => {
-  atender(e);
-});`,
+      file: 'la-fila.js',
+      note: 'Cada clic es una tarea: el navegador la pone en la fila de main, y main corre esta función cuando le toca.',
+      code: `document.addEventListener(
+  'pointerdown',
+  (e) => atender(e),
+);`,
+      angular: {
+        file: 'la-fila.ts',
+        note: 'Lo mismo, declarado en el componente: Angular escucha y main corre atender cuando le toca.',
+        code: `@Component({
+  selector: 'app-la-fila',
+  template: \`<p>{{ clics() }} clics</p>\`,
+  host: {
+    '(document:pointerdown)': 'atender()',
+  },
+})
+export class LaFila {
+  readonly clics = signal(0);
+
+  atender() {
+    this.clics.update((n) => n + 1);
+  }
+}`,
+      },
     },
     {
       id: 'block',
-      file: 'bloquear-main.ts',
-      note: 'Un bucle síncrono es una sola tarea larga: mientras no termina, main no mira la fila.',
+      file: 'bloquear-main.js',
+      note: 'Un bucle así es una sola tarea larga: mientras no termina, main no mira la fila.',
       code: `function bloquearMain(ms) {
   const fin = performance.now() + ms;
-  while (performance.now() < fin) {} // main no suelta el hilo
+  // main no suelta el hilo hasta el final
+  while (performance.now() < fin) {}
 }
 
 bloquearMain(2500);`,
+      angular: {
+        file: 'bloquear-main.ts',
+        note: 'Es una función suelta: igual que sin Angular, y congela igual. Mientras no termina, main no mira la fila.',
+        code: `export function bloquearMain(ms: number) {
+  const fin = performance.now() + ms;
+  // main no suelta el hilo hasta el final
+  while (performance.now() < fin) {}
+}`,
+      },
     },
     {
       id: 'late',
-      file: 'la-fila.ts',
+      file: 'la-fila.js',
       note: 'Ningún clic se pierde: e.timeStamp es la hora del toque, así que la resta con ahora es lo que esperó en la fila.',
-      code: `document.addEventListener('pointerdown', (e) => {
-  const espera = performance.now() - e.timeStamp;
-  console.log(\`clic atendido \${Math.round(espera)} ms tarde\`);
-});`,
+      code: `document.addEventListener(
+  'pointerdown',
+  (e) => {
+    const ahora = performance.now();
+    const espera = ahora - e.timeStamp;
+    console.log('esperó', espera, 'ms');
+  },
+);`,
+      angular: {
+        file: 'clic-tarde.ts',
+        note: 'Ningún clic se pierde: con $event llega la hora del toque, y la resta con ahora es lo que esperó en la fila.',
+        code: `@Component({
+  selector: 'app-clic-tarde',
+  template: \`<p>esperó {{ espera() }} ms</p>\`,
+  host: {
+    '(document:pointerdown)':
+      'atender($event)',
+  },
+})
+export class ClicTarde {
+  readonly espera = signal(0);
+
+  atender(e: PointerEvent) {
+    const ahora = performance.now();
+    this.espera.set(ahora - e.timeStamp);
+  }
+}`,
+      },
     },
     {
       id: 'chunk',
-      file: 'trocear.ts',
+      file: 'trocear.js',
       note: 'La salida: cortar el trabajo en pedazos para que la fila avance entre uno y otro. Si es pesado de verdad, va a un worker.',
-      code: `async function procesar(items) {
+      code: `const pausa = () =>
+  new Promise((r) => setTimeout(r));
+
+async function procesar(items) {
   for (const [i, item] of items.entries()) {
     hacerAlgo(item);
-    if (i % 500 === 0) await new Promise((r) => setTimeout(r)); // cede el turno
+    // cada 500, main atiende la fila
+    if (i % 500 === 0) await pausa();
   }
 }`,
+      angular: {
+        file: 'procesador.ts',
+        note: 'En un servicio: entre pedazo y pedazo, Angular puede pintar el avance. Si es pesado de verdad, va a un worker.',
+        code: `const pausa = () =>
+  new Promise((r) => setTimeout(r));
+
+@Injectable({ providedIn: 'root' })
+export class Procesador {
+  readonly hechos = signal(0);
+
+  async procesar(items: Item[]) {
+    for (const [i, item] of items.entries()) {
+      hacerAlgo(item);
+      this.hechos.set(i + 1);
+      // cada 500, main atiende la fila
+      if (i % 500 === 0) await pausa();
+    }
+  }
+}`,
+      },
     },
   ],
   setup: ({ scene, stage, code }) => {
@@ -442,9 +699,11 @@ bloquearMain(2500);`,
     scene.board('clics en fila', '0');
     code('listen');
     code('block');
-    narrate('¡Quedé atrapado en un bucle de 2,5 s! Tocá la escena ahora, varias veces.');
+    narrate('¡Se me viene encima un trabajo de 2,5 s! Prepará el dedo…');
     await scene.dropOnMain(FREEZE);
-    const done = threads.work('main', 'bucle síncrono · 2,5 s');
+    // Only now: taps made while the block was still falling did not wait in the queue.
+    narrate('¡Quedé congelado! Tocá la escena ahora, varias veces.');
+    const done = threads.work('main', FREEZE_BAR);
     await settle();
 
     // Los toques del congelamiento quedan en cola y se despachan apenas main se
@@ -526,15 +785,29 @@ bloquearMain(2500);`,
 // ── 16 · Lo que no se congela: el compositor anima sin main ──
 const fan: LevelScript = {
   intro: main(
-    'En la pared hay un ventilador que gira con una animación CSS (transform). Y yo estoy por quedar trabado.',
+    'En la pared hay un ventilador que gira con una animación CSS. Y a mí está por caerme un trabajo largo.',
   ),
-  problem: { what: 'Main va a quedar trabado 2,5 s', ask: '¿Se frena el ventilador?' },
+  problem: {
+    what: 'Main va a quedar congelado 2,5 segundos',
+    ask: '¿Se frena también el ventilador de la pared?',
+  },
   paths: [
-    { id: 'main', label: 'Trabar a main', at: 'main' },
-    { id: 'worker', label: 'El trabajo, a un worker', at: 'door', primary: true },
+    {
+      id: 'main',
+      label: 'Congelar a main',
+      at: 'main',
+      hint: 'le damos un trabajo de 2,5 segundos',
+    },
+    {
+      id: 'worker',
+      label: 'El trabajo, a un worker',
+      at: 'door',
+      hint: 'el mismo trabajo, en otro hilo',
+      primary: true,
+    },
   ],
   lesson:
-    'Una animación CSS de transform u opacity la mueve el compositor, otro hilo del navegador: sigue aunque main esté trabado. Lo que se anima con JavaScript sí se congela. Para que todo siga vivo, el trabajo pesado va a un worker.',
+    'Una animación CSS de transform u opacity la mueve el compositor, otro hilo del navegador: sigue aunque main esté congelado. Lo que se anima con JavaScript sí se congela. Para que todo siga vivo, el trabajo pesado va a un worker.',
   compositor: 'gira el ventilador · CSS',
   code: [
     {
@@ -544,25 +817,81 @@ const fan: LevelScript = {
       code: `.ventilador {
   animation: girar 0.9s linear infinite;
 }
+
+/* transform y opacity: el compositor */
 @keyframes girar {
-  to { transform: rotate(360deg); } /* transform y opacity: compositor */
+  to {
+    transform: rotate(360deg);
+  }
 }`,
+      angular: 'same',
     },
     {
       id: 'block',
-      file: 'en-main.ts',
+      file: 'en-main.js',
       note: 'El trabajo pesado en main lo traba entero: lo que dibuja main (el reloj, el pulso) se frena; el ventilador no.',
       code: `bloquearMain(2500);`,
+      angular: {
+        file: 'taller-en-main.ts',
+        note: 'El ventilador sigue girando, pero el componente queda congelado: main no atiende ni pinta.',
+        code: `@Component({
+  selector: 'app-taller-en-main',
+  styleUrl: './ventilador.css',
+  template: \`
+    <div class="ventilador"></div>
+    <button (click)="congelar()">Congelar</button>
+  \`,
+})
+export class TallerEnMain {
+  congelar() {
+    bloquearMain(2500);
+  }
+}`,
+      },
     },
     {
       id: 'create',
-      file: 'main.ts',
+      file: 'main.js',
       note: 'El mismo trabajo, en un worker: main queda libre y todo sigue vivo.',
-      code: `const worker = new Worker(new URL('./trabajo.worker.ts', import.meta.url), {
-  type: 'module',
-});
-worker.onmessage = () => mostrar('¡listo!'); // main se entera al final
-worker.postMessage({ command: 'bloquear', ms: 2500 });`,
+      code: `const worker = new Worker(
+  new URL('./trabajo.worker.js', import.meta.url),
+  { type: 'module' },
+);
+// main se entera recién al final
+worker.onmessage = () => mostrar('¡listo!');
+worker.postMessage({ ms: 2500 });`,
+      angular: {
+        file: 'taller.ts',
+        note: 'El mismo trabajo, en un worker: el componente sigue atendiendo y recibe el aviso al final.',
+        code: `@Component({
+  selector: 'app-taller',
+  styleUrl: './ventilador.css',
+  template: \`
+    <div class="ventilador"></div>
+    <button (click)="empezar()">Empezar</button>
+    <p>{{ estado() }}</p>
+  \`,
+})
+export class Taller {
+  readonly estado = signal('');
+  private readonly worker = new Worker(
+    new URL('./trabajo.worker', import.meta.url),
+    { type: 'module' },
+  );
+
+  constructor() {
+    this.worker.onmessage = () =>
+      this.estado.set('¡listo!');
+    inject(DestroyRef).onDestroy(() =>
+      this.worker.terminate(),
+    );
+  }
+
+  empezar() {
+    this.worker.postMessage({ ms: 2500 });
+  }
+}`,
+      },
     },
   ],
   setup: ({ scene, code }) => {
@@ -575,9 +904,9 @@ worker.postMessage({ command: 'bloquear', ms: 2500 });`,
   async run(pathId, { scene, ctl, narrate, threads, code, touches }) {
     if (pathId === 'main') {
       code('block');
-      narrate('Me trabo 2,5 s. Mirá el ventilador, el reloj, el pulso y los hilos.');
+      narrate('Me congelo 2,5 s. Mirá el ventilador, el reloj, el pulso y los hilos.');
       await scene.dropOnMain(FREEZE);
-      const done = threads.work('main', 'trabajo pesado · 2,5 s');
+      const done = threads.work('main', FREEZE_BAR);
       ctl.blockMainComp();
       await until(() => ctl.compMode() === 'idle');
       done();

@@ -742,11 +742,11 @@ const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
             }
 
             <!-- Lo que dice main (decorado: el texto de verdad está en la guía). -->
-            @for (text of saying(); track text) {
+            @for (line of saying(); track line.text) {
               <g [attr.transform]="'translate(' + sayAt().x + ' ' + sayAt().y + ')'">
                 <g class="in-say">
-                  <path class="in-say-bubble" [attr.d]="sayPath(text)" />
-                  <text class="in-say-text" y="2" text-anchor="middle">{{ text }}</text>
+                  <path class="in-say-bubble" [attr.d]="sayPath(line.text)" />
+                  <text class="in-say-text" y="2" text-anchor="middle">{{ line.text }}</text>
                 </g>
               </g>
             }
@@ -983,7 +983,7 @@ export class StoryIntroComponent {
 
   /** Lo que dice main en el globo, en un arreglo para rearmarlo (y su entrada) en cada cambio. */
   private readonly says = signal('');
-  protected readonly saying = computed(() => (this.says() ? [this.says()] : []));
+  protected readonly saying = computed(() => (this.says() ? [{ text: this.says() }] : []));
   /** Lo que acaba de pasar, en una línea (por ejemplo, que un clic quedó esperando). */
   protected readonly note = signal('');
 

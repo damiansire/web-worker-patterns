@@ -79,7 +79,9 @@ export function starsOf(goals: LevelGoals, facts: StarFacts): Star[] {
         ? one
           ? 'Viste qué pasa'
           : 'Probaste todos los caminos'
-        : 'Probá también el otro camino',
+        : one
+          ? 'Mirá hasta el final'
+          : 'Probá también el otro camino',
     },
     {
       id: 'challenge',

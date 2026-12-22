@@ -1111,7 +1111,8 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
           .set(main.frost, { opacity: 0.75 })
           .call(() => {
             cue({ kind: 'thaw' });
-            pop(x, FLOOR_Y - 300, '¡brrr!', 'jh-pop-strong');
+            // To the left: the block is still over the head, about to slide off to the right.
+            pop(x - 130, BLOCK_ON_MAIN - 60, '¡brrr!', 'jh-pop-strong');
             dropBalls();
             dizzy = calm ? 0 : 1.8;
           })

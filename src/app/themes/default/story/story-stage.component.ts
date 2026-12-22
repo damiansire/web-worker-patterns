@@ -13,15 +13,19 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { inFlavor } from '../../../core/domain/examples/code-flavor';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
+import { CodeFlavorService } from '../../../core/services/code-flavor.service';
 import { readStored, writeStored } from '../../../core/utils/safe-storage';
 import { ThemeService } from '../../../theming/theme.service';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
+import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
 import { createScene, Scene, SceneCue } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
 import { StoryThreadsComponent } from './story-threads.component';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, levelCrumb, nextLevel, PROLOGUE_ID, ScriptedScene } from './story.levels';
+import { SCREEN_PARTS } from './story.parts';
 import { LevelContext, Line, PRIMES_EXAMPLE, SCRIPTS } from './story.scripts';
 import { countStars, nextStar, StarId } from './story.stars';
 import {
@@ -71,7 +75,7 @@ interface TouchCount {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-stage',
-  imports: [RouterLink, DefaultCodeBlock, StoryThreadsComponent],
+  imports: [RouterLink, DefaultCodeBlock, DefaultCodeFlavor, StoryThreadsComponent],
   providers: [ExampleLayoutController],
   template: `
     <article class="lv" [attr.data-chapter]="level().chapter" [class.is-won]="won()">
@@ -87,9 +91,9 @@ interface TouchCount {
                 </svg>
                 {{ starCount() }} / 3
               </li>
-              <li class="pp-tag pp-tag--mint">
-                {{ script().paths.length === 1 ? '1 camino' : script().paths.length + ' caminos' }}
-              </li>
+              @if (script().paths.length > 1) {
+                <li class="pp-tag pp-tag--mint">{{ script().paths.length }} caminos</li>
+              }
               <li class="pp-tag pp-tag--violet">{{ script().code.length }} pasos de código</li>
             </ul>
           </div>
@@ -102,6 +106,9 @@ interface TouchCount {
               <div #scene class="jh-scene" aria-hidden="true"></div>
             </div>
           </div>
+          <button type="button" class="pp-btn lv-tool lv-parts-open" (click)="parts.showModal()">
+            <b aria-hidden="true">?</b> ¿Qué es cada cosa?
+          </button>
           <div class="lv-tools">
             @if (won()) {
               <button type="button" class="pp-btn lv-tool" (click)="setWon(false)">
@@ -146,6 +153,25 @@ interface TouchCount {
           [compositor]="script().compositor ?? null"
           [(pausedAt)]="tapePausedAt"
         />
+
+        <!-- A native dialog: Escape, the focus and the backdrop come with it. -->
+        <dialog #parts class="pp-card lv-parts" aria-labelledby="lv-parts-title" closedby="any">
+          <div class="lv-parts-body">
+            <!-- Focus starts here: on the button below, a phone would open the card at its end. -->
+            <h2 id="lv-parts-title" class="lv-ask" tabindex="-1" autofocus>¿Qué es cada cosa?</h2>
+            <dl class="lv-parts-list">
+              @for (p of screenParts(); track p.id) {
+                <div>
+                  <dt><i [attr.data-part]="p.id" aria-hidden="true"></i>{{ p.name }}</dt>
+                  <dd>{{ p.what }}</dd>
+                </div>
+              }
+            </dl>
+            <button type="button" class="pp-btn pp-btn--pop" (click)="parts.close()">
+              Entendido
+            </button>
+          </div>
+        </dialog>
       </div>
 
       <div class="lv-side">
@@ -153,7 +179,7 @@ interface TouchCount {
           <div class="lv-guide-top">
             <span class="pp-kicker">{{ won() ? 'Problema resuelto' : 'El problema' }}</span>
             <span class="pp-tag pp-tag--loud" [class]="won() ? 'pp-tag--green' : 'pp-tag--red'">
-              {{ won() ? 'Superado' : busy() ? 'En marcha' : 'Elegí' }}
+              {{ won() ? 'Superado' : busy() ? 'En marcha' : 'Te toca' }}
             </span>
           </div>
           <h2 id="lv-ask" class="lv-ask">
@@ -169,16 +195,16 @@ interface TouchCount {
             >
               {{ caption().who }}
             </span>
-            @for (text of shownLine(); track text) {
-              <p class="lv-line" aria-hidden="true">{{ text }}</p>
+            @for (line of shownLine(); track line.text) {
+              <p class="lv-line" aria-hidden="true">{{ line.text }}</p>
             }
           </div>
 
           <!-- Qué hacer ahora, en una línea: se rearma (y entra animada) al cambiar. -->
-          @for (text of goalLine(); track text) {
+          @for (goal of goalLine(); track goal.text) {
             <div class="pp-callout lv-now" aria-live="polite">
               <span class="pp-callout-icon" aria-hidden="true">★</span>
-              <p>{{ text }}</p>
+              <p>{{ goal.text }}</p>
             </div>
           }
 
@@ -197,11 +223,16 @@ interface TouchCount {
                   type="button"
                   class="pp-btn pp-btn--block"
                   [class.pp-btn--pop]="c.primary"
-                  [attr.aria-label]="c.label + (c.done ? ', ya probado' : '')"
                   [disabled]="busy()"
                   (click)="run(c.id)"
                 >
-                  <span>{{ c.label }}</span>
+                  <span class="lv-choice">
+                    <b>{{ c.label }}</b>
+                    <small>{{ c.hint }}</small>
+                    @if (c.done) {
+                      <span class="lv-sr">, ya probado</span>
+                    }
+                  </span>
                   <span aria-hidden="true">{{ c.done ? '✓' : '→' }}</span>
                 </button>
               }
@@ -211,8 +242,9 @@ interface TouchCount {
 
         <section #sheet class="pp-card lv-code" aria-labelledby="lv-code-title">
           <div class="lv-code-head">
-            <h2 id="lv-code-title" class="pp-kicker">El código, paso a paso</h2>
+            <h2 id="lv-code-title" class="pp-kicker">El código</h2>
             <span class="lv-code-count">{{ steps().length }} / {{ script().code.length }}</span>
+            <default-code-flavor class="lv-code-flavor" />
           </div>
           @if (steps().length) {
             <ol class="lv-steps">
@@ -222,7 +254,11 @@ interface TouchCount {
                     <b class="lv-step-n">{{ $index + 1 }}</b>
                     <span>{{ s.note }}</span>
                   </p>
-                  <default-code-block [label]="s.file" [code]="s.code" />
+                  <default-code-block
+                    [label]="s.file"
+                    [code]="s.code"
+                    [badge]="s.same ? 'igual en Angular' : null"
+                  />
                 </li>
               }
             </ol>
@@ -232,7 +268,7 @@ interface TouchCount {
               {{
                 steps().length
                   ? 'Seguí jugando: el código se arma con lo que va pasando.'
-                  : 'Todavía vacío. Elegí un camino: cada pedazo aparece cuando pasa lo que hace.'
+                  : 'Todavía vacío. Cuando juegues, cada pedazo aparece en el momento en que se usa.'
               }}
             </p>
           }
@@ -283,16 +319,24 @@ export class StoryStageComponent {
   /** Los pasos del código que ya aparecieron, en el orden del guion; el último, resaltado. */
   private readonly revealed = signal<ReadonlySet<string>>(new Set());
   protected readonly latestStep = signal<string | null>(null);
+  private readonly code = inject(CodeFlavorService);
   protected readonly steps = computed(() => {
     const shown = this.revealed();
-    return this.script().code.filter((s) => shown.has(s.id));
+    const flavor = this.code.flavor();
+    return this.script()
+      .code.filter((s) => shown.has(s.id))
+      .map((s) => ({ id: s.id, note: s.note, ...inFlavor(s, flavor) }));
   });
+  /** What the "¿Qué es cada cosa?" card explains in this level. */
+  protected readonly screenParts = computed(
+    () => SCREEN_PARTS[this.level().scene as ScriptedScene],
+  );
   protected readonly busy = signal(false);
   protected readonly won = signal(false);
   /** Música y efectos: preferencia de la persona, recordada entre visitas. */
   protected readonly soundOn = signal(readStored(SOUND_KEY) !== 'off');
   /** La línea del diálogo, en un arreglo para rearmar el párrafo (y su entrada) en cada cambio. */
-  protected readonly shownLine = computed(() => [this.caption().text]);
+  protected readonly shownLine = computed(() => [{ text: this.caption().text }]);
 
   protected readonly starPath = STAR_PATH;
   /** Las tres estrellas del nivel, ganadas o no. */
@@ -310,10 +354,14 @@ export class StoryStageComponent {
   protected readonly goalLine = computed(() => {
     const stars = this.stars();
     const missing = nextStar(stars);
-    if (this.won()) return [missing ? `Te falta: ${missing.text}` : '¡Las tres estrellas!'];
-    if (!this.tried()) return ['Elegí un camino acá abajo. Mientras, tocá a main.'];
+    if (this.won())
+      return [{ text: missing ? `Te falta: ${missing.text}` : '¡Las tres estrellas!' }];
+    if (!this.tried()) {
+      const choose = this.script().paths.length > 1 ? 'Elegí un camino' : 'Tocá el botón';
+      return [{ text: `${choose} acá abajo. Mientras, podés tocar a main.` }];
+    }
     const challenge = stars.find((s) => s.id === 'challenge');
-    return challenge && !challenge.earned ? [`Reto: ${challenge.text}`] : [];
+    return challenge && !challenge.earned ? [{ text: `Reto: ${challenge.text}` }] : [];
   });
 
   /** Los caminos del nivel, con si ya se recorrieron. */
@@ -461,7 +509,9 @@ export class StoryStageComponent {
         const sheet = this.sheetEl().nativeElement;
         const step = sheet.querySelector<HTMLElement>(`[data-step="${stepId}"]`);
         if (step && sheet.scrollHeight > sheet.clientHeight) {
-          sheet.scrollTo({ top: step.offsetTop - 12, behavior: 'smooth' });
+          // The head of the card stays on top (sticky): the step stops right below it.
+          const head = sheet.querySelector<HTMLElement>('.lv-code-head')?.offsetHeight ?? 0;
+          sheet.scrollTo({ top: step.offsetTop - head - 10, behavior: 'smooth' });
         }
       },
       { injector: this.injector },
