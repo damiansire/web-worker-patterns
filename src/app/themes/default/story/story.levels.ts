@@ -2,13 +2,13 @@ import { EXAMPLES } from '../../../core/domain/examples/examples.registry';
 import { Category } from '../../../core/domain/examples/example.model';
 
 /**
- * La historia por niveles: qué niveles hay, en qué orden, cuáles ya tienen su
- * escena y cuáles se pueden jugar. Lógica pura (se testea sin TestBed); el
- * progreso real lo guarda `LearningProgressService` y el prólogo, `StoryProgress`.
+ * The story in levels: which levels there are, in what order, which ones have a scene and
+ * which can be played. Pure logic (tested without TestBed); the real progress is kept by
+ * `LearningProgressService` and the prologue's by `StoryProgress`.
  *
- * Un nivel con `scene` se juega en su propia pantalla, y se destraba al superar
- * el anterior con escena. Los que todavía no tienen escena están "en obra": se
- * pueden abrir siempre, en su versión clásica, hasta que les llegue la suya.
+ * A level with a `scene` is played on its own screen and unlocks when the previous one with
+ * a scene is cleared. The ones without a scene are lessons: read and tried in any order,
+ * with no stars and no lock.
  */
 export type SceneId = 'intro' | 'prologue' | 'counter' | 'queue' | 'fan';
 /** Las escenas que se juegan con un guion (`SCRIPTS`); el intro tiene su propia pantalla. */
@@ -31,7 +31,7 @@ export interface Level {
   scene: SceneId | null;
 }
 
-export type LevelState = 'locked' | 'open' | 'done' | 'wip';
+export type LevelState = 'locked' | 'open' | 'done' | 'lesson';
 
 export const PROLOGUE_ID = 'prologo';
 /**
@@ -69,7 +69,7 @@ const TITLES: Record<string, string> = {
   '13-graceful-degradation': 'Plan B',
 };
 
-/** Niveles que ya tienen escena propia (el resto está en obra). */
+/** Levels played in their own scene (the rest are lessons). */
 const SCENES: Record<string, SceneId> = {
   [INTRO_ID]: 'intro',
   [PROLOGUE_ID]: 'prologue',
@@ -112,11 +112,12 @@ export function chapterLabel(chapter: Chapter): string {
   return `${String(chapter.n).padStart(2, '0')}. ${chapter.title}`;
 }
 
-/** Dónde está un nivel, para la miga de su pantalla: "01. Entender / Nivel 1 / 3". */
+/** Where a level is, for the crumb of its screen: "01. Entender / Nivel 1 de 3". */
 export function levelCrumb(level: Level, levels: readonly Level[] = LEVELS): string {
   const chapter = CHAPTERS.find((c) => c.key === level.chapter)!;
   const mates = levels.filter((l) => l.chapter === level.chapter);
-  return `${chapterLabel(chapter)} / Nivel ${mates.indexOf(level) + 1} / ${mates.length}`;
+  const kind = level.scene ? 'Nivel' : 'Lección';
+  return `${chapterLabel(chapter)} / ${kind} ${mates.indexOf(level) + 1} de ${mates.length}`;
 }
 
 /**
@@ -128,7 +129,7 @@ export function levelState(
   isDone: (id: string) => boolean,
   levels: readonly Level[] = LEVELS,
 ): LevelState {
-  if (!level.scene) return 'wip';
+  if (!level.scene) return 'lesson';
   if (isDone(level.id)) return 'done';
   const playable = levels.filter((l) => l.scene);
   const i = playable.findIndex((l) => l.id === level.id);
@@ -137,10 +138,16 @@ export function levelState(
   return prev.id === INTRO_ID || isDone(prev.id) ? 'open' : 'locked';
 }
 
-/** El nivel que sigue en la historia (con escena o en obra), o null al final. */
+/** The next level of the story (to play or to read), or null at the end. */
 export function nextLevel(id: string, levels: readonly Level[] = LEVELS): Level | null {
   const i = levels.findIndex((l) => l.id === id);
   return i >= 0 && i + 1 < levels.length ? levels[i + 1] : null;
+}
+
+/** The lesson right before this one, or null: the scene levels may still be locked. */
+export function previousLesson(id: string, levels: readonly Level[] = LEVELS): Level | null {
+  const before = levels[levels.findIndex((l) => l.id === id) - 1];
+  return before && !before.scene ? before : null;
 }
 
 /**
@@ -159,3 +166,14 @@ export function currentLevel(
   });
   return playable[Math.min(last + 1, playable.length - 1)];
 }
+
+/** Lessons have nothing to beat, so a chapter of lessons says how many it has, not a score. */
+export function chapterCount(states: readonly LevelState[]): string {
+  const playable = states.filter((state) => state !== 'lesson');
+  if (!playable.length) return `${states.length} lecciones`;
+  return `${playable.filter((state) => state === 'done').length} de ${playable.length} niveles`;
+}
+
+/** How many levels are played in a scene, and how many are lessons to read and try. */
+export const PLAYABLE_COUNT = LEVELS.filter((l) => l.scene).length;
+export const LESSON_COUNT = LEVELS.length - PLAYABLE_COUNT;

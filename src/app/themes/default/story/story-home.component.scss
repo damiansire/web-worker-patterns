@@ -43,17 +43,11 @@
   letter-spacing: -0.02em;
 }
 .hm-sub {
+  padding: 0 2px;
+  /* The marker goes behind the letters, not over them. */
+  background: linear-gradient(transparent 58%, var(--pp-green-2) 58% 92%, transparent 92%);
   font-size: 15px;
   font-weight: 700;
-}
-.hm-sub::after {
-  content: '';
-  display: block;
-  width: 100%;
-  height: 7px;
-  margin-top: -8px;
-  background: var(--pp-green-2);
-  opacity: 0.75;
 }
 .hm-pitch {
   max-width: 52ch;
@@ -141,11 +135,20 @@
 
 /* ─── Los capítulos ─── */
 .hm-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
   margin-top: 4px;
 }
+.hm-kicker p {
+  color: var(--pp-ink-2);
+  font-size: 12.5px;
+}
+/* Six chapters: 3 and 3, so that no row is left with a single card. */
 .hm-chapters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   list-style: none;
 }
@@ -221,6 +224,15 @@ a.hm-level:hover {
 .hm-level-name {
   flex: 1;
 }
+.hm-doc {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
 .hm-level[data-state='locked'] {
   color: var(--pp-muted-2);
 }
@@ -228,6 +240,16 @@ a.hm-level:hover {
   border-style: dashed;
 }
 
+@media (max-width: 1000px) {
+  .hm-chapters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .hm-chapters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 900px) {
   .hm-sheet {
     padding: 14px 14px 18px;

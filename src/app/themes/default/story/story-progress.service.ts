@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { LearningProgressService } from '../../../core/services/learning-progress.service';
 import { readStored, writeStored } from '../../../core/utils/safe-storage';
 import {
+  chapterCount,
   Chapter,
   chapterLabel,
   CHAPTERS,
@@ -44,7 +45,7 @@ const OWN: Record<string, { paths: readonly string[]; goal: string }> = {
   [INTRO_ID]: { paths: ['seen'], goal: 'seen' },
 };
 
-/** Las metas (caminos y reto) de un nivel, si se juega con guion; el de entrada y los en obra no tienen. */
+/** The goals (paths and challenge) of a level, if it has a script; the entry one and lessons have none. */
 export function goalsOf(level: Level): LevelGoals | null {
   return level.scene && level.scene !== 'intro' ? GOALS[level.scene as ScriptedScene] : null;
 }
@@ -72,8 +73,8 @@ export interface IndexChapter {
   /** "01. Entender". */
   label: string;
   levels: IndexLevel[];
-  /** Cuántos de sus niveles están superados. */
-  done: number;
+  /** What the index says next to the name: "1 de 3 niveles" played, or "5 lecciones" to read. */
+  count: string;
 }
 
 function load(): StorySave {
@@ -133,7 +134,7 @@ export class StoryProgress {
         key: ch.key,
         label: chapterLabel(ch),
         levels,
-        done: levels.filter((l) => l.state === 'done').length,
+        count: chapterCount(levels.map((l) => l.state)),
       };
     });
   });

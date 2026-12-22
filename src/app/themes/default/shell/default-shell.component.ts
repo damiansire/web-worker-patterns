@@ -1,12 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ThemeService } from '../../../theming/theme.service';
 import { StoryProgress } from '../story/story-progress.service';
-import { Chapter, LEVELS } from '../story/story.levels';
+import { Chapter, LESSON_COUNT, PLAYABLE_COUNT } from '../story/story.levels';
 
-/** Desde este ancho la barra de niveles va al costado; más angosto, es un cajón. */
+/** From this width on, the level list is always at the side; narrower, it is a drawer. */
 const SIDE_BY_SIDE = '(min-width: 1080px)';
 
 /**
@@ -21,16 +30,18 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
   template: `
     <div class="sh" [class.is-side-open]="sideOpen()">
       <header class="sh-top">
-        <button
-          type="button"
-          class="pp-btn pp-btn--icon"
-          [attr.aria-expanded]="sideOpen()"
-          aria-controls="sh-side"
-          aria-label="Niveles"
-          (click)="sideOpen.set(!sideOpen())"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-        </button>
+        @if (!wide()) {
+          <button
+            type="button"
+            class="pp-btn pp-btn--icon"
+            [attr.aria-expanded]="sideOpen()"
+            aria-controls="sh-side"
+            aria-label="Niveles"
+            (click)="drawerOpen.set(!drawerOpen())"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+        }
         <a class="sh-logo" [routerLink]="['/t', themeId()]">
           <svg class="sh-logo-mark" viewBox="0 0 32 32" aria-hidden="true">
             <path class="sh-cube-top" d="M16 3l9 5-9 5-9-5z" />
@@ -62,7 +73,7 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
           class="sh-scrim"
           tabindex="-1"
           aria-label="Cerrar niveles"
-          (click)="sideOpen.set(false)"
+          (click)="drawerOpen.set(false)"
         ></button>
         <nav
           id="sh-side"
@@ -72,7 +83,7 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
         >
           <p class="sh-side-head">
             <b>La historia de main</b>
-            <span>{{ levelCount }} niveles</span>
+            <span>{{ playableCount }} niveles y {{ lessonCount }} lecciones</span>
           </p>
           <ol class="sh-tree">
             @for (ch of tree(); track ch.key) {
@@ -90,7 +101,7 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
                     <path d="M1.5 3.5h6l2 2h9v9h-17z" />
                   </svg>
                   <span class="sh-chapter-name">{{ ch.label }}</span>
-                  <span class="sh-count">{{ ch.done }}/{{ ch.levels.length }}</span>
+                  <span class="sh-count">{{ ch.count }}</span>
                 </button>
                 @if (ch.open) {
                   <ol class="sh-levels">
@@ -118,20 +129,24 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
                             [attr.aria-current]="lv.id === hereId() ? 'page' : null"
                           >
                             <svg class="sh-ico" viewBox="0 0 16 16" aria-hidden="true">
-                              @if (lv.state === 'done') {
-                                <path d="M3 8.5l3.2 3.2L13 4.8" />
-                              } @else {
-                                <path d="M4 1.8h5.2L12 4.6v9.6H4zM9 1.8v3h3" />
+                              @switch (lv.state) {
+                                @case ('done') {
+                                  <path d="M3 8.5l3.2 3.2L13 4.8" />
+                                }
+                                @case ('lesson') {
+                                  <path d="M4 1.8h5.2L12 4.6v9.6H4zM9 1.8v3h3" />
+                                }
+                                @default {
+                                  <path d="M5 3.2l7.4 4.8L5 12.8z" />
+                                }
                               }
                             </svg>
                             <span class="sh-level-name">{{ lv.title }}</span>
-                            @if (lv.state === 'wip') {
-                              <span class="sh-wip">clásico</span>
-                            } @else if (lv.stars !== null) {
+                            @if (lv.stars !== null) {
                               <span
                                 class="sh-level-stars"
                                 [attr.aria-label]="lv.stars + ' de 3 estrellas'"
-                                >{{ lv.stars }}/3</span
+                                >★ {{ lv.stars }}/3</span
                               >
                             }
                           </a>
@@ -168,7 +183,7 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
           </section>
         </nav>
 
-        <main class="sh-main">
+        <main #screen class="sh-main">
           <router-outlet />
         </main>
       </div>
@@ -288,14 +303,10 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
       .sh-scrim {
         display: none;
       }
-      /* Ancho: la barra va al costado, en su columna (cerrada, la columna mide 0). */
+      /* Wide: the list is always in sight, in its own column. */
       @media (min-width: 1080px) {
         .sh-body {
           display: grid;
-          grid-template-columns: 0 minmax(0, 1fr);
-          transition: grid-template-columns 0.22s ease;
-        }
-        .is-side-open .sh-body {
           grid-template-columns: var(--sh-side-w) minmax(0, 1fr);
         }
         .sh-side {
@@ -348,10 +359,8 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
       }
 
       .sh-side-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 8px;
+        display: grid;
+        gap: 2px;
         padding: 6px 4px 2px;
       }
       .sh-side-head b {
@@ -493,18 +502,11 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
         stroke: var(--accent-ink);
         stroke-width: 2.2;
       }
-      .sh-level-stars,
-      .sh-wip {
+      .sh-level-stars {
         flex: none;
         color: var(--ink-muted);
         font-size: 10.5px;
         font-weight: 600;
-      }
-      .sh-wip {
-        padding: 0 6px;
-        border: 1px solid var(--pp-line-strong);
-        border-radius: 6px;
-        background: var(--pp-card-2);
       }
       .is-here .sh-level-stars {
         color: var(--pp-ink-2);
@@ -570,7 +572,6 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .sh-body,
         .sh-side,
         .sh-caret,
         .sh-bar span {
@@ -583,12 +584,16 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
 export class DefaultShellComponent {
   protected readonly themeId = inject(ThemeService).activeId;
   protected readonly progress = inject(StoryProgress);
-  protected readonly levelCount = LEVELS.length;
+  protected readonly playableCount = PLAYABLE_COUNT;
+  protected readonly lessonCount = LESSON_COUNT;
 
   private readonly router = inject(Router);
-  private readonly wide = matchMedia(SIDE_BY_SIDE);
-  /** La barra de niveles: abierta si entra al costado; como cajón arranca cerrada. */
-  protected readonly sideOpen = signal(this.wide.matches);
+  private readonly screen = viewChild.required<ElementRef<HTMLElement>>('screen');
+  private readonly sideBySide = matchMedia(SIDE_BY_SIDE);
+  protected readonly wide = signal(this.sideBySide.matches);
+  /** The drawer of the narrow layout. When the list fits at the side there is nothing to open. */
+  protected readonly drawerOpen = signal(false);
+  protected readonly sideOpen = computed(() => this.wide() || this.drawerOpen());
   /** "Empezar de cero" pide confirmar: borra todo lo jugado. */
   protected readonly confirming = signal(false);
 
@@ -597,7 +602,9 @@ export class DefaultShellComponent {
       filter((e) => e instanceof NavigationEnd),
       map((e) => {
         // En angosto, elegir un nivel cierra el cajón.
-        if (!this.wide.matches) this.sideOpen.set(false);
+        this.drawerOpen.set(false);
+        // A new screen starts at its top, not where the previous one was left.
+        this.screen().nativeElement.scrollTop = 0;
         return e.urlAfterRedirects;
       }),
     ),
@@ -625,6 +632,12 @@ export class DefaultShellComponent {
         toggled.get(ch.key) ?? (ch.key === current.chapter || ch.levels.some((l) => l.id === here)),
     }));
   });
+
+  constructor() {
+    const follow = (event: MediaQueryListEvent) => this.wide.set(event.matches);
+    this.sideBySide.addEventListener('change', follow);
+    inject(DestroyRef).onDestroy(() => this.sideBySide.removeEventListener('change', follow));
+  }
 
   protected toggle(key: Chapter['key']): void {
     const open = this.tree().find((ch) => ch.key === key)?.open ?? false;

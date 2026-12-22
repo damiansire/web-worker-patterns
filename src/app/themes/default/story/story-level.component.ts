@@ -8,11 +8,10 @@ import { StoryStageComponent } from './story-stage.component';
 import { findLevel, Level } from './story.levels';
 
 /**
- * Ruta `example/:id` del theme: un nivel con escena se juega en su pantalla
- * (el de entrada, "Conocé a main", tiene la suya propia, con pasos);
- * uno "en obra" (todavía sin escena) o un id desconocido abren el ejemplo en su
- * versión clásica. La ruta se reusa al pasar de un nivel a otro, así que el
- * `@for` con `track` por id rearma la pantalla entera en cada cambio.
+ * The theme's `example/:id` route: a level with a scene is played on its own screen (the
+ * entry one, "Conocé a main", has its own, in steps); the others, or an unknown id, open as
+ * a lesson to read and try. The route is reused when going from one level to another, so the
+ * `@for` tracked by id rebuilds the whole screen on each change.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,

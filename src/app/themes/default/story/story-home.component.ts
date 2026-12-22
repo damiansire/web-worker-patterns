@@ -12,7 +12,7 @@ import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../../theming/theme.service';
 import { createScene } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
-import { LEVELS } from './story.levels';
+import { LESSON_COUNT, PLAYABLE_COUNT } from './story.levels';
 
 /** Lo que el marco del escenario le tapa a la escena (px): abajo va la pista. */
 const STAGE_INSETS = { top: 10, bottom: 36 } as const;
@@ -21,7 +21,7 @@ const STAGE_INSETS = { top: 10, bottom: 36 } as const;
 const HOW = [
   { title: 'Elegí', text: 'quién hace el trabajo pesado: main o un worker.' },
   { title: 'Mirá', text: 'qué le pasa a main y qué hace cada hilo.' },
-  { title: 'Leé', text: 'el código, que se arma con lo que va pasando.' },
+  { title: 'Leé', text: 'el código que lo hizo, en JavaScript o en Angular.' },
 ] as const;
 
 /**
@@ -46,15 +46,17 @@ const HOW = [
             <h1 class="hm-title">La historia de main</h1>
             <p class="hm-sub">Ayudá a main a no congelarse.</p>
             <p class="hm-pitch">
-              main es el hilo principal de tu página: atiende los clics, el scroll y las
-              animaciones, de a una cosa por vez. En cada nivel le cae un trabajo pesado y vos
-              elegís quién lo hace. Los workers son de verdad: si main se congela, se congela en
-              serio.
+              Main es el hilo principal de tu página: atiende los clics, el scroll y las
+              animaciones, de a una cosa por vez. Si le cae un trabajo largo, la página se congela
+              hasta que termina.
+            </p>
+            <p class="hm-pitch">
+              Un worker es otro hilo: hace ese trabajo aparte y main queda libre. Acá los dos son de
+              verdad, así que cuando la página se congela, se congela en serio.
             </p>
             <ul class="hm-tags" aria-label="Sobre el curso">
-              <li class="pp-tag pp-tag--sand">{{ levelCount }} niveles</li>
-              <li class="pp-tag pp-tag--mint">{{ progress.maxStars }} estrellas</li>
-              <li class="pp-tag pp-tag--violet">workers de verdad</li>
+              <li class="pp-tag pp-tag--sand">{{ playableCount }} niveles para jugar</li>
+              <li class="pp-tag pp-tag--mint">{{ lessonCount }} lecciones para leer y probar</li>
             </ul>
             <a
               class="pp-btn pp-btn--pop hm-play"
@@ -74,7 +76,7 @@ const HOW = [
                 <div #scene class="jh-scene" aria-hidden="true"></div>
               </div>
             </div>
-            <p class="hm-hint">Tocá a main, o arrastralo: está vivo mientras nadie lo trabe.</p>
+            <p class="hm-hint">Tocá a main, o arrastralo: responde mientras no esté congelado.</p>
           </section>
         </div>
 
@@ -89,7 +91,13 @@ const HOW = [
           }
         </ol>
 
-        <h2 class="pp-kicker hm-kicker">Los capítulos</h2>
+        <div class="hm-kicker">
+          <h2 class="pp-kicker">Los capítulos</h2>
+          <p>
+            Los niveles se juegan en orden y dan estrellas. Las lecciones se leen y se prueban en
+            cualquier orden.
+          </p>
+        </div>
         <ol class="hm-chapters">
           @for (ch of progress.chapters(); track ch.key) {
             <li class="pp-card hm-chapter">
@@ -98,7 +106,7 @@ const HOW = [
                   <path d="M1.5 3.5h6l2 2h9v9h-17z" />
                 </svg>
                 <span>{{ ch.label }}</span>
-                <small>{{ ch.done }}/{{ ch.levels.length }}</small>
+                <small>{{ ch.count }}</small>
               </h3>
               <ul class="hm-levels">
                 @for (lv of ch.levels; track lv.id) {
@@ -115,18 +123,22 @@ const HOW = [
                         [attr.data-state]="lv.state"
                         [routerLink]="['/t', themeId(), 'example', lv.id]"
                       >
-                        <span
-                          class="pp-check"
-                          [class.is-on]="lv.state === 'done'"
-                          aria-hidden="true"
-                          >✓</span
-                        >
+                        @if (lv.state === 'lesson') {
+                          <svg class="hm-doc" viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M4 1.8h5.2L12 4.6v9.6H4zM9 1.8v3h3" />
+                          </svg>
+                        } @else {
+                          <span
+                            class="pp-check"
+                            [class.is-on]="lv.state === 'done'"
+                            aria-hidden="true"
+                            >✓</span
+                          >
+                        }
                         <span class="hm-level-name">{{ lv.title }}</span>
-                        @if (lv.state === 'wip') {
-                          <small>clásico</small>
-                        } @else if (lv.stars !== null) {
+                        @if (lv.stars !== null) {
                           <small [attr.aria-label]="lv.stars + ' de 3 estrellas'">
-                            {{ lv.stars }}/3
+                            ★ {{ lv.stars }}/3
                           </small>
                         }
                       </a>
@@ -145,7 +157,8 @@ const HOW = [
 export class StoryHomeComponent {
   protected readonly themeId = inject(ThemeService).activeId;
   protected readonly progress = inject(StoryProgress);
-  protected readonly levelCount = LEVELS.length;
+  protected readonly playableCount = PLAYABLE_COUNT;
+  protected readonly lessonCount = LESSON_COUNT;
   protected readonly how = HOW;
 
   private readonly sceneHost = viewChild.required<ElementRef<HTMLElement>>('scene');

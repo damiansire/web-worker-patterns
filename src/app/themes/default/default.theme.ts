@@ -9,8 +9,8 @@ export const DEFAULT_THEME: ThemePack = {
   id: 'default',
   label: 'Default',
   shell: () => import('./shell/default-shell.component').then((m) => m.DefaultShellComponent),
-  // La portada presenta el curso; cada ejemplo es un nivel (los que no tienen
-  // escena todavía se abren en su versión clásica).
+  // The home introduces the course; every example is a level (the ones without a
+  // scene open as lessons).
   home: () => import('./story/story-home.component').then((m) => m.StoryHomeComponent),
   exampleLayout: () => import('./story/story-level.component').then((m) => m.StoryLevelComponent),
 };
