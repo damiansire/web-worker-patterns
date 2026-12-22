@@ -1,13 +1,12 @@
 /*
- * El nivel de entrada, "Conocé a main", como una lección en papel y tinta. Las
- * piezas (tarjeta, botón, etiqueta, aviso, casilla) son las del kit `pp-*` del
- * theme; acá va la maquetación, la línea de main y la línea de tiempo de los
- * pasos. El dibujo (el SVG) está en `story-intro.scene.scss`.
+ * The entry level, "Conocé a main", as a talk in paper and ink. The pieces (card, button, tag)
+ * are the theme's `pp-*` kit; here goes the layout, the bubble, main's line and the timeline
+ * of the steps. The drawing (the SVG) is in `story-intro.scene.scss`.
  *
- * Ancho: dos columnas, sin scroll de página: la hoja, que ocupa el alto de la
- * pantalla (encabezado, escenario, línea de main, pasos), y la guía. Angosto:
- * una sola columna que se recorre, con la guía pegada debajo del escenario para
- * que tocar y mirar queden juntos, y los pasos enseguida.
+ * A single sheet, as wide as the screen. `data-shape` (set by the component) says where the
+ * talk goes: with room to spare (`talk`), inside the stage, next to main and in the same units
+ * as the drawing, so that it grows with it; otherwise right below the stage, with the bubble's
+ * tail pointing up at him.
  */
 :host {
   display: block;
@@ -27,16 +26,16 @@
   --in-ice: #dcebfa;
   --in-timer: #fde9b8;
 
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 380px);
-  gap: 12px;
   height: 100%;
-  min-height: 600px;
   color: var(--ink);
 }
+:host:has([data-shape='wide'], [data-shape='tall']) {
+  height: auto;
+}
 
-/* ─── La hoja: encabezado, escenario, línea de main, pasos ─── */
+/* ─── The sheet: header, stage and talk, main's line, steps ─── */
 .in-sheet {
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -91,12 +90,12 @@
 }
 .in-tape-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
   margin-bottom: 8px;
 }
 .in-tape-scale {
+  margin-left: auto;
   color: var(--ink-muted);
   font-size: 11px;
 }
@@ -106,19 +105,6 @@
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.in-lane-name {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  min-height: 21px;
-  padding: 0 9px;
-  border: 1px solid var(--pp-ink-2);
-  border-radius: 12px;
-  background: var(--pp-peach);
-  box-shadow: var(--pp-flat);
-  font-size: 11.5px;
-  font-weight: 600;
 }
 .in-lane-track {
   position: relative;
@@ -303,7 +289,7 @@
   border: 0;
   background: none;
   color: var(--pp-ink-2);
-  font: 500 10.5px/1.25 var(--font-body);
+  font: 500 clamp(10.5px, 0.26vw + 6.2px, 15px) / 1.25 var(--font-body);
   cursor: pointer;
 }
 .in-step-n {
@@ -351,133 +337,173 @@
   }
 }
 
-/* ─── La guía: ocupa lo que necesita, no todo el alto ─── */
-.in-side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+/* ─── The stage and the talk ─── */
+.in-set {
+  position: relative;
+  flex: 1;
   min-height: 0;
+  /* One unit of the drawing, in px: the bubble is placed and sized with it. */
+  --u: min(100cqw / 1300, 100cqh / 540);
+  container-type: size;
 }
-.in-guide {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
-}
-.in-guide-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.in-text {
+.in-talk {
+  position: absolute;
+  top: calc(50cqh - 258 * var(--u));
+  left: calc(50cqw - 622 * var(--u));
   display: grid;
-  gap: 4px;
+  /* The bubble grows upwards from its foot, so the tail always points at main's mouth. */
+  grid-template-rows: calc(334 * var(--u)) auto;
+  row-gap: calc(26 * var(--u));
+  width: calc(446 * var(--u));
+  font-size: clamp(14px, 19.5 * var(--u), 30px);
+  /* The empty part lets touches through to the scene. */
+  pointer-events: none;
+}
+.in-bubble,
+.in-reply {
+  pointer-events: auto;
+}
+.in-bubble {
+  position: relative;
+  align-self: end;
+  padding: 1em 1.2em 1.05em;
+  border: max(2px, 0.13em) solid var(--ink);
+  border-radius: 1.1em;
+  background: var(--pp-well);
+}
+/* Its open side covers the bubble's border: bubble and tail are one piece. */
+.in-tail {
+  position: absolute;
+  bottom: 1.1em;
+  left: 100%;
+  width: 4em;
+  height: 2em;
+  overflow: visible;
+}
+.in-tail path {
+  fill: var(--pp-well);
+  stroke: var(--ink);
+  stroke-width: max(2px, 0.13em);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.in-words {
+  display: grid;
+  gap: 0.45em;
+  font-weight: 600;
+  line-height: 1.45;
   animation: in-line-in 0.28s ease-out;
 }
 @keyframes in-line-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
 }
-.in-ask {
-  margin-bottom: 2px;
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-}
-.in-line {
-  color: var(--pp-ink-2);
-  font-size: 13px;
-  line-height: 1.55;
-}
-.in-now p {
-  align-self: center;
-}
-.in-now-icon {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.in-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-/* La tarea que congela a main, en rojo. */
-.in .in-act--heavy {
-  background: var(--pp-red);
-}
-.in-note {
-  color: var(--pp-red-ink);
-  font-size: 12.5px;
-  font-weight: 600;
+/* The last thing he said in the previous step. */
+.in-before {
+  margin-bottom: 0.7em;
+  padding-bottom: 0.7em;
+  border-bottom: 1.5px dashed var(--pp-line-strong);
+  color: var(--ink-muted);
+  font-size: 0.84em;
   line-height: 1.4;
 }
-.in-note:empty {
+/* Frozen, main doesn't talk: the bubble turns to ice and loses its tail. */
+.in.is-frozen .in-bubble {
+  border-style: dashed;
+  border-color: #6f9fd0;
+  background: var(--in-ice);
+}
+.in.is-frozen .in-tail {
   display: none;
 }
-/* La salida del nivel: solo en el último paso. */
-.in-next b {
+
+.in-replies {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0.7em;
+}
+.in-replies .in-reply {
+  min-height: 2.7em;
+  padding: 0.4em 1.1em;
+  border-radius: 0.7em;
+  font-size: 0.92em;
+}
+.in-replies .in-reply.is-heavy {
+  background: var(--pp-red);
+}
+/* Waiting for main: faded, but solid, so the scene doesn't show through. */
+.in-replies .in-reply[aria-disabled='true'] {
+  border-color: var(--pp-line-strong);
+  background: var(--pp-card);
+  box-shadow: none;
+  color: var(--ink-muted);
+  cursor: default;
+  transform: none;
+}
+.in-reply b {
   font-weight: 800;
 }
 
-/* ─── Angosto: una columna; la guía pegada al escenario y, enseguida, los pasos ─── */
-@media (max-width: 900px) {
-  :host {
+/* ─── The talk below the stage ─── */
+.in:is([data-shape='wide'], [data-shape='tall']) {
+  --stage-h: clamp(240px, 42vh, 420px);
+  height: auto;
+
+  .in-sheet {
     height: auto;
   }
-  .in {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    min-height: 0;
+  .in-set {
+    flex: none;
+    container-type: normal;
   }
-  .in-sheet,
-  .in-side {
-    display: contents;
+  .in-talk {
+    position: static;
+    grid-template-rows: auto;
+    row-gap: 14px;
+    align-content: start;
+    width: auto;
+    max-width: 680px;
+    margin-inline: auto;
+    /* Room for the longest thing he says: what comes below doesn't jump. */
+    min-height: 238px;
+    margin-top: 24px;
+    font-size: 15.5px;
   }
-  .in-head {
-    order: 1;
-    padding: 6px 4px 0;
+  .in-tail {
+    /* On top of the bubble, under main's feet, turned to point up. */
+    bottom: 100%;
+    left: calc(50% - 230 * var(--stage-h) / 560 - 16px);
+    width: 26px;
+    height: 32px;
+    transform: translateY(5px) rotate(-90deg);
   }
-  /* El encabezado, en pocos renglones: el escenario, la guía y los pasos entran juntos. */
+}
+.in[data-shape='wide'] .in-talk {
+  min-height: 196px;
+}
+.in[data-shape='tall'] {
+  .in-sheet {
+    padding: 12px;
+  }
+  .in-tail {
+    left: calc(50% - 164 * var(--stage-h) / 600 - 13px);
+  }
   .in-title-row {
     flex-wrap: nowrap;
   }
   .in-tags li:not(:first-child),
-  .in-sub {
+  .in-tape-scale {
     display: none;
   }
-  .in-stage {
-    order: 2;
-  }
-  .in-guide {
-    order: 3;
-  }
-  .in-path {
-    order: 4;
-  }
-  .in-tape {
-    order: 5;
-  }
-  /* Para el dedo: círculos grandes y sin títulos (el del paso está en la guía). */
+  /* For the finger: big circles with no titles. */
   .in-steps {
     --step: 34px;
   }
   .in-step-n {
     font-size: 13px;
-  }
-  .in-step-name {
-    display: none;
   }
 }
 

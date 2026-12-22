@@ -152,7 +152,7 @@ export const PRIMES_EXAMPLE = '04-offloading-computation';
 const PRIMES = 5_000_000;
 const prologue: LevelScript = {
   intro: main(
-    '¡Hola! Soy main, el hilo principal: hago malabares con cada clic, el scroll y las animaciones de la página. Tocame o arrastrame.',
+    'Acá me ves trabajando. Cada pelota es algo que atiendo: un clic, el scroll o una animación de la página. Tocame o arrastrame.',
   ),
   problem: {
     what: `Hay que contar los números primos hasta ${fmt(PRIMES)}`,

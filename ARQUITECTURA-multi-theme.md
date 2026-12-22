@@ -22,7 +22,7 @@ El principio: no comparten layout, tipografía, interacción ni librería UI. Lo
 
 > El dominio se escribe una vez. La presentación se escribe cuatro veces.
 
-Todo lo que es *verdad sobre Web Workers* (el código del worker, cuándo se bloquea el main thread, qué tick emitió el timer) vive en una capa neutral, sin saber que existen los themes. Cada theme es una "piel" que consume ese estado y lo dibuja a su manera.
+Todo lo que es _verdad sobre Web Workers_ (el código del worker, cuándo se bloquea el main thread, qué tick emitió el timer) vive en una capa neutral, sin saber que existen los themes. Cada theme es una "piel" que consume ese estado y lo dibuja a su manera.
 
 La consecuencia práctica más linda: como el estado vive en signals a nivel root, podés **cambiar de theme con el contador corriendo** y no se reinicia nada. Eso convierte el switch de theme en una demo en sí misma.
 
@@ -120,14 +120,13 @@ Un ejemplo no es un componente. Es **metadata + referencia al worker**. Cada the
 ```ts
 // core/domain/examples/example.model.ts
 export type Category =
-  | 'understanding' | 'communication'
-  | 'management' | 'optimization' | 'advanced';
+  'understanding' | 'communication' | 'management' | 'optimization' | 'advanced';
 
 export interface WorkerExample {
-  id: string;                 // '01-setinterval-counter'
-  order: number;              // 1..10
+  id: string; // '01-setinterval-counter'
+  order: number; // 1..10
   category: Category;
-  i18nKey: string;            // clave de traducción del título/desc
+  i18nKey: string; // clave de traducción del título/desc
   workerFactory?: () => Worker; // el worker real, si aplica
   snippets: Record<string, string>; // el código por archivo, en JavaScript sin framework
 }
@@ -141,9 +140,8 @@ export const EXAMPLES: WorkerExample[] = [
     order: 1,
     category: 'understanding',
     i18nKey: 'examples.setinterval',
-    workerFactory: () =>
-      new Worker(new URL('../workers/counter.worker', import.meta.url)),
-    snippets: { /* ... */ },
+    workerFactory: () => new Worker(new URL('../workers/counter.worker', import.meta.url)),
+    snippets: {/* ... */},
   },
   // ... los 10
 ];
@@ -164,7 +162,7 @@ export interface ThreadSegment {
 }
 
 export interface ThreadLane {
-  id: string;          // 'main' | 'timer' | 'worker'
+  id: string; // 'main' | 'timer' | 'worker'
   label: string;
   segments: ThreadSegment[];
 }
@@ -175,8 +173,12 @@ export class ThreadMonitorService {
   readonly lanes = this._lanes.asReadonly();
   readonly elapsedMs = signal(0);
 
-  push(laneId: string, state: ThreadState) { /* agrega segmento */ }
-  reset() { /* ... */ }
+  push(laneId: string, state: ThreadState) {
+    /* agrega segmento */
+  }
+  reset() {
+    /* ... */
+  }
 }
 ```
 
@@ -184,7 +186,7 @@ El contrato `ThreadActivity` (las `lanes`) es la **frontera**. Si mañana sumás
 
 ### 3.3 i18n
 
-La app actual usa traducciones caseras. Para 4 themes conviene algo escalable: **Transloco** (signals-friendly, lazy-load de scopes por theme si hiciera falta). El contenido educativo es neutral; solo el *chrome* de cada theme tiene strings propios.
+La app actual usa traducciones caseras. Para 4 themes conviene algo escalable: **Transloco** (signals-friendly, lazy-load de scopes por theme si hiciera falta). El contenido educativo es neutral; solo el _chrome_ de cada theme tiene strings propios.
 
 ---
 
@@ -204,11 +206,11 @@ export interface ThemePack {
 
   // componentes lazy (standalone)
   shell: () => Promise<Type<unknown>>;
-  home:  () => Promise<Type<unknown>>;
+  home: () => Promise<Type<unknown>>;
   exampleLayout: () => Promise<Type<unknown>>;
 
   // CSS de librería UI a inyectar SOLO cuando este theme está activo
-  stylesheets?: string[];     // urls o paths a hojas de estilo globales
+  stylesheets?: string[]; // urls o paths a hojas de estilo globales
 
   // providers propios del theme (config de su librería UI)
   providers?: Provider[];
@@ -233,14 +235,18 @@ export class ThemeService {
 
   async setTheme(id: ThemeId) {
     const next = this.registry.get(id)!;
-    this.injectStylesheets(next);        // carga CSS de la lib del theme
+    this.injectStylesheets(next); // carga CSS de la lib del theme
     this.activeId.set(id);
-    this.purgeOtherStylesheets(id);      // saca el CSS de los demás
+    this.purgeOtherStylesheets(id); // saca el CSS de los demás
     document.documentElement.dataset['theme'] = id; // para tokens
   }
 
-  private injectStylesheets(pack: ThemePack) { /* crea <link> y los trackea */ }
-  private purgeOtherStylesheets(keep: ThemeId) { /* remueve <link> ajenos */ }
+  private injectStylesheets(pack: ThemePack) {
+    /* crea <link> y los trackea */
+  }
+  private purgeOtherStylesheets(keep: ThemeId) {
+    /* remueve <link> ajenos */
+  }
 }
 ```
 
@@ -286,8 +292,9 @@ export abstract class ThreadVisualizerContract {
   abstract elapsedMs: InputSignal<number>;
 }
 
-export const THREAD_VISUALIZER =
-  new InjectionToken<Type<ThreadVisualizerContract>>('thread-visualizer');
+export const THREAD_VISUALIZER = new InjectionToken<Type<ThreadVisualizerContract>>(
+  'thread-visualizer',
+);
 ```
 
 Cada theme provee su implementación:
@@ -296,8 +303,8 @@ Cada theme provee su implementación:
 // themes/brutalist/brutalist.providers.ts
 export const BRUTALIST_PROVIDERS: Provider[] = [
   { provide: THREAD_VISUALIZER, useValue: BrutalistThreadVisualizer },
-  { provide: BUTTON,            useValue: BrutalistButton },
-  { provide: CODE_BLOCK,        useValue: BrutalistCodeBlock },
+  { provide: BUTTON, useValue: BrutalistButton },
+  { provide: CODE_BLOCK, useValue: BrutalistCodeBlock },
 ];
 ```
 
@@ -312,26 +319,38 @@ Los primitivos compartidos (los que sí son iguales en estructura) y los visuali
 ```scss
 // contrato de tokens (mismos nombres en los 4 themes)
 :root {
-  --surface:        ; --surface-raised: ;
-  --ink:            ; --ink-muted:      ;
+  --surface:        ;
+  --surface-raised: ;
+  --ink:            ;
+  --ink-muted:      ;
   --accent:         ;
-  --thread-main:    ; --thread-worker:  ;
-  --thread-blocked: ; --thread-idle:    ;
-  --border:         ; --border-width:   ;
+  --thread-main:    ;
+  --thread-worker:  ;
+  --thread-blocked: ;
+  --thread-idle:    ;
+  --border:         ;
+  --border-width:   ;
   --radius:         ;
-  --font-display:   ; --font-body:      ; --font-mono: ;
+  --font-display:   ;
+  --font-body:      ;
+  --font-mono: ;
 }
 ```
 
 ```scss
 // themes/brutalist/styles/_tokens.scss
 [data-theme='brutalist'] {
-  --surface: #dcff1a;   --surface-raised: #fff;
-  --ink: #000;          --ink-muted: #333;
+  --surface: #dcff1a;
+  --surface-raised: #fff;
+  --ink: #000;
+  --ink-muted: #333;
   --accent: #ff3b3b;
-  --thread-main: #000;  --thread-worker: #000;
-  --thread-blocked: #ff3b3b; --thread-idle: rgba(0,0,0,.15);
-  --border: #000;       --border-width: 3px;
+  --thread-main: #000;
+  --thread-worker: #000;
+  --thread-blocked: #ff3b3b;
+  --thread-idle: rgba(0, 0, 0, 0.15);
+  --border: #000;
+  --border-width: 3px;
   --radius: 0;
   --font-display: 'Space Grotesk', sans-serif;
   --font-mono: 'Space Mono', monospace;
@@ -341,12 +360,17 @@ Los primitivos compartidos (los que sí son iguales en estructura) y los visuali
 ```scss
 // themes/editorial/styles/_tokens.scss
 [data-theme='editorial'] {
-  --surface: #f2efe6;   --surface-raised: #fff;
-  --ink: #15130d;       --ink-muted: #3d3a30;
+  --surface: #f2efe6;
+  --surface-raised: #fff;
+  --ink: #15130d;
+  --ink-muted: #3d3a30;
   --accent: #e63924;
-  --thread-main: #4f6ef7; --thread-worker: #34c992;
-  --thread-blocked: #e63924; --thread-idle: rgba(0,0,0,.08);
-  --border: rgba(0,0,0,.1); --border-width: 0.5px;
+  --thread-main: #4f6ef7;
+  --thread-worker: #34c992;
+  --thread-blocked: #e63924;
+  --thread-idle: rgba(0, 0, 0, 0.08);
+  --border: rgba(0, 0, 0, 0.1);
+  --border-width: 0.5px;
   --radius: 12px;
   --font-display: 'Archivo', sans-serif;
   --font-body: 'Archivo', sans-serif;
@@ -374,7 +398,7 @@ Este es el punto delicado de tu pedido. Tres mecanismos combinados:
 
 **c) Scoping bajo `[data-theme]`.** Cuando la librería trae CSS global inevitable, se la namespacea bajo el atributo del theme (con la API de theming de la librería, o `@scope`, o prefijado en build). El theme activo es el único cuyo `[data-theme]` matchea `<html>`.
 
-**d) Encapsulación de componentes.** Los componentes Angular usan `ViewEncapsulation.Emulated` (default), así sus estilos no se escapan. El riesgo es solo el CSS *global* de librerías, que ya cubren a/b/c.
+**d) Encapsulación de componentes.** Los componentes Angular usan `ViewEncapsulation.Emulated` (default), así sus estilos no se escapan. El riesgo es solo el CSS _global_ de librerías, que ya cubren a/b/c.
 
 ---
 
@@ -382,12 +406,12 @@ Este es el punto delicado de tu pedido. Tres mecanismos combinados:
 
 Compartido por todos: Angular 22 (signals, zoneless, standalone), Transloco (i18n), highlight.js (código), `@fontsource/*` para fuentes self-hosted, Vitest.
 
-| Theme | Librería UI | Animación / extra | Fuentes |
-|---|---|---|---|
-| `editorial` | Tailwind CSS (utilitario) + `@angular/cdk` | GSAP (composición poster, scroll) | Archivo |
-| `dev-tool` | spartan-ng (shadcn-style) + `@angular/cdk` | CDK Overlay para command palette (⌘K); Monaco opcional | JetBrains Mono |
-| `narrative` | Taiga UI **o** PrimeNG | IntersectionObserver para scrollytelling; `@angular/cdk/scrolling` | Fraunces + Inter |
-| `brutalist` | sin librería (SCSS puro) | CSS keyframes nativo | Space Grotesk + Space Mono |
+| Theme       | Librería UI                                | Animación / extra                                                  | Fuentes                    |
+| ----------- | ------------------------------------------ | ------------------------------------------------------------------ | -------------------------- |
+| `editorial` | Tailwind CSS (utilitario) + `@angular/cdk` | GSAP (composición poster, scroll)                                  | Archivo                    |
+| `dev-tool`  | spartan-ng (shadcn-style) + `@angular/cdk` | CDK Overlay para command palette (⌘K); Monaco opcional             | JetBrains Mono             |
+| `narrative` | Taiga UI **o** PrimeNG                     | IntersectionObserver para scrollytelling; `@angular/cdk/scrolling` | Fraunces + Inter           |
+| `brutalist` | sin librería (SCSS puro)                   | CSS keyframes nativo                                               | Space Grotesk + Space Mono |
 
 La tabla es deliberadamente heterogénea para probar que la arquitectura aguanta librerías distintas. Si querés bajar complejidad, podés unificar dev-tool y narrative bajo una sola librería; la arquitectura no cambia.
 
@@ -406,11 +430,11 @@ La tabla es deliberadamente heterogénea para probar que la arquitectura aguanta
     "@fontsource/inter": "^5",
     "@fontsource/space-grotesk": "^5",
     "@fontsource/space-mono": "^5",
-    "gsap": "^3",                    // theme editorial
-    "tailwindcss": "^4",            // theme editorial
-    "@spartan-ng/ui-core": "latest",// theme dev-tool
-    "@taiga-ui/core": "^4"          // theme narrative (o primeng)
-  }
+    "gsap": "^3", // theme editorial
+    "tailwindcss": "^4", // theme editorial
+    "@spartan-ng/ui-core": "latest", // theme dev-tool
+    "@taiga-ui/core": "^4", // theme narrative (o primeng)
+  },
 }
 ```
 
@@ -428,7 +452,7 @@ export const routes: Routes = [
   { path: '', redirectTo: 'editorial', pathMatch: 'full' },
   {
     path: ':theme',
-    canActivate: [themeGuard],        // valida y setea el ThemeService
+    canActivate: [themeGuard], // valida y setea el ThemeService
     children: [
       { path: '', loadComponent: homeFromActiveTheme },
       { path: 'example/:id', loadComponent: layoutFromActiveTheme },
@@ -480,6 +504,11 @@ durazno es main, violeta el worker, verde lo que anda y rojo lo que traba. Las p
 botón, etiqueta, aviso, casilla) son clases globales `pp-*` de `themes/default/styles/_theme.scss`;
 los dibujos son relleno plano con borde de tinta, sin degradados.
 
+El nivel de entrada («Conocé a main», `story-intro`) no tiene esa columna: es una charla. Main habla en
+un globo al lado suyo, lo que se le contesta son los botones de abajo y cada respuesta hace algo en la
+escena. Cuando main termina, lo resume y la charla sigue sola; los números sirven para volver o saltar.
+Los textos y las respuestas de cada paso son datos (`INTRO_STEPS`).
+
 Los que no tienen escena son **lecciones** (`example-layout/`): se leen y se prueban en cualquier
 orden, sin estrellas ni candado. A la izquierda la demo y su código; a la derecha de qué se trata, las
 palabras nuevas (`terms` en `es.json`) y los puntos clave; al pie, la que sigue.
@@ -495,7 +524,7 @@ themes/default/story/
 ├── story.stars.ts           # las tres estrellas por nivel y el reto de cada uno
 ├── story.save.ts            # el guardado propio del juego (lee sin confiar, nunca tira)
 ├── story.threads.logic.ts   # la cinta "Hilos del navegador"
-├── story.intro.logic.ts     # el nivel de entrada: la fila de main, pintar, pasos
+├── story.intro.logic.ts     # el nivel de entrada: la charla con main, su fila, pintar
 ├── story.music.logic.ts     # la música como partitura
 │      └─ todo lo de arriba: sin Angular ni DOM, con su `*.spec.ts` sin TestBed
 ├── story.scripts.ts         # el guion de cada nivel: qué corre dónde (trabajo real) y su código
@@ -507,12 +536,12 @@ themes/default/story/
 
 Cómo se reparten las responsabilidades en un nivel:
 
-| Pieza | Sabe | No sabe |
-|---|---|---|
-| `scene/scene.ts` | actuar: caer, congelarse, atajar, festejar; avisa lo que pasa (`onCue`, `onJuggle`) | qué nivel es, qué se calcula, si se ganó |
-| `story.scripts.ts` | qué trabajo real corre en cada camino y qué muestra la escena; mide el reto | cómo se dibuja ni dónde se guarda |
-| `story-stage.component.ts` | cablear guion ↔ escena ↔ cinta ↔ código ↔ progreso | reglas (las pide a la lógica pura) |
-| `story-progress.service.ts` | guardar y exponer como signals | las reglas de estrellas y destrabe (son de `story.stars.ts` / `story.levels.ts`) |
+| Pieza                       | Sabe                                                                                | No sabe                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `scene/scene.ts`            | actuar: caer, congelarse, atajar, festejar; avisa lo que pasa (`onCue`, `onJuggle`) | qué nivel es, qué se calcula, si se ganó                                         |
+| `story.scripts.ts`          | qué trabajo real corre en cada camino y qué muestra la escena; mide el reto         | cómo se dibuja ni dónde se guarda                                                |
+| `story-stage.component.ts`  | cablear guion ↔ escena ↔ cinta ↔ código ↔ progreso                                  | reglas (las pide a la lógica pura)                                               |
+| `story-progress.service.ts` | guardar y exponer como signals                                                      | las reglas de estrellas y destrabe (son de `story.stars.ts` / `story.levels.ts`) |
 
 Reglas del juego que son tests, no prosa:
 

@@ -122,6 +122,18 @@ await check('app · la lección siguiente se abre desde arriba', async (page) =>
   assert((await scrolled()) === 0, 'la lección nueva quedó con el scroll de la anterior');
 });
 
+await check('intro · la charla con main sigue sola con cada respuesta', async (page) => {
+  await openExample(page, 'conoce-a-main');
+  const step = (id) => page.waitForSelector(`.in[data-step="${id}"]`, { timeout: 20_000 });
+  await step('hello');
+  for (const next of ['code', 'loop', 'paint', 'input', 'freeze', 'recap']) {
+    await page.locator('.in-reply').first().click();
+    await step(next);
+    await page.waitForTimeout(150);
+  }
+  assert(await page.getByRole('link', { name: /^Seguir:/ }).isVisible(), 'falta la salida');
+});
+
 await check('01 · salir a mitad de corrida no deja el nivel trabado', async (page) => {
   await openExample(page, '01-setinterval-counter');
   const run = page.getByRole('button', { name: 'Un worker' });
@@ -205,7 +217,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 7;
+const EXPECTED_CHECKS = 8;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

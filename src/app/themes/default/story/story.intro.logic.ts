@@ -123,7 +123,7 @@ export function hiddenInQueue(loop: MainLoop, shown = QUEUE_SHOWN): number {
 export type PaintPhase = 'style' | 'layout' | 'paint';
 export const PAINT_PHASES: readonly PaintPhase[] = ['style', 'layout', 'paint'];
 /** Cuánto se muestra cada paso de pintar (estirado para que se vea). */
-export const PHASE_MS = 900;
+export const PHASE_MS = 1200;
 
 /**
  * En qué paso de pintar va, `elapsedMs` después de que algo cambió. Null antes
@@ -215,59 +215,85 @@ export function formatMs(ms: number): string {
   return `${(n / 1000).toLocaleString('es', { maximumFractionDigits: 1 })} s`;
 }
 
-/** Un paso del nivel: una sola idea, en pocas palabras. */
+/** Something you can answer main: it is said and done at once (the button is the action). */
+export interface IntroReply {
+  id: 'greet' | 'code' | 'five' | 'box' | 'click' | 'key' | 'long';
+  text: string;
+}
+
+const HEART: IntroReply = { id: 'click', text: 'Toco el corazón' };
+const KEY: IntroReply = { id: 'key', text: 'Escribo algo' };
+
+/** A step of the level: a single idea, told by main in a few words. */
 export interface IntroStep {
   id: 'hello' | 'code' | 'loop' | 'paint' | 'input' | 'freeze' | 'recap';
-  /** Corto: el título del paso. */
+  /** Short: the name of the step in the timeline. */
   title: string;
-  /** Lo que dice main, en una o dos frases. */
+  /** What main says when the step opens. */
   lines: readonly string[];
-  /** Qué se puede hacer en la escena. */
-  hint: string;
+  /** What you can answer; the first one is what moves the story on. */
+  replies: readonly IntroReply[];
+  /**
+   * What main says once your answer is done. It stays above the first words of the next
+   * step, smaller, so the talk reads as one.
+   */
+  after: string;
 }
 
 export const INTRO_STEPS: readonly IntroStep[] = [
   {
     id: 'hello',
     title: 'Este es main',
-    lines: ['Soy el hilo principal de la página.', 'Hago casi todo, de a una cosa por vez.'],
-    hint: 'Tocalo para saludarlo.',
+    lines: [
+      '¡Hola! Soy main, el hilo principal de tu página.',
+      'Un hilo hace las cosas de a una, en orden.',
+    ],
+    replies: [{ id: 'greet', text: '¡Hola, main!' }],
+    after: '¡Jiji! Ese toque también lo atendí yo.',
   },
   {
     id: 'code',
     title: 'Corre tu JavaScript',
-    lines: ['Leo tu código línea por línea.', 'Hasta no terminar una, no empiezo otra.'],
-    hint: 'Arrastrá el código hasta main, o tocalo.',
+    lines: ['Tu JavaScript, por ejemplo, lo leo yo.', 'Pasame ese código y mirá cómo lo hago.'],
+    replies: [{ id: 'code', text: 'Tomá, leé este código' }],
+    after: '¡Listo! Nunca leo dos líneas a la vez.',
   },
   {
     id: 'loop',
     title: 'La fila de tareas',
-    lines: ['Lo que llega espera en una fila.', 'Tomo una, la termino y tomo la siguiente.'],
-    hint: 'Mandale tareas y mirá la fila.',
+    lines: ['¿Y si me llegan muchas cosas juntas?', 'Esperan en una fila, y tomo la primera.'],
+    replies: [{ id: 'five', text: 'Ahí van cinco tareas juntas' }],
+    after: '¡Las cinco, listas! En orden y de a una.',
   },
   {
     id: 'paint',
     title: 'Pinta la pantalla',
     lines: [
-      'Cuando algo cambia, vuelvo a pintar.',
-      'Primero el estilo, después el lugar, y el color.',
+      'También dibujo lo que ves en la pantalla.',
+      'Si algo cambia, lo pinto de nuevo en tres pasos.',
     ],
-    hint: 'Cambiá la caja y mirá los tres pasos.',
+    replies: [{ id: 'box', text: 'Cambiá la caja' }],
+    after: '¡Listo, pintado! Eso también es trabajo mío.',
   },
   {
     id: 'input',
     title: 'Atiende clics y teclas',
-    lines: ['Cada clic y cada tecla es una tarea.', 'Si estoy libre, respondo enseguida.'],
-    hint: 'Tocá el corazón o escribí con el teclado.',
+    lines: [
+      'Y cuando tocás algo, te contesto yo.',
+      'Ahora estoy libre: tocá el corazón o escribí algo.',
+    ],
+    replies: [HEART, KEY],
+    after: '¿Viste qué rápido? No tenía nada más que hacer.',
   },
   {
     id: 'freeze',
     title: 'Una tarea larga lo congela',
     lines: [
-      'Si una tarea tarda, no hago nada más.',
-      'Los clics esperan y la pantalla no se pinta.',
+      'Lo malo es cuando me dan algo muy largo.',
+      'Dámelo y, mientras tanto, tocá el corazón.',
     ],
-    hint: 'Dale una tarea larga y tocá el corazón.',
+    replies: [{ id: 'long', text: 'Tomá una tarea larga' }, HEART, KEY],
+    after: '¡Uf! Mientras hacía eso, tu página estuvo congelada.',
   },
   {
     id: 'recap',
@@ -275,10 +301,20 @@ export const INTRO_STEPS: readonly IntroStep[] = [
     lines: [
       'Código, fila, pintar y clics: todo pasa por mí.',
       'Por eso lo pesado se lo paso a un worker.',
+      'Vení, que te lo muestro de verdad.',
     ],
-    hint: 'Seguí con el prólogo para verlo de verdad.',
+    replies: [],
+    after: '',
   },
 ];
+
+/** While main is frozen he can't talk: this tells what is going on, and what waits for him. */
+export function frozenLines(waiting: number): readonly string[] {
+  const what = 'Main está congelado: no puede contestar.';
+  if (waiting <= 0) return [what, 'Tocá el corazón y fijate qué pasa.'];
+  if (waiting === 1) return [what, 'Tu toque quedó esperando en la fila.'];
+  return [what, `Ya son ${waiting} los que esperan en la fila.`];
+}
 
 /** El paso que sigue (o null al final). */
 export function nextStep(i: number, steps: readonly IntroStep[] = INTRO_STEPS): number | null {

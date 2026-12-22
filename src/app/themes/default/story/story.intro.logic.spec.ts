@@ -7,6 +7,7 @@ import {
   emptyTrace,
   formatMs,
   hiddenInQueue,
+  frozenLines,
   INTRO_STEPS,
   isFrozen,
   nextStep,
@@ -155,10 +156,24 @@ describe('story.intro.logic', () => {
     const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
     for (const s of INTRO_STEPS) {
       expect(words(s.title), s.title).toBeLessThanOrEqual(5);
-      expect(s.lines.length, s.id).toBeLessThanOrEqual(2);
-      for (const l of s.lines) expect(words(l), l).toBeLessThanOrEqual(10);
-      expect(words(s.hint), s.hint).toBeLessThanOrEqual(9);
+      expect(s.lines.length, s.id).toBeLessThanOrEqual(3);
+      for (const l of [...s.lines, s.after]) expect(words(l), l).toBeLessThanOrEqual(10);
+      for (const r of s.replies) expect(words(r.text), r.text).toBeLessThanOrEqual(5);
     }
+  });
+
+  it('la charla no se corta: cada paso tiene qué contestar y con qué cerrar, menos el último', () => {
+    const last = INTRO_STEPS.length - 1;
+    INTRO_STEPS.forEach((s, i) => {
+      expect(s.replies.length > 0, s.id).toBe(i < last);
+      expect(s.after.length > 0, s.id).toBe(i < last);
+    });
+  });
+
+  it('congelado no habla: se cuenta qué pasa y cuántos esperan', () => {
+    expect(frozenLines(0).at(-1)).toMatch(/Tocá el corazón/);
+    expect(frozenLines(1).at(-1)).toMatch(/Tu toque/);
+    expect(frozenLines(4).at(-1)).toContain('4');
   });
 
   it('hay un paso siguiente hasta el último, y el índice no se sale', () => {

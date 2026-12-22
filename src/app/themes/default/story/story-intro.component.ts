@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   untracked,
   viewChild,
@@ -24,8 +25,11 @@ import {
   emptyLoop,
   emptyTrace,
   formatMs,
+  frozenLines,
   hiddenInQueue,
   INTRO_STEPS,
+  IntroReply,
+  IntroStep,
   IntroTask,
   IntroTaskKind,
   isFrozen,
@@ -51,11 +55,10 @@ interface Pt {
 }
 
 /**
- * Dónde va cada cosa del dibujo, en unidades del viewBox. El dibujo vive en la
- * tarjeta del escenario y hay dos trazados para llenarla: `wide` (tarjeta
- * apaisada: main a la izquierda, lo demás a la derecha) y `tall` (tarjeta casi
- * cuadrada, la del celular: la ventanita arriba, main abajo y todo más junto),
- * para que en un celular se lea grande.
+ * Where each thing of the drawing goes, in viewBox units. Three layouts: `talk` (with room to
+ * spare: what main says on the left, main in the middle, what he works with on the right),
+ * `wide` (main on the left; the talk goes below the stage) and `tall` (a phone: the little
+ * window on top, main below and everything closer together, so that it reads big).
  */
 interface Layout {
   view: { w: number; h: number };
@@ -80,12 +83,36 @@ interface Layout {
   plate: Pt;
   /** Las cuatro tareas de main, en el paso final. */
   jobs: readonly Pt[];
-  /** Dónde habla main: sobre su cabeza, o al costado si ahí tiene una tarea. */
-  say: Pt;
-  sayBusy: Pt;
 }
 
-const LAYOUTS: Record<'wide' | 'tall', Layout> = {
+type Shape = 'talk' | 'wide' | 'tall';
+
+/** From this size (px) on, the talk fits next to main, inside the stage. */
+const TALK_MIN = { width: 1040, height: 680 } as const;
+/** Narrower than this, the drawing is stacked instead of side by side. */
+const TALL_MAX = 640;
+
+const LAYOUTS: Record<Shape, Layout> = {
+  // The bubble takes x 30 to 470 (see `.in-talk` in the stylesheet).
+  talk: {
+    view: { w: 1300, h: 540 },
+    floor: 410,
+    main: { x: 650, y: 470, s: 1.05 },
+    held: { x: 657, y: 134 },
+    done: { x: 657, y: 40 },
+    queue: { x: 880, y: 458, step: 88, slots: 5 },
+    code: { home: { x: 1090, y: 230 }, run: { x: 965, y: 230 } },
+    win: { x: 860, y: 62 },
+    props: 1,
+    yarn: { x: 880, y: 458 },
+    plate: { x: 1090, y: 458 },
+    jobs: [
+      { x: 860, y: 300 },
+      { x: 970, y: 150 },
+      { x: 1090, y: 300 },
+      { x: 1200, y: 150 },
+    ],
+  },
   wide: {
     view: { w: 900, h: 560 },
     floor: 424,
@@ -104,8 +131,6 @@ const LAYOUTS: Record<'wide' | 'tall', Layout> = {
       { x: 700, y: 300 },
       { x: 820, y: 170 },
     ],
-    say: { x: 250, y: 200 },
-    sayBusy: { x: 300, y: 62 },
   },
   tall: {
     view: { w: 560, h: 600 },
@@ -125,8 +150,6 @@ const LAYOUTS: Record<'wide' | 'tall', Layout> = {
       { x: 350, y: 170 },
       { x: 480, y: 80 },
     ],
-    say: { x: 190, y: 326 },
-    sayBusy: { x: 330, y: 262 },
   },
 };
 
@@ -194,7 +217,22 @@ const BOXES: readonly Box[] = [
   { x: 236, y: 64, w: 90, h: 150, color: 'var(--in-gold)' },
 ];
 
-const POKES = ['¡hola!', '¡jiji!', '¡boing!', '¡cosquillas!'];
+/** What main answers when you keep poking him. */
+const POKES = ['¡Jiji!', '¡Boing!', '¡Cosquillas!', '¡Eh, que trabajo!'];
+/** What main says while he does each phase of painting. */
+const PHASE_SAY: Record<PaintPhase, string> = {
+  style: 'Uno, el estilo: qué color lleva.',
+  layout: 'Dos, el layout: dónde va y cuánto ocupa.',
+  paint: 'Tres, el paint: lleno los píxeles.',
+};
+/** The five tasks that arrive together in the queue step. */
+const FIVE: readonly IntroTaskKind[] = ['click', 'timer', 'message', 'key', 'click'];
+/** How long a passing remark stays before main goes back to what he was saying. */
+const REMARK_MS = 1600;
+/** The quiet after an answer is done, before the talk moves on by itself. */
+const MOVE_ON_MS = 1900;
+/** The end of that quiet: what the next step doesn't use fades out. */
+const LEAVE_MS = 250;
 /** El ícono de cada tarea: un trazo de tinta, en una caja de 24 centrada en el origen. */
 const KIND_ICON: Record<IntroTaskKind, string> = {
   click: 'M-6 -10V7L-1.5 3L2 10.5L5 9L1.6 2H8Z',
@@ -202,16 +240,6 @@ const KIND_ICON: Record<IntroTaskKind, string> = {
   timer: 'M-9 2A9 9 0 1 0 9 2A9 9 0 1 0 -9 2ZM0 -3V2L3.5 4M-3 -10H3M0 -10V-7',
   message: 'M-11 -7H11V7H-11ZM-11 -6L0 2L11 -6',
   long: 'M-11 -7H11V7H-11ZM-11 0H11M-3 -7V0M4 0V7',
-};
-/** Lo que dice main al entrar a cada paso. */
-const HELLO: Record<string, string> = {
-  hello: '¡Hola! Soy main',
-  code: 'Pasame el código',
-  loop: 'De a una, por favor',
-  paint: '¿Le cambio la caja?',
-  input: 'Te escucho',
-  freeze: 'Ojo con lo pesado',
-  recap: '¡Vamos al prólogo!',
 };
 /** Lo que hace main, en el paso final: la hoja, la fila, el rodillo y el puntero. */
 const JOBS = [
@@ -240,33 +268,38 @@ const PUFFS: Record<PuffKind, { d: string; fill: string }> = {
 const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
 
 /**
- * El nivel de entrada, "Conocé a main": qué es el hilo principal y de qué se
- * encarga, en siete pasos cortos (`INTRO_STEPS`). No hay nada que superar: se
- * mira, se toca y se sigue. Es una lección como la pantalla de nivel: a la
- * izquierda la hoja (encabezado, el escenario en su tarjeta, la línea de main y
- * los pasos como línea de tiempo, que es por donde se va de uno a otro) y a la
- * derecha la guía (el paso, qué hacer y sus botones; en el último, la salida).
- * Main es el mismo de siempre (`MAIN_BODY`, relleno plano y borde de tinta) y
- * reacciona a lo que pasa en la escena (ver la skill de animación vectorial):
- *  - vida: respira, parpadea y mira lo que pasa (GSAP);
- *  - toque: tocarlo suma velocidad a dos resortes (se aplasta y se tuerce);
- *  - reacción: asiente al terminar cada tarea; con una tarea larga le cae un
- *    bloque encima y queda congelado hasta terminarla.
- * La fila de tareas es la de `story.intro.logic` y avanza con un reloj por
- * cuadro. El texto de cada paso vive en HTML, en la guía; el dibujo es
- * decorado (`aria-hidden`) y todo lo que se hace en él tiene su botón.
+ * The entry level, "Conocé a main": what the main thread is and what it takes care of, as a
+ * talk with main in seven short steps (`INTRO_STEPS`). There is nothing to beat. Main speaks
+ * in a bubble next to him and what you can answer is right below: each answer is an action in
+ * the scene (greeting him, handing him the code, changing the box). When main finishes it, he
+ * sums it up and the talk goes on to the next step by itself; the numbers of the timeline are
+ * there to go back or jump ahead. Nothing is read against the clock: what he said last stays
+ * above the new words, and the next step waits for your answer.
+ *
+ * Main is the same as always (`MAIN_BODY`, flat fill and ink outline) and reacts to what
+ * happens in the scene (see the vector animation skill):
+ *  - life: he breathes, blinks, looks at what is going on (GSAP) and moves his mouth to talk;
+ *  - touch: poking him adds speed to two springs (he squashes and twists);
+ *  - reaction: he nods at the end of each task; a long one drops a block on him and freezes
+ *    him, bubble included, until it is over.
+ * The task queue is the one in `story.intro.logic` and moves with a clock on every frame. The
+ * talk is HTML; the drawing is decoration (`aria-hidden`) and everything you do in it can
+ * also be done with an answer.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-story-intro',
   imports: [RouterLink],
-  host: { '(document:keydown)': 'onKey($event)' },
+  host: { '(document:keydown)': 'onKey($event)', '(window:resize)': 'measure()' },
   template: `
     <article
+      #root
       class="in"
       [attr.data-step]="step().id"
+      [attr.data-next]="leaving()"
       [attr.data-shape]="shape()"
       [class.is-frozen]="frozen()"
+      [class.is-talking]="talking()"
     >
       <div class="in-sheet">
         <header class="in-head">
@@ -281,290 +314,413 @@ const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
           <p class="in-sub">Qué es el hilo principal y de qué se encarga.</p>
         </header>
 
-        <section #stage class="pp-card in-stage" aria-label="El escenario">
-          <svg
-            #world
-            class="in-world"
-            [attr.viewBox]="'0 0 ' + L().view.w + ' ' + L().view.h"
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden="true"
-            (pointerdown)="onWorldDown($event)"
-          >
-            <defs>
-              <pattern id="in-p-grid" width="64" height="32" patternUnits="userSpaceOnUse">
-                <path class="in-grid-wall" d="M0 16L32 0L64 16L32 32Z" />
-              </pattern>
-              <pattern
-                id="in-p-tiles"
-                width="128"
-                height="64"
-                patternUnits="userSpaceOnUse"
-                [attr.patternTransform]="'translate(' + (L().main.x - 64) + ' ' + L().floor + ')'"
-              >
-                <path class="in-grid-floor" d="M0 32L64 0L128 32L64 64Z" />
-              </pattern>
-            </defs>
+        <div class="in-set">
+          <section class="pp-card in-stage" aria-label="El escenario">
+            <svg
+              #world
+              class="in-world"
+              [attr.viewBox]="'0 0 ' + L().view.w + ' ' + L().view.h"
+              preserveAspectRatio="xMidYMid meet"
+              aria-hidden="true"
+              (pointerdown)="onWorldDown($event)"
+            >
+              <defs>
+                <pattern id="in-p-grid" width="64" height="32" patternUnits="userSpaceOnUse">
+                  <path class="in-grid-wall" d="M0 16L32 0L64 16L32 32Z" />
+                </pattern>
+                <pattern
+                  id="in-p-tiles"
+                  width="128"
+                  height="64"
+                  patternUnits="userSpaceOnUse"
+                  [attr.patternTransform]="'translate(' + (L().main.x - 64) + ' ' + L().floor + ')'"
+                >
+                  <path class="in-grid-floor" d="M0 32L64 0L128 32L64 64Z" />
+                </pattern>
+              </defs>
 
-            <!-- La sala sigue más allá del dibujo: pared de papel con grilla y piso de baldosas. -->
-            <rect
-              class="in-wall"
-              x="-3000"
-              y="-3000"
-              width="7000"
-              [attr.height]="3000 + L().floor"
-            />
-            <rect
-              x="-3000"
-              y="-3000"
-              width="7000"
-              [attr.height]="3000 + L().floor"
-              fill="url(#in-p-grid)"
-            />
-            <rect class="in-floor" x="-3000" [attr.y]="L().floor" width="7000" height="3000" />
-            <rect
-              x="-3000"
-              [attr.y]="L().floor"
-              width="7000"
-              height="3000"
-              fill="url(#in-p-tiles)"
-            />
-            <path class="in-horizon" [attr.d]="'M-3000 ' + L().floor + 'H4000'" />
-            <!-- La baldosa de main. -->
-            <g [attr.transform]="mainAt()">
-              <path class="in-slab-side" d="M-160 2L0 48L160 2V16L0 62L-160 16Z" />
-              <path class="in-slab-top" d="M-160 2L0 -44L160 2L0 48Z" />
-            </g>
-
-            <!-- Paso 1: el ovillo. Main es el hilo principal; el hilo sale de su mano. -->
-            @if (step().id === 'hello') {
-              <g class="in-prop">
-                <path
-                  class="in-leader"
-                  [attr.d]="
-                    'M' + L().yarn.x + ' ' + L().yarn.y + 'L' + L().plate.x + ' ' + L().plate.y
-                  "
-                />
-                <path class="in-thread-ink" [attr.d]="threadPath()" />
-                <path class="in-thread" [attr.d]="threadPath()" />
-                <g [attr.transform]="'translate(' + L().yarn.x + ' ' + L().yarn.y + ')'">
-                  <g #yarn class="in-yarn" (pointerdown)="poke($event)">
-                    <circle class="in-yarn-ball" r="30" />
-                    <path
-                      class="in-yarn-line"
-                      d="M-26 -10C-8 -22 14 -22 26 -8M-28 6C-6 -8 18 -6 28 8M-18 22C0 10 16 12 22 20"
-                    />
-                  </g>
-                </g>
-                <g [attr.transform]="'translate(' + L().plate.x + ' ' + L().plate.y + ')'">
-                  <g class="in-pop">
-                    <rect class="in-plate" x="-110" y="-22" width="220" height="44" rx="12" />
-                    <text class="in-plate-text" y="6" text-anchor="middle">el hilo principal</text>
-                  </g>
-                </g>
+              <!-- La sala sigue más allá del dibujo: pared de papel con grilla y piso de baldosas. -->
+              <rect
+                class="in-wall"
+                x="-3000"
+                y="-3000"
+                width="7000"
+                [attr.height]="3000 + L().floor"
+              />
+              <rect
+                x="-3000"
+                y="-3000"
+                width="7000"
+                [attr.height]="3000 + L().floor"
+                fill="url(#in-p-grid)"
+              />
+              <rect class="in-floor" x="-3000" [attr.y]="L().floor" width="7000" height="3000" />
+              <rect
+                x="-3000"
+                [attr.y]="L().floor"
+                width="7000"
+                height="3000"
+                fill="url(#in-p-tiles)"
+              />
+              <path class="in-horizon" [attr.d]="'M-3000 ' + L().floor + 'H4000'" />
+              <!-- La baldosa de main. -->
+              <g [attr.transform]="mainAt()">
+                <path class="in-slab-side" d="M-160 2L0 48L160 2V16L0 62L-160 16Z" />
+                <path class="in-slab-top" d="M-160 2L0 -44L160 2L0 48Z" />
               </g>
-            }
 
-            <!-- Paso 2: el código, en una hoja que se arrastra hasta main. -->
-            @if (step().id === 'code') {
-              <g
-                #code
-                class="in-code"
-                [class.is-running]="codeLine() >= 0"
-                [attr.transform]="'translate(' + L().code.home.x + ' ' + L().code.home.y + ')'"
-                (pointerdown)="onCodeDown($event)"
-              >
-                <rect class="in-hard" x="-145" y="-85" width="300" height="184" rx="14" />
-                <rect class="in-paper" x="-150" y="-92" width="300" height="184" rx="14" />
-                <path
-                  class="in-paper-tab"
-                  d="M-150 -62V-78Q-150 -92 -136 -92H136Q150 -92 150 -78V-62Z"
-                />
-                <text class="in-paper-title" x="-130" y="-71">app.js</text>
-                @if (codeLine() >= 0) {
-                  <rect
-                    class="in-code-mark"
-                    x="-140"
-                    [attr.y]="-46 + codeLine() * 32"
-                    width="280"
-                    height="30"
-                    rx="8"
+              <!-- Paso 1: el ovillo. Main es el hilo principal; el hilo sale de su mano. -->
+              @if (step().id === 'hello') {
+                <g class="in-prop">
+                  <path
+                    class="in-leader"
+                    [attr.d]="
+                      'M' + L().yarn.x + ' ' + L().yarn.y + 'L' + L().plate.x + ' ' + L().plate.y
+                    "
                   />
-                }
-                @for (l of codeLines; track $index) {
-                  <text
-                    class="in-code-line"
-                    [class.is-read]="$index < codeLine() || codeDone()"
-                    x="-128"
-                    [attr.y]="-25 + $index * 32"
-                  >
-                    @for (tok of l; track $index) {
-                      <tspan [attr.class]="'in-tok in-tok-' + tok[0]">{{ tok[1] }}</tspan>
-                    }
-                  </text>
-                }
-                @if (codeDone()) {
-                  <g transform="translate(126 -77)">
-                    <g class="in-pop">
-                      <circle class="in-check" r="17" />
-                      <path class="in-check-mark" d="M-8 0L-2 6L9 -6" />
+                  <path class="in-thread-ink" [attr.d]="threadPath()" />
+                  <path class="in-thread" [attr.d]="threadPath()" />
+                  <g [attr.transform]="'translate(' + L().yarn.x + ' ' + L().yarn.y + ')'">
+                    <g #yarn class="in-yarn" (pointerdown)="poke($event)">
+                      <circle class="in-yarn-ball" r="30" />
+                      <path
+                        class="in-yarn-line"
+                        d="M-26 -10C-8 -22 14 -22 26 -8M-28 6C-6 -8 18 -6 28 8M-18 22C0 10 16 12 22 20"
+                      />
                     </g>
                   </g>
-                }
-              </g>
-            }
+                  <g [attr.transform]="'translate(' + L().plate.x + ' ' + L().plate.y + ')'">
+                    <g class="in-pop">
+                      <rect class="in-plate" x="-110" y="-22" width="220" height="44" rx="12" />
+                      <text class="in-plate-text" y="6" text-anchor="middle">
+                        el hilo principal
+                      </text>
+                    </g>
+                  </g>
+                </g>
+              }
 
-            <!-- Pintar, clics y congelarse: la ventanita del navegador. -->
-            @if (hasWindow()) {
-              <g
-                class="in-prop"
-                [attr.transform]="
-                  'translate(' + L().win.x + ' ' + L().win.y + ') scale(' + L().props + ')'
-                "
-              >
-                <rect class="in-hard" x="5" y="7" width="420" height="262" rx="16" />
-                <rect class="in-win" x="0" y="0" width="420" height="262" rx="16" />
-                <path class="in-win-bar" d="M0 34V16Q0 0 16 0H404Q420 0 420 16V34Z" />
-                <circle class="in-win-dot" data-n="1" cx="22" cy="17" r="6" />
-                <circle class="in-win-dot" data-n="2" cx="42" cy="17" r="6" />
-                <circle class="in-win-dot" data-n="3" cx="62" cy="17" r="6" />
-                <text class="in-win-title" x="210" y="22" text-anchor="middle">tu página</text>
-
-                @if (step().id === 'paint') {
-                  <rect
-                    class="in-box"
-                    [attr.x]="box().x"
-                    [attr.y]="box().y"
-                    [attr.width]="box().w"
-                    [attr.height]="box().h"
-                    [style.fill]="box().color"
-                    rx="12"
+              <!-- Paso 2: el código, en una hoja que se arrastra hasta main. -->
+              @if (step().id === 'code') {
+                <g
+                  #code
+                  class="in-code"
+                  [class.is-running]="codeLine() >= 0"
+                  [attr.transform]="'translate(' + L().code.home.x + ' ' + L().code.home.y + ')'"
+                  (pointerdown)="onCodeDown($event)"
+                >
+                  <rect class="in-hard" x="-145" y="-85" width="300" height="184" rx="14" />
+                  <rect class="in-paper" x="-150" y="-92" width="300" height="184" rx="14" />
+                  <path
+                    class="in-paper-tab"
+                    d="M-150 -62V-78Q-150 -92 -136 -92H136Q150 -92 150 -78V-62Z"
                   />
-                  @if (pending(); as p) {
-                    @if (phase() === 'style') {
-                      <g [attr.transform]="'translate(' + (p.x + p.w / 2) + ' ' + (p.y - 6) + ')'">
-                        <g class="in-pop">
-                          <rect class="in-tag" x="-86" y="-30" width="172" height="34" rx="11" />
-                          <circle
-                            class="in-tag-dot"
-                            [style.fill]="p.color"
-                            cx="-64"
-                            cy="-13"
-                            r="9"
+                  <text class="in-paper-title" x="-130" y="-71">app.js</text>
+                  @if (codeLine() >= 0) {
+                    <rect
+                      class="in-code-mark"
+                      x="-140"
+                      [attr.y]="-46 + codeLine() * 32"
+                      width="280"
+                      height="30"
+                      rx="8"
+                    />
+                  }
+                  @for (l of codeLines; track $index) {
+                    <text
+                      class="in-code-line"
+                      [class.is-read]="$index < codeLine() || codeDone()"
+                      x="-128"
+                      [attr.y]="-25 + $index * 32"
+                    >
+                      @for (tok of l; track $index) {
+                        <tspan [attr.class]="'in-tok in-tok-' + tok[0]">{{ tok[1] }}</tspan>
+                      }
+                    </text>
+                  }
+                  @if (codeDone()) {
+                    <g transform="translate(126 -77)">
+                      <g class="in-pop">
+                        <circle class="in-check" r="17" />
+                        <path class="in-check-mark" d="M-8 0L-2 6L9 -6" />
+                      </g>
+                    </g>
+                  }
+                </g>
+              }
+
+              <!-- Pintar, clics y congelarse: la ventanita del navegador. -->
+              @if (hasWindow()) {
+                <g
+                  class="in-prop"
+                  [attr.transform]="
+                    'translate(' + L().win.x + ' ' + L().win.y + ') scale(' + L().props + ')'
+                  "
+                >
+                  <rect class="in-hard" x="5" y="7" width="420" height="262" rx="16" />
+                  <rect class="in-win" x="0" y="0" width="420" height="262" rx="16" />
+                  <path class="in-win-bar" d="M0 34V16Q0 0 16 0H404Q420 0 420 16V34Z" />
+                  <circle class="in-win-dot" data-n="1" cx="22" cy="17" r="6" />
+                  <circle class="in-win-dot" data-n="2" cx="42" cy="17" r="6" />
+                  <circle class="in-win-dot" data-n="3" cx="62" cy="17" r="6" />
+                  <text class="in-win-title" x="210" y="22" text-anchor="middle">tu página</text>
+
+                  @if (step().id === 'paint') {
+                    <rect
+                      class="in-box"
+                      [attr.x]="box().x"
+                      [attr.y]="box().y"
+                      [attr.width]="box().w"
+                      [attr.height]="box().h"
+                      [style.fill]="box().color"
+                      rx="12"
+                    />
+                    @if (pending(); as p) {
+                      @if (phase() === 'style') {
+                        <g
+                          [attr.transform]="'translate(' + (p.x + p.w / 2) + ' ' + (p.y - 6) + ')'"
+                        >
+                          <g class="in-pop">
+                            <rect class="in-tag" x="-86" y="-30" width="172" height="34" rx="11" />
+                            <circle
+                              class="in-tag-dot"
+                              [style.fill]="p.color"
+                              cx="-64"
+                              cy="-13"
+                              r="9"
+                            />
+                            <text class="in-tag-text" x="14" y="-7" text-anchor="middle">
+                              color nuevo
+                            </text>
+                          </g>
+                        </g>
+                      }
+                      @if (phase() === 'layout' || phase() === 'paint') {
+                        <rect
+                          class="in-outline"
+                          [attr.x]="p.x"
+                          [attr.y]="p.y"
+                          [attr.width]="p.w"
+                          [attr.height]="p.h"
+                          rx="12"
+                        />
+                      }
+                      @if (phase() === 'paint') {
+                        <rect
+                          class="in-fill"
+                          [attr.x]="p.x"
+                          [attr.y]="p.y"
+                          [attr.width]="p.w"
+                          [attr.height]="p.h"
+                          [style.fill]="p.color"
+                          [style.transform-origin]="p.x + 'px ' + p.y + 'px'"
+                          rx="12"
+                        />
+                      }
+                    }
+                    <g class="in-phases" transform="translate(0 318)">
+                      @for (ph of phases; track ph; let i = $index) {
+                        <g
+                          class="in-phase"
+                          [attr.transform]="'translate(' + (80 + i * 130) + ' 0)'"
+                          [class.is-on]="phase() === ph"
+                          [class.is-past]="phaseIndex() > i"
+                        >
+                          <rect x="-60" y="-22" width="120" height="44" rx="12" />
+                          <text y="6" text-anchor="middle">{{ phaseName[ph] }}</text>
+                        </g>
+                      }
+                    </g>
+                  } @else {
+                    <!-- El corazón y lo escrito cambian recién cuando main los atiende. -->
+                    <g class="in-heart-btn" (pointerdown)="onHeart($event)">
+                      <rect class="in-flat" x="30" y="62" width="180" height="84" rx="18" />
+                      <rect class="in-btn" x="30" y="58" width="180" height="84" rx="18" />
+                      <g transform="translate(82 104)">
+                        <g #heart>
+                          <path
+                            class="in-heart"
+                            d="M0 16C-24 -2 -28 -15 -21 -24C-15 -32 -4 -30 0 -21C4 -30 15 -32 21 -24C28 -15 24 -2 0 16Z"
                           />
-                          <text class="in-tag-text" x="14" y="-7" text-anchor="middle">
-                            color nuevo
+                        </g>
+                      </g>
+                      <text class="in-count" x="160" y="111" text-anchor="middle">
+                        {{ likes() }}
+                      </text>
+                    </g>
+                    <rect class="in-field" x="30" y="166" width="360" height="66" rx="12" />
+                    <text class="in-typed" [class.is-empty]="!typed()" x="50" y="206">
+                      {{ typed() || 'escribí algo…' }}
+                    </text>
+                    @if (step().id === 'freeze') {
+                      <!-- Una animación de la página: gira solo si main puede pintar. -->
+                      <g transform="translate(318 92)">
+                        <g #spinner>
+                          @for (a of spinnerDots; track a) {
+                            <circle
+                              class="in-spin-dot"
+                              [attr.cx]="dotAt(a).x"
+                              [attr.cy]="dotAt(a).y"
+                              [attr.r]="3 + a * 0.8"
+                            />
+                          }
+                        </g>
+                      </g>
+                      <text class="in-win-note" x="318" y="146" text-anchor="middle">
+                        animación
+                      </text>
+                    }
+                  }
+                </g>
+              }
+
+              <!-- La fila de tareas, en el piso, a la derecha de main. -->
+              @if (hasQueue()) {
+                <g class="in-queue">
+                  <path
+                    class="in-queue-floor"
+                    [attr.d]="
+                      'M' +
+                      (L().queue.x - 46) +
+                      ' ' +
+                      (L().queue.y + 40) +
+                      'H' +
+                      (L().queue.x + L().queue.slots * L().queue.step)
+                    "
+                  />
+                  <text
+                    class="in-queue-label"
+                    [attr.x]="L().queue.x - 40"
+                    [attr.y]="L().queue.y + 62"
+                  >
+                    fila de tareas
+                  </text>
+                  @for (t of shownQueue(); track t.id; let i = $index) {
+                    <g
+                      class="in-slot"
+                      [style.transform]="
+                        'translate(' +
+                        (L().queue.x + i * L().queue.step) +
+                        'px,' +
+                        L().queue.y +
+                        'px)'
+                      "
+                    >
+                      <g class="in-arrive">
+                        <g class="in-task" [attr.data-kind]="t.kind">
+                          <rect x="-38" y="-32" width="76" height="64" rx="12" />
+                          <path
+                            class="in-task-icon"
+                            transform="translate(0 -9)"
+                            [attr.d]="icon(t.kind)"
+                          />
+                          <text class="in-task-label" y="23" text-anchor="middle">
+                            {{ t.label }}
                           </text>
                         </g>
                       </g>
-                    }
-                    @if (phase() === 'layout' || phase() === 'paint') {
-                      <rect
-                        class="in-outline"
-                        [attr.x]="p.x"
-                        [attr.y]="p.y"
-                        [attr.width]="p.w"
-                        [attr.height]="p.h"
-                        rx="12"
-                      />
-                    }
-                    @if (phase() === 'paint') {
-                      <rect
-                        class="in-fill"
-                        [attr.x]="p.x"
-                        [attr.y]="p.y"
-                        [attr.width]="p.w"
-                        [attr.height]="p.h"
-                        [style.fill]="p.color"
-                        [style.transform-origin]="p.x + 'px ' + p.y + 'px'"
-                        rx="12"
-                      />
-                    }
-                  }
-                  <g class="in-phases" transform="translate(0 318)">
-                    @for (ph of phases; track ph; let i = $index) {
-                      <g
-                        class="in-phase"
-                        [attr.transform]="'translate(' + (80 + i * 130) + ' 0)'"
-                        [class.is-on]="phase() === ph"
-                        [class.is-past]="phaseIndex() > i"
-                      >
-                        <rect x="-60" y="-22" width="120" height="44" rx="12" />
-                        <text y="6" text-anchor="middle">{{ phaseName[ph] }}</text>
-                      </g>
-                    }
-                  </g>
-                } @else {
-                  <!-- El corazón y lo escrito cambian recién cuando main los atiende. -->
-                  <g class="in-heart-btn" (pointerdown)="onHeart($event)">
-                    <rect class="in-flat" x="30" y="62" width="180" height="84" rx="18" />
-                    <rect class="in-btn" x="30" y="58" width="180" height="84" rx="18" />
-                    <g transform="translate(82 104)">
-                      <g #heart>
-                        <path
-                          class="in-heart"
-                          d="M0 16C-24 -2 -28 -15 -21 -24C-15 -32 -4 -30 0 -21C4 -30 15 -32 21 -24C28 -15 24 -2 0 16Z"
-                        />
-                      </g>
                     </g>
-                    <text class="in-count" x="160" y="111" text-anchor="middle">{{ likes() }}</text>
-                  </g>
-                  <rect class="in-field" x="30" y="166" width="360" height="66" rx="12" />
-                  <text class="in-typed" [class.is-empty]="!typed()" x="50" y="206">
-                    {{ typed() || 'escribí algo…' }}
-                  </text>
-                  @if (step().id === 'freeze') {
-                    <!-- Una animación de la página: gira solo si main puede pintar. -->
-                    <g transform="translate(318 92)">
-                      <g #spinner>
-                        @for (a of spinnerDots; track a) {
-                          <circle
-                            class="in-spin-dot"
-                            [attr.cx]="dotAt(a).x"
-                            [attr.cy]="dotAt(a).y"
-                            [attr.r]="3 + a * 0.8"
+                  }
+                  @if (hidden()) {
+                    <text
+                      class="in-more"
+                      [attr.x]="L().queue.x + (L().queue.slots - 1) * L().queue.step + 50"
+                      [attr.y]="L().queue.y + 8"
+                    >
+                      +{{ hidden() }}
+                    </text>
+                  }
+                </g>
+              }
+
+              <!-- Main: relleno plano y borde de tinta, como en los demás niveles. -->
+              <g [attr.transform]="mainAt()">
+                <ellipse class="in-contact" rx="94" ry="13" />
+                <g #hop>
+                  <g #spring class="in-hero" (pointerdown)="poke($event)">
+                    <g #body>
+                      <ellipse class="in-h-dark" cx="-38" cy="-2" rx="28" ry="12" />
+                      <ellipse class="in-h-dark" cx="44" cy="-2" rx="28" ry="12" />
+                      <path class="in-h-skin" [attr.d]="mainBody" />
+                      <ellipse class="in-h-belly" cx="10" cy="-58" rx="50" ry="40" />
+                      <rect class="in-h-badge" x="-22" y="-72" width="64" height="24" rx="12" />
+                      <text class="in-h-badge-text" x="10" y="-55" text-anchor="middle">main</text>
+                      <g transform="translate(-80 -96)">
+                        <path class="in-h-arm-ink" d="M0 0C-16 10 -22 22 -14 34" />
+                        <path class="in-h-arm" d="M0 0C-16 10 -22 22 -14 34" />
+                        <circle class="in-h-dark" cx="-13" cy="36" r="13" />
+                      </g>
+                      <g transform="translate(84 -96)">
+                        <path class="in-h-arm-ink" d="M0 0C16 10 22 22 14 34" />
+                        <path class="in-h-arm" d="M0 0C16 10 22 22 14 34" />
+                        <circle class="in-h-dark" cx="13" cy="36" r="13" />
+                      </g>
+                      <g transform="translate(14 -140)">
+                        @for (e of eyes; track e.x) {
+                          <g [attr.transform]="'translate(' + e.x + ' ' + e.y + ')'">
+                            <g class="in-h-lid">
+                              <ellipse class="in-h-eye" [attr.rx]="e.r" [attr.ry]="e.r * 1.12" />
+                              <g class="in-h-pupil">
+                                <circle class="in-h-ink" [attr.r]="e.r * 0.52" />
+                                <circle
+                                  class="in-h-white"
+                                  [attr.cx]="e.r * 0.2"
+                                  [attr.cy]="-e.r * 0.24"
+                                  [attr.r]="e.r * 0.18"
+                                />
+                              </g>
+                            </g>
+                          </g>
+                        }
+                        <path class="in-h-brow" d="M-42 -24Q-30 -32 -16 -26" />
+                        <path class="in-h-brow" d="M12 -30Q28 -38 44 -30" />
+                        <ellipse class="in-h-cheek" cx="-40" cy="26" rx="12" ry="6" />
+                        <ellipse class="in-h-cheek" cx="50" cy="24" rx="13" ry="6" />
+                        @if (frozen()) {
+                          <path class="in-h-mouth" d="M-6 34Q6 28 18 34" />
+                        } @else if (talking()) {
+                          <path
+                            class="in-h-mouth-open"
+                            d="M-7 29Q6 25 19 29Q16 46 6 46Q-4 46 -7 29Z"
                           />
+                        } @else {
+                          <path class="in-h-mouth" d="M-8 28Q6 42 20 28" />
                         }
                       </g>
+                      <g transform="translate(10 -204)">
+                        <path
+                          class="in-h-gold"
+                          d="M-38 4L-44 -34L-20 -14L0 -44L20 -14L44 -34L38 4Z"
+                        />
+                        <path class="in-h-gold-dark" d="M-38 4L38 4L37 -4L-37 -4Z" />
+                        <circle class="in-h-gem" cy="-8" r="5" />
+                      </g>
+                      <path class="in-h-frost" [attr.d]="mainBody" />
                     </g>
-                    <text class="in-win-note" x="318" y="146" text-anchor="middle">animación</text>
-                  }
-                }
+                  </g>
+                </g>
               </g>
-            }
 
-            <!-- La fila de tareas, en el piso, a la derecha de main. -->
-            @if (hasQueue()) {
-              <g class="in-queue">
-                <path
-                  class="in-queue-floor"
-                  [attr.d]="
-                    'M' +
-                    (L().queue.x - 46) +
-                    ' ' +
-                    (L().queue.y + 40) +
-                    'H' +
-                    (L().queue.x + L().queue.slots * L().queue.step)
-                  "
-                />
-                <text
-                  class="in-queue-label"
-                  [attr.x]="L().queue.x - 40"
-                  [attr.y]="L().queue.y + 62"
+              <!-- Lo que main tiene entre manos, sobre su corona, con lo que le falta. -->
+              @if (hasQueue()) {
+                <g
+                  class="in-held"
+                  [attr.transform]="'translate(' + L().held.x + ' ' + L().held.y + ')'"
                 >
-                  fila de tareas
-                </text>
-                @for (t of shownQueue(); track t.id; let i = $index) {
-                  <g
-                    class="in-slot"
-                    [style.transform]="
-                      'translate(' +
-                      (L().queue.x + i * L().queue.step) +
-                      'px,' +
-                      L().queue.y +
-                      'px)'
-                    "
-                  >
-                    <g class="in-arrive">
+                  <circle class="in-ring-back" r="61" />
+                  <circle class="in-ring-track" r="53" />
+                  @for (t of heldList(); track t.id) {
+                    <g
+                      class="in-take"
+                      [style.--in-from-x]="takeFrom().x + 'px'"
+                      [style.--in-from-y]="takeFrom().y + 'px'"
+                    >
+                      <circle
+                        class="in-ring"
+                        r="53"
+                        pathLength="100"
+                        [style.stroke-dashoffset]="100 - progress() * 100"
+                      />
                       <g class="in-task" [attr.data-kind]="t.kind">
                         <rect x="-38" y="-32" width="76" height="64" rx="12" />
                         <path
@@ -575,194 +731,140 @@ const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
                         <text class="in-task-label" y="23" text-anchor="middle">{{ t.label }}</text>
                       </g>
                     </g>
+                  }
+                  <g #loopArrow class="in-loop-arrow">
+                    <path d="M-72 -18A74 74 0 0 1 58 -46" />
+                    <path class="in-loop-head" d="M49 -60L67 -42L45 -34Z" />
                   </g>
-                }
-                @if (hidden()) {
-                  <text
-                    class="in-more"
-                    [attr.x]="L().queue.x + (L().queue.slots - 1) * L().queue.step + 50"
-                    [attr.y]="L().queue.y + 8"
-                  >
-                    +{{ hidden() }}
+                </g>
+                <g
+                  class="in-done"
+                  [attr.transform]="'translate(' + L().done.x + ' ' + L().done.y + ')'"
+                >
+                  <rect x="-54" y="-15" width="108" height="30" rx="15" />
+                  <text y="5" text-anchor="middle">
+                    hechas
+                    <tspan class="in-done-n">{{ loop().done }}</tspan>
                   </text>
-                }
-              </g>
-            }
+                </g>
+              }
 
-            <!-- Main: relleno plano y borde de tinta, como en los demás niveles. -->
-            <g [attr.transform]="mainAt()">
-              <ellipse class="in-contact" rx="94" ry="13" />
-              <g #hop>
-                <g #spring class="in-hero" (pointerdown)="poke($event)">
-                  <g #body>
-                    <ellipse class="in-h-dark" cx="-38" cy="-2" rx="28" ry="12" />
-                    <ellipse class="in-h-dark" cx="44" cy="-2" rx="28" ry="12" />
-                    <path class="in-h-skin" [attr.d]="mainBody" />
-                    <ellipse class="in-h-belly" cx="10" cy="-58" rx="50" ry="40" />
-                    <rect class="in-h-badge" x="-22" y="-72" width="64" height="24" rx="12" />
-                    <text class="in-h-badge-text" x="10" y="-55" text-anchor="middle">main</text>
-                    <g transform="translate(-80 -96)">
-                      <path class="in-h-arm-ink" d="M0 0C-16 10 -22 22 -14 34" />
-                      <path class="in-h-arm" d="M0 0C-16 10 -22 22 -14 34" />
-                      <circle class="in-h-dark" cx="-13" cy="36" r="13" />
-                    </g>
-                    <g transform="translate(84 -96)">
-                      <path class="in-h-arm-ink" d="M0 0C16 10 22 22 14 34" />
-                      <path class="in-h-arm" d="M0 0C16 10 22 22 14 34" />
-                      <circle class="in-h-dark" cx="13" cy="36" r="13" />
-                    </g>
-                    <g transform="translate(14 -140)">
-                      @for (e of eyes; track e.x) {
-                        <g [attr.transform]="'translate(' + e.x + ' ' + e.y + ')'">
-                          <g class="in-h-lid">
-                            <ellipse class="in-h-eye" [attr.rx]="e.r" [attr.ry]="e.r * 1.12" />
-                            <g class="in-h-pupil">
-                              <circle class="in-h-ink" [attr.r]="e.r * 0.52" />
-                              <circle
-                                class="in-h-white"
-                                [attr.cx]="e.r * 0.2"
-                                [attr.cy]="-e.r * 0.24"
-                                [attr.r]="e.r * 0.18"
-                              />
-                            </g>
-                          </g>
-                        </g>
-                      }
-                      <path class="in-h-brow" d="M-42 -24Q-30 -32 -16 -26" />
-                      <path class="in-h-brow" d="M12 -30Q28 -38 44 -30" />
-                      <ellipse class="in-h-cheek" cx="-40" cy="26" rx="12" ry="6" />
-                      <ellipse class="in-h-cheek" cx="50" cy="24" rx="13" ry="6" />
-                      @if (frozen()) {
-                        <path class="in-h-mouth" d="M-6 34Q6 28 18 34" />
-                      } @else {
-                        <path class="in-h-mouth" d="M-8 28Q6 42 20 28" />
-                      }
-                    </g>
-                    <g transform="translate(10 -204)">
-                      <path
-                        class="in-h-gold"
-                        d="M-38 4L-44 -34L-20 -14L0 -44L20 -14L44 -34L38 4Z"
+              <!-- La tarea larga: un bloque que le cae encima a main. -->
+              @if (step().id === 'freeze') {
+                <g [attr.transform]="'translate(' + L().held.x + ' 0)'">
+                  <g #block class="in-block" transform="translate(0 -300)">
+                    <g [attr.transform]="'scale(' + L().props + ')'">
+                      <rect
+                        class="in-block-side"
+                        x="-92"
+                        y="-124"
+                        width="184"
+                        height="124"
+                        rx="12"
                       />
-                      <path class="in-h-gold-dark" d="M-38 4L38 4L37 -4L-37 -4Z" />
-                      <circle class="in-h-gem" cy="-8" r="5" />
-                    </g>
-                    <path class="in-h-frost" [attr.d]="mainBody" />
-                  </g>
-                </g>
-              </g>
-            </g>
-
-            <!-- Lo que main tiene entre manos, sobre su corona, con lo que le falta. -->
-            @if (hasQueue()) {
-              <g
-                class="in-held"
-                [attr.transform]="'translate(' + L().held.x + ' ' + L().held.y + ')'"
-              >
-                <circle class="in-ring-back" r="61" />
-                <circle class="in-ring-track" r="53" />
-                @for (t of heldList(); track t.id) {
-                  <g
-                    class="in-take"
-                    [style.--in-from-x]="takeFrom().x + 'px'"
-                    [style.--in-from-y]="takeFrom().y + 'px'"
-                  >
-                    <circle
-                      class="in-ring"
-                      r="53"
-                      pathLength="100"
-                      [style.stroke-dashoffset]="100 - progress() * 100"
-                    />
-                    <g class="in-task" [attr.data-kind]="t.kind">
-                      <rect x="-38" y="-32" width="76" height="64" rx="12" />
-                      <path
-                        class="in-task-icon"
-                        transform="translate(0 -9)"
-                        [attr.d]="icon(t.kind)"
+                      <rect
+                        class="in-block-face"
+                        x="-92"
+                        y="-124"
+                        width="184"
+                        height="114"
+                        rx="12"
                       />
-                      <text class="in-task-label" y="23" text-anchor="middle">{{ t.label }}</text>
+                      <rect class="in-block-strap" x="-92" y="-100" width="184" height="9" />
+                      <text class="in-block-small" y="-70" text-anchor="middle">tarea larga</text>
+                      <rect class="in-block-track" x="-66" y="-60" width="132" height="14" rx="7" />
+                      <rect
+                        class="in-block-fill"
+                        x="-66"
+                        y="-60"
+                        [attr.width]="132 * longProgress()"
+                        height="14"
+                        rx="7"
+                      />
+                      <text class="in-block-big" y="-21" text-anchor="middle">{{ longLabel }}</text>
                     </g>
-                  </g>
-                }
-                <g #loopArrow class="in-loop-arrow">
-                  <path d="M-72 -18A74 74 0 0 1 58 -46" />
-                  <path class="in-loop-head" d="M49 -60L67 -42L45 -34Z" />
-                </g>
-              </g>
-              <g
-                class="in-done"
-                [attr.transform]="'translate(' + L().done.x + ' ' + L().done.y + ')'"
-              >
-                <rect x="-54" y="-15" width="108" height="30" rx="15" />
-                <text y="5" text-anchor="middle">
-                  hechas
-                  <tspan class="in-done-n">{{ loop().done }}</tspan>
-                </text>
-              </g>
-            }
-
-            <!-- La tarea larga: un bloque que le cae encima a main. -->
-            @if (step().id === 'freeze') {
-              <g [attr.transform]="'translate(' + L().held.x + ' 0)'">
-                <g #block class="in-block" transform="translate(0 -300)">
-                  <g [attr.transform]="'scale(' + L().props + ')'">
-                    <rect class="in-block-side" x="-92" y="-124" width="184" height="124" rx="12" />
-                    <rect class="in-block-face" x="-92" y="-124" width="184" height="114" rx="12" />
-                    <rect class="in-block-strap" x="-92" y="-100" width="184" height="9" />
-                    <text class="in-block-small" y="-70" text-anchor="middle">tarea larga</text>
-                    <rect class="in-block-track" x="-66" y="-60" width="132" height="14" rx="7" />
-                    <rect
-                      class="in-block-fill"
-                      x="-66"
-                      y="-60"
-                      [attr.width]="132 * longProgress()"
-                      height="14"
-                      rx="7"
-                    />
-                    <text class="in-block-big" y="-21" text-anchor="middle">{{ longLabel }}</text>
-                  </g>
-                </g>
-              </g>
-            }
-
-            <!-- Paso final: lo que hace main, alrededor de main. -->
-            @if (step().id === 'recap') {
-              @for (j of jobs; track j.label; let i = $index) {
-                <g [attr.transform]="'translate(' + L().jobs[i].x + ' ' + L().jobs[i].y + ')'">
-                  <g class="in-job" [style.animation-delay]="0.2 + i * 0.15 + 's'">
-                    <circle class="in-job-disc" [attr.data-n]="i" r="56" />
-                    <path
-                      class="in-job-icon"
-                      transform="translate(0 -12) scale(1.5)"
-                      [attr.d]="j.icon"
-                    />
-                    <text class="in-job-label" y="34" text-anchor="middle">{{ j.label }}</text>
                   </g>
                 </g>
               }
-            }
 
-            <!-- Lo que dice main (decorado: el texto de verdad está en la guía). -->
-            @for (line of saying(); track line.text) {
-              <g [attr.transform]="'translate(' + sayAt().x + ' ' + sayAt().y + ')'">
-                <g class="in-say">
-                  <path class="in-say-bubble" [attr.d]="sayPath(line.text)" />
-                  <text class="in-say-text" y="2" text-anchor="middle">{{ line.text }}</text>
-                </g>
-              </g>
-            }
+              <!-- Paso final: lo que hace main, alrededor de main. -->
+              @if (step().id === 'recap') {
+                @for (j of jobs; track j.label; let i = $index) {
+                  <g [attr.transform]="'translate(' + L().jobs[i].x + ' ' + L().jobs[i].y + ')'">
+                    <g class="in-job" [style.animation-delay]="0.2 + i * 0.15 + 's'">
+                      <circle class="in-job-disc" [attr.data-n]="i" r="56" />
+                      <path
+                        class="in-job-icon"
+                        transform="translate(0 -12) scale(1.5)"
+                        [attr.d]="j.icon"
+                      />
+                      <text class="in-job-label" y="34" text-anchor="middle">{{ j.label }}</text>
+                    </g>
+                  </g>
+                }
+              }
 
-            <g #fx class="in-fx"></g>
-          </svg>
-        </section>
+              <g #fx class="in-fx"></g>
+            </svg>
+          </section>
+
+          <!-- The talk: what main says and, below, what you can answer. -->
+          <section class="in-talk" aria-label="La charla con main">
+            <div class="in-bubble">
+              <svg class="in-tail" viewBox="0 0 80 40" aria-hidden="true">
+                <path d="M0 4L76 24L0 34" />
+              </svg>
+              <!-- The live region is never rebuilt: what changes is what is inside. -->
+              <div aria-live="polite">
+                @if (before() && !done() && !live() && !frozen()) {
+                  <p class="in-before">{{ before() }}</p>
+                }
+                @for (s of [speech()]; track s.key) {
+                  <div class="in-words">
+                    @for (l of s.lines; track $index) {
+                      <p>{{ l }}</p>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+            <div #answers class="in-replies" role="group" aria-label="Tu respuesta">
+              @for (r of step().replies; track $index) {
+                <!-- aria-disabled, not disabled: the focus stays here from one step to the next. -->
+                <button
+                  type="button"
+                  class="pp-btn in-reply"
+                  [class.pp-btn--pop]="$first"
+                  [class.is-heavy]="r.id === 'long'"
+                  [attr.aria-disabled]="waits(r.id) || null"
+                  (click)="answer(r.id)"
+                >
+                  {{ r.text }}
+                </button>
+              }
+              @if (isLast()) {
+                <a class="pp-btn pp-btn--pop in-reply" [routerLink]="nextLink()">
+                  <span>
+                    <b>Seguir:</b>
+                    {{ nextTitle }}
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              }
+            </div>
+          </section>
+        </div>
 
         <!-- La línea de main: qué hace y cuánto tarda cada cosa, como en las DevTools. -->
         <section class="pp-card in-tape" aria-labelledby="in-tape-title">
           <div class="in-tape-head">
             <h2 id="in-tape-title" class="pp-kicker">La línea de main</h2>
-            <span class="in-tape-scale">cada raya, 1 s</span>
+            <span class="pp-tag" [class]="mainState().tag" aria-hidden="true">
+              {{ mainState().label }}
+            </span>
+            <span class="in-tape-scale">cada cosa que hace, con lo que tarda · cada raya, 1 s</span>
           </div>
           <div #lane class="in-lane" role="img" [attr.aria-label]="laneSummary()">
-            <span class="in-lane-name" aria-hidden="true">main</span>
             <div class="in-lane-track" aria-hidden="true">
               <div class="in-lane-grid"></div>
               <div class="in-lane-tape">
@@ -789,9 +891,11 @@ const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
           </div>
         </section>
 
-        <!-- Los pasos del nivel, como una línea de tiempo: entre pasos se va solo por acá. -->
+        <!-- The steps as a timeline: the talk moves along it by itself; here you go back or jump. -->
         <nav class="pp-card in-path" aria-labelledby="in-path-title">
-          <h2 id="in-path-title" class="pp-kicker">Pasos: tocá un número</h2>
+          <h2 id="in-path-title" class="pp-kicker">
+            La charla: tocá un número para volver o saltar
+          </h2>
           <ol class="in-steps">
             @for (s of steps; track s.id; let i = $index) {
               <li [class.is-seen]="i < stepIndex()" [class.is-here]="i === stepIndex()">
@@ -811,100 +915,6 @@ const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
           </ol>
         </nav>
       </div>
-
-      <div class="in-side">
-        <section class="pp-card in-guide" aria-labelledby="in-step-title">
-          <div class="in-guide-top">
-            <span class="pp-kicker">Paso {{ stepIndex() + 1 }} / {{ steps.length }}</span>
-            <span class="pp-tag" [class]="mainState().tag" aria-hidden="true">
-              main: {{ mainState().label }}
-            </span>
-          </div>
-          <!-- La región que anuncia el paso no se recrea: lo que cambia es lo de adentro. -->
-          <div aria-live="polite">
-            @for (s of [step()]; track s.id) {
-              <div class="in-text">
-                <h2 id="in-step-title" class="in-ask">{{ s.title }}</h2>
-                @for (l of s.lines; track $index) {
-                  <p class="in-line">{{ l }}</p>
-                }
-              </div>
-            }
-          </div>
-
-          <!-- Qué hacer en la escena; todo lo que se hace en el dibujo tiene su botón acá. -->
-          <div class="pp-callout in-now">
-            <span class="pp-callout-icon" aria-hidden="true">
-              <svg class="in-now-icon" viewBox="-12 -12 24 24">
-                <path [attr.d]="icon('click')" />
-              </svg>
-            </span>
-            <p>{{ step().hint }}</p>
-          </div>
-
-          @if (step().id !== 'recap') {
-            <div class="in-actions">
-              @switch (step().id) {
-                @case ('hello') {
-                  <button type="button" class="pp-btn" (click)="poke(null)">Saludar a main</button>
-                }
-                @case ('code') {
-                  <button
-                    type="button"
-                    class="pp-btn"
-                    [disabled]="codeLine() >= 0"
-                    (click)="runCode()"
-                  >
-                    Pasarle el código
-                  </button>
-                }
-                @case ('loop') {
-                  <button type="button" class="pp-btn" (click)="send('click')">+ Clic</button>
-                  <button type="button" class="pp-btn" (click)="send('timer')">+ Timer</button>
-                  <button type="button" class="pp-btn" (click)="send('message')">+ Mensaje</button>
-                }
-                @case ('paint') {
-                  <button type="button" class="pp-btn" [disabled]="!!pending()" (click)="repaint()">
-                    Cambiar la caja
-                  </button>
-                }
-                @case ('input') {
-                  <button type="button" class="pp-btn" (click)="send('click')">
-                    Tocar el corazón
-                  </button>
-                  <button type="button" class="pp-btn" (click)="typeKey()">Una tecla</button>
-                }
-                @case ('freeze') {
-                  <button
-                    type="button"
-                    class="pp-btn in-act--heavy"
-                    [disabled]="hasLong()"
-                    (click)="send('long')"
-                  >
-                    Darle una tarea larga
-                  </button>
-                  <button type="button" class="pp-btn" (click)="send('click')">
-                    Tocar el corazón
-                  </button>
-                  <button type="button" class="pp-btn" (click)="typeKey()">Una tecla</button>
-                }
-              }
-            </div>
-          }
-          <p class="in-note" aria-live="polite">{{ note() }}</p>
-
-          <!-- Entre pasos se va con los números de la línea de tiempo; acá solo la salida del nivel. -->
-          @if (isLast()) {
-            <a class="pp-btn pp-btn--pop pp-btn--block in-next" [routerLink]="nextLink()">
-              <span>
-                <b>Seguir:</b>
-                {{ nextTitle }}
-              </span>
-              <span aria-hidden="true">→</span>
-            </a>
-          }
-        </section>
-      </div>
     </article>
   `,
   styleUrls: ['./story-intro.component.scss', './story-intro.scene.scss'],
@@ -912,7 +922,9 @@ const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
 export class StoryIntroComponent {
   private readonly progressSvc = inject(StoryProgress);
   protected readonly themeId = inject(ThemeService).activeId;
-  private readonly stageEl = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly injector = inject(Injector);
+  private readonly rootEl = viewChild.required<ElementRef<HTMLElement>>('root');
+  private readonly answersEl = viewChild.required<ElementRef<HTMLElement>>('answers');
   private readonly world = viewChild.required<ElementRef<SVGSVGElement>>('world');
   private readonly springEl = viewChild.required<ElementRef<SVGGElement>>('spring');
   private readonly hopEl = viewChild.required<ElementRef<SVGGElement>>('hop');
@@ -944,8 +956,8 @@ export class StoryIntroComponent {
     { x: 28, y: 0, r: 19 },
   ];
 
-  /** Apaisado o casi cuadrado: lo decide la forma de la tarjeta del escenario. */
-  protected readonly shape = signal<'wide' | 'tall'>('wide');
+  /** Which layout of the drawing, and where the talk goes: decided by the room there is. */
+  protected readonly shape = signal<Shape>('talk');
   protected readonly L = computed(() => LAYOUTS[this.shape()]);
   /** Los pies de main: ahí se paran él y su baldosa. */
   protected readonly mainAt = computed(() => {
@@ -959,7 +971,6 @@ export class StoryIntroComponent {
     const hy = main.y - 60 * main.s;
     return `M${hx} ${hy}C${hx + 50} ${hy + 20} ${yarn.x - 70} ${yarn.y + 14} ${yarn.x - 26} ${yarn.y + 8}`;
   });
-  protected readonly sayAt = computed(() => (this.hasQueue() ? this.L().sayBusy : this.L().say));
   /** Desde dónde vuela la tarjeta que main toma: la primera de la fila. */
   protected readonly takeFrom = computed(() => {
     const { queue, held } = this.L();
@@ -981,11 +992,31 @@ export class StoryIntroComponent {
     this.after ? ['/t', this.themeId(), 'example', this.after.id] : ['/t', this.themeId()],
   );
 
-  /** Lo que dice main en el globo, en un arreglo para rearmarlo (y su entrada) en cada cambio. */
-  private readonly says = signal('');
-  protected readonly saying = computed(() => (this.says() ? [{ text: this.says() }] : []));
-  /** Lo que acaba de pasar, en una línea (por ejemplo, que un clic quedó esperando). */
-  protected readonly note = signal('');
+  // ── The talk ──
+  /** What main says while he works, or a passing remark; empty, he says the step's words. */
+  protected readonly live = signal('');
+  /** Your answer is done: main sums it up and, after a quiet moment, the talk moves on. */
+  protected readonly done = signal(false);
+  /** What main said last in the previous step: it stays above the new words. */
+  protected readonly before = signal('');
+  /** What to put in `before` on entering the next step (nothing if you jumped to it). */
+  private carried = '';
+  /** You already answered in this step; when main is free again, it is done. */
+  private answered = false;
+  /** The last moment something was going on: the talk only moves on after a quiet while. */
+  private quietAt = 0;
+  private holding = false;
+  /** The step that is about to start, while the scene clears what it doesn't use. */
+  protected readonly leaving = signal<IntroStep['id'] | null>(null);
+  protected readonly talking = signal(false);
+  private readonly waiting = computed(() => this.loop().queue.length);
+  protected readonly speech = computed<{ key: string; lines: readonly string[] }>(() => {
+    if (this.frozen()) return { key: 'frozen', lines: frozenLines(this.waiting()) };
+    const live = this.live();
+    if (live) return { key: live, lines: [live] };
+    const s = this.step();
+    return this.done() ? { key: s.after, lines: [s.after] } : { key: s.id, lines: s.lines };
+  });
 
   // ── La fila de main ──
   protected readonly loop = signal<MainLoop>(emptyLoop());
@@ -1049,7 +1080,7 @@ export class StoryIntroComponent {
   private readonly busy = computed(
     () => !!this.loop().current || !!this.pending() || this.codeLine() >= 0,
   );
-  /** Cómo está main ahora, para la etiqueta de la guía. */
+  /** Cómo está main ahora, para la etiqueta de su línea. */
   protected readonly mainState = computed(() => {
     if (this.frozen()) return { label: 'congelado', tag: 'pp-tag--red' };
     return this.busy()
@@ -1066,8 +1097,10 @@ export class StoryIntroComponent {
   /** La vuelta de la hoja del código a su lugar, agendada al terminar de leerla. */
   private codeHome?: ReturnType<typeof setTimeout>;
   private gctx?: gsap.Context;
-  private sayCall?: gsap.core.Tween;
+  private remarkCall?: gsap.core.Tween;
+  private hushCall?: gsap.core.Tween;
   private blinkCall?: gsap.core.Tween;
+  private breath?: gsap.core.Tween;
   /** Resortes del toque: aplastar y torcer. Un toque suma velocidad, no fija una pose. */
   private readonly squash = spring(0, 260, 7);
   private readonly tilt = spring(0, 180, 6);
@@ -1077,13 +1110,8 @@ export class StoryIntroComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
-      // El dibujo llena la tarjeta del escenario y nada lo tapa: alcanza con
-      // su forma para elegir el trazado que se ve más grande.
-      const resize = new ResizeObserver(([e]) => {
-        const { width, height } = e.contentRect;
-        this.shape.set(width < height * 1.25 ? 'tall' : 'wide');
-      });
-      resize.observe(this.stageEl().nativeElement);
+      const resize = new ResizeObserver(() => this.measure());
+      resize.observe(this.rootEl().nativeElement);
       destroyRef.onDestroy(() => resize.disconnect());
       this.gctx = gsap.context(() => undefined, this.world().nativeElement);
       this.ready = true;
@@ -1105,6 +1133,11 @@ export class StoryIntroComponent {
         if (this.ready) this.enterStep();
       });
     });
+    // Main moves his mouth each time he says something new.
+    effect(() => {
+      this.speech();
+      untracked(() => this.moveMouth());
+    });
     // Al cambiar de trazado, la hoja del código vuelve a su lugar del trazado nuevo.
     effect(() => {
       const home = this.L().code.home;
@@ -1118,7 +1151,8 @@ export class StoryIntroComponent {
       cancelAnimationFrame(this.raf);
       for (const t of this.timers) clearTimeout(t);
       this.gctx?.revert();
-      this.sayCall?.kill();
+      this.remarkCall?.kill();
+      this.hushCall?.kill();
       this.blinkCall?.kill();
     });
   }
@@ -1130,13 +1164,96 @@ export class StoryIntroComponent {
     const a = (i / 8) * Math.PI * 2;
     return { x: 22 * Math.cos(a), y: 22 * Math.sin(a) };
   }
-  /** El globo de main, de una pieza: una caja redondeada con el pico abajo a la izquierda. */
-  protected sayPath(text: string): string {
-    // La letra es monoespaciada: cada una ocupa 0,6 de su tamaño (19).
-    const w = Math.max(120, text.length * 11.4 + 36) / 2;
-    return (
-      `M${-w + 14} -28H${w - 14}Q${w} -28 ${w} -14V4Q${w} 18 ${w - 14} 18H-22L-64 44L-46 18` +
-      `H${-w + 14}Q${-w} 18 ${-w} 4V-14Q${-w} -28 ${-w + 14} -28Z`
+  protected measure(): void {
+    const { width } = this.rootEl().nativeElement.getBoundingClientRect();
+    if (width >= TALK_MIN.width && innerHeight >= TALK_MIN.height) this.shape.set('talk');
+    else this.shape.set(width < TALL_MAX ? 'tall' : 'wide');
+  }
+
+  // ── The talk: your answers, and moving on ──
+  protected answer(id: IntroReply['id']): void {
+    if (this.waits(id)) return;
+    switch (id) {
+      case 'greet':
+        return this.poke(null);
+      case 'code':
+        return this.runCode();
+      case 'five':
+        return this.sendFive();
+      case 'box':
+        return this.repaint();
+      case 'key':
+        return this.typeKey();
+      default:
+        return this.send(id);
+    }
+  }
+
+  /** The answers that have to wait until main finishes what you already asked for. */
+  protected waits(id: IntroReply['id']): boolean {
+    if (id === 'code') return this.codeLine() >= 0;
+    if (id === 'five') return this.busy();
+    if (id === 'box') return !!this.pending();
+    return id === 'long' && this.hasLong();
+  }
+
+  /** Your answer to this step is on its way; `says` is what main says meanwhile. */
+  private begin(says = ''): void {
+    this.answered = true;
+    this.remarkCall?.kill();
+    this.live.set(says);
+    // Clicks and keys come in a row: main's summary stays put instead of blinking.
+    if (this.step().id !== 'input') this.done.set(false);
+  }
+
+  /** On every frame: when main is done with your answer he sums it up, and then moves on. */
+  private follow(now: number): void {
+    if (this.busy() || this.holding) this.quietAt = now;
+    const quiet = now - this.quietAt;
+    const next = nextStep(this.stepIndex());
+    const clearing = this.done() && next !== null && quiet > MOVE_ON_MS - LEAVE_MS;
+    this.leaving.set(clearing ? INTRO_STEPS[next].id : null);
+    if (!quiet) return;
+    if (this.answered && !this.done()) {
+      this.live.set('');
+      this.done.set(true);
+      this.quietAt = now;
+    } else if (this.done() && quiet > MOVE_ON_MS) {
+      this.moveOn();
+    }
+  }
+
+  private moveOn(): void {
+    const next = nextStep(this.stepIndex());
+    if (next === null) return;
+    const answers = this.answersEl().nativeElement;
+    const focused = answers.contains(document.activeElement);
+    this.carried = this.step().after;
+    this.answered = false;
+    this.done.set(false);
+    this.stepIndex.set(next);
+    // The last step has a link where the buttons were: the focus goes to it.
+    if (focused && nextStep(next) === null) {
+      afterNextRender(() => answers.querySelector('a')?.focus({ preventScroll: true }), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  /** A passing remark: main says it and goes back to what he was saying. */
+  private remark(text: string): void {
+    this.remarkCall?.kill();
+    this.live.set(text);
+    this.remarkCall = gsap.delayedCall(REMARK_MS / 1000, () => this.live.set(''));
+  }
+
+  private moveMouth(): void {
+    if (this.calm) return;
+    const letters = this.speech().lines.join('').length;
+    this.talking.set(true);
+    this.hushCall?.kill();
+    this.hushCall = gsap.delayedCall(Math.min(1.8, 0.3 + letters * 0.02), () =>
+      this.talking.set(false),
     );
   }
 
@@ -1159,10 +1276,15 @@ export class StoryIntroComponent {
     this.codeDone.set(false);
     this.pending.set(null);
     this.phase.set(null);
-    this.note.set('');
+    this.answered = false;
+    this.done.set(false);
+    this.leaving.set(null);
+    this.remarkCall?.kill();
+    this.live.set('');
+    this.before.set(this.carried);
+    this.carried = '';
     this.toRest();
     const id = this.step().id;
-    this.say(HELLO[id]);
     this.look(id === 'recap' ? { x: 0, y: -0.6 } : { x: 1, y: id === 'hello' ? 0.3 : -0.4 });
     if (id === 'recap') {
       // Verlo entero cuenta como recorrido: la barra de niveles lo marca y main festeja.
@@ -1191,22 +1313,24 @@ export class StoryIntroComponent {
     }
     const pending = this.pending();
     if (pending) {
-      const ph = paintPhaseAt(now - this.paintFrom);
+      // A click can land after the frame's own timestamp: that is still the first phase.
+      const ph = paintPhaseAt(Math.max(0, now - this.paintFrom));
       // `ph === null` es "ya pasaron las tres": se cierra aunque un cuadro
       // tardío se las haya salteado (si no, el botón quedaba apagado).
       if (ph !== this.phase() || ph === null) {
         this.phase.set(ph);
         if (ph) {
+          this.live.set(PHASE_SAY[ph]);
           this.mark(ph, PHASE_LABEL[ph]);
           this.nod();
         } else {
           this.trace.update((t) => traceStop(t, now));
           this.box.set(pending);
           this.pending.set(null);
-          this.say('¡Listo, pintado!');
         }
       }
     }
+    this.follow(now);
     // La línea de main corre: un custom property por cuadro, sin re-renderizar los tramos.
     this.laneEl().nativeElement.style.setProperty('--lane-now', (now - this.laneOrigin).toFixed(1));
     this.trace.update((t) => tracePrune(t, now));
@@ -1265,7 +1389,7 @@ export class StoryIntroComponent {
     }
     if (t.kind === 'long') {
       this.liftBlock();
-      this.note.set('Terminé la tarea larga. Ahora atiendo la fila.');
+      if (this.busy()) this.live.set('¡Uf! Ahora sí: atiendo lo que esperaba.');
       return;
     }
     if (t.kind === 'click' && this.step().id !== 'loop') {
@@ -1290,9 +1414,15 @@ export class StoryIntroComponent {
   // ── Lo que dispara el alumno ──
   protected send(kind: IntroTaskKind): void {
     if (kind === 'long' && this.hasLong()) return;
+    // In the freezing step, only the long task moves the talk on: a click alone doesn't.
+    if (kind === 'long' || this.step().id === 'input') this.begin();
     this.loop.update((l) => arrive(l, kind));
-    if (kind === 'long') this.note.set('');
-    else if (this.hasLong()) this.note.set('Main está ocupado: tu clic espera en la fila.');
+  }
+
+  /** Five tasks at once: the queue fills up and main takes them one by one. */
+  private sendFive(): void {
+    this.begin('De a una: las demás esperan en la fila…');
+    this.loop.update((l) => FIVE.reduce((loop, kind) => arrive(loop, kind), l));
   }
 
   protected onKey(event: KeyboardEvent): void {
@@ -1313,8 +1443,8 @@ export class StoryIntroComponent {
   }
 
   private key(letter: string): void {
+    if (this.step().id === 'input') this.begin();
     this.loop.update((l) => arrive(l, 'key', letter));
-    if (this.hasLong()) this.note.set('Main está ocupado: tu tecla espera en la fila.');
   }
 
   protected onHeart(event: PointerEvent): void {
@@ -1354,7 +1484,10 @@ export class StoryIntroComponent {
       const hello = this.mark('hello', 'saludo');
       this.later(() => this.unmark(hello), HELLO_MS);
     }
-    this.say(POKES[this.pokes++ % POKES.length]);
+    this.quietAt = performance.now();
+    // The first greeting is your answer to "hello"; any other poke is just a poke.
+    if (this.step().id === 'hello' && !this.answered) this.begin();
+    else if (!this.busy()) this.remark(POKES[this.pokes++ % POKES.length]);
     if (event) this.spark(event, 'ring');
     const yarn = this.yarnEl()?.nativeElement;
     if (yarn && !this.calm) {
@@ -1382,6 +1515,7 @@ export class StoryIntroComponent {
     const code = this.codeEl()?.nativeElement;
     if (!code) return;
     this.holdCode(code);
+    this.holding = true;
     const start = this.toWorld(event);
     const from = { x: Number(gsap.getProperty(code, 'x')), y: Number(gsap.getProperty(code, 'y')) };
     let far = 0;
@@ -1396,6 +1530,7 @@ export class StoryIntroComponent {
       this.look({ x: (from.x + dx - this.L().main.x) / 300, y: -0.4 });
     };
     const up = () => {
+      this.holding = false;
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
       target.removeEventListener('pointercancel', up);
@@ -1420,7 +1555,7 @@ export class StoryIntroComponent {
     if (code) this.holdCode(code);
     this.codeDone.set(false);
     this.codeLine.set(0);
-    this.say('Leo línea por línea…');
+    this.begin('Leo una línea, la termino y sigo con la otra…');
     if (code) {
       this.anim(() => gsap.to(code, { ...run, duration: this.dur(0.45), ease: 'back.out(1.4)' }));
     }
@@ -1440,7 +1575,6 @@ export class StoryIntroComponent {
         this.codeLine.set(-1);
         this.trace.update((t) => traceStop(t, performance.now()));
         this.codeDone.set(true);
-        this.say('¡Listo! Una por vez.');
         this.codeHome = this.later(() => {
           this.codeHome = undefined;
           this.codeDone.set(false);
@@ -1467,13 +1601,12 @@ export class StoryIntroComponent {
     this.pending.set(BOXES[this.boxN]);
     this.paintFrom = performance.now();
     this.look({ x: 1, y: -0.6 });
-    this.say('Estilo, layout, paint…');
+    this.begin();
   }
 
   // ── La tarea larga ──
   private dropBlock(): void {
     const block = this.blockEl()?.nativeElement;
-    this.say('');
     if (!block) return;
     const { main } = this.L();
     // El bloque se apoya sobre la corona de main.
@@ -1507,6 +1640,7 @@ export class StoryIntroComponent {
       );
     }
     this.blinkCall?.pause();
+    this.breath?.pause();
   }
 
   private liftBlock(): void {
@@ -1518,7 +1652,7 @@ export class StoryIntroComponent {
     }
     if (!this.calm) this.squash.v -= 4;
     this.blinkCall?.resume();
-    this.say('¡Uf! Ya está');
+    this.breath?.resume();
   }
 
   // ── Main: vida, gestos y globos ──
@@ -1526,16 +1660,16 @@ export class StoryIntroComponent {
     if (this.calm) return;
     const body = this.bodyEl().nativeElement;
     gsap.set(body, { svgOrigin: '0 0' });
-    this.anim(() =>
-      gsap.to(body, {
+    this.anim(() => {
+      this.breath = gsap.to(body, {
         scaleY: 1.025,
         scaleX: 0.99,
         duration: 1.3,
         ease: 'sine.inOut',
         yoyo: true,
         repeat: -1,
-      }),
-    );
+      });
+    });
     const blink = () => {
       if (this.dead) return;
       if (!this.frozen()) {
@@ -1624,12 +1758,7 @@ export class StoryIntroComponent {
     const lids = this.world().nativeElement.querySelectorAll('.in-h-lid');
     gsap.set(lids, { scaleY: 1, transformOrigin: '50% 50%' });
     this.blinkCall?.resume();
-  }
-
-  private say(text: string): void {
-    this.says.set(text);
-    this.sayCall?.kill();
-    if (text) this.sayCall = gsap.delayedCall(2.8, () => this.says.set(''));
+    this.breath?.resume();
   }
 
   /** Una pieza chica (un tilde, un corazón, un aro) que sube y se va. */

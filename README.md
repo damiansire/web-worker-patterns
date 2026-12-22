@@ -49,7 +49,7 @@ The 16 examples are organized into 5 categories by concept. The grouping below m
 
 | #   | Example                          | Description                                                                                               |
 | --- | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 01  | **Counter with setInterval**     | How `setInterval` and the event loop work: the baseline to grasp before workers.                         |
+| 01  | **Counter with setInterval**     | How `setInterval` and the event loop work: the baseline to grasp before workers.                          |
 | 02  | **The main thread & event loop** | One thread runs JS, layout, paint and input; a 50 ms task freezes everything.                             |
 | 16  | **Compositor vs main**           | The compositor thread keeps `transform`/`opacity` animations smooth even while the main thread is frozen. |
 
@@ -57,26 +57,26 @@ The 16 examples are organized into 5 categories by concept. The grouping below m
 
 | #   | Example                 | Description                                                               |
 | --- | ----------------------- | ------------------------------------------------------------------------- |
-| 03  | **Basic communication** | The "Hello World" of workers: `postMessage` in both directions.          |
+| 03  | **Basic communication** | The "Hello World" of workers: `postMessage` in both directions.           |
 | 08  | **SharedWorker**        | One worker instance shared across tabs/panels, all seeing the same state. |
 
 ### Optimization
 
-| #   | Example                  | Description                                                                             |
-| --- | ------------------------ | --------------------------------------------------------------------------------------- |
+| #   | Example                  | Description                                                                            |
+| --- | ------------------------ | -------------------------------------------------------------------------------------- |
 | 04  | **Offload heavy work**   | Count primes on a worker so the UI stays responsive: feel the difference side by side. |
-| 07  | **Transferable objects** | Pass an `ArrayBuffer` zero-copy; the sender's buffer is left detached.                  |
-| 10  | **Worker pool**          | A fixed pool of N workers drains a task queue (4 workers, 24 tasks).                    |
+| 07  | **Transferable objects** | Pass an `ArrayBuffer` zero-copy; the sender's buffer is left detached.                 |
+| 10  | **Worker pool**          | A fixed pool of N workers drains a task queue (4 workers, 24 tasks).                   |
 | 14  | **OffscreenCanvas**      | A worker owns the canvas and animates it: smooth even when the main thread blocks.     |
-| 15  | **The cost of cloning**  | Measure the _real_ round-trip of structured clone as data size and complexity grow.     |
+| 15  | **The cost of cloning**  | Measure the _real_ round-trip of structured clone as data size and complexity grow.    |
 
 ### Management
 
-| #   | Example                     | Description                                                                                |
-| --- | --------------------------- | ------------------------------------------------------------------------------------------ |
-| 05  | **Error handling**          | A worker error doesn't crash the page; the main thread catches it.                         |
+| #   | Example                     | Description                                                                               |
+| --- | --------------------------- | ----------------------------------------------------------------------------------------- |
+| 05  | **Error handling**          | A worker error doesn't crash the page; the main thread catches it.                        |
 | 06  | **Lifecycle & termination** | Create, run and `terminate()`: the in-flight step is lost and the worker can't be reused. |
-| 09  | **Limits of parallelism**   | `navigator.hardwareConcurrency` caps real parallelism; beyond it, workers share cores.     |
+| 09  | **Limits of parallelism**   | `navigator.hardwareConcurrency` caps real parallelism; beyond it, workers share cores.    |
 
 ### Advanced
 
@@ -88,7 +88,7 @@ The 16 examples are organized into 5 categories by concept. The grouping below m
 
 ## The story in levels
 
-The app reads like a course you play. A top bar and a **level index** on the side (chapters as folders, every level with its state and stars) frame each screen; the home page introduces the story with `main` alive on stage and a button to play the level that comes next. Each level is a lesson: on the left, the **stage** (an SVG + GSAP scene where `main` and the workers are characters) and the **browser threads** tape; on the right, the **guide** (the question, who is talking, what to do now, and the paths to choose), the **code**, which builds up step by step as things happen, and the level's **stars** as a checklist. The work is real (a loop that truly freezes the page, a real worker) and the scene shows the consequence: `main` freezes with everything it was juggling, the worker walks in and takes the job, clicks queue up while `main` is busy. Clearing a level means walking its pattern path; that unlocks the next one, and progress is saved locally. Every scripted level also gives up to **three stars** that make it worth replaying: clear it, see what happens on _every_ path (the one that hurts included), and beat its challenge (for example, poking `main` while the worker computes, which proves with your own hands that `main` is still alive). The index shows the stars per level and the total, and has a "start over" button.
+The app reads like a course you play. A top bar and a **level index** on the side (chapters as folders, every level with its state and stars) frame each screen; the home page introduces the story with `main` alive on stage and a button to play the level that comes next. The first level, _Meet main_, is a conversation: `main` talks in a bubble, your answers are actions in the scene, and the story moves on as you give them. Each of the other levels is a lesson: on the left, the **stage** (an SVG + GSAP scene where `main` and the workers are characters) and the **browser threads** tape; on the right, the **guide** (the question, who is talking, what to do now, and the paths to choose), the **code**, which builds up step by step as things happen, and the level's **stars** as a checklist. The work is real (a loop that truly freezes the page, a real worker) and the scene shows the consequence: `main` freezes with everything it was juggling, the worker walks in and takes the job, clicks queue up while `main` is busy. Clearing a level means walking its pattern path; that unlocks the next one, and progress is saved locally. Every scripted level also gives up to **three stars** that make it worth replaying: clear it, see what happens on _every_ path (the one that hurts included), and beat its challenge (for example, poking `main` while the worker computes, which proves with your own hands that `main` is still alive). The index shows the stars per level and the total, and has a "start over" button.
 
 Chapter 1 (_Understanding_: 01, 02, 16) plus a prologue are the **levels** you play. The other 13 examples are **lessons**: always open from the index, in any order, each with a demo to try, its code, a plain explanation, a glossary of the words it uses, and a link to the next one.
 
@@ -143,7 +143,7 @@ Routes, navigation and the home page update automatically from the registry.
 - **SCSS**: Semantic design tokens (`--surface`, `--ink`, `--accent`, `--thread-*`) per theme
 - **@jsverse/transloco**: Runtime i18n (ES; engine ready for more languages)
 - **highlight.js**: Syntax highlighting for code blocks
-- **Vitest**: Unit tests (<!-- METRICS:TESTS -->312<!-- /METRICS:TESTS --> tests across the pure domain logic, the services and the themes)
+- **Vitest**: Unit tests (<!-- METRICS:TESTS -->314<!-- /METRICS:TESTS --> tests across the pure domain logic, the services and the themes)
 - **dependency-cruiser**: Enforces the `core/ ⇏ themes/` boundary
 - **Web Workers API**: Dedicated Workers, SharedWorker, Transferable Objects, SharedArrayBuffer + Atomics, OffscreenCanvas
 
