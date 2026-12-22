@@ -55,8 +55,6 @@ export interface Scene {
   boardValue(value: string, from?: Who): Promise<void>;
   /** Un clic que esperó en la fila: aparece donde se hizo (con su cartel) y vuela hasta main. */
   queuedClick(x: number, y: number, label: string): Promise<void>;
-  /** Un globo sobre la cabeza del personaje. */
-  say(who: Who, text: string, strong?: boolean): void;
   /** Festejo: saltan y vuelan chispas. */
   celebrate(): void;
   /** De coordenadas de pantalla a las de la escena (viewBox). */
@@ -94,8 +92,9 @@ export type JuggleBall = 0 | 1 | 2;
 export interface FrameInsets {
   top: number;
   bottom: number;
-  /** Lo que tapa el costado derecho, si algo lo tapa. */
-  right?: number;
+  /** Extra wall at each side of the content, in units of the drawing: the bubbles go there. */
+  wallLeft?: number;
+  wallRight?: number;
 }
 /** Las dos líneas del bloque que cae: chica arriba, grande abajo. */
 export type BlockLabel = readonly [string, string];
@@ -256,7 +255,7 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
   };
 
   // Planta en primer plano: hojas que enmarcan, más densas en los bordes.
-  const plantL = el(front, 'g', { class: 'jh-plant' });
+  const plantL = el(front, 'g', { class: 'jh-plant jh-plant-left' });
   const plantR = el(front, 'g', { class: 'jh-plant' });
   const leaf = (g: SVGGElement, baseX: number, i: number, dir: number) => {
     const h = 120 + seeded(i + 3) * 150;
@@ -1544,14 +1543,15 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
     const w = host.clientWidth;
     const h = host.clientHeight;
     if (!w || !h) return;
-    const wide = Math.max(w - (insets.right ?? 0), w * 0.4);
+    const x = CONTENT.x - (insets.wallLeft ?? 0);
+    const wide = CONTENT.w + (insets.wallLeft ?? 0) + (insets.wallRight ?? 0);
     const room = Math.max(h - insets.top - insets.bottom, h * 0.2);
-    const k = Math.min(wide / CONTENT.w, room / CONTENT.h);
+    const k = Math.min(w / wide, room / CONTENT.h);
     // Centrado en el hueco libre: si sobra alto (un escenario alto y angosto), la
     // pared y el piso se reparten lo que sobra.
-    const left = (wide - CONTENT.w * k) / 2;
+    const left = (w - wide * k) / 2;
     const top = insets.top + (room - CONTENT.h * k) * 0.5;
-    const viewBox = [CONTENT.x - left / k, CONTENT.y - top / k, w / k, h / k]
+    const viewBox = [x - left / k, CONTENT.y - top / k, w / k, h / k]
       .map((n) => n.toFixed(2))
       .join(' ');
     camera?.kill();
@@ -1594,7 +1594,6 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
     board,
     boardValue,
     queuedClick,
-    say,
     celebrate,
     toScene,
     toScreen,

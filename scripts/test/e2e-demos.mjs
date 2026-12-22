@@ -134,9 +134,22 @@ await check('intro · la charla con main sigue sola con cada respuesta', async (
   assert(await page.getByRole('link', { name: /^Seguir:/ }).isVisible(), 'falta la salida');
 });
 
+await check('niveles · la charla va de la pregunta a la explicación de main', async (page) => {
+  await openExample(page, 'prologo');
+  const reply = (name) => page.getByRole('button', { name });
+  await reply('Hacelo vos, main').click();
+  await page.waitForSelector('.pp-bubble--ice', { timeout: 20_000 });
+  // The worst path doesn't clear the level: main asks for the other one.
+  await page.waitForSelector('text=Probá con un worker', { timeout: 60_000 });
+  await reply('Que lo haga un worker').click();
+  await reply('¿Y por qué con el worker no te congelaste?').click({ timeout: 60_000 });
+  assert(await page.getByRole('link', { name: /^Siguiente:/ }).isVisible(), 'falta la salida');
+  assert(await reply(/^Otra vez/).isVisible(), 'falta poder jugarlo de nuevo');
+});
+
 await check('01 · salir a mitad de corrida no deja el nivel trabado', async (page) => {
   await openExample(page, '01-setinterval-counter');
-  const run = page.getByRole('button', { name: 'Un worker' });
+  const run = page.getByRole('button', { name: 'Que los marque un worker' });
   await run.click();
   await page.waitForTimeout(700); // la corrida dura 2,5s: salimos en el medio
   assert(await run.isDisabled(), 'precondición: el botón debería estar deshabilitado en vuelo');
@@ -147,8 +160,8 @@ await check('01 · salir a mitad de corrida no deja el nivel trabado', async (pa
   await page.goBack();
   await page.waitForSelector('article h1');
 
-  const again = page.getByRole('button', { name: 'Un worker' });
-  assert(await again.isEnabled(), 'al volver, "Un worker" sigue deshabilitado');
+  const again = page.getByRole('button', { name: 'Que los marque un worker' });
+  assert(await again.isEnabled(), 'al volver, la respuesta sigue deshabilitada');
 });
 
 await check('07 · transferir mide menos que clonar (ida y vuelta real)', async (page) => {
@@ -217,7 +230,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 8;
+const EXPECTED_CHECKS = 9;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

@@ -497,16 +497,18 @@ reales, `ExampleLayoutController`, progreso de `core/domain/learning`). Adentro 
 la misma regla del repo: **la regla se escribe como lógica pura y la pantalla solo la dibuja**.
 
 Cómo se ve ("papel y tinta"): el shell pone la barra de arriba y el índice de niveles al costado
-(los capítulos como carpetas; reemplazó al mapa el 2026-11-20). Cada nivel es una lección: la hoja
-con el escenario y la cinta de hilos, y al lado la guía (la pregunta, el diálogo, los caminos), el
-código que se arma paso a paso y las estrellas como lista de metas. Los colores nombran cosas:
+(los capítulos como carpetas; reemplazó al mapa el 2026-11-20). Cada nivel es una charla en una escena:
+main pregunta, lo que se le contesta son los botones y quien hizo el trabajo cuenta cómo le fue, en un
+globo a su lado (con lugar, adentro del escenario; si no, justo debajo). Congelado, main no puede
+hablar: el globo es de hielo. Al terminar se le pregunta por qué, y esa respuesta es lo que deja el
+nivel. Debajo, la cinta de hilos; al costado, el código que se arma paso a paso y las estrellas como
+lista de metas. Los colores nombran cosas:
 durazno es main, violeta el worker, verde lo que anda y rojo lo que traba. Las piezas (tarjeta,
 botón, etiqueta, aviso, casilla) son clases globales `pp-*` de `themes/default/styles/_theme.scss`;
 los dibujos son relleno plano con borde de tinta, sin degradados.
 
-El nivel de entrada («Conocé a main», `story-intro`) no tiene esa columna: es una charla. Main habla en
-un globo al lado suyo, lo que se le contesta son los botones de abajo y cada respuesta hace algo en la
-escena. Cuando main termina, lo resume y la charla sigue sola; los números sirven para volver o saltar.
+El nivel de entrada («Conocé a main», `story-intro`) no tiene código ni estrellas: es solo la charla, y
+cada respuesta hace algo en la escena. Cuando main termina, lo resume y la charla sigue sola; los números sirven para volver o saltar.
 Los textos y las respuestas de cada paso son datos (`INTRO_STEPS`).
 
 Los que no tienen escena son **lecciones** (`example-layout/`): se leen y se prueban en cualquier

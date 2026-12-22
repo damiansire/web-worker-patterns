@@ -4,9 +4,8 @@
  * casilla) son las del kit `pp-*` del theme; acá va solo la maquetación.
  *
  * Ancho: dos columnas que ocupan el alto de la ventana, sin scroll de página:
- * la hoja (encabezado, escenario, hilos) y la guía (pregunta, código, metas).
- * Angosto: una sola columna que se recorre, con la guía pegada debajo del
- * escenario para que elegir y mirar queden juntos.
+ * la hoja (encabezado, escenario con la charla, hilos) y el costado (código, metas).
+ * Angosto: una sola columna que se recorre, con la charla pegada al escenario.
  */
 .lv {
   display: grid;
@@ -61,6 +60,7 @@
 .lv-tags {
   display: flex;
   flex-wrap: wrap;
+  margin-left: auto;
   gap: 8px;
   list-style: none;
 }
@@ -79,10 +79,20 @@
 }
 
 /* ─── El escenario ─── */
+/* The stage and the talk. `--x0`, `--y0` and `--u` (set by the component) are where the
+   origin of the drawing is and how much one of its units measures. */
+.lv-set {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+}
 .lv-stage {
   position: relative;
   flex: 1;
-  min-height: 240px;
+  min-height: 180px;
   overflow: hidden;
   background: #faf3e9;
 }
@@ -94,9 +104,6 @@
   aspect-ratio: auto;
 }
 .lv-tools {
-  position: absolute;
-  top: 10px;
-  right: 10px;
   display: flex;
   gap: 8px;
 }
@@ -108,22 +115,157 @@
 .lv-tool.pp-btn--icon {
   width: 30px;
 }
-.lv-parts-open {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  gap: 7px;
-}
-.lv-parts-open b {
+.lv-tool-mark {
   display: grid;
   place-items: center;
   width: 17px;
   height: 17px;
+  margin-right: 3px;
   border: 1.4px solid var(--ink);
   border-radius: 50%;
   background: var(--pp-sand);
   font-size: 11px;
   line-height: 1;
+}
+
+/* ─── The talk, below the stage: the tail points up at whoever talks ─── */
+.lv-talk {
+  --who-x: 470; /* where they stand, in units of the drawing */
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 32%, 290px);
+  gap: 12px;
+  font-size: 14.5px;
+}
+.lv-talk[data-who='worker'] {
+  --who-x: 800;
+}
+.lv-bubble {
+  display: grid;
+  align-content: center;
+  /* Room for the longest line: the stage doesn't change size with each one. */
+  min-height: 7.8em;
+  padding-block: 0.8em;
+}
+.lv-tail {
+  bottom: 100%;
+  left: clamp(0.8em, calc(var(--x0, 0px) + var(--u, 0px) * var(--who-x) - 1em), calc(100% - 3em));
+  width: 2em;
+  height: 2em;
+  transform: rotate(-90deg);
+}
+.lv-words {
+  display: grid;
+  gap: 0.4em;
+  font-weight: 600;
+  line-height: 1.42;
+  text-wrap: pretty;
+  animation: lv-line-in 0.28s ease-out;
+}
+@keyframes lv-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+/* Main is about to freeze for real: an entrance would be left halfway. */
+.pp-bubble--ice .lv-words {
+  animation: none;
+}
+.lv-ask {
+  font-weight: 800;
+}
+.lv-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+.lv .lv-actions .pp-btn {
+  min-height: 42px;
+  padding: 0.45em 1em;
+  border-radius: 0.7em;
+  font-size: 0.95em;
+}
+
+/* ─── The talk, inside the stage and in units of the drawing: it grows with it. Main's
+   bubble is on the left and the worker's on the right, each with the tail to its mouth ─── */
+.lv-set.is-inside {
+  --talk-right: calc(100% - var(--x0) - var(--u) * 322);
+  --talk-width: min(var(--u) * 460, var(--x0) + var(--u) * 322 - 16px);
+
+  .lv-stage {
+    position: absolute;
+    inset: 0;
+  }
+  .lv-talk {
+    display: block;
+    font-size: clamp(15px, var(--u) * 16.5, 28px);
+  }
+  .lv-bubble,
+  .lv-actions {
+    position: absolute;
+    right: var(--talk-right);
+    width: var(--talk-width);
+  }
+  .lv-bubble {
+    bottom: calc(100% - var(--y0) - var(--u) * 432);
+    min-height: 5em;
+    padding-block: 1em;
+    /* Touches go through to the scene. */
+    pointer-events: none;
+  }
+  .lv-actions {
+    top: calc(var(--y0) + var(--u) * 450);
+    padding-right: calc(var(--u) * 20); /* clear of main's tile */
+    flex-flow: row wrap;
+    gap: 0.6em;
+  }
+  .lv-actions .pp-btn {
+    min-height: 2.6em;
+  }
+  .lv-tail {
+    bottom: 1.9em;
+    left: 100%;
+    width: 2.6em;
+    height: 1.3em;
+    transform: none;
+  }
+  .lv-talk[data-who='worker'] {
+    .lv-bubble {
+      right: auto;
+      left: calc(var(--x0) + var(--u) * 926);
+      width: min(var(--u) * 400, 100% - var(--x0) - var(--u) * 926 - 14px);
+    }
+    .lv-tail {
+      right: 100%;
+      left: auto;
+      width: 2.1em;
+      height: 1.05em;
+      transform: scaleX(-1);
+    }
+  }
+  /* The plant in front of main's bubble makes room for it. */
+  .jh-plant-left {
+    display: none;
+  }
+}
+
+/* Talking: the mouth opens and closes in place. */
+.lv[data-talking='main'] .jh-main-head .jh-mouth,
+.lv[data-talking='worker'] .jh-worker-head .jh-mouth {
+  fill: var(--jh-ink);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: lv-talking 0.17s ease-in-out infinite alternate;
+}
+@keyframes lv-talking {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1.3);
+  }
 }
 
 /* ─── "¿Qué es cada cosa?": every part of the screen, named ─── */
@@ -142,6 +284,12 @@
 /* The title takes the focus so the card opens at its top; it is not a control. */
 #lv-parts-title:focus {
   outline: none;
+}
+.lv-parts-title {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 .lv-parts-body {
   display: grid;
@@ -194,49 +342,11 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.lv-legend {
-  position: absolute;
-  left: 10px;
-  bottom: 9px;
-  display: flex;
-  gap: 14px;
-  padding: 3px 10px;
-  border: 1px solid var(--pp-line-strong);
-  border-radius: 9px;
-  background: rgba(251, 247, 241, 0.92);
-  list-style: none;
-  color: var(--pp-ink-2);
-  font-size: 10.5px;
-  pointer-events: none;
-}
-.lv-legend li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.lv-legend i {
-  width: 10px;
-  height: 10px;
-  border: 1.4px solid var(--ink);
-  border-radius: 50%;
-}
-.lv-legend i[data-who='main'] {
-  background: var(--pp-peach-2);
-}
-.lv-legend i[data-who='worker'] {
-  background: var(--pp-violet-2);
-}
-.lv-legend i[data-who='frozen'] {
-  background: #dcebfa;
-  border-color: #6f9fd0;
-  border-style: dashed;
-}
-
 .lv-threads {
   flex: none;
 }
 
-/* ─── La guía ─── */
+/* ─── El costado ─── */
 .lv-side {
   display: flex;
   flex-direction: column;
@@ -244,71 +354,6 @@
   min-width: 0;
   min-height: 0;
 }
-.lv-guide {
-  flex: none;
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px 14px;
-  background: var(--pp-card-2);
-}
-.lv-guide-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.lv-ask {
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-}
-.lv-talk {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 6px;
-  /* Tres renglones: la tarjeta no cambia de alto con cada línea del diálogo. */
-  min-height: calc(22px + 6px + 1.55em * 3);
-}
-.lv-line {
-  color: var(--pp-ink-2);
-  font-size: 13px;
-  line-height: 1.55;
-  animation: lv-line-in 0.28s ease-out;
-}
-@keyframes lv-line-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-.lv-now {
-  animation: lv-line-in 0.28s ease-out;
-}
-.lv-now p {
-  align-self: center;
-}
-.lv-actions {
-  display: grid;
-  gap: 9px;
-  padding-top: 2px;
-}
-.lv-actions b {
-  font-weight: 800;
-}
-.lv-choice {
-  display: grid;
-  gap: 1px;
-  text-align: left;
-}
-.lv-choice small {
-  color: var(--pp-ink-2);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
 /* ─── El código, paso a paso ─── */
 .lv-code {
   /* The steps measure their offsetTop from here (see `showStep`). */
@@ -421,6 +466,14 @@
   color: var(--ink);
   font-weight: 600;
 }
+/* The one to go for now. */
+.lv-star.is-next {
+  color: var(--ink);
+}
+.lv-star.is-next .pp-check {
+  border-color: var(--ink);
+  background: var(--pp-green-tile);
+}
 .lv-star.is-new .pp-check {
   animation: lv-check-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
@@ -499,7 +552,36 @@
   }
 }
 
-/* ─── Angosto: una columna; la guía, pegada al escenario ─── */
+/* ─── A short window (a laptop): what the scene needs, first ─── */
+@media (min-width: 901px) and (max-width: 1500px) {
+  .lv-title {
+    font-size: 24px;
+  }
+  .lv-tags li:not(:first-child) {
+    display: none;
+  }
+}
+@media (min-width: 901px) and (max-height: 820px) {
+  .lv {
+    min-height: 650px;
+  }
+  .lv-sheet {
+    gap: 9px;
+    padding: 9px 12px 12px;
+  }
+  .lv-crumb,
+  .lv-sub {
+    display: none;
+  }
+  .lv-talk {
+    font-size: 13.5px;
+  }
+  .lv-bubble {
+    min-height: 8.5em;
+  }
+}
+
+/* ─── Angosto: una columna; la charla, pegada al escenario ─── */
 @media (max-width: 900px) {
   .lv {
     display: flex;
@@ -515,33 +597,41 @@
     order: 1;
     padding: 6px 4px 0;
   }
-  .lv-stage {
+  .lv-tags li:not(:first-child) {
+    display: none;
+  }
+  .lv-set {
     order: 2;
     flex: none;
-    height: clamp(210px, 64vw, 420px);
   }
-  .lv-guide {
-    order: 3;
+  .lv-stage {
+    flex: none;
+    height: clamp(190px, 56vw, 420px);
   }
   .lv-threads {
-    order: 4;
+    order: 3;
   }
   .lv-code {
-    order: 5;
+    order: 4;
     flex: none;
     max-height: 70vh;
   }
   .lv-goals {
-    order: 6;
+    order: 5;
   }
+}
+@media (max-width: 640px) {
   .lv-talk {
-    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    font-size: 15px;
+  }
+  .lv-bubble {
+    min-height: 9.5em;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv-line,
-  .lv-now,
+  .lv-words,
   .lv-step.is-new,
   .lv-star.is-new .pp-check {
     animation: none;

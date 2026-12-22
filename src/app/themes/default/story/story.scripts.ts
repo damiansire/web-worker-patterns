@@ -15,22 +15,25 @@ import { Lane, TaskKind } from './story.threads.logic';
  * de verdad, un worker de verdad) y la escena lo muestra. Cada camino resuelve
  * cuando su animación terminó, con el texto que lo explica.
  *
- * Todo lo dice un personaje (main o el worker), en primera persona, como en un
- * juego: el diálogo muestra quién habla. El problema del nivel va aparte, en
- * grande, y las opciones se eligen en la escena, sobre quien haría el trabajo.
+ * A level is a talk: main asks, the answers are what the person says back, and whoever did
+ * the work tells how it went, in a bubble next to them. The lines are short, in the first
+ * person, and what the person has to do always comes from one of them.
  *
  * Cada nivel cuenta además lo que hace cada hilo (`threads`, el panel "Hilos
  * del navegador") y arma su código de a poco (`code`): cada pedazo aparece
  * cuando pasa lo que hace, con una línea que lo explica.
  */
 
-/** Una línea de diálogo y quién la dice. */
+/** Who a line belongs to. Frozen, main can't talk: the line is a note on ice, said by nobody. */
+export type Speaker = Who | 'frozen';
+
+/** One line of the talk. */
 export interface Line {
-  who: Who;
+  who: Speaker;
   text: string;
 }
 
-/** El problema del nivel: lo que hay que resolver y la pregunta. */
+/** The problem of the level: what has to be solved, and how main asks for it. */
 export interface Problem {
   what: string;
   ask: string;
@@ -38,12 +41,10 @@ export interface Problem {
 
 export interface LevelPath {
   id: string;
-  /** Corto: va en una etiqueta dentro de la escena. */
+  /** What the person answers to main. */
   label: string;
   /** Dónde se elige: sobre main, o en la puerta por donde entra el worker. */
   at: 'main' | 'door';
-  /** Who that is, or what will happen: one short line below the label. */
-  hint: string;
   /** El camino que aplica el patrón: etiqueta dorada. */
   primary?: boolean;
 }
@@ -72,8 +73,8 @@ export interface LevelContext {
   ctl: ExampleLayoutController;
   /** El escenario: para escuchar los toques del nivel que los necesita. */
   stage: HTMLElement;
-  /** Cambia la línea de diálogo mientras el camino corre (por defecto la dice main). */
-  narrate(text: string, who?: Who): void;
+  /** Changes the line of the talk while the path runs (main says it by default). */
+  narrate(text: string, who?: Speaker): void;
   /** Un worker propio del nivel: se termina si se sale a mitad de camino. */
   own<T extends { terminate(): void }>(worker: T): T;
   /** Cambia la música según lo que pasa (no hace nada en niveles sin sonido). */
@@ -91,6 +92,8 @@ export interface LevelContext {
 
 export interface PathResult {
   caption: Line;
+  /** What main suggests next, said only while the level isn't cleared. */
+  next?: string;
   /** Si el camino cuenta como recorrido (un intento vacío no cuenta). */
   completed: boolean;
   /** Si en este intento se cumplió el reto del nivel (`GOALS` en `story.stars.ts`). */
@@ -102,7 +105,9 @@ export interface LevelScript {
   intro: Line;
   problem: Problem;
   paths: LevelPath[];
-  /** Lo que queda al superar el nivel. */
+  /** What the person asks main once the level is cleared. */
+  why: string;
+  /** What main answers: what is left of the level. */
   lesson: string;
   /** Si el nivel tiene música y efectos de sonido. */
   sound?: boolean;
@@ -152,24 +157,19 @@ export const PRIMES_EXAMPLE = '04-offloading-computation';
 const PRIMES = 5_000_000;
 const prologue: LevelScript = {
   intro: main(
-    'Acá me ves trabajando. Cada pelota es algo que atiendo: un clic, el scroll o una animación de la página. Tocame o arrastrame.',
+    'Acá me ves trabajando. Cada pelota es algo que atiendo: un clic, el scroll, una animación.',
   ),
   problem: {
     what: `Hay que contar los números primos hasta ${fmt(PRIMES)}`,
-    ask: '¿Quién hace la cuenta: main o un worker?',
+    ask: 'Ahora hay que contar los primos hasta 5.000.000. ¿Lo hago yo o se lo pasás a un worker, que es otro hilo?',
   },
   paths: [
-    { id: 'main', label: 'Main', at: 'main', hint: 'el hilo que mueve toda la página' },
-    {
-      id: 'worker',
-      label: 'Un worker',
-      at: 'door',
-      hint: 'otro hilo, que trabaja aparte y avisa al terminar',
-      primary: true,
-    },
+    { id: 'main', label: 'Hacelo vos, main', at: 'main' },
+    { id: 'worker', label: 'Que lo haga un worker', at: 'door', primary: true },
   ],
+  why: '¿Y por qué con el worker no te congelaste?',
   lesson:
-    'Todo lo que hace la página pasa por main. Si le das un trabajo largo, se congela entera. Un worker es otro hilo: hace el trabajo pesado y main sigue atendiendo.',
+    'Porque la cuenta corrió en otro hilo. Todo lo de la página pasa por mí: si me das algo largo, se congela entera. Un worker lo hace aparte y me avisa al terminar.',
   sound: true,
   code: [
     {
@@ -284,8 +284,9 @@ export class Primos {
       // La música la lleva main: cuando se congela, se corta con él.
       music('main');
       code('main');
-      narrate('Ya tengo las manos ocupadas… ¡y me cae el cálculo encima!');
+      narrate('Dale… ¡uy, se me viene encima y tengo las manos ocupadas!');
       await scene.dropOnMain();
+      narrate('Main está congelado, y la página entera con él.', 'frozen');
       const done = threads.work('main', 'contar primos');
       await settle();
       const t0 = performance.now();
@@ -295,19 +296,20 @@ export class Primos {
       await scene.thaw();
       return {
         caption: main(
-          `Conté ${fmt(count)} primos, pero la página quedó congelada ${fmt(ms)} ms, esta escena incluida: mirá el reloj y el pulso. Probá con un worker.`,
+          `Conté ${fmt(count)} primos, pero congelé la página ${fmt(ms)}\xa0ms: se frenaron hasta el reloj y el pulso.`,
         ),
+        next: 'Probá con un worker.',
         completed: true,
       };
     }
     const factory = EXAMPLES.find((e) => e.id === PRIMES_EXAMPLE)?.workerFactory;
     if (!factory) return { caption: main('No hay worker para este cálculo.'), completed: false };
-    narrate('¡Dejámelo a mí! Me lo llevo a mi propio hilo.', 'worker');
+    narrate('¡Worker, te llaman! Yo sigo con lo mío.');
     // Otro hilo, otra voz: el worker toca a la par y main no pierde el ritmo.
     music('worker');
     code('create');
     await scene.handToWorker();
-    narrate('El worker calcula en otro hilo y yo sigo con mis malabares. Tocame mientras tanto.');
+    narrate('El worker cuenta en su hilo y yo sigo con mis malabares. Tocame mientras tanto.');
     code('send');
     code('work');
     const touched = touches();
@@ -338,7 +340,7 @@ export class Primos {
     await scene.deliver(`${fmt(result.count)} primos`);
     return {
       caption: worker(
-        `¡Listo! ${fmt(result.count)} primos en ${fmt(ms)} ms, y main no soltó nada. Eso es un Web Worker.`,
+        `¡Listo! ${fmt(result.count)} primos en ${fmt(ms)}\xa0ms, y main no soltó ni una pelota.`,
       ),
       completed: true,
       challenge,
@@ -349,24 +351,19 @@ export class Primos {
 // ── 01 · Tic, tac: setInterval corre en el hilo que lo creó ──
 const counter: LevelScript = {
   intro: main(
-    'Tengo que marcar un tic cada medio segundo con setInterval. Cinco tics y listo. Fácil… si nadie me interrumpe.',
+    'Hay que marcar cinco tics, uno cada medio segundo, con setInterval. Fácil… si nadie me interrumpe.',
   ),
   problem: {
     what: 'Hay que marcar cinco tics, uno cada medio segundo',
-    ask: '¿Quién marca los tics: main o un worker?',
+    ask: '¿Los marco yo o los marca un worker, que tiene su propio reloj?',
   },
   paths: [
-    { id: 'main', label: 'Main', at: 'main', hint: 'justo le cae un trabajo de 2,5 segundos' },
-    {
-      id: 'worker',
-      label: 'Un worker',
-      at: 'door',
-      hint: 'otro hilo, con su propio reloj',
-      primary: true,
-    },
+    { id: 'main', label: 'Marcalos vos, main', at: 'main' },
+    { id: 'worker', label: 'Que los marque un worker', at: 'door', primary: true },
   ],
+  why: '¿Y por qué con el worker no se perdió ninguno?',
   lesson:
-    'setInterval no es otro hilo: sus tics corren en el hilo que lo creó. Si ese hilo se congela, espera un solo tic y los demás se pierden. En un worker, el reloj sigue aunque main esté ocupado.',
+    'Porque setInterval corre en el hilo que lo creó. Si ese hilo se congela, un solo tic espera y los demás se pierden. En un worker, el reloj sigue aunque yo esté ocupado.',
   code: [
     {
       id: 'interval',
@@ -484,9 +481,10 @@ worker.postMessage({
     if (pathId === 'main') {
       scene.board('tics de main', '0');
       code('interval');
-      narrate('Arranco mi setInterval… ¡y me cae un trabajo de 2,5 s encima!');
+      narrate('Arranco mi setInterval… ¡y justo me cae un trabajo de 2,5 s!');
       code('block');
       await scene.dropOnMain(FREEZE);
+      narrate('Main está congelado: el tic vence, pero nadie lo puede marcar.', 'frozen');
       const done = threads.work('main', FREEZE_BAR);
       await settle();
       // A real setInterval, frozen for real: the number on the board is whatever got through.
@@ -507,18 +505,19 @@ worker.postMessage({
       const due = FREEZE_MS / TICK_MS;
       return {
         caption: main(
-          `Tenían que salir ${due} tics y ${ticks === 1 ? 'salió 1' : `salieron ${ticks}`}, tarde. Congelado no puedo marcar, y en mi fila espera un solo tic: los demás se pierden. Probá con un worker.`,
+          `Tenían que salir ${due} tics y ${ticks === 1 ? 'salió 1' : `salieron ${ticks}`}, tarde. En mi fila espera un solo tic: los demás se pierden.`,
         ),
+        next: 'Probá con un worker.',
         completed: true,
       };
     }
     scene.board('tics del worker', '0');
-    narrate('Yo traigo mi propio setInterval…', 'worker');
+    narrate('¡Worker, vení, y traé tu reloj!');
     code('create');
     await scene.workerEnter();
     code('tick');
     code('listen');
-    narrate('Mi reloj corre en mi hilo. Tocá a main mientras tanto: sigue libre.', 'worker');
+    narrate('Mi setInterval corre en mi hilo. Tocá a main mientras marco: sigue libre.', 'worker');
     const touched = touches();
     ctl.runWorker();
     let shown = 0;
@@ -536,10 +535,9 @@ worker.postMessage({
     // El reto: un toque a main por tic, mientras el reloj corría en el worker.
     const challenge = shown >= 5 && touched() >= TICK_TOUCHES;
     await wait(700);
-    scene.say('worker', `¡${shown} de 5!`);
     return {
       caption: worker(
-        'Un tic cada 500 ms, puntual, y main nunca soltó sus malabares: mi setInterval corría en mi hilo y le avisaba con postMessage.',
+        `¡${shown} de 5, uno cada 500\xa0ms! Por cada tic le mandé un mensaje a main con postMessage.`,
       ),
       completed: shown >= 5,
       challenge,
@@ -550,23 +548,23 @@ worker.postMessage({
 // ── 02 · La fila de main: el event loop atiende de a uno ──
 const queue: LevelScript = {
   intro: main(
-    'Atiendo todo de a una cosa por vez, en fila: tus clics, el scroll, las animaciones. Congelame y, mientras tanto, tocá la escena varias veces.',
+    'Atiendo de a una cosa por vez, en fila. Ahora me va a caer un trabajo de 2,5 segundos: mientras esté congelado, tocá la escena varias veces.',
   ),
   problem: {
     what: 'Main va a quedar congelado 2,5 segundos',
-    ask: '¿Se pierden los clics que hagas mientras tanto?',
+    ask: '¿Se pierden esos clics?',
   },
   paths: [
     {
       id: 'block',
-      label: 'Congelar a main',
+      label: 'Probemos: congelate',
       at: 'main',
-      hint: 'y enseguida tocá la escena varias veces',
       primary: true,
     },
   ],
+  why: '¿Y por qué no se perdieron?',
   lesson:
-    'Los clics no se pierden: esperan en la fila de tareas (el event loop). Pero main los atiende recién cuando termina lo que estaba haciendo, y para quien tocó eso se siente como una página rota.',
+    'Porque cada clic espera en mi fila de tareas hasta que termino lo que estaba haciendo: así funciona el event loop. No se pierde, pero para quien tocó, la página parece rota.',
   code: [
     {
       id: 'listen',
@@ -699,10 +697,10 @@ export class Procesador {
     scene.board('clics en fila', '0');
     code('listen');
     code('block');
-    narrate('¡Se me viene encima un trabajo de 2,5 s! Prepará el dedo…');
+    narrate('¡Ahí viene! Prepará el dedo…');
     await scene.dropOnMain(FREEZE);
     // Only now: taps made while the block was still falling did not wait in the queue.
-    narrate('¡Quedé congelado! Tocá la escena ahora, varias veces.');
+    narrate('Main está congelado. ¡Tocá la escena ahora, varias veces!', 'frozen');
     const done = threads.work('main', FREEZE_BAR);
     await settle();
 
@@ -746,6 +744,7 @@ export class Procesador {
       .slice(0, 12)
       .map((c) => ({ ...c, id: threads.enqueue('click', c.handled - c.late) }));
     const thawing = scene.thaw();
+    if (shown.length) narrate('¡Uf! Ahora sí: atiendo los que esperaban, de a uno.');
     let n = 0;
     await Promise.all(
       shown.map(async (c, i) => {
@@ -764,7 +763,7 @@ export class Procesador {
     if (!queued.length) {
       return {
         caption: main(
-          'Estuve congelado 2,5 s, pero no llegaste a tocar nada. Probá de nuevo: tocá la escena mientras estoy congelado.',
+          'Ya volví, pero no llegaste a tocar nada. Probemos otra vez: tocá la escena mientras estoy congelado.',
         ),
         completed: false,
       };
@@ -773,8 +772,8 @@ export class Procesador {
     const times = `${queued.length} ${queued.length === 1 ? 'vez' : 'veces'}`;
     return {
       caption: main(
-        `Tocaste ${times} durante el congelamiento y ninguno se perdió: esperaron en la fila y los atendí recién al soltarme` +
-          (worst >= LATE_MIN_MS ? `, el más viejo con ${secs(worst)} s de atraso.` : '.'),
+        `Tocaste ${times} y no se perdió ningún clic: esperaron en mi fila.` +
+          (worst >= LATE_MIN_MS ? ` El que más esperó, ${secs(worst)} s.` : ''),
       ),
       completed: true,
       challenge: queued.length >= QUEUE_CLICKS,
@@ -785,29 +784,28 @@ export class Procesador {
 // ── 16 · Lo que no se congela: el compositor anima sin main ──
 const fan: LevelScript = {
   intro: main(
-    'En la pared hay un ventilador que gira con una animación CSS. Y a mí está por caerme un trabajo largo.',
+    'El ventilador de la pared gira con una animación CSS. Y hay un trabajo de 2,5 segundos por hacer.',
   ),
   problem: {
-    what: 'Main va a quedar congelado 2,5 segundos',
-    ask: '¿Se frena también el ventilador de la pared?',
+    what: 'Hay que hacer un trabajo de 2,5 segundos sin que se frene la página',
+    ask: 'Si lo hago yo, me congelo. ¿Se frenará también el ventilador?',
   },
   paths: [
     {
       id: 'main',
-      label: 'Congelar a main',
+      label: 'Hacelo vos, main',
       at: 'main',
-      hint: 'le damos un trabajo de 2,5 segundos',
     },
     {
       id: 'worker',
-      label: 'El trabajo, a un worker',
+      label: 'Que lo haga un worker',
       at: 'door',
-      hint: 'el mismo trabajo, en otro hilo',
       primary: true,
     },
   ],
+  why: '¿Y por qué el ventilador nunca para?',
   lesson:
-    'Una animación CSS de transform u opacity la mueve el compositor, otro hilo del navegador: sigue aunque main esté congelado. Lo que se anima con JavaScript sí se congela. Para que todo siga vivo, el trabajo pesado va a un worker.',
+    'Porque una animación CSS de transform u opacity la mueve el compositor, otro hilo del navegador. Lo que animo yo, con JavaScript, sí se frena conmigo.',
   compositor: 'gira el ventilador · CSS',
   code: [
     {
@@ -904,8 +902,9 @@ export class Taller {
   async run(pathId, { scene, ctl, narrate, threads, code, touches }) {
     if (pathId === 'main') {
       code('block');
-      narrate('Me congelo 2,5 s. Mirá el ventilador, el reloj, el pulso y los hilos.');
+      narrate('Allá voy. Mirá el ventilador, el reloj y el pulso…');
       await scene.dropOnMain(FREEZE);
+      narrate('Main está congelado: el reloj y el pulso se frenaron. ¿Y el ventilador?', 'frozen');
       const done = threads.work('main', FREEZE_BAR);
       ctl.blockMainComp();
       await until(() => ctl.compMode() === 'idle');
@@ -913,16 +912,17 @@ export class Taller {
       await scene.thaw();
       return {
         caption: main(
-          'Estuve congelado: el reloj y el pulso se frenaron, y la escena también. Pero el ventilador nunca paró: lo gira el compositor, no yo. Mirá su carril en los hilos: siguió andando.',
+          'El reloj, el pulso y yo nos frenamos. El ventilador no: lo gira el compositor. Mirá su renglón en los hilos, acá abajo.',
         ),
+        next: 'Ahora probá con un worker.',
         completed: true,
       };
     }
-    narrate('Me llevo el mismo trabajo a mi hilo…', 'worker');
+    narrate('¡Worker, este trabajo es para vos!');
     code('create');
     await scene.handToWorker(['mismo trabajo', '4 000 000']);
     const done = threads.work('worker', 'trabajo pesado');
-    narrate('El trabajo está en el hilo del worker y yo sigo libre: tocame o levantame.');
+    narrate('El worker trabaja en su hilo y yo sigo libre: arrastrame, vas a ver.');
     const lifted = touches('lift');
     ctl.blockWorkerComp();
     await until(() => ctl.compMode() === 'idle');
@@ -933,7 +933,7 @@ export class Taller {
     await scene.deliver('¡listo!');
     return {
       caption: worker(
-        'Mismo trabajo, y nada se frenó: ni el ventilador (lo mueve el compositor) ni main con sus malabares (el trabajo estaba en mi hilo).',
+        'Hice el mismo trabajo en mi hilo y no se frenó nada: ni el ventilador ni main.',
       ),
       completed: true,
       challenge,

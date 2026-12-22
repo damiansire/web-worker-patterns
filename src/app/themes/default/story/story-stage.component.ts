@@ -26,7 +26,7 @@ import { StoryThreadsComponent } from './story-threads.component';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, levelCrumb, nextLevel, PROLOGUE_ID, ScriptedScene } from './story.levels';
 import { SCREEN_PARTS } from './story.parts';
-import { LevelContext, Line, PRIMES_EXAMPLE, SCRIPTS } from './story.scripts';
+import { LevelContext, Line, PRIMES_EXAMPLE, SCRIPTS, Speaker } from './story.scripts';
 import { countStars, nextStar, StarId } from './story.stars';
 import {
   blip,
@@ -43,12 +43,22 @@ import {
 /** Qué atiende main con cada pelota del malabar. */
 const JUGGLED: readonly TaskKind[] = ['click', 'scroll', 'frame'];
 
-/** Lo que el marco del escenario le tapa a la escena (px): las herramientas arriba, la leyenda abajo. */
-const STAGE_INSETS = { top: 46, bottom: 34 } as const;
+/** Air around the scene (px) when the talk goes below it. */
+const STAGE_INSETS = { top: 6, bottom: 6 } as const;
+/** The same with the talk inside: more wall at each side, where the bubbles go. */
+const TALK_INSETS = { top: 14, bottom: 14, wallLeft: 130, wallRight: 60 } as const;
+/** From this size (px) the bubble fits next to main with letters big enough to read. */
+const TALK_ROOM = { width: 1080, height: 560 } as const;
 
 /** La estrella de cinco puntas, en un viewBox de -12 a 12. */
 const STAR_PATH =
   'M0 -10.5L3.1 -3.6L10.6 -2.9L4.9 2.1L6.6 9.5L0 5.6L-6.6 9.5L-4.9 2.1L-10.6 -2.9L-3.1 -3.6Z';
+
+/**
+ * Where the level is: choosing an answer, the path running, the result told, or main's
+ * explanation of it.
+ */
+type Phase = 'choose' | 'running' | 'result' | 'lesson';
 
 /** Una cuenta de toques a main que un guion dejó corriendo (ver `LevelContext.touches`). */
 interface TouchCount {
@@ -57,15 +67,16 @@ interface TouchCount {
 }
 
 /**
- * Pantalla de un nivel con escena, como una lección: a la izquierda la hoja
- * con el escenario, a la derecha la guía.
- *  - Encabezado: dónde está el nivel, su nombre, lo que hay que resolver y un
- *    par de etiquetas (estrellas, caminos, pasos de código).
+ * Pantalla de un nivel con escena: a la izquierda la hoja con el escenario y la
+ * charla, a la derecha el código y las estrellas.
+ *  - Encabezado: dónde está el nivel, su nombre, lo que hay que resolver, las
+ *    estrellas y el botón que explica qué es cada cosa.
  *  - El escenario: la escena, en su tarjeta; main se puede tocar y arrastrar.
+ *  - The talk: main asks, you answer with a button, and whoever did the work tells
+ *    how it went, in a bubble next to them. With room it goes inside the stage;
+ *    otherwise right below it, with the tail pointing up at whoever talks.
  *  - "Hilos del navegador": lo que hace cada hilo, en una cinta de tiempo
  *    (main, su fila de tareas, el worker y, si el nivel lo usa, el compositor).
- *  - La guía: la pregunta del nivel, lo que dice quien habla, qué hacer ahora
- *    y los botones para elegir un camino (al ganar, el de seguir).
  *  - El código, paso a paso: cada pedazo aparece cuando pasa lo que hace.
  *  - Las estrellas del nivel, como una lista de metas.
  * Sin encapsulación: la escena crea su SVG por código y su CSS cuelga de `.jh`;
@@ -78,7 +89,7 @@ interface TouchCount {
   imports: [RouterLink, DefaultCodeBlock, DefaultCodeFlavor, StoryThreadsComponent],
   providers: [ExampleLayoutController],
   template: `
-    <article class="lv" [attr.data-chapter]="level().chapter" [class.is-won]="won()">
+    <article class="lv" [attr.data-chapter]="level().chapter" [attr.data-talking]="talking()">
       <div class="lv-sheet">
         <header class="lv-head">
           <p class="lv-crumb">{{ where() }}</p>
@@ -91,60 +102,112 @@ interface TouchCount {
                 </svg>
                 {{ starCount() }} / 3
               </li>
-              @if (script().paths.length > 1) {
-                <li class="pp-tag pp-tag--mint">{{ script().paths.length }} caminos</li>
+              @if (cleared()) {
+                <li class="pp-tag pp-tag--green">Superado</li>
               }
-              <li class="pp-tag pp-tag--violet">{{ script().code.length }} pasos de código</li>
             </ul>
+            <div class="lv-tools">
+              <button type="button" class="pp-btn lv-tool" (click)="parts.showModal()">
+                <b class="lv-tool-mark" aria-hidden="true">?</b> ¿Qué es cada cosa?
+              </button>
+              @if (script().sound) {
+                <button
+                  type="button"
+                  class="pp-btn pp-btn--icon lv-tool"
+                  [attr.aria-pressed]="soundOn()"
+                  [attr.aria-label]="
+                    soundOn() ? 'Silenciar música y sonidos' : 'Activar música y sonidos'
+                  "
+                  [title]="soundOn() ? 'Silenciar' : 'Activar sonido'"
+                  (click)="toggleSound()"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 9h4l5-4v14l-5-4H4z" />
+                    @if (soundOn()) {
+                      <path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
+                    } @else {
+                      <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+                    }
+                  </svg>
+                </button>
+              }
+            </div>
           </div>
           <p class="lv-sub">{{ script().problem.what }}</p>
         </header>
 
-        <section class="pp-card lv-stage" aria-label="El escenario">
-          <div class="jh lv-scene">
-            <div #stage class="jh-stage">
-              <div #scene class="jh-scene" aria-hidden="true"></div>
+        <div #set class="lv-set" [class.is-inside]="inside()">
+          <section class="pp-card lv-stage" aria-label="El escenario">
+            <div class="jh lv-scene">
+              <div #stage class="jh-stage">
+                <div #scene class="jh-scene" aria-hidden="true"></div>
+              </div>
             </div>
-          </div>
-          <button type="button" class="pp-btn lv-tool lv-parts-open" (click)="parts.showModal()">
-            <b aria-hidden="true">?</b> ¿Qué es cada cosa?
-          </button>
-          <div class="lv-tools">
-            @if (won()) {
-              <button type="button" class="pp-btn lv-tool" (click)="setWon(false)">
-                ↺ Jugar otra vez
-              </button>
-            }
-            @if (script().sound) {
-              <button
-                type="button"
-                class="pp-btn pp-btn--icon lv-tool"
-                [attr.aria-pressed]="soundOn()"
-                [attr.aria-label]="
-                  soundOn() ? 'Silenciar música y sonidos' : 'Activar música y sonidos'
-                "
-                [title]="soundOn() ? 'Silenciar' : 'Activar sonido'"
-                (click)="toggleSound()"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 9h4l5-4v14l-5-4H4z" />
-                  @if (soundOn()) {
-                    <path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
-                  } @else {
-                    <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+          </section>
+
+          <!-- The talk: what is said, next to whoever says it, and what you can answer. -->
+          <section class="lv-talk" aria-label="La charla" [attr.data-who]="caption().who">
+            <p class="lv-sr" aria-live="polite">{{ spoken() }}</p>
+            <div
+              class="pp-bubble lv-bubble"
+              [class.pp-bubble--violet]="caption().who === 'worker'"
+              [class.pp-bubble--ice]="caption().who === 'frozen'"
+              aria-hidden="true"
+            >
+              <svg class="pp-bubble-tail lv-tail" viewBox="0 0 80 40">
+                <path d="M0 4L76 24L0 34" />
+              </svg>
+              @for (line of shownLine(); track line.text) {
+                <div class="lv-words">
+                  <p class="lv-line">{{ line.text }}</p>
+                  @if (asking()) {
+                    <p class="lv-ask">{{ script().problem.ask }}</p>
                   }
-                </svg>
-              </button>
-            }
-          </div>
-          <ul class="lv-legend" aria-hidden="true">
-            <li><i data-who="main"></i>main</li>
-            @if (hasWorker()) {
-              <li><i data-who="worker"></i>worker</li>
-            }
-            <li><i data-who="frozen"></i>congelado</li>
-          </ul>
-        </section>
+                </div>
+              }
+            </div>
+
+            <div #answers class="lv-actions" role="group" aria-label="Tu respuesta">
+              @switch (phase()) {
+                @case ('result') {
+                  <button #goOn type="button" class="pp-btn pp-btn--pop" (click)="explain()">
+                    {{ script().why }}
+                  </button>
+                }
+                @case ('lesson') {
+                  <a #goOn class="pp-btn pp-btn--pop" [routerLink]="nextLink()">
+                    <span>
+                      <b>{{ next() ? 'Siguiente:' : 'Listo:' }}</b>
+                      {{ next()?.title ?? 'volver al inicio' }}
+                    </span>
+                    <span aria-hidden="true">→</span>
+                  </a>
+                  <button type="button" class="pp-btn" (click)="again()">
+                    {{ starCount() < 3 ? 'Otra vez: me falta una estrella' : 'Otra vez' }}
+                  </button>
+                }
+                @default {
+                  @for (c of choices(); track c.id) {
+                    <!-- aria-disabled, not disabled: the focus stays here while the path runs. -->
+                    <button
+                      type="button"
+                      class="pp-btn"
+                      [class.pp-btn--pop]="c.primary"
+                      [attr.aria-disabled]="busy() || null"
+                      (click)="run(c.id)"
+                    >
+                      {{ c.label }}
+                      @if (c.done) {
+                        <span aria-hidden="true">✓</span>
+                        <span class="lv-sr">, ya probado</span>
+                      }
+                    </button>
+                  }
+                }
+              }
+            </div>
+          </section>
+        </div>
 
         <story-threads
           class="pp-card lv-threads"
@@ -158,7 +221,9 @@ interface TouchCount {
         <dialog #parts class="pp-card lv-parts" aria-labelledby="lv-parts-title" closedby="any">
           <div class="lv-parts-body">
             <!-- Focus starts here: on the button below, a phone would open the card at its end. -->
-            <h2 id="lv-parts-title" class="lv-ask" tabindex="-1" autofocus>¿Qué es cada cosa?</h2>
+            <h2 id="lv-parts-title" class="lv-parts-title" tabindex="-1" autofocus>
+              ¿Qué es cada cosa?
+            </h2>
             <dl class="lv-parts-list">
               @for (p of screenParts(); track p.id) {
                 <div>
@@ -175,71 +240,6 @@ interface TouchCount {
       </div>
 
       <div class="lv-side">
-        <section class="pp-card lv-guide" aria-labelledby="lv-ask">
-          <div class="lv-guide-top">
-            <span class="pp-kicker">{{ won() ? 'Problema resuelto' : 'El problema' }}</span>
-            <span class="pp-tag pp-tag--loud" [class]="won() ? 'pp-tag--green' : 'pp-tag--red'">
-              {{ won() ? 'Superado' : busy() ? 'En marcha' : 'Te toca' }}
-            </span>
-          </div>
-          <h2 id="lv-ask" class="lv-ask">
-            {{ won() ? '¡Nivel superado!' : script().problem.ask }}
-          </h2>
-
-          <div class="lv-talk" [attr.data-who]="caption().who">
-            <p class="lv-sr" aria-live="polite">{{ caption().who }}: {{ caption().text }}</p>
-            <span
-              class="pp-tag lv-who"
-              [class]="caption().who === 'main' ? 'pp-tag--peach' : 'pp-tag--violet'"
-              aria-hidden="true"
-            >
-              {{ caption().who }}
-            </span>
-            @for (line of shownLine(); track line.text) {
-              <p class="lv-line" aria-hidden="true">{{ line.text }}</p>
-            }
-          </div>
-
-          <!-- Qué hacer ahora, en una línea: se rearma (y entra animada) al cambiar. -->
-          @for (goal of goalLine(); track goal.text) {
-            <div class="pp-callout lv-now" aria-live="polite">
-              <span class="pp-callout-icon" aria-hidden="true">★</span>
-              <p>{{ goal.text }}</p>
-            </div>
-          }
-
-          <div class="lv-actions">
-            @if (won()) {
-              <a #nextBtn class="pp-btn pp-btn--pop pp-btn--block" [routerLink]="nextLink()">
-                <span>
-                  <b>{{ next() ? 'Siguiente:' : 'Listo:' }}</b>
-                  {{ next()?.title ?? 'volver al inicio' }}
-                </span>
-                <span aria-hidden="true">→</span>
-              </a>
-            } @else {
-              @for (c of choices(); track c.id) {
-                <button
-                  type="button"
-                  class="pp-btn pp-btn--block"
-                  [class.pp-btn--pop]="c.primary"
-                  [disabled]="busy()"
-                  (click)="run(c.id)"
-                >
-                  <span class="lv-choice">
-                    <b>{{ c.label }}</b>
-                    <small>{{ c.hint }}</small>
-                    @if (c.done) {
-                      <span class="lv-sr">, ya probado</span>
-                    }
-                  </span>
-                  <span aria-hidden="true">{{ c.done ? '✓' : '→' }}</span>
-                </button>
-              }
-            }
-          </div>
-        </section>
-
         <section #sheet class="pp-card lv-code" aria-labelledby="lv-code-title">
           <div class="lv-code-head">
             <h2 id="lv-code-title" class="pp-kicker">El código</h2>
@@ -263,7 +263,7 @@ interface TouchCount {
               }
             </ol>
           }
-          @if (!won()) {
+          @if (steps().length < script().code.length) {
             <p class="lv-steps-more">
               {{
                 steps().length
@@ -282,6 +282,7 @@ interface TouchCount {
                 class="lv-star"
                 [class.is-earned]="s.earned"
                 [class.is-new]="freshStars().has(s.id)"
+                [class.is-next]="s.id === missing()"
               >
                 <span class="pp-check" [class.is-on]="s.earned" aria-hidden="true">✓</span>
                 <span>{{ s.text }}</span>
@@ -303,11 +304,20 @@ export class StoryStageComponent {
   protected readonly themeId = inject(ThemeService).activeId;
   private readonly sceneHost = viewChild.required<ElementRef<HTMLElement>>('scene');
   private readonly stageEl = viewChild.required<ElementRef<HTMLElement>>('stage');
-  private readonly nextBtn = viewChild<ElementRef<HTMLElement>>('nextBtn');
+  private readonly setEl = viewChild.required<ElementRef<HTMLElement>>('set');
+  private readonly answersEl = viewChild.required<ElementRef<HTMLElement>>('answers');
+  private readonly goOnEl = viewChild<ElementRef<HTMLElement>>('goOn');
   private readonly sheetEl = viewChild.required<ElementRef<HTMLElement>>('sheet');
 
   protected readonly script = computed(() => SCRIPTS[this.level().scene as ScriptedScene]);
   protected readonly caption = signal<Line>({ who: 'main', text: '' });
+  protected readonly phase = signal<Phase>('choose');
+  protected readonly busy = computed(() => this.phase() === 'running');
+  /** Who is moving their mouth right now. */
+  protected readonly talking = signal<Speaker | null>(null);
+  private talkTimer = 0;
+  /** Whether the talk fits inside the stage, next to main. */
+  protected readonly inside = signal(false);
   /** Lo que hizo cada hilo (panel "Hilos del navegador"). */
   protected readonly threadLog = signal<ThreadLog>(emptyLog());
   /** Cuándo quedó quieta la cinta de los hilos (null: en vivo). */
@@ -331,8 +341,6 @@ export class StoryStageComponent {
   protected readonly screenParts = computed(
     () => SCREEN_PARTS[this.level().scene as ScriptedScene],
   );
-  protected readonly busy = signal(false);
-  protected readonly won = signal(false);
   /** Música y efectos: preferencia de la persona, recordada entre visitas. */
   protected readonly soundOn = signal(readStored(SOUND_KEY) !== 'off');
   /** La línea del diálogo, en un arreglo para rearmar el párrafo (y su entrada) en cada cambio. */
@@ -344,26 +352,18 @@ export class StoryStageComponent {
   protected readonly starCount = computed(() => countStars(this.stars()));
   /** Las que se ganaron en el último intento: entran con un salto. */
   protected readonly freshStars = signal<ReadonlySet<StarId>>(new Set());
-  /** Si en esta visita ya se eligió algún camino (antes de eso, el cartel invita a elegir). */
+  /** Whether an answer was already given in this round: main asks only once. */
   private readonly tried = signal(false);
-  /**
-   * Qué hacer ahora, en una línea debajo del diálogo: primero elegir;
-   * después, el reto del nivel; al ganar, la estrella que falta. En un arreglo
-   * para rearmar el párrafo (y su entrada) cuando cambia.
-   */
-  protected readonly goalLine = computed(() => {
-    const stars = this.stars();
-    const missing = nextStar(stars);
-    if (this.won())
-      return [{ text: missing ? `Te falta: ${missing.text}` : '¡Las tres estrellas!' }];
-    if (!this.tried()) {
-      const choose = this.script().paths.length > 1 ? 'Elegí un camino' : 'Tocá el botón';
-      return [{ text: `${choose} acá abajo. Mientras, podés tocar a main.` }];
-    }
-    const challenge = stars.find((s) => s.id === 'challenge');
-    return challenge && !challenge.earned ? [{ text: `Reto: ${challenge.text}` }] : [];
+  protected readonly asking = computed(() => this.phase() === 'choose' && !this.tried());
+  /** The talk for a screen reader: who says it, the line and, if main is asking, the question. */
+  protected readonly spoken = computed(() => {
+    const { who, text } = this.caption();
+    const ask = this.asking() ? ` ${this.script().problem.ask}` : '';
+    return who === 'frozen' ? text : `${who}: ${text}${ask}`;
   });
-
+  protected readonly cleared = computed(() => this.progress.isDone(this.level().id));
+  /** The star to go for now: marked in the list. */
+  protected readonly missing = computed(() => nextStar(this.stars())?.id ?? null);
   /** Los caminos del nivel, con si ya se recorrieron. */
   protected readonly choices = computed(() =>
     this.script().paths.map((p) => ({
@@ -398,16 +398,15 @@ export class StoryStageComponent {
       this.ctl.useExample(lv.id === PROLOGUE_ID ? PRIMES_EXAMPLE : lv.id);
       const scene = createScene(this.sceneHost().nativeElement, this.calm);
       this.scene = scene;
-      this.caption.set(this.script().intro);
-      // La escena se encuadra sola al cambiar de tamaño: solo hay que decirle
-      // qué le tapa el marco del escenario.
+      this.say(this.script().intro);
+      scene.onView(() => this.placeTalk());
       scene.frame(STAGE_INSETS);
       const ctx: LevelContext = {
         scene,
         ctl: this.ctl,
         stage: this.stageEl().nativeElement,
         narrate: (text, who = 'main') => {
-          if (!this.dead) this.caption.set({ who, text });
+          if (!this.dead) this.say({ who, text });
         },
         own: (worker) => {
           this.owned.add(worker);
@@ -465,6 +464,7 @@ export class StoryStageComponent {
     });
     destroyRef.onDestroy(() => {
       this.dead = true;
+      clearTimeout(this.talkTimer);
       for (const w of this.owned) w.terminate();
       this.scene?.destroy();
       this.audio?.destroy();
@@ -525,26 +525,70 @@ export class StoryStageComponent {
     this.audio?.setMuted(!on);
   }
 
-  /** Gana (o vuelve a jugar): cambia la guía, aparece el código entero y main dice la lección. */
-  protected setWon(won: boolean): void {
-    this.won.set(won);
-    // Al volver a jugar, las estrellas ya ganadas quedan quietas.
-    if (!won) this.freshStars.set(new Set());
-    if (won) {
-      // Lo que faltaba del código aparece entero, en orden; main dice la lección.
-      this.revealed.set(new Set(this.script().code.map((s) => s.id)));
-      this.latestStep.set(null);
-      this.caption.set({ who: 'main', text: this.script().lesson });
+  /** Someone says a line: the bubble goes next to them and their mouth moves for a while. */
+  private say(line: Line): void {
+    this.caption.set(line);
+    clearTimeout(this.talkTimer);
+    if (line.who === 'frozen' || this.calm) {
+      this.talking.set(null);
+      return;
     }
-    if (won) this.audio?.cue({ kind: 'win' });
-    this.audio?.mood(won ? 'won' : 'main');
-    if (!won) return;
+    this.talking.set(line.who);
+    this.talkTimer = setTimeout(
+      () => this.talking.set(null),
+      Math.min(2600, 500 + line.text.length * 18),
+    );
+  }
+
+  /**
+   * Puts the talk where it goes. The scene says how it is framed (where its origin is and
+   * how much a unit of the drawing measures) and the stylesheet places the bubble with that.
+   */
+  private placeTalk(): void {
+    const scene = this.scene;
+    if (!scene || this.dead) return;
+    const set = this.setEl().nativeElement;
+    const inside =
+      innerWidth > 900 &&
+      set.clientWidth >= TALK_ROOM.width &&
+      set.clientHeight >= TALK_ROOM.height;
+    if (inside !== this.inside()) {
+      this.inside.set(inside);
+      scene.frame(inside ? TALK_INSETS : STAGE_INSETS); // calls back here
+      return;
+    }
+    const origin = scene.toScreen(0, 0);
+    set.style.setProperty('--x0', `${origin.x.toFixed(1)}px`);
+    set.style.setProperty('--y0', `${origin.y.toFixed(1)}px`);
+    set.style.setProperty('--u', `${((scene.toScreen(1000, 0).x - origin.x) / 1000).toFixed(4)}px`);
+  }
+
+  /** "¿Por qué?": main explains it, the rest of the code shows up and you can move on. */
+  protected explain(): void {
+    this.phase.set('lesson');
+    this.revealed.set(new Set(this.script().code.map((s) => s.id)));
+    this.latestStep.set(null);
+    this.say({ who: 'main', text: this.script().lesson });
+    this.focusReply(() => this.goOnEl()?.nativeElement);
+    // The whole code is read from its beginning.
+    this.sheetEl().nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** From the top: main asks again. The stars already earned stay still. */
+  protected again(): void {
+    this.phase.set('choose');
+    this.tried.set(false);
+    this.freshStars.set(new Set());
+    this.audio?.mood('main');
+    this.say(this.script().intro);
+    this.focusReply(() => this.answersEl().nativeElement.querySelector('button'));
+  }
+
+  /** The answers changed: the focus goes to the first of the new ones. */
+  private focusReply(reply: () => HTMLElement | null | undefined): void {
     afterNextRender(
       () => {
-        if (this.dead) return;
-        this.nextBtn()?.nativeElement.focus({ preventScroll: true });
-        // El código completo se lee desde arriba.
-        this.sheetEl().nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
+        if (!this.dead) reply()?.focus({ preventScroll: true });
       },
       { injector: this.injector },
     );
@@ -558,10 +602,9 @@ export class StoryStageComponent {
     const wasDone = this.progress.isDone(id);
     const starsBefore = this.earnedStars();
     this.tried.set(true);
-    this.busy.set(true);
+    this.phase.set('running');
     this.tapePausedAt.set(null);
     this.audio?.cue({ kind: 'choose' });
-    if (this.won()) this.setWon(false);
     const result = await this.script().run(pathId, ctx);
     this.touchCounts.clear();
     // La cinta se rebobina y queda quieta en lo que pasó, para leerlo.
@@ -572,22 +615,27 @@ export class StoryStageComponent {
     for (const w of this.owned) w.terminate();
     this.owned.clear();
     if (this.dead) return;
-    this.caption.set(result.caption);
     if (result.completed) this.progress.completePath(id, pathId);
+    const next = this.progress.isDone(id) ? '' : (result.next ?? '');
+    this.say({ ...result.caption, text: `${result.caption.text} ${next}`.trim() });
     if (result.challenge) this.progress.completeChallenge(id);
     const fresh = new Set([...this.earnedStars()].filter((star) => !starsBefore.has(star)));
-    this.busy.set(false);
-    // El "superado" vuelve con el camino del patrón o con una estrella
-    // nueva (la del otro camino se gana después de haber superado el nivel).
-    if (this.progress.isDone(id) && (path?.primary || fresh.size)) {
-      if (!wasDone || fresh.size) ctx.scene.celebrate();
-      // Un respiro para ver el festejo antes de cambiar la guía.
-      setTimeout(() => {
-        if (this.dead) return;
-        this.freshStars.set(fresh);
-        this.setWon(true);
-      }, 900);
+    this.freshStars.set(fresh);
+    // Main has something to explain after the path of the pattern, or after a new star
+    // (the one of the other path is earned once the level is already cleared).
+    if (!this.progress.isDone(id) || !(path?.primary || fresh.size)) {
+      this.phase.set('choose');
+      return;
     }
+    if (!wasDone || fresh.size) ctx.scene.celebrate();
+    this.phase.set('result');
+    // The jingle comes after the cheers, unless another round has already started.
+    setTimeout(() => {
+      if (this.dead || this.busy() || this.phase() === 'choose') return;
+      this.audio?.cue({ kind: 'win' });
+      this.audio?.mood('won');
+    }, 900);
+    this.focusReply(() => this.goOnEl()?.nativeElement);
   }
 
   private earnedStars(): ReadonlySet<StarId> {
