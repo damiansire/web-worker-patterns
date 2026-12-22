@@ -129,7 +129,7 @@ export interface WorkerExample {
   category: Category;
   i18nKey: string;            // clave de traducción del título/desc
   workerFactory?: () => Worker; // el worker real, si aplica
-  snippets: Record<string, string>; // tabs de código (component.ts, worker.ts)
+  snippets: Record<string, string>; // el código por archivo, en JavaScript sin framework
 }
 ```
 
@@ -480,6 +480,15 @@ durazno es main, violeta el worker, verde lo que anda y rojo lo que traba. Las p
 botón, etiqueta, aviso, casilla) son clases globales `pp-*` de `themes/default/styles/_theme.scss`;
 los dibujos son relleno plano con borde de tinta, sin degradados.
 
+Los que no tienen escena son **lecciones** (`example-layout/`): se leen y se prueban en cualquier
+orden, sin estrellas ni candado. A la izquierda la demo y su código; a la derecha de qué se trata, las
+palabras nuevas (`terms` en `es.json`) y los puntos clave; al pie, la que sigue.
+
+El código se ve en JavaScript o en Angular, en niveles y lecciones, con un botón que recuerda lo
+elegido (`CodeFlavorService`). La regla es pura (`core/domain/examples/code-flavor.ts`): cada
+archivo dice cómo queda en Angular o que es `'same'`. En las lecciones esa versión vive aparte del
+registry (`angular-code.ts`) para no pesar en la carga inicial.
+
 ```
 themes/default/story/
 ├── story.levels.ts          # qué niveles hay, en qué orden, cuál destraba a cuál
@@ -489,7 +498,8 @@ themes/default/story/
 ├── story.intro.logic.ts     # el nivel de entrada: la fila de main, pintar, pasos
 ├── story.music.logic.ts     # la música como partitura
 │      └─ todo lo de arriba: sin Angular ni DOM, con su `*.spec.ts` sin TestBed
-├── story.scripts.ts         # el guion de cada nivel: qué corre dónde (trabajo real)
+├── story.scripts.ts         # el guion de cada nivel: qué corre dónde (trabajo real) y su código
+├── story.parts.ts           # la ficha «¿Qué es cada cosa?»: cada cosa de la pantalla, explicada
 ├── story-progress.service.ts# signals + localStorage sobre levels/stars/save; arma el índice
 ├── scene/                   # el motor de la escena (SVG + GSAP + resortes): solo actúa
 └── story-*.component.ts     # portada, nivel, intro, cinta: solo dibujan

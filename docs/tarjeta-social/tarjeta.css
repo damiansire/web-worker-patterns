@@ -45,10 +45,6 @@
 .hm-sub {
   font-size: 25px !important;
 }
-.hm-sub::after {
-  height: 11px !important;
-  margin-top: -13px !important;
-}
 .hm-tags .pp-tag {
   min-height: 30px !important;
   padding: 0 14px !important;

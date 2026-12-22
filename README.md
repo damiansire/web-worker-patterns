@@ -90,7 +90,9 @@ The 16 examples are organized into 5 categories by concept. The grouping below m
 
 The app reads like a course you play. A top bar and a **level index** on the side (chapters as folders, every level with its state and stars) frame each screen; the home page introduces the story with `main` alive on stage and a button to play the level that comes next. Each level is a lesson: on the left, the **stage** (an SVG + GSAP scene where `main` and the workers are characters) and the **browser threads** tape; on the right, the **guide** (the question, who is talking, what to do now, and the paths to choose), the **code**, which builds up step by step as things happen, and the level's **stars** as a checklist. The work is real (a loop that truly freezes the page, a real worker) and the scene shows the consequence: `main` freezes with everything it was juggling, the worker walks in and takes the job, clicks queue up while `main` is busy. Clearing a level means walking its pattern path; that unlocks the next one, and progress is saved locally. Every scripted level also gives up to **three stars** that make it worth replaying: clear it, see what happens on _every_ path (the one that hurts included), and beat its challenge (for example, poking `main` while the worker computes, which proves with your own hands that `main` is still alive). The index shows the stars per level and the total, and has a "start over" button.
 
-Chapter 1 (_Understanding_: 01, 02, 16) plus a prologue already have their scenes. The other levels are still **under construction**: they are always open from the index and play in their classic layout (demo, text and code) until their scene arrives. The level list and unlock rules live in [`story.levels.ts`](src/app/themes/default/story/story.levels.ts), the star rules in [`story.stars.ts`](src/app/themes/default/story/story.stars.ts) and the save format in [`story.save.ts`](src/app/themes/default/story/story.save.ts) (all pure, unit-tested); what each level runs, in [`story.scripts.ts`](src/app/themes/default/story/story.scripts.ts).
+Chapter 1 (_Understanding_: 01, 02, 16) plus a prologue are the **levels** you play. The other 13 examples are **lessons**: always open from the index, in any order, each with a demo to try, its code, a plain explanation, a glossary of the words it uses, and a link to the next one.
+
+**JavaScript or Angular.** All the code on screen, in levels and lessons, is plain JavaScript with no framework, and a switch turns it into Angular: a standalone component or service with signals that creates the worker and closes it when it is destroyed. The files that do not change (the workers) are marked as such, and the choice is remembered. The Angular version of each lesson lives next to its snippets, in `core/domain/examples/snippets/*.angular.ts`. The level list and unlock rules live in [`story.levels.ts`](src/app/themes/default/story/story.levels.ts), the star rules in [`story.stars.ts`](src/app/themes/default/story/story.stars.ts) and the save format in [`story.save.ts`](src/app/themes/default/story/story.save.ts) (all pure, unit-tested); what each level runs, in [`story.scripts.ts`](src/app/themes/default/story/story.scripts.ts).
 
 ## Visual Themes
 
@@ -127,9 +129,9 @@ public/i18n/                    # es.json (UI + per-example content)
 
 A new example is **one neutral domain definition** rendered by the active theme. In short:
 
-1. Add the worker in `core/domain/workers/` (+ a pure `*.logic.ts` with a unit test) and its snippets under `core/domain/examples/snippets/`.
+1. Add the worker in `core/domain/workers/` (+ a pure `*.logic.ts` with a unit test) and its code under `core/domain/examples/snippets/`: plain JavaScript in `*.snippets.ts`, and how each file reads in Angular in `*.angular.ts` (listed in `angular-code.ts`).
 2. Register it in `core/domain/examples/examples.registry.ts` (`id`, `order`, `category`, `demo`, `workerFactory`).
-3. Add the educational content (title, summary, takeaways) to `public/i18n/es.json`.
+3. Add the educational content (title, summary, glossary, takeaways) to `public/i18n/es.json`.
 4. Wire the demo's visualization into the `@case` of the theme's example layout.
 
 Routes, navigation and the home page update automatically from the registry.
@@ -141,7 +143,7 @@ Routes, navigation and the home page update automatically from the registry.
 - **SCSS**: Semantic design tokens (`--surface`, `--ink`, `--accent`, `--thread-*`) per theme
 - **@jsverse/transloco**: Runtime i18n (ES; engine ready for more languages)
 - **highlight.js**: Syntax highlighting for code blocks
-- **Vitest**: Unit tests (<!-- METRICS:TESTS -->297<!-- /METRICS:TESTS --> tests across the pure domain logic, the services and the themes)
+- **Vitest**: Unit tests (<!-- METRICS:TESTS -->312<!-- /METRICS:TESTS --> tests across the pure domain logic, the services and the themes)
 - **dependency-cruiser**: Enforces the `core/ ⇏ themes/` boundary
 - **Web Workers API**: Dedicated Workers, SharedWorker, Transferable Objects, SharedArrayBuffer + Atomics, OffscreenCanvas
 
