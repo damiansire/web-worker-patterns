@@ -1,5 +1,14 @@
+import { ANGULAR_CODE } from './angular-code';
 import { EXAMPLES, findExample } from './examples.registry';
-import { DemoKind } from './example.model';
+import { DemoKind, WorkerExample } from './example.model';
+
+/** Every piece of code of an example, in JavaScript and in Angular. */
+function codeOf({ id, snippets }: WorkerExample): [label: string, code: string][] {
+  const angular = Object.values(ANGULAR_CODE[id] ?? {}).flatMap((version): [string, string][] =>
+    version === 'same' ? [] : [[version.file, version.code]],
+  );
+  return [...Object.entries(snippets), ...angular];
+}
 
 /**
  * El registry es el manifiesto que cruza dominio ↔ UI ↔ workers. Estos tests
@@ -57,11 +66,11 @@ describe('EXAMPLES registry', () => {
     expect(sinCodigo.map((ex) => ex.id)).toEqual([]);
   });
 
-  it('ninguna línea de snippet pasa de 92 caracteres (lo que entra en el code-block a 1280px)', () => {
-    // Medido con Playwright: 94 caracteres ya scrollean dentro del <pre> en desktop.
-    const MAX = 92;
+  it('ninguna línea de snippet pasa de 80 caracteres, tampoco en Angular', () => {
+    // 80 characters fit in a code block 620px wide; below that width the block wraps them.
+    const MAX = 80;
     const largas = EXAMPLES.flatMap((ex) =>
-      Object.entries(ex.snippets).flatMap(([label, code]) =>
+      codeOf(ex).flatMap(([label, code]) =>
         code
           .split('\n')
           .filter((line) => line.length > MAX)

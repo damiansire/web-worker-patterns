@@ -1,28 +1,32 @@
 /**
- * Snippets neutrales del ejemplo 09 (límites del paralelismo).
+ * Lesson 09, not enough hands: more workers than cores do not run in parallel.
  */
 export const WORKER_LIMITS_SNIPPETS: Record<string, string> = {
-  'cuantos-nucleos.ts': `// Procesadores lógicos: una pista de cuántos hilos corren en paralelo,
-// no una garantía (el navegador puede reportar menos).
-const cores = navigator.hardwareConcurrency; // p.ej. 8
+  'cuantos-nucleos.js': `// Cuántos hilos puede correr tu procesador a la vez. Es una pista:
+// el navegador puede informar menos.
+const nucleos = navigator.hardwareConcurrency; // por ejemplo, 8
 
-// Más workers que núcleos no corren "más en paralelo":
-// se reparten los mismos núcleos (time-slicing).`,
+// Con más workers que núcleos no hay más manos: se turnan.`,
 
-  'correr-k-workers.ts': `// Corre K copias del mismo trabajo a la vez y mide cuánto
-// tarda hasta que terminan TODAS.
-async function timeWith(k, limit) {
-  const t0 = performance.now();
-  await Promise.all(
-    Array.from({ length: k }, () => new Promise((done) => {
-      const w = new Worker(new URL('./primes.worker', import.meta.url), { type: 'module' });
-      w.onmessage = () => { w.terminate(); done(); };
-      w.postMessage({ command: 'compute', limit });
-    })),
-  );
-  return performance.now() - t0;
+  'medir-workers.js': `// Corre k workers a la vez, todos con el mismo trabajo, y mide
+// cuánto tardan en terminar TODOS.
+function correr(limit) {
+  return new Promise((listo) => {
+    const worker = new Worker(
+      new URL('./primes.worker.js', import.meta.url),
+      { type: 'module' },
+    );
+    worker.onmessage = () => {
+      worker.terminate();
+      listo();
+    };
+    worker.postMessage({ command: 'compute', limit });
+  });
 }
 
-// k = 1,2,4,8 → tiempo casi igual (caben en los núcleos).
-// k = 16 en 8 núcleos → ~2x: ya no hay dónde correrlos en paralelo.`,
+async function medir(k, limit) {
+  const inicio = performance.now();
+  await Promise.all(Array.from({ length: k }, () => correr(limit)));
+  return performance.now() - inicio;
+}`,
 };

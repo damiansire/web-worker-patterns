@@ -1,28 +1,26 @@
 /**
- * Snippets neutrales del ejemplo 12 (SharedArrayBuffer + Atomics).
+ * Lesson 12, shared memory: SharedArrayBuffer, Atomics and the headers they need.
  */
 export const SHARED_MEMORY_SNIPPETS: Record<string, string> = {
-  'en-el-main.ts': `// Una sola memoria, compartida con el worker (NO se copia).
-const sab = new SharedArrayBuffer(4);   // 4 bytes = un Int32
-const view = new Int32Array(sab);
-worker.postMessage({ command: 'start', sab }); // se comparte, no se clona
+  'en-main.js': `// Una memoria que ven los dos hilos. No se copia ni se transfiere.
+const memoria = new SharedArrayBuffer(4); // 4 bytes: un número
+const vista = new Int32Array(memoria);
+worker.postMessage({ command: 'start', memoria });
 
-// El main LEE esa misma memoria por su cuenta, sin recibir mensajes.
-// (Atomics.wait acá tira TypeError: el main no puede bloquearse; usá Atomics.waitAsync.)
-setInterval(() => render(Atomics.load(view, 0)), 30);`,
+// Main LEE esa memoria cuando quiere, sin recibir mensajes.
+setInterval(() => mostrar(Atomics.load(vista, 0)), 30);`,
 
-  'en-el-worker.ts': `// El worker escribe en la MISMA memoria. No le manda nada al main.
+  'contador.worker.js': `// El worker ESCRIBE en la misma memoria. No le manda nada a main.
 addEventListener('message', ({ data }) => {
-  const view = new Int32Array(data.sab);
-  setInterval(() => Atomics.add(view, 0, 1), 60); // incrementa el entero compartido
-});
-// El main ve subir el valor sin un solo postMessage de por medio.`,
+  const vista = new Int32Array(data.memoria);
+  // Atomics suma sin que otro hilo se meta en el medio.
+  setInterval(() => Atomics.add(vista, 0, 1), 60);
+});`,
 
-  'coop-coep.txt': `# SharedArrayBuffer sólo existe si la página está cross-origin isolated.
-# Hace falta servir con estas dos cabeceras:
+  'cabeceras.txt': `# Por seguridad, SharedArrayBuffer solo existe si el servidor
+# manda la página con estas dos cabeceras:
 Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
-# (o bien Cross-Origin-Embedder-Policy: credentialless)
-# Chequealo con crossOriginIsolated === true. Sin aislamiento, el constructor
-# global queda oculto (typeof SharedArrayBuffer === 'undefined').`,
+
+# Para comprobarlo en la consola: crossOriginIsolated === true`,
 };

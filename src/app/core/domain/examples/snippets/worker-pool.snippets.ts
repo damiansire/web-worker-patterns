@@ -1,31 +1,38 @@
 /**
- * Snippets neutrales del ejemplo 10 (pool de workers).
+ * Lesson 10, a team of workers: a few workers reused for many tasks.
  */
 export const WORKER_POOL_SNIPPETS: Record<string, string> = {
-  'pool.ts': `// Un pool fijo de N workers que se REUSAN para drenar una cola
-// de M tareas (M >> N). El pool vive en el main: el worker sólo computa.
-const N = 4;
-const queue = [...tasks];                 // M tareas pendientes
-const pool = Array.from({ length: N }, () =>
-  new Worker(new URL('./primes.worker', import.meta.url), { type: 'module' }),
-);
+  'pool.js': `// Un equipo (pool) de 4 workers que se REÚSAN para hacer todas las
+// tareas de una cola. Quién hace qué lo reparte main.
+const cola = [...tareas];
+const equipo = Array.from({ length: 4 }, () => new Worker(
+  new URL('./primes.worker.js', import.meta.url),
+  { type: 'module' },
+));
 
-for (const worker of pool) {
-  const next = () => {
-    const task = queue.shift();
-    if (!task) return;                    // cola vacía: el worker queda libre
-    worker.onmessage = () => { markDone(task); next(); }; // ← termina y agarra otra
-    worker.postMessage({ command: 'compute', limit: task.limit });
+function siguiente(worker) {
+  const tarea = cola.shift();
+  if (!tarea) return; // no queda nada: este worker descansa
+  worker.onmessage = () => {
+    marcarHecha(tarea);
+    siguiente(worker); // terminó: agarra otra
   };
-  next();
-}`,
-
-  'sin-pool.ts': `// El anti-patrón: un worker por tarea. Crea M workers (y el
-// ejemplo 09 ya mostró que pasar los núcleos no acelera nada).
-for (const task of tasks) {               // ← M workers, uno por tarea
-  const w = new Worker(new URL('./primes.worker', import.meta.url), { type: 'module' });
-  w.onmessage = () => { markDone(task); w.terminate(); };
-  w.postMessage({ command: 'compute', limit: task.limit });
+  worker.postMessage({ command: 'compute', limit: tarea.limit });
 }
-// 24 tareas → 24 workers creados. Con pool: 4.`,
+
+equipo.forEach(siguiente);`,
+
+  'sin-pool.js': `// Lo que conviene evitar: un worker nuevo por tarea. Con 24 tareas
+// son 24 workers, y crear cada uno cuesta tiempo y memoria.
+for (const tarea of tareas) {
+  const worker = new Worker(
+    new URL('./primes.worker.js', import.meta.url),
+    { type: 'module' },
+  );
+  worker.onmessage = () => {
+    marcarHecha(tarea);
+    worker.terminate();
+  };
+  worker.postMessage({ command: 'compute', limit: tarea.limit });
+}`,
 };

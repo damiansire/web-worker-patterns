@@ -1,35 +1,39 @@
 /**
- * Snippets neutrales del ejemplo 13 (degradación elegante).
+ * Lesson 13, plan B: the same task when there is no worker available.
  */
 export const DEGRADATION_SNIPPETS: Record<string, string> = {
-  'feature-detect.ts': `// El MISMO trabajo, dos caminos elegidos por feature-detection.
-async function runTask(limit) {
+  'con-plan-b.js': `import { countPrimesUpTo } from './primes.js';
+import { contarEnWorker } from './contar-en-worker.js';
+
+// El MISMO trabajo, por dos caminos. El resultado es idéntico.
+export async function contar(limit) {
   if (typeof Worker !== 'undefined') {
     try {
-      return await runInWorker(limit); // ideal: off-thread, la UI no se traba
+      return await contarEnWorker(limit); // lo ideal
     } catch {
-      // Worker existe pero falló (CSP, 404, error): caemos al main.
+      // Hay workers, pero este falló: seguimos con el plan B.
     }
   }
-  return countPrimesUpTo(limit); // fallback: en el main (bloquea, pero anda)
-}
-// El resultado es idéntico por los dos caminos; cambia sólo la UX.`,
+  return countPrimesUpTo(limit); // plan B: en main, y se congela
+}`,
 
-  'worker-vs-main.ts': `// Camino ideal: el worker corre en otro hilo.
-function runInWorker(limit) {
+  'contar-en-worker.js': `// Lo ideal: un worker, envuelto en una promesa.
+export function contarEnWorker(limit) {
   return new Promise((resolve, reject) => {
-    const w = new Worker(new URL('./primes.worker', import.meta.url), { type: 'module' });
-    w.onmessage = (e) => { w.terminate(); resolve(e.data.count); };
-    w.onerror = (e) => {
-      e.preventDefault();
-      w.terminate();
-      reject(new Error(e.message ?? 'el worker falló')); // → runTask cae al main
+    const worker = new Worker(
+      new URL('./primes.worker.js', import.meta.url),
+      { type: 'module' },
+    );
+    worker.onmessage = ({ data }) => {
+      worker.terminate();
+      resolve(data.count);
     };
-    w.postMessage({ command: 'compute', limit });
+    worker.onerror = (e) => {
+      e.preventDefault();
+      worker.terminate();
+      reject(new Error(e.message ?? 'el worker falló'));
+    };
+    worker.postMessage({ command: 'compute', limit });
   });
-}
-
-// Fallback: la misma función pura, en el main. Funciona en cualquier
-// entorno (incluido SSR / runtimes viejos sin Worker).
-import { countPrimesUpTo } from './primes.worker.logic';`,
+}`,
 };

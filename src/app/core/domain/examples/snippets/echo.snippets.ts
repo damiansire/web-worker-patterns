@@ -1,31 +1,35 @@
 /**
- * Snippets neutrales del ejemplo 03 (comunicación básica). Muestran las dos
- * direcciones del postMessage y el structured clone.
+ * Lesson 03, sending a message: both directions of postMessage, and what gets copied.
  */
 export const ECHO_SNIPPETS: Record<string, string> = {
-  'echo.worker.ts': `// Corre en un hilo separado. Recibe un mensaje y RESPONDE.
+  'echo.worker.js': `// Corre en su propio hilo. Recibe un mensaje y contesta.
 addEventListener('message', ({ data }) => {
   const { id, text } = data;
-  // procesa y manda de vuelta: postMessage en la otra dirección
+  // postMessage también existe acá: le manda la respuesta a main.
   postMessage({ id, text: text.toUpperCase(), length: text.length });
 });`,
 
-  'enviar-recibir.ts': `// Main thread: las DOS direcciones.
-const worker = new Worker(new URL('./echo.worker', import.meta.url), { type: 'module' });
+  'enviar-recibir.js': `// En main: se crea el worker, se lo escucha y se le habla.
+const worker = new Worker(
+  new URL('./echo.worker.js', import.meta.url),
+  { type: 'module' },
+);
 
-worker.onmessage = (e) => {            // ← respuesta del worker
-  console.log('main recibió:', e.data);
+// La respuesta del worker llega acá.
+worker.onmessage = ({ data }) => {
+  console.log('main recibió:', data);
 };
 
-worker.postMessage({ id: 1, text: 'hola' }); // → mensaje al worker`,
+// Y así se le manda un mensaje.
+worker.postMessage({ id: 1, text: 'hola' });`,
 
-  'structured-clone.ts': `// postMessage CLONA los datos (structured clone): el worker recibe una
-// COPIA, no la referencia. Para mensajes chicos alcanza; para datos grandes
-// conviene usar transferables (ver ejemplo 07).
+  'que-se-copia.js': `// postMessage COPIA los datos (structured clone): el worker recibe
+// una copia, no el original. Para mensajes chicos alcanza. Para datos
+// grandes está la lección «Pasar sin copiar».
 worker.postMessage({ user: { name: 'Ada' }, items: [1, 2, 3] });
 
-// Lo que NO sobrevive al clon:
-// worker.postMessage({ fn: () => 1 });  // DataCloneError (funciones, nodos DOM)
-// una instancia de clase llega como objeto plano: sin prototipo ni métodos.
-worker.onmessageerror = (e) => console.warn('no se pudo deserializar', e);`,
+// Esto NO se puede copiar y tira DataCloneError:
+// worker.postMessage({ fn: () => 1 }); // funciones, nodos del DOM
+
+// Una instancia de clase llega como objeto común, sin sus métodos.`,
 };

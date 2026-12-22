@@ -1,28 +1,32 @@
 /**
- * Snippets neutrales del ejemplo 11 (backpressure / control de flujo).
+ * Lesson 11, not flooding the worker: sending everything at once against a small window.
  */
 export const BACKPRESSURE_SNIPPETS: Record<string, string> = {
-  'sin-backpressure.ts': `// Sin control de flujo: disparás todo de una. postMessage NO
-// bloquea ni avisa si el worker no da abasto: la cola interna del
-// worker se infla sin techo (memoria + latencia).
-for (const task of tasks) {           // 40 mensajes de golpe
-  worker.postMessage({ command: 'compute', limit: task.limit });
+  'todo-junto.js': `// Mandar todo junto. postMessage no espera ni avisa si el worker
+// no da abasto: los mensajes se amontonan en SU fila.
+for (const tarea of tareas) {
+  worker.postMessage({ command: 'compute', limit: tarea.limit });
 }
-// el worker procesa de a uno; los otros 39 esperan encolados.`,
+// El worker hace de a una: las otras 39 esperan adentro, y desde
+// main ya no se pueden cancelar ni cambiar de orden.`,
 
-  'con-backpressure.ts': `// Con backpressure: mandás sólo mientras haya "crédito" (una
-// ventana chica) y esperás el ack del worker antes de mandar más.
-const WINDOW = 3;
-let inFlight = 0, i = 0;
+  'de-a-poco.js': `// De a poco (backpressure): como mucho 3 tareas mandadas y sin
+// contestar. Llega una respuesta, sale la próxima.
+const MAXIMO = 3;
+let mandadas = 0;
+let i = 0;
 
-function pump() {
-  while (inFlight < WINDOW && i < tasks.length) {
-    worker.postMessage({ command: 'compute', limit: tasks[i++].limit });
-    inFlight++;
+function mandar() {
+  while (mandadas < MAXIMO && i < tareas.length) {
+    worker.postMessage({ command: 'compute', limit: tareas[i++].limit });
+    mandadas++;
   }
 }
-worker.onmessage = () => { inFlight--; pump(); }; // libera crédito y sigue
-pump();
-// la cola nunca pasa de WINDOW; lo pendiente espera en el productor,
-// donde todavía podés descartarlo o re-priorizarlo.`,
+
+worker.onmessage = () => {
+  mandadas--;
+  mandar();
+};
+mandar();
+// Lo que falta espera en main, donde todavía se puede descartar.`,
 };

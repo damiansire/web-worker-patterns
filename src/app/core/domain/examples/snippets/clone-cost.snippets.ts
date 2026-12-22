@@ -1,45 +1,37 @@
 /**
- * Snippets neutrales del ejemplo 15 (costo de structured clone). Muestran cómo se
- * mide el round-trip REAL de clonar un payload, sin inventar una curva.
+ * Lesson 15, what copying costs: timing a real round trip with growing data.
  */
 export const CLONE_COST_SNIPPETS: Record<string, string> = {
-  'clone-cost.worker.ts': `// El worker devuelve el payload TAL CUAL: no hace trabajo.
-// Así lo único que pesa en el round-trip es el structured clone.
+  'clone-cost.worker.js': `// Devuelve los datos TAL CUAL, sin trabajar: así lo que se mide
+// es solo la copia, de ida y de vuelta.
 addEventListener('message', ({ data }) => {
-  postMessage({ id: data.id, payload: data.payload }); // clona al volver
+  postMessage({ id: data.id, datos: data.datos });
 });`,
 
-  'medir.ts': `// Main thread: cronometramos el ida y vuelta REAL.
-const worker = new Worker(new URL('./clone-cost.worker', import.meta.url), {
-  type: 'module',
-});
-
-function medir(payload) {
+  'medir.js': `// Cuánto tardan los datos en ir al worker y volver.
+function medir(datos) {
   return new Promise((resolve) => {
-    const t0 = performance.now();
+    const inicio = performance.now();
     worker.onmessage = (e) => {
-      // La deserialización es diferida: el clon de vuelta se paga al leer data.
-      void e.data;
-      resolve(performance.now() - t0); // ms del round-trip
+      void e.data; // la copia de vuelta se termina de pagar al leerla
+      resolve(performance.now() - inicio);
     };
-    worker.postMessage({ id: 1, payload }); // clona al salir
+    worker.postMessage({ id: 1, datos });
   });
 }
 
-// Barremos tamaños crecientes → una curva de ms vs bytes:
+// Cada vez más datos: de ahí sale la curva.
 for (const size of [500, 1000, 2000, 4000, 8000]) {
-  console.log(size, await medir(construirPayload({ size, depth })));
+  console.log(size, await medir(crearDatos(size, 3)));
 }`,
 
-  'construir-payload.ts': `// 'size' controla el TAMAÑO (cuántas hojas); 'depth' la COMPLEJIDAD:
-// cada hoja se anida 'depth' niveles, así la profundidad multiplica los nodos
-// por registro y el costo del clon sube a igualdad de tamaño.
-function construirPayload({ size, depth }) {
-  const wrap = (leaf) => {
-    let node = leaf;
-    for (let level = 0; level < depth; level++) node = { lvl: level, child: node };
-    return node;
-  };
-  return Array.from({ length: size }, (_, i) => wrap({ i, v: i * 2, label: 'item-' + i }));
+  'crear-datos.js': `// size: cuántos registros. depth: cuántos objetos hay uno adentro
+// del otro en cada registro. Más niveles, más objetos para copiar.
+function crearDatos(size, depth) {
+  return Array.from({ length: size }, (_, i) => {
+    let nodo = { i, v: i * 2, label: 'item-' + i };
+    for (let nivel = 0; nivel < depth; nivel++) nodo = { nivel, nodo };
+    return nodo;
+  });
 }`,
 };

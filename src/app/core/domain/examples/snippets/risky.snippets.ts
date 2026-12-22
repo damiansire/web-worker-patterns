@@ -1,40 +1,43 @@
 /**
- * Snippets neutrales del ejemplo 05 (manejo de errores en el worker).
+ * Lesson 05, when something fails: how a worker error reaches main.
  */
 export const RISKY_SNIPPETS: Record<string, string> = {
-  'risky.worker.ts': `// El worker corre una tarea que puede lanzar. NO la envuelve en
-// try/catch: deja que el error se propague al main.
+  'risky.worker.js': `// Una tarea que puede fallar. No la envuelve en try/catch: si falla,
+// el error le llega a main.
 addEventListener('message', ({ data }) => {
-  const keys = riskyTask(data.payload); // JSON.parse → puede tirar SyntaxError
-  postMessage({ id: data.id, type: 'result', keys });
+  const objeto = JSON.parse(data.json); // puede tirar SyntaxError
+  postMessage({ id: data.id, keys: Object.keys(objeto).length });
 });`,
 
-  'en-el-main.ts': `// El main escucha DOS canales del worker:
-const worker = new Worker(new URL('./risky.worker', import.meta.url), { type: 'module' });
+  'en-main.js': `const worker = new Worker(
+  new URL('./risky.worker.js', import.meta.url),
+  { type: 'module' },
+);
 
-// 1) onmessage: el resultado cuando la tarea sale bien.
-worker.onmessage = (e) => log.ok(e.data.keys);
+// 1) onmessage: el resultado, cuando la tarea sale bien.
+worker.onmessage = ({ data }) => mostrar(data.keys + ' claves');
 
-// 2) onerror: un error SINCRÓNICO no atrapado dentro del worker llega acá.
-//    La página NO se rompe y el worker sigue vivo para más tareas.
-//    Una promesa rechazada sin catch NO llega: dispara unhandledrejection
-//    dentro del worker.
+// 2) onerror: el error que nadie atrapó adentro del worker.
+//    La página no se rompe y el worker sigue vivo.
 worker.onerror = (e) => {
-  e.preventDefault();           // lo da por manejado: no se re-reporta en la página
-  // si el script no cargó, llega un Event genérico, sin message
-  log.error(e.message ?? 'el script del worker no cargó');
+  e.preventDefault(); // ya lo manejamos: que no salga en la consola
+  // Si el archivo del worker no cargó, el evento llega sin mensaje.
+  mostrarError(e.message ?? 'el worker no cargó');
 };
 
-worker.postMessage({ id: 1, payload: '{roto' }); // → dispara onerror`,
+worker.postMessage({ id: 1, json: '{roto' }); // dispara onerror
 
-  'try-catch.ts': `// Alternativa: atrapar DENTRO del worker y reportar el error como
-// un mensaje normal (más control: tipás el error, agregás contexto).
+// Ojo: una promesa rechazada sin catch adentro del worker
+// NO llega a onerror.`,
+
+  'atrapar-adentro.worker.js': `// La alternativa: atrapar el error ADENTRO del worker y contarlo
+// con un mensaje común. Así main sabe qué tarea falló.
 addEventListener('message', ({ data }) => {
   try {
-    const keys = riskyTask(data.payload);
-    postMessage({ id: data.id, type: 'result', keys });
+    const objeto = JSON.parse(data.json);
+    postMessage({ id: data.id, keys: Object.keys(objeto).length });
   } catch (err) {
-    postMessage({ id: data.id, type: 'error', message: String(err) });
+    postMessage({ id: data.id, error: String(err) });
   }
 });`,
 };

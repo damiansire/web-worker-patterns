@@ -1,40 +1,35 @@
 /**
- * Snippets neutrales del ejemplo 06 (ciclo de vida y terminación).
+ * Lesson 06, letting a worker go: start it, follow it and stop it.
  */
 export const LIFECYCLE_SNIPPETS: Record<string, string> = {
-  'lifecycle.worker.ts': `// Tarea larga: avanza por pasos y reporta progreso.
+  'lifecycle.worker.js': `// Una tarea larga: avanza por pasos y cuenta por dónde va.
 addEventListener('message', ({ data }) => {
-  if (data.command !== 'start') return;
   let step = 0;
-  const tick = () => {
+  const avanzar = () => {
     step++;
     postMessage({ type: 'progress', step, steps: data.steps });
-    if (step >= data.steps) {
-      postMessage({ type: 'done', steps: data.steps });
-      self.close();              // el worker se cierra a sí mismo
-      return;
-    }
-    setTimeout(tick, 350);
+    if (step < data.steps) setTimeout(avanzar, 350);
+    else close(); // terminó: el worker se cierra solo
   };
-  setTimeout(tick, 350);
+  setTimeout(avanzar, 350);
 });`,
 
-  'en-el-main.ts': `// El main controla el ciclo de vida del worker.
-const worker = new Worker(new URL('./lifecycle.worker', import.meta.url), {
-  type: 'module',
-});
-worker.onmessage = (e) => {
-  if (e.data.type === 'progress') render(e.data.step, e.data.steps);
-};
+  'empezar.js': `// Main crea el worker y sigue su avance.
+const worker = new Worker(
+  new URL('./lifecycle.worker.js', import.meta.url),
+  { type: 'module' },
+);
+
+worker.onmessage = ({ data }) => mostrarPaso(data.step, data.steps);
 worker.postMessage({ command: 'start', steps: 10 });`,
 
-  'terminate.ts': `// Cortar a mitad: terminate() mata el worker AL INSTANTE.
-// El setTimeout en curso muere con él y el trabajo pendiente se pierde.
+  'terminar.js': `// terminate() corta al worker AL INSTANTE, a mitad de lo que esté
+// haciendo. El trabajo pendiente se pierde.
 worker.terminate();
 
-// Un worker terminado NO se reusa: para volver a correr,
-// hay que crear uno nuevo.
-worker = new Worker(new URL('./lifecycle.worker', import.meta.url), {
-  type: 'module',
-});`,
+// Un worker terminado no se vuelve a usar: hay que crear otro.
+worker = new Worker(
+  new URL('./lifecycle.worker.js', import.meta.url),
+  { type: 'module' },
+);`,
 };

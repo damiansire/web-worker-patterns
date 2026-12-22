@@ -63,6 +63,6 @@ export interface WorkerExample {
   workerFactory?: () => Worker;
   /** Fábrica de SharedWorker (ej. 08): se llama una vez por cada conexión/panel. */
   sharedWorkerFactory?: () => SharedWorker;
-  /** Tabs de código a mostrar (component.ts, worker.ts, ...). */
+  /** The code by file name, in JavaScript with no framework. */
   snippets: Record<string, string>;
 }
