@@ -7,7 +7,7 @@
       "title": "Contador con setInterval",
       "summary": "Este ejemplo muestra cómo usar setInterval para ejecutar código periódicamente. Es fundamental entenderlo antes de aprender sobre Web Workers, porque los contadores son una forma común de demostrar cómo el hilo principal puede bloquearse.",
       "whatToWatch": "Observá los dos carriles: cuando el contador corre en un worker, el hilo principal queda libre y la interfaz responde. Cuando el main se ocupa con trabajo pesado, ese carril se bloquea y la UI se congela.",
-      "note": "Este contador funciona perfecto porque el hilo principal está libre. Cuando el main se ocupa con trabajo pesado, el mismo contador se congela: sus ticks esperan a que el main se libere. En un worker el timer sigue a tiempo, aunque el main igual solo puede pintar esos ticks cuando se desocupa.",
+      "note": "Este contador funciona perfecto porque el hilo principal está libre. Cuando el main se ocupa con trabajo pesado, el mismo contador se congela: un tic queda esperando y los demás se pierden. En un worker el timer sigue a tiempo, aunque el main igual solo puede pintar esos ticks cuando se desocupa.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
@@ -21,7 +21,7 @@
     "02-main-thread": {
       "title": "El main thread y el event loop",
       "summary": "Todo lo que hace tu página (ejecutar JavaScript, calcular el layout, pintar, responder clics y teclas) corre en UN SOLO hilo: el main thread, sobre un único event loop que procesa una tarea por vez. Y las tareas son atómicas: una vez que una empezó, no se puede interrumpir hasta que termina. Por eso una función que tarda 50 ms congela TODO durante esos 50 ms: no hay un segundo hilo que atienda mientras tanto. Ese es el cuello de botella que los Web Workers vienen a destrabar.",
-      "whatToWatch": "Velo en acción en otros ejemplos: el 01 (un contador en el main vs en un worker) y el 04 (cómputo pesado) muestran este bloqueo; el 14 (OffscreenCanvas) muestra el otro lado, render que sobrevive porque corre fuera del main.",
+      "whatToWatch": "Velo en acción: «Tic, tac» (un contador en el main y en un worker) y «Pasarle lo pesado» muestran este bloqueo; «Pintar desde otro hilo» muestra el otro lado, un dibujo que sigue porque corre fuera del main.",
       "note": "Pero «se congela todo» no es del todo exacto. El navegador tiene OTRO hilo (el compositor) que sigue vivo aunque el main esté bloqueado: puede recomponer y mover capas YA pintadas. Por eso una animación CSS de transform u opacity (que maneja el compositor) puede seguir fluida durante el jank, mientras que un setInterval, el layout, el repintado y los eventos (todo lo que vive en el main) se congelan. Es el mismo principio de «sacar trabajo del main», pero del lado del navegador.",
       "takeaways": {
         "title": "Puntos clave",
@@ -36,210 +36,417 @@
     },
     "03-basic-communication": {
       "title": "Comunicación básica",
-      "summary": "El \"Hola Mundo\" de los Web Workers: escribís un mensaje y se lo mandás al worker. El worker lo recibe, lo procesa y te responde de vuelta. Así funciona la comunicación entre hilos: postMessage en las dos direcciones.",
-      "whatToWatch": "→ sale del main hacia el worker, ← vuelve la respuesta procesada. El número en ms es el round-trip REAL: cruzar el hilo cuesta una fracción de milisegundo, prácticamente nada.",
-      "note": "El worker corre como su propio agente, con heap y recolector de basura propios (en Chromium, un isolate de V8): main y worker NO comparten objetos JS, por eso postMessage CLONA los datos (structured clone). Se serializa al salir y se deserializa al entrar, así que el worker recibe una COPIA, no la referencia. El costo no es cruzar el hilo (eso es sub-ms) sino copiar: crece con el tamaño y la complejidad del payload (no hay un umbral mágico; cuanto más grande, más caro). Para datos grandes, transferables mueven sin copiar (ejemplo 07).",
+      "summary": "Main y un worker son dos hilos separados: ninguno puede tocar las variables del otro. Para hablarse se mandan mensajes. Escribís un texto, sale hacia el worker, él lo pasa a mayúsculas y te lo devuelve.",
+      "whatToWatch": "La flecha → es lo que sale de main hacia el worker; la flecha ← es la respuesta. Debajo de cada respuesta dice cuánto tardó en ir y volver.",
+      "terms": [
+        {
+          "term": "Hilo",
+          "meaning": "una fila de trabajo que se hace de a una cosa por vez. Dos hilos avanzan al mismo tiempo."
+        },
+        {
+          "term": "Main",
+          "meaning": "el hilo principal de la página: atiende los clics, el scroll y dibuja la pantalla."
+        },
+        {
+          "term": "Worker",
+          "meaning": "otro hilo, con su propio archivo de código, que trabaja aparte."
+        },
+        {
+          "term": "postMessage",
+          "meaning": "manda un mensaje al otro hilo. Lo tienen los dos lados."
+        },
+        {
+          "term": "message / onmessage",
+          "meaning": "el aviso de que llegó un mensaje, y la función que lo atiende."
+        }
+      ],
+      "note": "La copia la hace el navegador con un mecanismo que se llama structured clone: empaqueta los datos al salir y los arma de nuevo al llegar. Cruzar de un hilo al otro cuesta muy poco; lo que cuesta es copiar, y crece con la cantidad de datos (lo medís en «Lo que cuesta copiar»). Una instancia de una clase llega como un objeto común, sin sus métodos. Si un mensaje llega pero no se puede armar de nuevo, el que lo recibe tiene el evento messageerror.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "postMessage() envía datos del main al worker y también al revés",
-          "Los datos se clonan (structured clone): funciones y nodos DOM tiran DataCloneError, y una instancia de clase llega sin prototipo ni métodos",
-          "onmessage recibe los mensajes en ambos lados",
-          "La comunicación es asíncrona: el main no se bloquea esperando la respuesta"
+          "Main y el worker se hablan solo con mensajes: postMessage para mandar, onmessage para recibir.",
+          "El mensaje viaja como una copia. Si después cambiás el original, el worker no se entera.",
+          "Main no se queda esperando: sigue con lo suyo y la respuesta le llega cuando está lista.",
+          "No todo se puede mandar: con una función o un elemento de la página, postMessage da error (DataCloneError)."
         ],
-        "tip": "Manejá onerror (errores del worker) y messageerror (mensajes que llegaron pero no se pudieron deserializar)."
+        "tip": "Escuchá también onerror: así te enterás si algo falla dentro del worker."
       }
     },
     "04-offloading-computation": {
       "title": "Descargar cómputo pesado",
-      "summary": "Acá está el pago de los Web Workers: sacar trabajo pesado del hilo principal. Calculamos números primos (un cálculo deliberadamente intensivo) y lo corremos en los dos lados para que sientas la diferencia.",
-      "whatToWatch": "Corré el cálculo en un worker: el cronómetro sigue subiendo en vivo y podés interactuar, la UI nunca se traba. Corré el MISMO cálculo en el main: la página entera se congela (no repinta, no responde) hasta que termina.",
-      "note": "Cualquier trabajo que tarde más de ~16ms (un frame a 60Hz; en pantallas de 120Hz, ~8ms) bloquea ese frame y se nota. Un worker corre en paralelo de verdad, en otro hilo: el cálculo tarda lo mismo, pero el main queda libre para responder. El resultado vuelve por postMessage (clonado).",
+      "summary": "Para esto sirve un worker: hacer el trabajo pesado aparte, para que la página no se congele. La tarea es contar números primos, que lleva bastante cálculo. Podés dársela a un worker o a main y comparar.",
+      "whatToWatch": "El pulso de arriba lo dibuja main. Con el worker sigue latiendo mientras se calcula; con main se corta, y tampoco responden los botones hasta que termina.",
+      "terms": [
+        {
+          "term": "Cómputo pesado",
+          "meaning": "un cálculo que ocupa al procesador por un buen rato, sin pausas."
+        },
+        {
+          "term": "Congelarse",
+          "meaning": "main está ocupado y no puede atender clics ni dibujar. Atiende todo junto al terminar."
+        },
+        {
+          "term": "Cuadro",
+          "meaning": "cada dibujo de la pantalla. Suelen ser 60 por segundo: uno cada 16 ms."
+        }
+      ],
+      "note": "En una pantalla de 120 Hz el cuadro dura la mitad, unos 8 ms, así que el margen es menor. La medida que usan los navegadores para esto se llama INP: cuánto tarda la página en reaccionar a lo que hacés. Pasar trabajo a un worker puede no bajar el tiempo total, pero sí mejora el INP. Si el resultado es grande, conviene pasarlo sin copiar: está en «Pasar sin copiar».",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Un cálculo pesado en el hilo principal congela toda la UI mientras corre",
-          "Un worker corre en paralelo real: el main queda libre para responder",
-          "El cálculo no es más rápido en el worker, pero la UI no se traba",
-          "El resultado vuelve por postMessage (structured clone); para datos grandes, transferables (ejemplo 07)"
+          "Mientras main hace un cálculo largo, la página no responde ni se redibuja.",
+          "En un worker, el mismo cálculo corre aparte y main queda libre.",
+          "El worker no calcula más rápido: lo que gana es que la página no se congela.",
+          "El resultado vuelve en un mensaje, igual que cualquier otro dato."
         ],
-        "tip": "Regla práctica: si una tarea puede tardar más de un frame (~16ms a 60Hz), mandala a un worker. Ojo: no la hace más rápida (el cálculo tarda lo mismo), pero la página sigue respondiendo (mejor INP)."
+        "tip": "Si una tarea puede tardar más que un cuadro (unos 16 ms), es buena candidata para un worker."
       }
     },
     "05-error-handling": {
       "title": "Manejo de errores",
-      "summary": "Un error dentro de un worker no rompe tu página. La tarea acá parsea un JSON: con un payload válido devuelve la cantidad de claves; con uno roto, JSON.parse lanza un SyntaxError real. El worker deja propagar ese error y el main lo captura.",
-      "whatToWatch": "Mandá un JSON válido (✓ se registra el resultado) y después uno roto (✗ el main captura el error con onerror). Fijate que la app sigue respondiendo: podés seguir corriendo tareas después del error, el worker no se murió.",
-      "note": "Un error sincrónico no atrapado dentro del worker dispara el evento error en el objeto Worker del main; NO rompe la página ni mata al worker. Ojo: una promesa rechazada sin catch dispara unhandledrejection dentro del worker y no llega al main. Para más control, atrapá el error DENTRO del worker (try/catch) y reportalo por postMessage, con tipo y contexto.",
+      "summary": "Si algo falla dentro de un worker, la página no se cae: el error le llega a main, que decide qué hacer. Acá el worker lee un JSON. Con uno bien escrito cuenta sus claves; con uno roto, la lectura falla de verdad.",
+      "whatToWatch": "Mandá uno válido y después uno roto. El segundo aparece con ✗ en la lista, y enseguida podés mandar otro: el worker sigue funcionando.",
+      "terms": [
+        {
+          "term": "JSON",
+          "meaning": "una forma de escribir datos como texto, por ejemplo {\"nombre\": \"Ana\"}."
+        },
+        {
+          "term": "Clave",
+          "meaning": "el nombre de cada dato. En ese ejemplo, la clave es «nombre»."
+        },
+        {
+          "term": "onerror",
+          "meaning": "la función de main que se ejecuta cuando el worker tiene un error que nadie atrapó."
+        },
+        {
+          "term": "try / catch",
+          "meaning": "probar algo y, si falla, atrapar el error ahí mismo."
+        }
+      ],
+      "note": "Si el código del worker falla mientras corre, main recibe un ErrorEvent con el mensaje, el archivo y la línea. Si el archivo del worker ni siquiera cargó, llega un evento común, sin mensaje. Las promesas rechazadas sin catch disparan unhandledrejection dentro del worker.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Un error sincrónico no atrapado llega al main como worker.onerror; una promesa rechazada no (queda en el unhandledrejection del worker)",
-          "La página no se rompe: el worker sigue vivo y podés correr más tareas",
-          "Un error de ejecución llega como ErrorEvent (message, filename, lineno); si el script no cargó, es un Event genérico sin message",
-          "Para más control, usá try/catch dentro del worker y reportá el error por postMessage"
+          "Un error que el worker no atrapa llega a main por worker.onerror.",
+          "Ni la página ni el worker se mueren: se pueden mandar más tareas.",
+          "Si querés dar más detalles, atrapá el error dentro del worker con try / catch y mandalo en un mensaje.",
+          "Una promesa rechazada dentro del worker no llega a onerror: hay que atraparla adentro."
         ],
-        "tip": "Llamá event.preventDefault() en onerror para darlo por manejado: si no, la spec lo vuelve a reportar como error sin atrapar de la página."
+        "tip": "En onerror, llamá a event.preventDefault() para avisar que ya te ocupaste. Si no, el navegador lo anota además como un error de la página."
       }
     },
     "06-lifecycle-termination": {
       "title": "Ciclo de vida y terminación",
-      "summary": "Un worker no vive para siempre: lo creás, corre, y lo terminás. Acá arrancás una tarea larga que avanza por pasos y podés cortarla a mitad. terminate() mata el worker al instante: el paso en curso se pierde y ese worker ya no se puede reusar.",
-      "whatToWatch": "Arrancá la tarea y mirá la barra subir. Tocá Terminar a mitad: el progreso se congela donde estaba y el worker deja de existir. Para volver a correr hay que crear uno nuevo (el botón Iniciar lo hace). Si la dejás completar, el worker se cierra solo con self.close().",
-      "note": "Crear el worker no fue gratis: el navegador aprovisionó un agente nuevo con su contexto y heap (en Chromium, un isolate de V8). terminate() es abrupto: no hay limpieza ni despedida, el worker muere con su trabajo en curso (el setTimeout pendiente se va con él) y se libera ese hilo con su isolate y memoria. Un worker terminado no se reinicia: se crea otro. Desde adentro, el worker puede cerrarse a sí mismo con self.close() cuando termina su trabajo.",
+      "summary": "Un worker se crea, trabaja y en algún momento se termina. Acá arranca una tarea larga que avanza de a pasos, y podés cortarla por la mitad. Cortar es inmediato: lo que estaba haciendo se pierde.",
+      "whatToWatch": "Tocá «Iniciar tarea» y, antes de que se llene la barra, «Terminar». La barra queda donde estaba. Después probá dejarla llegar al final: el worker se cierra solo.",
+      "terms": [
+        {
+          "term": "new Worker(…)",
+          "meaning": "crea un worker y lo pone a andar."
+        },
+        {
+          "term": "worker.terminate()",
+          "meaning": "main lo corta en el acto, esté haciendo lo que esté haciendo."
+        },
+        {
+          "term": "close()",
+          "meaning": "el worker se cierra solo, desde adentro, cuando terminó."
+        }
+      ],
+      "note": "Crear un worker lleva tiempo y memoria, porque el navegador le arma un entorno de JavaScript completo y separado. Al terminarlo, todo eso se libera, junto con los temporizadores que tuviera pendientes. Main no recibe ningún aviso cuando un worker se cierra solo: si le interesa saberlo, el worker tiene que mandar un mensaje antes.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "worker.terminate() mata el worker al instante desde el main",
-          "El trabajo en curso se descarta: no hay limpieza ni evento de cierre",
-          "Un worker terminado no se reusa: para volver a correr, creá uno nuevo",
-          "self.close() deja que el worker se cierre a sí mismo cuando termina"
+          "terminate() corta al worker al instante, sin avisarle y sin que pueda guardar nada.",
+          "Un worker terminado no se puede volver a usar: hay que crear otro.",
+          "Con close() el worker se cierra a sí mismo cuando ya no tiene nada que hacer.",
+          "Mientras no lo termines, sigue ocupando memoria aunque no haga nada."
         ],
-        "tip": "Terminá los workers que ya no usás: cada uno ocupa un hilo y su propio heap aislado (en Chromium, un isolate de V8) aunque esté ocioso."
+        "tip": "Terminá los workers que ya no uses, por ejemplo al salir de la pantalla que los creó."
       }
     },
     "07-transferable-objects": {
       "title": "Objetos transferibles",
-      "summary": "postMessage normalmente CLONA los datos (structured clone). Para datos grandes (un ArrayBuffer) eso cuesta. Un Transferable se pasa sin copiar (zero-copy): el buffer cambia de dueño al worker. La contra: el buffer del que lo envía queda detached, vacío e inutilizable.",
-      "whatToWatch": "Mandá el mismo buffer de las dos formas y compará el round-trip. Transferir es casi instantáneo aunque el buffer sea grande; clonar tarda porque copia byte por byte. Y mirá el efecto colateral: después de transferir, el buffer del main quedó DETACHED (0 bytes); al clonar, el main conserva su copia.",
-      "note": "Transferir no copia: mueve la propiedad del buffer al worker, por eso del lado del main queda detached: byteLength 0 (también en sus vistas) y sus métodos tiran TypeError. Un TypedArray no se transfiere: se transfiere su view.buffer. La lista de transferibles es larga; los más usados son ArrayBuffer, MessagePort, ImageBitmap, OffscreenCanvas y los streams. Si necesitás el dato de los dos lados, cloná; si no, transferí.",
+      "summary": "Normalmente postMessage copia lo que mandás, y con muchos datos esa copia tarda. Algunos datos se pueden transferir: cambian de dueño sin copiarse. Es mucho más rápido, pero quien los manda se queda sin ellos.",
+      "whatToWatch": "Mandá los mismos datos de las dos formas y compará los tiempos. Fijate también con qué se queda main: con nada, si los transfirió; con los suyos, si los copió.",
+      "terms": [
+        {
+          "term": "Copiar",
+          "meaning": "el worker recibe un duplicado y main conserva el original."
+        },
+        {
+          "term": "Transferir",
+          "meaning": "el worker recibe el original y main se queda sin nada."
+        },
+        {
+          "term": "ArrayBuffer",
+          "meaning": "un bloque de memoria con datos en crudo: una imagen, un audio, muchos números."
+        },
+        {
+          "term": "Buffer",
+          "meaning": "el nombre corto de ese bloque de memoria. En el código es la variable buf."
+        }
+      ],
+      "note": "Cuando un buffer se transfiere, el que lo mandó lo ve como «detached»: su byteLength es 0 y usarlo da error. Si tenés un Uint8Array, lo que se transfiere es su .buffer. También se transfieren MessagePort y los streams.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "postMessage clona por defecto; el 2º argumento (transfer list) transfiere sin copiar",
-          "Transferir es zero-copy: instantáneo incluso para buffers grandes",
-          "El buffer transferido queda detached del lado del emisor (byteLength 0)",
-          "Transferibles más usados: ArrayBuffer, MessagePort, ImageBitmap, OffscreenCanvas, streams; de un TypedArray se transfiere su .buffer"
+          "postMessage copia por defecto. Para transferir se agrega una lista: postMessage(buffer, [buffer]).",
+          "Transferir no copia nada, así que casi no depende de cuántos datos sean.",
+          "Después de transferir, el buffer de main mide 0 bytes y ya no sirve.",
+          "Solo se transfieren algunos tipos, como ArrayBuffer, ImageBitmap u OffscreenCanvas. Un objeto común siempre se copia."
         ],
-        "tip": "Si después de mandar el buffer no lo vas a volver a tocar, transferilo: misma data, sin el costo de la copia."
+        "tip": "Si después de mandar los datos ya no los vas a usar, transferilos."
       }
     },
     "08-shared-worker": {
       "title": "SharedWorker",
-      "summary": "Un Worker normal pertenece a quien lo creó. Un SharedWorker es UNO solo, compartido por varias conexiones: varias pestañas, o como acá, varios paneles. Todos hablan con la misma instancia y ven el mismo estado: el contador no vive en cada panel, vive en el worker.",
-      "whatToWatch": "El mismo número en los dos paneles, y el mismo id de worker arriba. Sumá en uno y mirá saltar al otro: no son dos copias sincronizadas, es UNA sola variable adentro del worker. Sumá una tercera conexión y vas a ver que hereda el valor actual.",
-      "note": "Cada conexión llega por onconnect y trae su propio MessagePort; asignar port.onmessage ya lo arranca (port.start() hace falta solo si usás addEventListener). El estado vive en el worker, no en las páginas, por eso la conexión nueva hereda el contador. A diferencia del ejemplo 03 (main↔worker, 1 a 1), acá es N a 1. Es UNA instancia porque el navegador identifica al SharedWorker por (origen, nombre, URL del script) y enruta todos los new SharedWorker() coincidentes al mismo backend; vive mientras siga abierto alguno de los documentos que lo usan, no importa cuántos puertos queden. (Detalle de implementación: en Chromium se aloja en un proceso renderer del sitio, no en uno propio.) Lo inspeccionás en chrome://inspect/#workers. Soporte: Safari desde la 16 y Chrome Android recién desde la 148; donde no está, esta demo cae a un backend simulado (lo verás rotulado).",
+      "summary": "Un worker común es solo de la página que lo creó. Un SharedWorker es uno solo para varias: por ejemplo, todas las pestañas abiertas del mismo sitio. Acá cada panel hace de cuenta que es una pestaña, y todos usan la misma cuenta.",
+      "whatToWatch": "Sumá en un panel y mirá cómo cambia el número en los demás. Después agregá una conexión: arranca con el número que ya había, porque la cuenta la guarda el worker.",
+      "terms": [
+        {
+          "term": "SharedWorker",
+          "meaning": "un worker compartido por todas las páginas del mismo sitio que lo pidan."
+        },
+        {
+          "term": "Conexión",
+          "meaning": "el enlace entre una página y ese worker. Cada panel de la demo es una."
+        },
+        {
+          "term": "Puerto (port)",
+          "meaning": "por donde hablan una página y el worker compartido. Cada conexión tiene el suyo."
+        },
+        {
+          "term": "connect",
+          "meaning": "el aviso que recibe el worker cuando se conecta alguien nuevo."
+        }
+      ],
+      "note": "El navegador sabe que es el mismo worker porque coinciden el sitio, el nombre y la dirección del archivo. Asignar port.onmessage ya abre el puerto; si usás addEventListener, tenés que llamar a port.start(). Lo tienen Safari desde la versión 16 y Chrome para Android desde la 148; donde no está, esta demo lo simula y lo avisa arriba. En Chrome se inspecciona en chrome://inspect/#workers.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Un SharedWorker es UNA instancia compartida por varias conexiones (N a 1)",
-          "Se conecta vía onconnect y un MessagePort por cliente (port.start() solo si escuchás con addEventListener)",
-          "El estado vive en el worker, no en cada página: una conexión nueva lo hereda",
-          "Sirve para coordinar pestañas del mismo origen sin un servidor de por medio"
+          "Hay un solo worker para todas las conexiones, y los datos que guarda son de todas.",
+          "Se habla por un puerto: worker.port en la página y, en el worker, el que trae el aviso connect.",
+          "Quien se conecta después recibe lo que ya había.",
+          "Sirve para que varias pestañas se coordinen sin pasar por un servidor."
         ],
-        "tip": "El SharedWorker sigue vivo mientras quede abierto algún documento que lo usa: cerrar un puerto no lo mata, cerrar la última pestaña sí."
+        "tip": "Vive mientras quede abierta alguna página que lo use. Al cerrar la última, se pierde lo que guardaba."
       }
     },
     "09-worker-limits": {
       "title": "Límites del paralelismo",
-      "summary": "Los workers corren en paralelo de verdad, pero hasta donde llega tu CPU. navigator.hardwareConcurrency da una pista: cuántos procesadores lógicos reporta la máquina. Pasado ese número, los workers no corren \"más en paralelo\": se reparten los mismos núcleos. Acá corremos K copias del mismo cómputo a la vez y medimos cuánto tardan.",
-      "whatToWatch": "Mirá la columna de tiempos. Mientras K no pasa tus núcleos, el tiempo se mantiene casi igual (entran todos en paralelo). Cuando K los supera, el tiempo trepa: ya no hay dónde correrlos, se turnan. El codo aparece cerca de tu cantidad de núcleos (navigator.hardwareConcurrency), a menudo un poco por debajo.",
-      "note": "navigator.hardwareConcurrency es una pista, no una garantía: el sistema operativo reparte los núcleos entre todo lo que corre. Crear workers de más no acelera el cómputo y sí gasta memoria y overhead de arranque. La regla práctica: para trabajo de CPU, no más workers que núcleos. Para eso conviene un pool (ejemplo 10).",
+      "summary": "Los workers trabajan al mismo tiempo de verdad, pero solo hasta donde da tu procesador. Cada núcleo hace una cosa por vez: si hay más workers que núcleos, se turnan. Acá ponemos a 1, 2, 4, 8, 16 y 32 workers a hacer el mismo trabajo y medimos cuánto tardan.",
+      "whatToWatch": "Si hubiera lugar para todos, las barras medirían lo mismo. En algún punto empiezan a crecer: ahí los workers ya se están turnando.",
+      "terms": [
+        {
+          "term": "Núcleo",
+          "meaning": "la parte del procesador que hace el trabajo. Una computadora tiene varios."
+        },
+        {
+          "term": "En paralelo",
+          "meaning": "al mismo tiempo de verdad, cada uno en su núcleo."
+        },
+        {
+          "term": "navigator.hardwareConcurrency",
+          "meaning": "cuántos núcleos dice tener el navegador. Es una pista, no una promesa."
+        }
+      ],
+      "note": "El tiempo suele empezar a crecer un poco antes de llegar a ese número, porque los núcleos también atienden al sistema y a los otros programas. Además, muchos procesadores cuentan dos por cada núcleo físico, y esos dos se reparten la fuerza de uno. Para no pasarse, lo común es tener un equipo fijo de workers: es la lección que sigue.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "navigator.hardwareConcurrency = procesadores lógicos: una pista de cuántos hilos corren a la vez, no una garantía",
-          "Más workers que núcleos no es más rápido: se reparten los mismos núcleos",
-          "El tiempo se mantiene plano hasta los núcleos y después trepa",
-          "Cada worker de más cuesta memoria y arranque, sin ganancia de CPU"
+          "Los workers trabajan a la vez mientras haya núcleos libres para ellos.",
+          "Con más workers que núcleos no se termina antes: se turnan.",
+          "Cada worker de más ocupa memoria y tarda en arrancar."
         ],
-        "tip": "Para trabajo de CPU, dimensioná tu pool a navigator.hardwareConcurrency; de más solo agrega overhead."
+        "tip": "Para cálculos, no crees más workers que lo que diga navigator.hardwareConcurrency."
       }
     },
     "10-worker-pool": {
       "title": "Pool de workers",
-      "summary": "La solución al límite del ejemplo anterior: en vez de crear un worker por tarea, mantenés un pool fijo de N workers y los reusás para drenar una cola de muchas tareas. Cada worker termina una tarea y agarra la siguiente. Acá: 4 workers procesan 24 tareas.",
-      "whatToWatch": "Mirá la cola drenar: las tareas pasan de pendiente a en proceso (tomadas por un worker) a hechas. Los slots son solo 4 y se reusan. Fijate el contador de cada uno: ya despachó varias. Abajo, el número que importa: se crearon 4 workers, no 24.",
-      "note": "El pool es un scheduler que escribís vos en el main; el worker ni se entera (sólo computa). Reusar workers evita el costo de crear y destruir uno por tarea, y mantiene la concurrencia acotada a N (sin pasar los núcleos, como avisaba el ejemplo 09). Dimensioná N según el trabajo: para CPU, cerca de navigator.hardwareConcurrency.",
+      "summary": "Si tenés muchas tareas, no conviene crear un worker para cada una. Mejor un equipo fijo: cada worker termina una tarea y agarra la siguiente de la cola. A ese equipo se lo llama pool.",
+      "whatToWatch": "Cada cuadrito es una tarea y su color dice quién la está haciendo. Abajo ves a los 4 workers y cuántas tareas hizo cada uno.",
+      "terms": [
+        {
+          "term": "Pool",
+          "meaning": "un grupo fijo de workers que se reutilizan. Se pronuncia «pul»."
+        },
+        {
+          "term": "Cola",
+          "meaning": "las tareas que esperan su turno, en orden."
+        },
+        {
+          "term": "Reutilizar",
+          "meaning": "darle otra tarea al mismo worker en vez de crear uno nuevo."
+        }
+      ],
+      "note": "Main lleva la cuenta de qué workers están libres y qué tareas faltan. Cuando un worker contesta, main le manda la próxima en el mismo momento. Así nunca hay más de 4 tareas haciéndose a la vez, por larga que sea la cola.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Un pool reusa N workers para M tareas, en vez de crear uno por tarea",
-          "Cada worker termina su tarea y toma la siguiente de la cola",
-          "Se crean N workers (acá 4), no M (24): menos memoria y arranque",
-          "El pool es un scheduler del main; el worker sólo hace el cómputo"
+          "Pocos workers pueden hacer muchas tareas, una detrás de otra.",
+          "Crear un worker cuesta tiempo y memoria: con un pool se paga una sola vez.",
+          "El que reparte las tareas es main. El worker solo hace la que le toca."
         ],
-        "tip": "Dimensioná el pool para el trabajo de CPU, cerca de los núcleos. Para I/O no sumes workers: fetch e IndexedDB son asíncronos y un solo worker atiende muchas esperas a la vez."
+        "tip": "Para cálculos, usá más o menos tantos workers como núcleos. Para esperar respuestas de internet no hace falta un equipo: un solo hilo puede esperar muchas a la vez."
       }
     },
     "11-backpressure-scheduling": {
       "title": "Backpressure",
-      "summary": "postMessage no bloquea ni avisa si el worker no da abasto: si el productor manda más rápido de lo que el consumidor procesa, la cola interna del worker se infla sin techo (memoria y latencia). El backpressure es el control de flujo: mandás sólo mientras haya crédito y esperás el ack antes de seguir.",
-      "whatToWatch": "Corré los dos lados con las mismas 40 tareas. Sin backpressure: disparás todo de una, el pico en vuelo salta a 40 y la última respuesta vuelve tardísimo (esperó detrás de las 40). Con backpressure: esperás el ack (ventana de 3), el pico nunca pasa de 3 y cada respuesta vuelve rápido desde que se mandó: el productor va al ritmo del consumidor.",
-      "note": "La latencia es la consecuencia que se mide acá: sin control de flujo, todo lo que producís de más queda encolado consumiendo memoria y cada respuesta espera detrás de toda la fila, por eso la ÚLTIMA llega tardísimo. Una ventana de crédito (mandar N, esperar ack, mandar el siguiente) acota la cola a N: la memoria queda acotada y lo pendiente espera en el productor, donde todavía podés descartarlo o re-priorizarlo. El total tarda lo mismo. Es el mismo principio que TCP y los streams.",
+      "summary": "postMessage nunca dice «pará»: si mandás más rápido de lo que el worker trabaja, los mensajes se amontonan en su fila. La solución es mandar de a poco: unos pocos, esperar una respuesta y recién ahí mandar otro. A eso se lo llama backpressure.",
+      "whatToWatch": "Corré los dos lados, con las mismas 40 tareas. Compará cuántas llegó a haber esperando y cuánto tardó en volver la que más esperó.",
+      "terms": [
+        {
+          "term": "Backpressure",
+          "meaning": "frenar al que manda para que no tape al que recibe."
+        },
+        {
+          "term": "Fila del worker",
+          "meaning": "los mensajes que ya le llegaron y todavía no atendió."
+        },
+        {
+          "term": "Ventana",
+          "meaning": "cuántos mensajes puede haber sin contestar a la vez. Acá son 3."
+        }
+      ],
+      "note": "La respuesta que avisa «ya terminé esta» se suele llamar ack, de acknowledgement. Es la misma idea que usa internet para no saturar una conexión.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "postMessage no hace backpressure: encola todo lo que le tires",
-          "Productor más rápido que consumidor → la cola crece sin techo",
-          "Una ventana de crédito (mandar, esperar ack, mandar) acota la cola",
-          "Cola acotada = memoria acotada, y lo que no mandaste todavía se puede descartar o re-priorizar (el total tarda lo mismo)"
+          "postMessage acepta todo lo que le mandes, aunque el worker no dé abasto.",
+          "Si mandás todo junto, la fila crece, ocupa memoria y cada respuesta tarda más en volver.",
+          "Con una ventana, la fila nunca pasa de ese número.",
+          "El trabajo total tarda más o menos lo mismo, pero lo que no mandaste todavía lo podés cancelar o cambiar de orden."
         ],
-        "tip": "Si la fuente lo soporta, usá ReadableStream: trae backpressure de fábrica, sin que lo cablees a mano."
+        "tip": "Si tus datos ya llegan de a partes, mirá ReadableStream: trae este control incluido."
       }
     },
     "12-shared-array-buffer": {
       "title": "SharedArrayBuffer",
-      "summary": "Hasta ahora todo viajaba como mensajes: postMessage clona (03), o transfiere (07). Un SharedArrayBuffer es distinto: main y worker comparten la MISMA memoria, no una copia. El worker escribe un número ahí con Atomics y el main lo lee directo: sin un solo postMessage de por medio.",
-      "whatToWatch": "Arrancá y mirá el número subir. El worker lo incrementa en la memoria compartida; el main lee esa misma memoria con Atomics.load. El contador de mensajes intercambiados queda en 0: no hay ida y vuelta, es literalmente la misma variable en los dos hilos.",
-      "note": "Atomics garantiza lecturas y escrituras coherentes cuando varios hilos tocan la misma memoria (sin él tendrías condiciones de carrera). Ojo: lo que se comparte es el backing store de memoria, no objetos JS: cada hilo conserva su propio isolate y heap; el SharedArrayBuffer es la única excepción al aislamiento de memoria entre hilos. SharedArrayBuffer sólo comparte memoria si la página está cross-origin isolated: hay que servir COOP: same-origin y COEP: require-corp (o credentialless). Chequealo con crossOriginIsolated === true: sin aislamiento el constructor global queda oculto y mandar un SAB por postMessage falla. Sin aislamiento, acá verás un backend simulado rotulado.",
+      "summary": "Hasta acá, main y los workers se pasaban los datos en mensajes. También pueden compartir un pedazo de memoria: el worker escribe un número ahí y main lo lee directamente, sin que nadie mande nada.",
+      "whatToWatch": "Tocá «Arrancar» y mirá subir el número. Lo escribe el worker y lo lee main, y los mensajes entre los dos siguen en 0.",
+      "terms": [
+        {
+          "term": "SharedArrayBuffer",
+          "meaning": "un bloque de memoria que los dos hilos ven al mismo tiempo."
+        },
+        {
+          "term": "Atomics",
+          "meaning": "funciones para leer y escribir ahí sin que los hilos se pisen."
+        },
+        {
+          "term": "COOP y COEP",
+          "meaning": "dos cabeceras que manda el servidor con la página. Sin ellas, el navegador no deja compartir memoria."
+        }
+      ],
+      "note": "Las cabeceras son Cross-Origin-Opener-Policy: same-origin y Cross-Origin-Embedder-Policy: require-corp (o credentialless). Para saber si están, mirá que crossOriginIsolated valga true. Si faltan, esta demo lo simula y lo avisa. Un worker puede dormirse hasta que haya algo nuevo con Atomics.wait; main no puede, y usa Atomics.waitAsync.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "SharedArrayBuffer comparte la MISMA memoria entre hilos, no una copia",
-          "El worker escribe y el main lee la misma celda, sin postMessage",
-          "Atomics evita condiciones de carrera al tocar memoria compartida",
-          "Sólo disponible con cross-origin isolation (cabeceras COOP/COEP)"
+          "Es la misma memoria para los dos hilos, no una copia.",
+          "Como los dos pueden escribir a la vez, hay que usar Atomics para no pisarse.",
+          "Solo funciona si el servidor manda las cabeceras COOP y COEP.",
+          "Solo guarda números en crudo: no se pueden compartir objetos de JavaScript."
         ],
-        "tip": "Para esperar sin polling usá Atomics.wait/notify en los workers; en el main Atomics.wait tira TypeError (no puede bloquearse), ahí va Atomics.waitAsync."
+        "tip": "Empezá siempre con mensajes. La memoria compartida es para cuando los mensajes ya no alcanzan, porque es más difícil de hacer bien."
       }
     },
     "13-graceful-degradation": {
       "title": "Degradación elegante",
-      "summary": "No todos los entornos tienen Web Workers (runtimes viejos, algunos contextos de SSR). La degradación elegante es: detectás la feature (typeof Worker) y, si no está, corrés el MISMO trabajo en el hilo principal. La app funciona en todos lados: mejor donde hay workers, igual de correcta donde no.",
-      "whatToWatch": "Tocá Procesar: si hay Worker, corre off-thread y la UI no se traba. Tildá \"simular navegador sin Worker\" y volvé a procesar: corre la misma función en el main (la UI se congela), pero el resultado es exactamente el mismo. Mismo código, dos caminos según el feature-detect.",
-      "note": "La clave es compartir la lógica: una función pura (acá, contar primos) que el worker y el main pueden ejecutar igual. El worker es sólo el envoltorio que la corre en otro hilo. Así el fallback no es código duplicado: es la misma función, sin el worker. Detectá la feature y caé al main también si el worker falla (onerror): que exista Worker no garantiza que cargue.",
+      "summary": "A veces no se puede usar un worker: el navegador no lo tiene o su archivo no cargó. Para que la página funcione igual, hace falta un plan B: hacer la misma cuenta en main.",
+      "whatToWatch": "Tocá «Procesar». Después marcá la casilla para hacer de cuenta que no hay workers y repetí: el resultado es el mismo, pero la página se congela mientras calcula.",
+      "terms": [
+        {
+          "term": "Plan B (fallback)",
+          "meaning": "lo que se hace cuando lo principal no está disponible."
+        },
+        {
+          "term": "Degradación elegante",
+          "meaning": "funcionar un poco peor en vez de dejar de funcionar."
+        },
+        {
+          "term": "typeof Worker",
+          "meaning": "la pregunta «¿este navegador tiene workers?», escrita en código."
+        }
+      ],
+      "note": "La clave es que la función no sepa dónde está corriendo: recibe datos y devuelve un resultado. El worker es solo una forma de llamarla desde otro hilo, así que el plan B no repite código. Esto también pasa cuando la página se arma en el servidor, donde Worker puede no existir.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Detectá la feature (typeof Worker) en vez de asumir que existe",
-          "Sin Worker, corré el MISMO trabajo en el main: degradás la UX, no la función",
-          "Compartí la lógica pura entre worker y fallback (no la dupliques)",
-          "La app funciona en todos lados: mejor con workers, correcta sin ellos"
+          "Preguntá si hay workers antes de usarlos, en vez de darlo por hecho.",
+          "Que el navegador tenga workers no asegura que el tuyo cargue: usá el plan B también en onerror.",
+          "Escribí la cuenta una sola vez, en una función que puedan usar el worker y main."
         ],
-        "tip": "Lo mismo aplica a OffscreenCanvas, WebGL, etc.: detectá y degradá, no asumas soporte."
+        "tip": "La misma idea sirve para cualquier cosa que un navegador pueda no tener, como OffscreenCanvas o SharedWorker."
       }
     },
     "14-offscreen-canvas": {
       "title": "Renderizar fuera del main thread (OffscreenCanvas)",
-      "summary": "Un <canvas> puede ceder su control a un worker con transferControlToOffscreen(). A partir de ahí, el worker dibuja y anima por su cuenta (tiene su propio bucle de render) sin pasar por el main thread. ¿El resultado? La animación sigue perfectamente fluida aunque el main esté bloqueado con JavaScript pesado. Es el primer ejemplo de la plataforma sobre PÍXELES, no sobre números: dos relojes gemelos, y solo uno sobrevive cuando congelás el hilo principal.",
-      "whatToWatch": "Arrancá los dos relojes: laten igual. Ahora tocá «Bloquear main 2,5 s». El reloj de la izquierda (worker) sigue barriendo sin saltarse un frame; el de la derecha (main) se congela como una foto. Mirá el tiempo impreso dentro de cada canvas: el del worker avanzó suave; el del main saltó de golpe al desbloquearse, porque esos frames nunca se pintaron.",
-      "note": "transferControlToOffscreen() es de una sola vez: el <canvas> queda «neutralizado» en el main y solo el worker puede dibujarlo. El worker no tiene DOM ni document (no podría tocar la página aunque quisiera), pero sí tiene requestAnimationFrame y su contexto 2D sobre el OffscreenCanvas. Por eso, mientras el main está bloqueado con JS, su bucle de render no se frena: corre en su propio event loop, no en el del main.",
+      "summary": "Un canvas es una zona de la página donde se dibuja con código. Normalmente dibuja main, pero le puede dar el control a un worker. Desde ahí el worker dibuja solo, y la animación sigue aunque main esté congelado.",
+      "whatToWatch": "Iniciá los dos relojes y después congelá a main. El del worker sigue; el de main se queda quieto y, al volver, salta de golpe.",
+      "terms": [
+        {
+          "term": "Canvas",
+          "meaning": "el elemento de la página donde se dibuja con código, punto por punto."
+        },
+        {
+          "term": "OffscreenCanvas",
+          "meaning": "el control de ese canvas, en una forma que se le puede pasar a un worker."
+        },
+        {
+          "term": "Cuadros por segundo",
+          "meaning": "cuántas veces por segundo se redibuja. Con 60 se ve fluido."
+        },
+        {
+          "term": "requestAnimationFrame",
+          "meaning": "le pide al navegador que avise justo antes del próximo cuadro. También existe dentro del worker."
+        }
+      ],
+      "note": "El OffscreenCanvas se transfiere, no se copia, igual que los datos de «Pasar sin copiar». Dentro del worker no hay document ni CSS, así que los colores del reloj se los manda main al empezar.",
       "takeaways": {
-        "title": "Lo que te llevás",
+        "title": "Puntos clave",
         "items": [
-          "transferControlToOffscreen() transfiere el control del <canvas> al worker; desde ese momento el main ya no puede dibujarlo",
-          "El worker corre su propio rendering loop (requestAnimationFrame también vive dentro del worker): anima sin depender del main",
-          "Si el main se bloquea con JS sincrónico, la animación del worker no se entera; lo que se congela es solo lo que dibuja el main",
-          "El worker no accede al DOM: recibe un OffscreenCanvas y su contexto de dibujo, nada más"
+          "canvas.transferControlToOffscreen() le pasa el control al worker, y se hace una sola vez.",
+          "Desde ese momento main ya no puede dibujar en ese canvas.",
+          "El worker tiene su propio ritmo para dibujar y no espera a main.",
+          "El worker no ve el resto de la página: si necesita un color o un tamaño, hay que mandárselo."
         ],
-        "tip": "Reservá OffscreenCanvas para render que deba seguir fluido bajo carga: visualizaciones, juegos, gráficos en vivo. Pasale los colores/tokens por mensaje: adentro no hay CSS."
+        "tip": "Vale la pena para lo que tiene que moverse siempre: juegos, gráficos en vivo, visualizaciones."
       }
     },
     "15-clone-cost": {
       "title": "El costo de clonar mensajes",
-      "summary": "postMessage no pasa los datos por referencia: los CLONA (structured clone). Ese costo no es \"cruzar el hilo\" (eso es sub-ms) sino serializar y deserializar el grafo, y crece con el TAMAÑO (cuántos datos) y la COMPLEJIDAD (cuántos nodos, qué tan anidado). Acá no te damos una curva inventada: movés los dos controles, medimos el round-trip REAL en tu máquina y lo graficamos.",
-      "whatToWatch": "Movés el tamaño y la complejidad, tocás Medir y la app manda payloads cada vez más grandes al worker, cronometrando el ida y vuelta real. Cada punto es una medición: el eje X es el tamaño del payload en bytes de JSON (un proxy del peso del clon, no su tamaño exacto), el eje Y los milisegundos. Mirá la curva trepar: y subí la complejidad para ver cómo se encarece a igual tamaño.",
-      "note": "El worker devuelve el payload tal cual, sin trabajar: así lo único que se mide es el structured clone (clona al salir del main y clona de nuevo al volver). No hay un umbral mágico (ningún \"hasta 10KB está bien\"): es una rampa que sube con el tamaño y la forma del grafo. Cuando el payload pesa, dos salidas: transferir sin copiar (ejemplo 07) o compartir memoria (ejemplo 12).",
+      "summary": "Cada mensaje viaja como una copia, y copiar lleva tiempo. Cuánto depende de dos cosas: cuántos datos son y qué tan anidados están. Acá lo medís en tu propia computadora.",
+      "whatToWatch": "Cada punto del gráfico es un mensaje que fue y volvió. Más a la derecha, más datos; más arriba, más tardó. Después subí la complejidad y medí de nuevo.",
+      "terms": [
+        {
+          "term": "Clonar",
+          "meaning": "hacer una copia completa, con todo lo que hay adentro."
+        },
+        {
+          "term": "Registro",
+          "meaning": "un objeto con datos, como una fila de una tabla. El control de tamaño dice cuántos van."
+        },
+        {
+          "term": "Complejidad",
+          "meaning": "cuántos objetos hay uno adentro del otro, en cada registro."
+        },
+        {
+          "term": "KB y MB",
+          "meaning": "cuánto ocupan los datos. 1 MB son 1024 KB."
+        }
+      ],
+      "note": "El worker devuelve lo que recibe sin tocarlo, así que casi todo el tiempo es de copiar: una vez al ir y otra al volver. El tamaño que ves es el de los datos escritos como JSON; sirve para comparar, aunque la copia real no ocupa exactamente eso.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "postMessage clona el mensaje (structured clone): el costo es serializar/deserializar, no cruzar el hilo",
-          "El costo crece con el tamaño del payload Y con su complejidad estructural (cantidad de nodos)",
-          "No existe un umbral fijo: es una curva que se mide, no se adivina",
-          "Para payloads grandes, transferí (ejemplo 07) o compartí memoria con SharedArrayBuffer (ejemplo 12)"
+          "Lo que tarda es copiar los datos, no pasar de un hilo al otro.",
+          "Más datos y más objetos anidados llevan más tiempo.",
+          "No hay un número a partir del cual «es mucho»: se mide.",
+          "Si pesa demasiado, se puede transferir («Pasar sin copiar») o compartir la memoria («Memoria compartida»)."
         ],
-        "tip": "Medí en tu hardware antes de optimizar: el costo del clone depende de la máquina y la forma del dato, no de un número mágico de internet."
+        "tip": "Medí con tus datos y en un teléfono común antes de cambiar nada: ahí copiar tarda más que en tu computadora."
       }
     },
     "16-compositor-vs-main": {

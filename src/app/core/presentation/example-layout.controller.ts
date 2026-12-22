@@ -3,6 +3,10 @@ import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 import { findExample } from '../domain/examples/examples.registry';
+import { ANGULAR_CODE } from '../domain/examples/angular-code';
+import { inFlavor } from '../domain/examples/code-flavor';
+import { formatNumber } from '../utils/format-number';
+import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
 import { MessageExchangeService } from '../services/message-exchange.service';
@@ -69,6 +73,7 @@ export class ExampleLayoutController {
   private readonly cloneCost = inject(CloneCostDemoService);
   private readonly compositor = inject(CompositorDemoService);
   private readonly contentSvc = inject(ExampleContentService);
+  private readonly codeFlavor = inject(CodeFlavorService);
   private readonly oc = inject(OffscreenCanvasDemoService);
 
   /** Payloads de muestra para la demo de manejo de errores (ej. 05). */
@@ -108,9 +113,14 @@ export class ExampleLayoutController {
   }
   /** Contenido educativo neutral (i18n), reactivo al idioma activo. */
   readonly content = this.contentSvc.contentFor(this.id);
-  readonly snippets = computed(() =>
-    Object.entries(this.example()?.snippets ?? {}).map(([label, code]) => ({ label, code })),
-  );
+  /** The code of the example, in the flavor the person chose (plain JavaScript or Angular). */
+  readonly snippets = computed(() => {
+    const flavor = this.codeFlavor.flavor();
+    const angular = ANGULAR_CODE[this.id()] ?? {};
+    return Object.entries(this.example()?.snippets ?? {}).map(([file, code]) =>
+      inFlavor({ file, code, angular: angular[file] ?? 'same' }, flavor),
+    );
+  });
 
   // thread-block (01)
   readonly workerLanes = this.runner.workerLanes;
@@ -170,6 +180,14 @@ export class ExampleLayoutController {
   readonly currentWorkers = this.limits.currentWorkers;
   readonly limitError = this.limits.error;
   private readonly limitMaxMs = computed(() => Math.max(1, ...this.limitRuns().map((r) => r.ms)));
+  /** What this machine showed: how much longer the biggest batch took than a single worker. */
+  readonly limitVerdict = computed(() => {
+    const runs = this.limitRuns();
+    const alone = runs.at(0);
+    const biggest = runs.at(-1);
+    if (!alone || !biggest || this.limitRunning() || biggest === alone) return null;
+    return { workers: biggest.workers, times: biggest.ms / Math.max(1, alone.ms) };
+  });
 
   // worker-pool (10)
   readonly poolTasks = this.pool.tasks;
@@ -225,6 +243,7 @@ export class ExampleLayoutController {
     this.cloneMeasurements().map((m) => ({ x: m.serializedBytes, y: m.ms })),
   );
   readonly fmtBytes = formatBytes;
+  readonly fmtNum = formatNumber;
   readonly cloneLast = computed(() => this.cloneMeasurements().at(-1) ?? null);
 
   // compositor-jank (16)
@@ -470,7 +489,7 @@ export class ExampleLayoutController {
 
   /** Formatea el round-trip: sub-10ms con un decimal, el resto entero. */
   fmtMs(ms: number): string {
-    return ms < 10 ? ms.toFixed(1) : String(Math.round(ms));
+    return formatNumber(ms, ms < 10 ? 1 : 0);
   }
 
   blockMainComp(): void {

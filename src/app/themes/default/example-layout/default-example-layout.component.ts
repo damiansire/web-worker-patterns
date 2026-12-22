@@ -12,31 +12,35 @@ import {
   ElementRef,
 } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
+import { ThemeService } from '../../../theming/theme.service';
 import { THREAD_VISUALIZER } from '../../../ui-contracts/thread-visualizer.contract';
 import { CloneCostChartComponent } from '../../../ui-primitives/clone-cost-chart.component';
 import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
+import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
 import { DefaultPulseMonitor } from '../primitives/default-pulse-monitor.component';
 import { DEFAULT_PROVIDERS } from '../default.providers';
-import { findLevel, levelCrumb } from '../story/story.levels';
+import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
- * Example-layout default: la versión clásica de un nivel (los que todavía no
- * tienen escena), como una lección del mismo curso. Una hoja con su encabezado
- * (dónde está el nivel, su nombre de historia, el título del ejemplo) y, si
- * entra, dos columnas: a la izquierda la demo interactiva con sus monitores
- * (queda a la vista mientras se lee); a la derecha la explicación, los puntos
- * clave y el código. Angosto: una sola columna, con la explicación antes de la
- * demo. Las piezas (tarjeta, botón, etiqueta, aviso) son las del kit `pp-*`.
+ * Default example layout: a lesson of the course (the levels that are not played in a
+ * scene). A sheet with its header (where it is, its story name, the example title) and,
+ * if it fits, two columns: on the left what you try (the demo and, below, its code in
+ * JavaScript or in Angular); on the right what you read (what it is about, the new words,
+ * the key points). At the foot, the next lesson. Narrow: a single column, with the
+ * explanation before the demo. The pieces (card, button, tag, callout) are the `pp-*` kit.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-example-layout',
   imports: [
     NgComponentOutlet,
+    RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    DefaultCodeFlavor,
     DefaultPulseMonitor,
     CloneCostChartComponent,
   ],
@@ -50,16 +54,18 @@ import { findLevel, levelCrumb } from '../story/story.levels';
               <p class="e-crumb">{{ crumb }}</p>
             }
             <div class="e-title-row">
-              <h1 class="e-title">{{ level()?.title ?? content()?.title ?? ex.id }}</h1>
-              <ul class="e-tags" aria-label="Sobre este nivel">
-                <li class="pp-tag pp-tag--sand">versión clásica</li>
-                <li class="pp-tag">ejemplo {{ ex.order.toString().padStart(2, '0') }}</li>
+              <div>
+                <h1 class="e-title">{{ level()?.title ?? content()?.title ?? ex.id }}</h1>
+                <!-- The example title becomes the subtitle when the h1 is the story name. -->
+                @if (level() && content()?.title; as exampleTitle) {
+                  <p class="e-subtitle">{{ exampleTitle }}</p>
+                }
+              </div>
+              <ul class="e-tags" aria-label="Sobre esta lección">
+                <li class="pp-tag pp-tag--sand">lección</li>
+                <li class="pp-tag pp-tag--mint">para leer y probar</li>
               </ul>
             </div>
-            <!-- El título del ejemplo queda de subtítulo cuando el h1 es el de la historia. -->
-            @if (level() && content()?.title; as exampleTitle) {
-              <p class="e-subtitle">{{ exampleTitle }}</p>
-            }
           </header>
 
           @if (ex.workerFactory || ex.sharedWorkerFactory || content()) {
@@ -81,8 +87,8 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                       @case ('thread-block') {
                         <div class="e-cmp">
                           <section class="e-col e-col--worker">
-                            <h3>En un Worker</h3>
-                            <p class="e-sub">el main queda libre · la UI sigue fluida</p>
+                            <h3>En un worker</h3>
+                            <p class="e-sub">main queda libre</p>
                             <default-button
                               variant="solid"
                               [disabled]="phase() === 'worker'"
@@ -108,8 +114,8 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                           </section>
 
                           <section class="e-col e-col--main">
-                            <h3>En el Main thread</h3>
-                            <p class="e-sub">el main se bloquea · la UI se congela ~2,5s</p>
+                            <h3>En main</h3>
+                            <p class="e-sub">la página se congela 2,5 s</p>
                             <default-button [disabled]="phase() === 'main'" (pressed)="runMain()"
                               >Bloquear main</default-button
                             >
@@ -171,7 +177,9 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                                   }
                                 </p>
                                 @if (m.roundTripMs != null) {
-                                  <p class="e-msg-rt">ida y vuelta · {{ m.roundTripMs }} ms</p>
+                                  <p class="e-msg-rt">
+                                    ida y vuelta: {{ fmtMs(m.roundTripMs) }} ms
+                                  </p>
                                 }
                               </div>
                             }
@@ -184,10 +192,14 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                               </div>
                             }
                           </div>
+                          <p class="e-hint">
+                            El primero suele tardar más: incluye arrancar el worker. Mandá otro y
+                            compará.
+                          </p>
                         } @else {
                           <p class="e-hint">
-                            Enviá un mensaje: viaja al worker (→) y vuelve la respuesta (←) con su
-                            round-trip.
+                            Mandá un mensaje: sale hacia el worker (→) y él contesta (←) con el
+                            mismo texto en mayúsculas.
                           </p>
                         }
                       }
@@ -213,7 +225,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             }
                           </svg>
                           <div class="e-pat-id">
-                            <div class="e-pat-name">Main thread</div>
+                            <div class="e-pat-name">Main</div>
                             <div
                               class="pp-tag e-pat-st"
                               [class.pp-tag--green]="computePhase() === 'idle'"
@@ -223,13 +235,13 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             >
                               @switch (computePhase()) {
                                 @case ('worker') {
-                                  libre · un ayudante calcula al lado
+                                  libre · un worker calcula aparte
                                 }
                                 @case ('main') {
                                   CONGELADO · nada responde
                                 }
                                 @default {
-                                  late tranquilo · la UI responde
+                                  tranquilo · la página responde
                                 }
                               }
                             </div>
@@ -239,7 +251,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                         <default-pulse-monitor />
 
                         <div class="e-nrow">
-                          <label class="e-nlabel" for="e-n">Peso de la tarea · primos hasta</label>
+                          <label class="e-nlabel" for="e-n">Contar los números primos hasta</label>
                           <input
                             #n
                             id="e-n"
@@ -249,7 +261,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             min="10000"
                             step="100000"
                           />
-                          <span class="e-nhint">más grande = freeze más largo</span>
+                          <span class="e-nhint">más alto, más tiempo congelado</span>
                         </div>
 
                         <div class="e-two">
@@ -264,27 +276,41 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             [disabled]="computePhase() !== 'idle'"
                             (pressed)="computeMain(n.value)"
                           >
-                            Que lo haga el main
+                            Que lo haga main
                           </default-button>
                         </div>
 
                         @if (computePhase() === 'worker') {
                           <p class="pp-callout e-foot">
-                            Calculando en otro hilo… {{ liveMs() }} ms · mirá: el pulso no se corta.
+                            Calculando en otro hilo… {{ fmtNum(liveMs()) }} ms. Mirá el pulso: no se
+                            corta.
                           </p>
-                        } @else if (workerResult(); as r) {
+                        }
+                        <!-- The two results stay side by side: comparing them is the lesson. -->
+                        @if (computePhase() !== 'worker' && workerResult(); as r) {
                           <p class="pp-callout pp-callout--green e-foot e-ok">
-                            <span class="e-ok-mark">✓</span> {{ r.count }} primos en {{ r.ms }} ms ·
-                            la UI nunca se trabó. Ahora probá «el main».
+                            <span class="e-ok-mark">✓</span> <b>Con el worker:</b>
+                            {{ fmtNum(r.count) }} primos en {{ fmtNum(r.ms) }} ms, contando lo que
+                            tardó en arrancar. La página nunca se congeló.
+                            @if (!mainResult()) {
+                              Ahora probá con main.
+                            }
                           </p>
-                        } @else if (mainResult(); as r) {
+                        }
+                        @if (mainResult(); as r) {
                           <p class="pp-callout e-foot e-danger">
-                            <span class="e-bad-mark">✗</span> {{ r.count }} primos · la página se
-                            congeló {{ r.ms }} ms. ¿Viste el hueco plano? Probá el worker.
+                            <span class="e-bad-mark">✗</span> <b>Con main:</b>
+                            {{ fmtNum(r.count) }} primos en {{ fmtNum(r.ms) }} ms, y la página
+                            estuvo congelada todo ese tiempo.
+                            @if (!workerResult()) {
+                              Ahora probá con el worker.
+                            }
                           </p>
-                        } @else {
+                        }
+                        @if (computePhase() !== 'worker' && !workerResult() && !mainResult()) {
                           <p class="e-hint">
-                            La misma tarea, dos caminos. Tocá uno y mirá el pulso del main.
+                            La misma cuenta, de dos formas. Elegí una y mirá el pulso: es lo que
+                            main alcanza a dibujar.
                           </p>
                         }
                       }
@@ -292,8 +318,8 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                       @case ('offscreen-canvas') {
                         @if (!ocSupported()) {
                           <p class="pp-callout e-foot e-danger">
-                            Backend simulado: este navegador no soporta OffscreenCanvas, así que los
-                            dos relojes corren en el main.
+                            Demo simulada: este navegador no tiene OffscreenCanvas, así que los dos
+                            relojes los dibuja main.
                           </p>
                         }
                         <div class="e-oc-ctl">
@@ -301,18 +327,18 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             variant="solid"
                             [disabled]="ocRunning()"
                             (pressed)="ocStart()"
-                            >Iniciar animación</default-button
+                            >Iniciar los relojes</default-button
                           >
                           <default-button
                             [disabled]="!ocRunning() || ocBlocked()"
                             (pressed)="ocBlock()"
-                            >Bloquear main 2,5 s</default-button
+                            >Congelar a main 2,5 s</default-button
                           >
                         </div>
                         <div class="e-cmp">
                           <section class="e-col e-col--worker">
-                            <h3>En un Worker</h3>
-                            <p class="e-sub">dibuja en otro hilo · sigue fluido</p>
+                            <h3>En un worker</h3>
+                            <p class="e-sub">lo dibuja otro hilo</p>
                             <div class="e-oc-frame">
                               <canvas
                                 #ocWorker
@@ -330,14 +356,14 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             <p class="pp-callout e-foot">
                               {{
                                 ocRunning()
-                                  ? ocWorkerFps() + ' fps · frame ' + ocWorkerFrames()
-                                  : 'Tocá Iniciar.'
+                                  ? ocWorkerFps() + ' cuadros por segundo'
+                                  : 'Tocá «Iniciar los relojes».'
                               }}
                             </p>
                           </section>
                           <section class="e-col e-col--main">
-                            <h3>En el Main thread</h3>
-                            <p class="e-sub">dibuja en el main · se congela al bloquear</p>
+                            <h3>En main</h3>
+                            <p class="e-sub">lo dibuja el hilo de la página</p>
                             <div class="e-oc-frame" [class.e-oc-dead]="ocBlocked()">
                               <canvas
                                 #ocMain
@@ -348,24 +374,24 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                                 [attr.aria-label]="
                                   ocBlocked()
                                     ? 'Reloj del main, congelado'
-                                    : 'Reloj animado por el main thread'
+                                    : 'Reloj animado por main'
                                 "
                               ></canvas>
                             </div>
                             @if (ocBlocked()) {
                               <p class="pp-callout e-foot e-danger" aria-live="polite">
-                                Main congelado: no pinta frames.
+                                Main congelado: no dibuja nada.
                               </p>
                             } @else if (ocSkipped()) {
                               <p class="pp-callout e-foot e-danger">
-                                Saltó {{ ocSkipped() }} frames de golpe al volver.
+                                Al volver se había perdido {{ fmtNum(ocSkipped()) }} cuadros.
                               </p>
                             } @else {
                               <p class="pp-callout e-foot">
                                 {{
                                   ocRunning()
-                                    ? ocMainFps() + ' fps · frame ' + ocMainFrames()
-                                    : 'Tocá Iniciar.'
+                                    ? ocMainFps() + ' cuadros por segundo'
+                                    : 'Tocá «Iniciar los relojes».'
                                 }}
                               </p>
                             }
@@ -400,9 +426,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                                   <code class="e-evt-in">{{ ev.input }}</code>
                                 </p>
                                 @if (ev.status === 'ok') {
-                                  <p class="e-evt-text">
-                                    Parseado: {{ ev.keys }} claves de primer nivel.
-                                  </p>
+                                  <p class="e-evt-text">Bien leído: tiene {{ ev.keys }} claves.</p>
                                 } @else {
                                   <p class="e-evt-text e-evt-err">{{ ev.message }}</p>
                                 }
@@ -410,12 +434,12 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             }
                           </div>
                           <p class="pp-callout e-foot">
-                            La app sigue viva: el worker no se murió, podés seguir corriendo tareas.
+                            La página sigue andando y el worker también: podés mandarle más.
                           </p>
                         } @else {
                           <p class="e-hint">
-                            Enviá un JSON válido (✓ devuelve sus claves) y después uno roto (✗ el
-                            main lo captura con onerror). La página no se rompe.
+                            Un JSON es un texto con datos. Mandá uno válido (✓ cuenta sus claves) y
+                            después uno roto (✗ el error le llega a main).
                           </p>
                         }
                       }
@@ -444,90 +468,90 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                           <div class="e-bar" [attr.data-status]="lifeStatus()">
                             <div class="e-bar-fill" [style.width.%]="lifePct()"></div>
                           </div>
-                          <p class="e-bar-label">
-                            paso {{ lifeStep() }} de {{ lifeSteps() || '…' }}
-                          </p>
+                          @if (lifeSteps()) {
+                            <p class="e-bar-label">paso {{ lifeStep() }} de {{ lifeSteps() }}</p>
+                          }
                         </div>
 
                         @switch (lifeStatus()) {
                           @case ('idle') {
                             <p class="e-hint">
-                              Iniciá la tarea: el worker avanza por pasos. Cortala a mitad con
-                              Terminar y mirá qué queda.
+                              Iniciá la tarea: el worker avanza de a un paso. Tocá Terminar antes de
+                              que llegue al final y mirá qué pasa.
                             </p>
                           }
                           @case ('running') {
                             <p class="pp-callout e-foot">
-                              El worker está vivo, emitiendo su progreso paso a paso.
+                              El worker está trabajando y cuenta por qué paso va.
                             </p>
                           }
                           @case ('terminated') {
                             <p class="pp-callout e-foot e-danger">
-                              Terminado en el paso {{ lifeStep() }}/{{ lifeSteps() }}: el trabajo en
-                              curso se descartó y el worker ya no existe. Para volver a correr,
-                              Iniciar crea uno nuevo.
+                              Lo cortaste en el paso {{ lifeStep() }} de {{ lifeSteps() }}. Lo que
+                              estaba haciendo se perdió y ese worker ya no existe: «Iniciar tarea»
+                              crea otro.
                             </p>
                           }
                           @case ('done') {
                             <p class="pp-callout e-foot">
-                              Completado, {{ lifeSteps() }}/{{ lifeSteps() }}: el worker terminó su
-                              trabajo y se cerró solo con self.close().
+                              Llegó al final, {{ lifeSteps() }} de {{ lifeSteps() }}, y se cerró
+                              solo con close().
                             </p>
                           }
                         }
                       }
 
                       @case ('transferable') {
-                        <p class="e-bar-label">Buffer de prueba: {{ transferMb }} MB</p>
+                        <p class="e-bar-label">Lo que se manda: {{ transferMb }} MB de datos</p>
                         @if (transferError(); as err) {
                           <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
                         }
 
                         <div class="e-cmp">
                           <section class="e-col">
-                            <h3>Transferir (zero-copy)</h3>
-                            <p class="e-sub">cambia de dueño · no copia</p>
+                            <h3>Transferir</h3>
+                            <p class="e-sub">cambia de dueño, sin copiar</p>
                             <default-button
                               variant="solid"
                               [disabled]="transferBusy()"
                               (pressed)="runTransfer()"
                             >
-                              Transferir buffer
+                              Transferir los datos
                             </default-button>
                             @if (transferResult(); as r) {
                               <p class="pp-callout e-foot">
-                                <span class="e-ok-mark">✓</span> round-trip {{ r.ms }} ms · ida y
-                                vuelta sin copiar un byte
+                                <span class="e-ok-mark">✓</span> ida y vuelta: {{ fmtMs(r.ms) }} ms,
+                                sin copiar nada
                               </p>
                               <p class="pp-callout e-foot e-danger">
-                                El buffer del main quedó detached (0 B): perdió la propiedad.
+                                A main no le quedó nada: 0 bytes. Ahora son del worker.
                               </p>
                             } @else {
                               <p class="e-hint">
-                                Pasás el buffer en la transfer list: no se copia, pero el main
-                                pierde la propiedad y queda en 0 bytes.
+                                Se entregan los datos tal cual. Es rápido, pero main se queda sin
+                                ellos.
                               </p>
                             }
                           </section>
 
                           <section class="e-col">
-                            <h3>Clonar (structured clone)</h3>
-                            <p class="e-sub">copia byte por byte · el main lo conserva</p>
+                            <h3>Copiar</h3>
+                            <p class="e-sub">lo que hace postMessage si no le decís nada</p>
                             <default-button [disabled]="transferBusy()" (pressed)="runClone()"
-                              >Clonar buffer</default-button
+                              >Copiar los datos</default-button
                             >
                             @if (cloneResult(); as r) {
                               <p class="pp-callout e-foot">
-                                round-trip {{ r.ms }} ms · copió {{ r.mb }} MB a la ida y otra vez a
-                                la vuelta
+                                ida y vuelta: {{ fmtMs(r.ms) }} ms. Copió {{ r.mb }} MB al ir y otra
+                                vez al volver
                               </p>
                               <p class="pp-callout e-foot">
-                                El main conserva su copia intacta ({{ r.mb }} MB).
+                                Main conserva los suyos: {{ r.mb }} MB.
                               </p>
                             } @else {
                               <p class="e-hint">
-                                Sin transfer list, postMessage copia el buffer entero. El main se
-                                queda con el suyo, pero la copia cuesta.
+                                Viaja una copia entera. Main se queda con los suyos, pero copiar
+                                lleva tiempo.
                               </p>
                             }
                           </section>
@@ -537,14 +561,14 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                       @case ('shared-worker') {
                         <div class="e-sw-banner">
                           <span class="pp-tag pp-tag--violet e-sw-id"
-                            >SharedWorker {{ swInstanceId() || '…' }}</span
+                            >un solo worker: {{ swInstanceId() || '…' }}</span
                           >
                           <span class="pp-tag pp-tag--mint e-sw-clients"
                             >clientes conectados: {{ swClients() }}</span
                           >
                           @if (!swSupported()) {
                             <span class="pp-tag pp-tag--red e-sw-sim"
-                              >backend simulado · el navegador no soporta SharedWorker</span
+                              >demo simulada: este navegador no tiene SharedWorker</span
                             >
                           }
                         </div>
@@ -552,14 +576,14 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                           @for (panel of swPanels(); track panel.label) {
                             <section class="e-col">
                               <h3>Conexión {{ panel.label }}</h3>
-                              <p class="e-sub">puerto {{ panel.label }} · mismo worker</p>
+                              <p class="e-sub">como si fuera otra pestaña</p>
                               <div class="e-sw-count">{{ swCount() }}</div>
                               <div class="e-send">
                                 <default-button variant="solid" (pressed)="swInc(panel.label)"
                                   >+1</default-button
                                 >
                                 <default-button (pressed)="swReset(panel.label)"
-                                  >Reset</default-button
+                                  >A cero</default-button
                                 >
                                 @if (swPanels().length > 1) {
                                   <default-button (pressed)="swClose(panel.label)"
@@ -572,7 +596,8 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                                   @for (log of panel.logs.slice(-4); track log.id) {
                                     <div class="e-evt" data-status="ok">
                                       <p class="e-evt-line">
-                                        <span class="e-evt-in">{{ log.by }}</span> sumó →
+                                        la conexión <span class="e-evt-in">{{ log.by }}</span> lo
+                                        dejó en
                                         {{ log.count }}
                                       </p>
                                     </div>
@@ -580,8 +605,8 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                                 </div>
                               } @else {
                                 <p class="e-hint">
-                                  Sumá acá: el número salta en los dos paneles. Es el mismo
-                                  contador, no dos copias.
+                                  Sumá acá y mirá los otros paneles: cambian todos, porque es la
+                                  misma cuenta.
                                 </p>
                               }
                             </section>
@@ -591,7 +616,9 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                       }
 
                       @case ('worker-limits') {
-                        <p class="e-lim-cpu">Tu CPU: {{ hardwareConcurrency() }} núcleos lógicos</p>
+                        <p class="e-lim-cpu">
+                          Tu computadora: {{ hardwareConcurrency() }} núcleos, según el navegador
+                        </p>
                         <div class="e-send">
                           <default-button
                             variant="solid"
@@ -600,8 +627,8 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                           >
                             {{
                               limitRunning()
-                                ? 'Corriendo ' + currentWorkers() + '× …'
-                                : 'Correr la escala'
+                                ? 'Midiendo con ' + currentWorkers() + '…'
+                                : 'Medir con 1, 2, 4, 8, 16 y 32 workers'
                             }}
                           </default-button>
                           @if (limitRuns().length && !limitRunning()) {
@@ -612,28 +639,36 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                           <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
                         }
                         @if (limitRuns().length) {
+                          <p class="e-sub">
+                            Cuántos workers a la vez, y cuánto tardaron en terminar todos. En rojo,
+                            más workers que núcleos:
+                          </p>
                           <div class="e-lim">
                             @for (run of limitRuns(); track run.workers) {
                               <div
                                 class="e-lim-row"
                                 [attr.data-over]="run.workers > hardwareConcurrency()"
                               >
-                                <span class="e-lim-k">{{ run.workers }}×</span>
+                                <span class="e-lim-k">{{ run.workers }}</span>
                                 <div class="e-lim-bar">
                                   <div class="e-lim-fill" [style.width.%]="limitPct(run.ms)"></div>
                                 </div>
-                                <span class="e-lim-ms">{{ run.ms }} ms</span>
+                                <span class="e-lim-ms">{{ fmtNum(run.ms) }} ms</span>
                               </div>
                             }
                           </div>
-                          <p class="pp-callout e-foot">
-                            Plano hasta {{ hardwareConcurrency() }} (tus núcleos); pasado eso el
-                            tiempo trepa: más workers no ayudan.
-                          </p>
+                          @if (limitVerdict(); as v) {
+                            <p class="pp-callout e-foot">
+                              Con {{ v.workers }} workers a la vez se tardó
+                              {{ fmtNum(v.times, 1) }} veces lo que tarda uno solo. Si hubiera manos
+                              para todos, tardarían lo mismo que uno.
+                            </p>
+                          }
                         } @else {
                           <p class="e-hint">
-                            Corré 1, 2, 4, 8 y 16 workers a la vez con el mismo cómputo. El tiempo
-                            se mantiene plano mientras entren en tus núcleos.
+                            Cada worker hace el mismo trabajo. Mientras haya núcleos libres, muchos
+                            tardan lo mismo que uno; cuando no alcanzan, se turnan y el tiempo
+                            crece.
                           </p>
                         }
                       }
@@ -677,7 +712,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                           </div>
 
                           <div class="e-group">
-                            <p class="e-lim-cpu">El pool: {{ poolSize() }} workers, se reusan</p>
+                            <p class="e-lim-cpu">El equipo: {{ poolSize() }} workers</p>
                             <div class="e-pool-slots">
                               @for (slot of poolSlots(); track slot.id) {
                                 <div class="e-pool-slot" [attr.data-busy]="slot.busy">
@@ -685,25 +720,24 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                                   <span class="e-pool-slot-task">{{
                                     slot.busy ? 'T' + slot.taskId : 'libre'
                                   }}</span>
-                                  <span class="e-pool-slot-x">× {{ slot.processed }}</span>
+                                  <span class="e-pool-slot-x">hizo {{ slot.processed }}</span>
                                 </div>
                               }
                             </div>
                           </div>
 
                           <p class="pp-callout e-foot">
-                            Con pool: {{ workersCreated() }} workers creados, reusados
-                            {{ poolTaskCount }} veces.
+                            Con un equipo: {{ workersCreated() }} workers hacen las
+                            {{ poolTaskCount }} tareas.
                           </p>
                           <p class="pp-callout e-foot e-danger">
-                            Sin pool: {{ spawnedWithoutPool }} workers, uno por tarea. El ejemplo 09
-                            mostró por qué eso no escala.
+                            Sin equipo serían {{ spawnedWithoutPool }} workers, uno por tarea, y
+                            cada uno cuesta crearlo.
                           </p>
                         } @else {
                           <p class="e-hint">
-                            24 tareas, 4 workers. Tocá Procesar: los 4 se reusan para drenar la cola
-                            entera (× cuenta cuántas despachó cada uno). No se crea un worker por
-                            tarea.
+                            Hay 24 tareas y 4 workers. Tocá «Procesar la cola»: cuando un worker
+                            termina una tarea, agarra la siguiente, hasta que no queda ninguna.
                           </p>
                         }
                       }
@@ -714,54 +748,58 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                         }
                         <div class="e-cmp">
                           <section class="e-col">
-                            <h3>Sin backpressure</h3>
-                            <p class="e-sub">disparás las {{ bpTotal }} de una</p>
+                            <h3>Todo junto</h3>
+                            <p class="e-sub">las {{ bpTotal }} tareas de una vez</p>
                             <default-button
                               variant="solid"
                               [disabled]="bpMode() !== 'idle'"
                               (pressed)="runNaive()"
                             >
-                              Disparar todo
+                              Mandar todo junto
                             </default-button>
                             @if (bpMode() === 'naive') {
-                              <p class="pp-callout e-foot">en cola: {{ bpPending() }}…</p>
+                              <p class="pp-callout e-foot">
+                                esperando respuesta: {{ bpPending() }}
+                              </p>
                             } @else if (naivePeak(); as p) {
                               <div class="e-bp-bar" data-kind="naive">
                                 <div class="e-bp-fill" [style.width.%]="bpPctOf(p)"></div>
                               </div>
                               <p class="pp-callout e-foot e-danger">
-                                Pico en vuelo: {{ p }}. La última tardó {{ naiveMaxLatency() }}ms en
-                                volver.
+                                Llegó a haber {{ p }} esperando a la vez. La que más esperó tardó
+                                {{ fmtNum(naiveMaxLatency() ?? 0) }} ms en volver.
                               </p>
                             } @else {
                               <p class="e-hint">
-                                El worker procesa de a uno; el resto se encola sin techo.
+                                El worker hace de a una: las demás se amontonan en su fila.
                               </p>
                             }
                           </section>
 
                           <section class="e-col">
-                            <h3>Con backpressure</h3>
-                            <p class="e-sub">ventana de {{ bpWindow }} · esperás el ack</p>
+                            <h3>De a poco</h3>
+                            <p class="e-sub">como mucho {{ bpWindow }} sin contestar</p>
                             <default-button
                               [disabled]="bpMode() !== 'idle'"
                               (pressed)="runBackpressure()"
-                              >Con control de flujo</default-button
+                              >Mandar de a poco</default-button
                             >
                             @if (bpMode() === 'backpressure') {
-                              <p class="pp-callout e-foot">en cola: {{ bpPending() }}…</p>
+                              <p class="pp-callout e-foot">
+                                esperando respuesta: {{ bpPending() }}
+                              </p>
                             } @else if (bpPeak(); as p) {
                               <div class="e-bp-bar" data-kind="bp">
                                 <div class="e-bp-fill" [style.width.%]="bpPctOf(p)"></div>
                               </div>
                               <p class="pp-callout e-foot">
-                                Pico en vuelo: {{ p }}. La última tardó {{ bpMaxLatency() }}ms en
-                                volver.
+                                Llegó a haber {{ p }} esperando a la vez. La que más esperó tardó
+                                {{ fmtNum(bpMaxLatency() ?? 0) }} ms en volver.
                               </p>
                             } @else {
                               <p class="e-hint">
-                                Mandás {{ bpWindow }}, esperás el ack, mandás la próxima: la cola
-                                queda acotada.
+                                Salen {{ bpWindow }} y, cuando vuelve una respuesta, sale la
+                                próxima. La fila no crece.
                               </p>
                             }
                           </section>
@@ -771,7 +809,8 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                       @case ('shared-memory') {
                         @if (!smSupported()) {
                           <p class="pp-callout e-foot e-danger">
-                            Backend simulado · SharedArrayBuffer necesita cabeceras COOP/COEP.
+                            Demo simulada: para compartir memoria de verdad, el servidor tiene que
+                            mandar las cabeceras COOP y COEP.
                           </p>
                         }
                         <div class="e-sm">
@@ -790,8 +829,8 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             <div class="e-bar-fill" [style.width.%]="smPct()"></div>
                           </div>
                           <p class="e-bar-label">
-                            0 mensajes intercambiados: es la misma memoria, escrita por el worker y
-                            leída por el main.
+                            Mensajes entre los dos: 0. Es la misma memoria: el worker la escribe y
+                            main la lee.
                           </p>
                         </div>
                         <div class="e-send">
@@ -801,7 +840,9 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                             (pressed)="startSm()"
                           >
                             {{
-                              smRunning() ? 'Contando… ' + smValue() + '/' + smTarget : 'Arrancar'
+                              smRunning()
+                                ? 'Contando… ' + smValue() + ' de ' + smTarget
+                                : 'Arrancar'
                             }}
                           </default-button>
                           @if (smValue() && !smRunning()) {
@@ -812,11 +853,15 @@ import { findLevel, levelCrumb } from '../story/story.levels';
 
                       @case ('degradation') {
                         <p class="e-lim-cpu">
-                          typeof Worker → {{ degSupported() ? 'disponible ✓' : 'no disponible' }}
+                          ¿Este navegador tiene workers? {{ degSupported() ? 'Sí' : 'No' }}
                         </p>
                         <div class="e-send">
                           <default-button (pressed)="toggleFallback()">
-                            {{ degForce() ? '☑ simulando sin Worker' : '☐ simular sin Worker' }}
+                            {{
+                              degForce()
+                                ? '☑ hacer de cuenta que no hay'
+                                : '☐ hacer de cuenta que no hay'
+                            }}
                           </default-button>
                           <default-button
                             variant="solid"
@@ -833,20 +878,20 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                           @if (r.path === 'worker') {
                             <p class="pp-callout pp-callout--green e-foot e-ok">
                               <span class="e-ok-mark">✓</span> Corrió en un worker:
-                              {{ r.value }} primos · {{ r.ms }} ms · la UI no se trabó.
+                              {{ fmtNum(r.value) }} primos en {{ fmtNum(r.ms) }} ms. La página no se
+                              congeló.
                             </p>
                           } @else {
                             <p class="pp-callout e-foot e-danger">
-                              <span class="e-bad-mark">⚠</span> Fallback: corrió en el main:
-                              {{ r.value }} primos · {{ r.ms }} ms · la UI se congeló, pero el
-                              resultado es el mismo.
+                              <span class="e-bad-mark">⚠</span> Plan B, corrió en main:
+                              {{ fmtNum(r.value) }} primos en {{ fmtNum(r.ms) }} ms. La página se
+                              congeló, pero el resultado es el mismo.
                             </p>
                           }
                         } @else {
                           <p class="e-hint">
-                            Mismo código, dos caminos según el feature-detect. Tildá el fallback y
-                            volvé a procesar: el resultado es idéntico, sólo cambia si la UI se
-                            traba.
+                            Tocá Procesar. Después marcá «hacer de cuenta que no hay» y repetí: el
+                            resultado es idéntico, pero la página se congela mientras calcula.
                           </p>
                         }
                       }
@@ -859,7 +904,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                         <div class="e-cc-ctl">
                           <label class="e-cc-field">
                             <span
-                              >Tamaño: {{ ccSize() }}
+                              >Tamaño: {{ fmtNum(ccSize()) }}
                               {{ ccSize() === 1 ? 'registro' : 'registros' }}</span
                             >
                             <input
@@ -870,7 +915,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                               [value]="ccSize()"
                               [disabled]="cloneRunning()"
                               (input)="ccSize.set(+$any($event.target).value)"
-                              aria-label="Tamaño del payload en registros"
+                              aria-label="Tamaño: cuántos registros se mandan"
                             />
                           </label>
                           <label class="e-cc-field">
@@ -886,7 +931,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                               [value]="ccDepth()"
                               [disabled]="cloneRunning()"
                               (input)="ccDepth.set(+$any($event.target).value)"
-                              aria-label="Complejidad: niveles de anidación"
+                              aria-label="Complejidad: cuántos objetos hay uno adentro del otro"
                             />
                           </label>
                         </div>
@@ -910,15 +955,15 @@ import { findLevel, levelCrumb } from '../story/story.levels';
 
                         @if (cloneLast(); as last) {
                           <p class="pp-callout e-foot">
-                            {{ cloneMeasurements().length }} mediciones · el payload de
-                            {{ fmtBytes(last.serializedBytes) }} tardó {{ fmtMs(last.ms) }} ms en ir
-                            y volver (profundidad {{ cloneDepthRun() }})
+                            En la medición más grande, {{ fmtBytes(last.serializedBytes) }} de datos
+                            con {{ cloneDepthRun() }}
+                            {{ cloneDepthRun() === 1 ? 'nivel' : 'niveles' }} tardaron
+                            {{ fmtMs(last.ms) }} ms en ir y volver.
                           </p>
                         } @else {
                           <p class="e-hint">
-                            Movés los sliders y tocás Medir: mandamos payloads cada vez más grandes
-                            al worker y cronometramos el ida y vuelta real. Cada punto es una
-                            medición tuya, no un número inventado.
+                            Elegí cuántos datos y qué tan anidados, y tocá Medir: salen mensajes
+                            cada vez más grandes y cada punto es lo que tardó uno en ir y volver.
                           </p>
                         }
                       }
@@ -1001,6 +1046,29 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                     </default-button>
                   </section>
                 }
+
+                @if (snippets().length) {
+                  <section class="pp-card e-codes" aria-labelledby="e-code-title">
+                    <div class="e-codes-head">
+                      <h2 id="e-code-title" class="e-card-title">El código</h2>
+                      <default-code-flavor />
+                    </div>
+                    <div class="e-code">
+                      @for (snip of snippets(); track $index) {
+                        <div class="e-snip">
+                          @if (snip.note) {
+                            <p class="e-snip-note">{{ snip.note }}</p>
+                          }
+                          <default-code-block
+                            [label]="snip.file"
+                            [code]="snip.code"
+                            [badge]="snip.same ? 'igual en Angular' : null"
+                          />
+                        </div>
+                      }
+                    </div>
+                  </section>
+                }
               </div>
 
               <div class="e-col-read">
@@ -1026,11 +1094,25 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                   </section>
                 }
 
+                @if (content()?.terms; as terms) {
+                  <section class="pp-card e-terms">
+                    <h2 class="e-card-title">Palabras de esta lección</h2>
+                    <dl>
+                      @for (t of terms; track t.term) {
+                        <div>
+                          <dt>{{ t.term }}</dt>
+                          <dd>{{ t.meaning }}</dd>
+                        </div>
+                      }
+                    </dl>
+                  </section>
+                }
+
                 @if (content()?.takeaways; as tk) {
                   <section class="pp-card e-take">
                     <h2 class="e-card-title">{{ tk.title }}</h2>
                     <ul>
-                      @for (item of tk.items; track item) {
+                      @for (item of tk.items; track $index) {
                         <li>{{ item }}</li>
                       }
                     </ul>
@@ -1050,24 +1132,31 @@ import { findLevel, levelCrumb } from '../story/story.levels';
                 }
 
                 @if (content()?.note; as note) {
-                  <aside class="pp-card e-noteedu">
-                    <h2 class="e-card-title">Para saber más</h2>
+                  <details class="pp-card e-noteedu">
+                    <summary class="e-card-title">Para saber más</summary>
                     <p>{{ note }}</p>
-                  </aside>
-                }
-
-                @if (snippets().length) {
-                  <section class="pp-card e-codes">
-                    <h2 class="e-card-title e-code-title">El código</h2>
-                    <div class="e-code">
-                      @for (snip of snippets(); track snip.label) {
-                        <default-code-block [label]="snip.label" [code]="snip.code" />
-                      }
-                    </div>
-                  </section>
+                  </details>
                 }
               </div>
             </div>
+
+            @if (level()) {
+              <nav class="e-nav" aria-label="Seguir el curso">
+                @if (previous(); as prev) {
+                  <a class="pp-btn" [routerLink]="linkTo(prev.id)">
+                    <span aria-hidden="true">←</span>
+                    <span><b>Anterior:</b> {{ prev.title }}</span>
+                  </a>
+                }
+                <a class="pp-btn pp-btn--pop e-nav-next" [routerLink]="linkTo(next()?.id)">
+                  <span>
+                    <b>{{ next() ? 'Siguiente:' : 'Es la última:' }}</b>
+                    {{ next()?.title ?? 'volver al inicio' }}
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </nav>
+            }
           } @else {
             <p class="e-note">Este ejemplo todavía no expone un worker neutral.</p>
           }
@@ -1163,23 +1252,26 @@ import { findLevel, levelCrumb } from '../story/story.levels';
       .e-intro {
         order: 1;
       }
-      .e-demo,
-      .e-crash {
+      .e-terms {
         order: 2;
       }
-      .e-take {
+      .e-demo,
+      .e-crash {
         order: 3;
       }
-      .e-noteedu {
+      .e-codes {
         order: 4;
       }
-      .e-codes {
+      .e-take {
         order: 5;
+      }
+      .e-noteedu {
+        order: 6;
       }
       @container e-ex (min-width: 800px) {
         .e-cols {
           display: grid;
-          grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+          grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
           align-items: start;
           gap: 14px;
         }
@@ -1189,18 +1281,6 @@ import { findLevel, levelCrumb } from '../story/story.levels';
           flex-direction: column;
           gap: 12px;
           min-width: 0;
-        }
-        /* La demo acompaña la lectura: queda fija mientras pasa la otra columna. */
-        .e-col-demo {
-          position: sticky;
-          top: 10px;
-        }
-        /* Si no entra en la ventana (56px de barra + márgenes), se recorre por dentro. */
-        .e-demo {
-          max-height: calc(100dvh - 82px);
-          overflow-y: auto;
-          scrollbar-width: thin;
-          scrollbar-color: var(--pp-line-strong) transparent;
         }
       }
       /* Muy angosto: sin el marco de la hoja, las tarjetas van directo sobre el papel. */
@@ -1220,6 +1300,7 @@ import { findLevel, levelCrumb } from '../story/story.levels';
       /* ─── Tarjetas ─── */
       .e-demo,
       .e-intro,
+      .e-terms,
       .e-take,
       .e-noteedu,
       .e-codes {
@@ -1279,6 +1360,64 @@ import { findLevel, levelCrumb } from '../story/story.levels';
         border: 1.4px solid var(--ink);
         border-radius: 2.5px;
         background: var(--pp-green-2);
+      }
+      .e-noteedu {
+        display: block;
+      }
+      summary.e-card-title {
+        cursor: pointer;
+      }
+      .e-noteedu[open] summary {
+        margin-bottom: 8px;
+      }
+      .e-terms dl {
+        display: grid;
+        gap: 9px;
+      }
+      .e-terms dd::first-letter {
+        text-transform: uppercase;
+      }
+      .e-terms dt {
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .e-terms dd {
+        margin: 0;
+        color: var(--pp-ink-2);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .e-codes-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+      }
+      .e-snip {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+      }
+      .e-snip-note {
+        color: var(--pp-ink-2);
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      /* Moving through the course: the previous lesson on the left, the next on the right. */
+      .e-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .e-nav .pp-btn {
+        gap: 12px;
+      }
+      .e-nav b {
+        font-weight: 800;
+      }
+      .e-nav-next {
+        margin-left: auto;
       }
       .e-noteedu p {
         color: var(--pp-ink-2);
@@ -1978,7 +2117,15 @@ export class DefaultExampleLayoutComponent {
 
   /** El nivel de la historia que corresponde a este ejemplo: de ahí sale el nombre que se muestra. */
   protected readonly level = computed(() => findLevel(this.example()?.id ?? ''));
-  /** Dónde está el nivel: "03. Optimizar / Nivel 1 / 5" (vacío si el ejemplo no es un nivel). */
+  /** Where to go from here: the course does not end at the bottom of a lesson. */
+  protected readonly next = computed(() => nextLevel(this.level()?.id ?? ''));
+  protected readonly previous = computed(() => previousLesson(this.level()?.id ?? ''));
+  private readonly themeId = inject(ThemeService).activeId;
+  protected linkTo(levelId?: string): string[] {
+    return ['/t', this.themeId(), ...(levelId ? ['example', levelId] : [])];
+  }
+
+  /** Where it is: "03. Optimizar / Lección 1 de 5" (empty if the example is not a level). */
   protected readonly where = computed(() => {
     const lv = this.level();
     return lv ? levelCrumb(lv) : '';
@@ -2035,6 +2182,7 @@ export class DefaultExampleLayoutComponent {
   protected readonly limitRunning = this.ctl.limitRunning;
   protected readonly currentWorkers = this.ctl.currentWorkers;
   protected readonly limitError = this.ctl.limitError;
+  protected readonly limitVerdict = this.ctl.limitVerdict;
 
   // worker-pool (10)
   protected readonly poolTasks = this.ctl.poolTasks;
@@ -2088,6 +2236,7 @@ export class DefaultExampleLayoutComponent {
   protected readonly cloneDepthRun = this.ctl.cloneDepthRun;
   protected readonly chartPoints = this.ctl.chartPoints;
   protected readonly fmtBytes = this.ctl.fmtBytes;
+  protected readonly fmtNum = this.ctl.fmtNum;
   protected readonly cloneLast = this.ctl.cloneLast;
 
   // compositor-jank (16)

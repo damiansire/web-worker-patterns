@@ -8,12 +8,20 @@ export interface ExampleTakeaways {
   tip?: string;
 }
 
+/** A word the lesson uses, explained in one plain sentence. */
+export interface ExampleTerm {
+  term: string;
+  meaning: string;
+}
+
 export interface ExampleContent {
   title: string;
   /** Qué enseña el ejemplo (intro). */
   summary: string;
   /** Qué mirar en la demo. */
   whatToWatch?: string;
+  /** The new words that show up in the demo and in the code. */
+  terms?: ExampleTerm[];
   /** Nota / aclaración. */
   note?: string;
   takeaways?: ExampleTakeaways;
