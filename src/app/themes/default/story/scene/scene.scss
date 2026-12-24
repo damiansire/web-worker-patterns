@@ -2,8 +2,7 @@
  * Escena de la historia, en papel y tinta. Sin encapsulación (la escena crea su
  * SVG por código), así que todo cuelga de `.jh`. Todo es relleno plano pastel
  * con borde de tinta (`--jh-ink`); los colores salen de los tokens del theme.
- * Los únicos fijos son de la escena: el blanco de los ojos, el dorado de la
- * corona y el hielo del congelamiento.
+ * Los únicos fijos son de la escena: el blanco de los ojos y el dorado de la corona.
  */
 .jh {
   --jh-ink: var(--ink);
@@ -21,7 +20,6 @@
   --jh-worker-light: #ebe2fa;
   --jh-worker-dark: #b9a3ea;
   --jh-pulse: #3fa456; // el verde de las líneas finas: el pastel no se lee
-  --jh-ice: #dcebfa;
 
   width: 100%;
 }
@@ -127,8 +125,7 @@
 }
 .jh-screen-label,
 .jh-plaque-text,
-.jh-badge-text,
-.jh-block-small {
+.jh-badge-text {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
@@ -175,6 +172,13 @@
 }
 .jh-led.is-dead {
   fill: var(--thread-blocked);
+}
+.jh-door-wrap {
+  cursor: pointer;
+}
+/* The door calls: its frame lights up. It can be knocked on from the button of the talk too. */
+.jh-door-wrap.is-inviting .jh-trim {
+  fill: var(--jh-gold);
 }
 .jh-door-hole {
   fill: var(--pp-ink-2);
@@ -227,6 +231,14 @@
 .jh-pool {
   fill: #fde3a7;
   opacity: 0.45;
+}
+
+/* A box hangs from where the lamp was: only its light stays. */
+:is(.jh-cord, .jh-lampshade, .jh-bulb) {
+  transition: opacity 0.2s;
+}
+.jh-hanging :is(.jh-cord, .jh-lampshade, .jh-bulb) {
+  opacity: 0;
 }
 
 /* ── Personajes ── */
@@ -325,18 +337,6 @@
 .jh-hat-brim {
   fill: var(--pp-green-3);
 }
-.jh-frost {
-  fill: var(--jh-ice);
-  stroke: #6f9fd0;
-  stroke-width: var(--jh-line);
-  stroke-dasharray: 2 9;
-  pointer-events: none;
-}
-.jh-star {
-  fill: var(--jh-gold);
-  stroke: var(--jh-ink);
-  stroke-width: 1.8;
-}
 
 /* ── Lo que cae y lo que vuela ── */
 .jh-block-side {
@@ -352,24 +352,91 @@
 .jh-strap {
   fill: var(--jh-gold);
 }
-.jh-block-small {
-  fill: #f6e6c9;
-  font-size: 13px;
-}
-.jh-block-big {
+.jh-block-words,
+.jh-tile-text,
+.jh-card-text,
+.jh-tray-label,
+.jh-mark-text {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 24px;
+  fill: var(--jh-ink);
+}
+.jh-block-words {
   fill: var(--jh-white);
 }
-.jh-orb-halo {
-  fill: var(--pp-green-2);
-  opacity: 0.55;
-}
-.jh-orb-core {
+.jh-tile {
   fill: var(--jh-white);
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line-thin);
+}
+.jh-block-cord {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 5;
+}
+.jh-done circle {
+  fill: var(--pp-green-2);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-done path {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 5;
+}
+.jh-letter-paper {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-letter-flap {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
+}
+
+/* Main's tray: what came while he was busy. */
+.jh-tray-back {
+  fill: var(--jh-main-dark);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-tray-front {
+  fill: var(--jh-main);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-tray-label {
+  font-size: 21px;
+}
+.jh-card {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
+}
+.jh-card-text {
+  font-size: 22px;
+}
+.jh-tick-face {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-tick-hands {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 3;
+}
+.jh-marks {
+  pointer-events: none;
+}
+.jh-mark {
+  fill: var(--jh-main);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-mark-text {
+  font-size: 20px;
 }
 .jh-ball-fill {
   stroke: var(--jh-ink);
@@ -426,11 +493,6 @@
   stroke: var(--jh-ink);
   stroke-width: 1.4;
 }
-.jh-shard {
-  fill: var(--jh-ice);
-  stroke: #6f9fd0;
-  stroke-width: 1.4;
-}
 .jh-pop {
   font-family: var(--font-display);
   font-weight: 800;
@@ -444,6 +506,11 @@
 .jh-pop-strong {
   font-size: 34px;
   fill: var(--jh-gold);
+}
+
+/* Only what the level uses. */
+.jh-bare :is(.jh-clock, .jh-monitor, .jh-front) {
+  display: none;
 }
 
 /* ── Lo que agregan los niveles ── */

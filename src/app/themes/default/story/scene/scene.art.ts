@@ -81,7 +81,7 @@ export const SCENE_SVG = `
       <circle class="jh-led" cx="836" cy="96" r="5"/>
     </g>
 
-    <g class="jh-door-wrap">
+    <g class="jh-door-at"><g class="jh-door-wrap">
       <rect class="jh-trim" x="1004" y="184" width="142" height="252" rx="6"/>
       <rect class="jh-door-hole" x="1014" y="194" width="122" height="236"/>
       <g class="jh-door">
@@ -92,7 +92,7 @@ export const SCENE_SVG = `
       </g>
       <rect class="jh-plaque" x="1032" y="150" width="86" height="24" rx="6"/>
       <text class="jh-plaque-text" x="1075" y="167" text-anchor="middle">workers</text>
-    </g>
+    </g></g>
 
     <path class="jh-floor" d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z"/>
     <path d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z" fill="url(#jh-p-tiles)"/>
@@ -184,22 +184,32 @@ export const SCENE_SVG = `
             <path class="jh-gold-dark" d="M-38 4L38 4L37 -4L-37 -4Z"/>
             <circle class="jh-gem" cx="0" cy="-8" r="5"/>
           </g></g>
-          <path class="jh-frost" d="${MAIN_BODY}"/>
-          <g class="jh-stars"></g>
+          <!-- The box while he works on it: it is part of him, so it follows his every bounce. -->
+          <g class="jh-held">
+            <g class="jh-held-box" transform="translate(4 10) scale(0.94)"></g>
+            <path class="jh-arm-ink jh-arm-ink-main" d="M-88 -108C-118 -88 -112 -44 -70 -40"/>
+            <path class="jh-arm jh-arm-main" d="M-88 -108C-118 -88 -112 -44 -70 -40"/>
+            <circle class="jh-main-dark" cx="-62" cy="-39" r="13"/>
+            <path class="jh-arm-ink jh-arm-ink-main" d="M94 -108C124 -88 118 -44 78 -40"/>
+            <path class="jh-arm jh-arm-main" d="M94 -108C124 -88 118 -44 78 -40"/>
+            <circle class="jh-main-dark" cx="70" cy="-39" r="13"/>
+          </g>
         </g>
       </g>
     </g>
   </g>
 
+  <g class="jh-tray"></g>
   <g class="jh-block-layer">
     <g class="jh-block">
-      <rect class="jh-block-side" x="-74" y="-112" width="148" height="112" rx="12"/>
-      <rect class="jh-block-face" x="-74" y="-112" width="148" height="104" rx="12"/>
-      <rect class="jh-strap" x="-74" y="-82" width="148" height="10"/>
-      <text class="jh-block-small" x="0" y="-48" text-anchor="middle">contar primos</text>
-      <text class="jh-block-big" x="0" y="-20" text-anchor="middle">5 000 000</text>
+      <path class="jh-block-cord" d="M0 -106V${-EXT}"/>
+      <g class="jh-block-box"></g>
+      <g class="jh-done"><g class="jh-done-in"><circle r="19"/><path d="M-9 0L-3 7L10 -7"/></g></g>
     </g>
-    <g class="jh-orb"><circle class="jh-orb-halo" r="34"/><circle class="jh-orb-core" r="12"/></g>
+    <g class="jh-letter">
+      <rect class="jh-letter-paper" x="-29" y="-20" width="58" height="40" rx="5"/>
+      <path class="jh-letter-flap" d="M-28 -17L0 6L28 -17"/>
+    </g>
   </g>
 
   <g class="jh-balls"></g>
