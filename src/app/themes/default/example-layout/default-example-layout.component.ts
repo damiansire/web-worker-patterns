@@ -27,6 +27,7 @@ import { CloneCostDemo } from './demos/clone-cost-demo.component';
 import { ErrorDemo } from './demos/error-demo.component';
 import { LifecycleDemo } from './demos/lifecycle-demo.component';
 import { LimitsDemo } from './demos/limits-demo.component';
+import { BackpressureDemo } from './demos/backpressure-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -45,6 +46,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    BackpressureDemo,
     LimitsDemo,
     LifecycleDemo,
     ErrorDemo,
@@ -134,67 +136,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('backpressure') {
-                        @if (bpError(); as err) {
-                          <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
-                        }
-                        <div class="e-cmp">
-                          <section class="e-col">
-                            <h3>Todo junto</h3>
-                            <p class="e-sub">las {{ bpTotal }} tareas de una vez</p>
-                            <default-button
-                              variant="solid"
-                              [disabled]="bpMode() !== 'idle'"
-                              (pressed)="runNaive()"
-                            >
-                              Mandar todo junto
-                            </default-button>
-                            @if (bpMode() === 'naive') {
-                              <p class="pp-callout e-foot">
-                                esperando respuesta: {{ bpPending() }}
-                              </p>
-                            } @else if (naivePeak(); as p) {
-                              <div class="e-bp-bar" data-kind="naive">
-                                <div class="e-bp-fill" [style.width.%]="bpPctOf(p)"></div>
-                              </div>
-                              <p class="pp-callout e-foot e-danger">
-                                Llegó a haber {{ p }} esperando a la vez. La que más esperó tardó
-                                {{ fmtNum(naiveMaxLatency() ?? 0) }} ms en volver.
-                              </p>
-                            } @else {
-                              <p class="e-hint">
-                                El worker hace de a una: las demás se amontonan en su fila.
-                              </p>
-                            }
-                          </section>
-
-                          <section class="e-col">
-                            <h3>De a poco</h3>
-                            <p class="e-sub">como mucho {{ bpWindow }} sin contestar</p>
-                            <default-button
-                              [disabled]="bpMode() !== 'idle'"
-                              (pressed)="runBackpressure()"
-                              >Mandar de a poco</default-button
-                            >
-                            @if (bpMode() === 'backpressure') {
-                              <p class="pp-callout e-foot">
-                                esperando respuesta: {{ bpPending() }}
-                              </p>
-                            } @else if (bpPeak(); as p) {
-                              <div class="e-bp-bar" data-kind="bp">
-                                <div class="e-bp-fill" [style.width.%]="bpPctOf(p)"></div>
-                              </div>
-                              <p class="pp-callout e-foot">
-                                Llegó a haber {{ p }} esperando a la vez. La que más esperó tardó
-                                {{ fmtNum(bpMaxLatency() ?? 0) }} ms en volver.
-                              </p>
-                            } @else {
-                              <p class="e-hint">
-                                Salen {{ bpWindow }} y, cuando vuelve una respuesta, sale la
-                                próxima. La fila no crece.
-                              </p>
-                            }
-                          </section>
-                        </div>
+                        <default-backpressure-demo />
                       }
 
                       @case ('shared-memory') {
@@ -459,17 +401,6 @@ export class DefaultExampleLayoutComponent {
     return lv ? levelCrumb(lv) : '';
   });
 
-  // backpressure (11)
-  protected readonly bpMode = this.ctl.bpMode;
-  protected readonly bpPending = this.ctl.bpPending;
-  protected readonly naivePeak = this.ctl.naivePeak;
-  protected readonly bpPeak = this.ctl.bpPeak;
-  protected readonly naiveMaxLatency = this.ctl.naiveMaxLatency;
-  protected readonly bpMaxLatency = this.ctl.bpMaxLatency;
-  protected readonly bpTotal = this.ctl.bpTotal;
-  protected readonly bpWindow = this.ctl.bpWindow;
-  protected readonly bpError = this.ctl.bpError;
-
   // shared-memory (12)
   protected readonly smValue = this.ctl.smValue;
   protected readonly smRunning = this.ctl.smRunning;
@@ -514,18 +445,6 @@ export class DefaultExampleLayoutComponent {
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  runNaive(): void {
-    this.ctl.runNaive();
-  }
-
-  runBackpressure(): void {
-    this.ctl.runBackpressure();
-  }
-
-  bpPctOf(peak: number): number {
-    return this.ctl.bpPctOf(peak);
-  }
-
   startSm(): void {
     this.ctl.startSm();
   }
