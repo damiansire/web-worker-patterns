@@ -64,7 +64,8 @@ export const SCENE_SVG = `
       <rect class="jh-shade jh-hour" x="-4" y="-30" width="8" height="34" rx="4"/>
       <rect class="jh-shade jh-min" x="-3" y="-46" width="6" height="50" rx="3"/>
       <g class="jh-sec"><rect class="jh-red" x="-1.5" y="-50" width="3" height="60" rx="1.5"/><circle class="jh-red" r="6"/></g>
-      <text class="jh-label" y="30" text-anchor="middle">main</text>
+      <rect class="jh-plaque" x="-30" y="72" width="60" height="24" rx="6"/>
+      <text class="jh-plaque-text" y="89" text-anchor="middle">main</text>
     </g>
 
     <g class="jh-monitor">

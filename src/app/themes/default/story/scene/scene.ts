@@ -67,8 +67,8 @@ export interface Scene {
   onCue(listener: (cue: SceneCue) => void): void;
   /**
    * Avisa cada vez que main atrapa una pelota del malabar: cada pelota es algo
-   * que main atiende (0 un clic, 1 el scroll, 2 una animación). Congelado, no
-   * atrapa nada.
+   * que main atiende (0 un clic, 1 el código, 2 dibujar). Ocupado, no atrapa
+   * nada.
    */
   onJuggle(listener: (ball: JuggleBall) => void): void;
   /**
@@ -87,7 +87,7 @@ export interface Scene {
 }
 
 export type Who = 'main' | 'worker';
-/** Las pelotas del malabar, en orden: un clic, el scroll, una animación. */
+/** The balls, in order: a click, the code, drawing. */
 export type JuggleBall = 0 | 1 | 2;
 export interface FrameInsets {
   top: number;
@@ -149,7 +149,8 @@ interface Ball {
 
 const POKE_HEAD = ['¡ey!', '¡mi corona!', '¡boing!'];
 const POKE_BODY = ['¡jiji!', '¡boing!', '¡cosquillas!'];
-const POKE_ANGRY = ['¡estoy ocupado!', '¡de a uno!', '¡uff!'];
+/** Many touches in a row. He is answering them, so he can't say he is busy. */
+const POKE_ANGRY = ['¡de a uno!', '¡uff!', '¡ya va, ya va!'];
 const POKE_WORKER = ['¡a la orden!', '¡boing!', '¡ups!'];
 
 export function createScene(host: HTMLElement, calm: boolean): Scene {
@@ -261,12 +262,15 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
     const h = 120 + seeded(i + 3) * 150;
     const lean = dir * (30 + seeded(i + 9) * 110);
     const x = baseX + (seeded(i + 17) - 0.5) * 50;
-    const tipX = x + lean;
-    const tipY = 572 - h;
     const w = 16 + seeded(i + 23) * 14;
+    // A point at a share of the way from the root to the tip, and to one side of that line. The
+    // width goes across the leaf, not across the page: a leaf that leans a lot stays a leaf.
+    const len = Math.hypot(lean, h);
+    const at = (along: number, side: number) =>
+      `${(x + lean * along + (h / len) * side).toFixed(1)} ${(572 - h * along + (lean / len) * side).toFixed(1)}`;
     el(g, 'path', {
       class: i % 3 ? 'jh-leaf' : 'jh-leaf jh-leaf-light',
-      d: `M${x} 572C${x - w} ${572 - h * 0.45} ${tipX - w * 0.4} ${tipY + 20} ${tipX} ${tipY}C${tipX + w * 0.3} ${tipY + 30} ${x + w} ${572 - h * 0.4} ${x} 572Z`,
+      d: `M${at(0, 0)}C${at(0.45, -w)} ${at(0.86, -w * 0.5)} ${at(1, 0)}C${at(0.8, w * 0.6)} ${at(0.4, w)} ${at(0, 0)}Z`,
     });
   };
   for (let i = 0; i < 9; i++) leaf(plantL, 40, i, i % 2 ? 1 : 0.6);
@@ -274,11 +278,11 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
   el(plantL, 'path', { class: 'jh-pot', d: 'M-14 620L104 620L88 486L2 486Z' });
   el(plantR, 'path', { class: 'jh-pot', d: 'M1106 620L1224 620L1216 494L1114 494Z' });
 
-  // Pelotas del malabar: lo que main atiende (clic, scroll, animación).
+  // The balls: what main has to do. Your clicks, the code, and drawing what is new.
   const glyphs = [
-    'M-5 -8L-5 7L-1 3L2 9L5 7L2 1L7 1Z', // puntero
-    'M-4 -7H4M-6 -2H6M-6 3H6M-4 8H4', // scroll
-    'M-4 -7L7 0L-4 7Z', // animación
+    'M-5 -8L-5 7L-1 3L2 9L5 7L2 1L7 1Z', // a pointer
+    'M-4 -6L-9 0L-4 6M4 -6L9 0L4 6', // the brackets of the code
+    'M-7 7L-5.5 1.5L4 -8L8 -4L-1.5 5.5Z', // a pencil
   ];
   const ballsLayer = $('.jh-balls');
   const balls: Ball[] = glyphs.map((d, i) => {
@@ -618,7 +622,14 @@ export function createScene(host: HTMLElement, calm: boolean): Scene {
     }
     cue({ kind: 'poke', who: 'main', angry: heat >= 4 });
     const words = heat >= 4 ? POKE_ANGRY : ly < -130 ? POKE_HEAD : POKE_BODY;
-    pop(p.x, p.y - 30, words[Math.floor(seeded(performance.now()) * words.length)], '', 'main');
+    // Over the head: on the body, the words covered his face.
+    pop(
+      clamp(p.x, mainX() - 90, mainX() + 90),
+      Math.min(p.y - 30, FLOOR_Y - alto - 262),
+      words[Math.floor(seeded(performance.now()) * words.length)],
+      '',
+      'main',
+    );
     if (heat >= 4 && !faceLocked) {
       add(() =>
         gsap
