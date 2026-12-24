@@ -9,7 +9,6 @@ import { formatNumber } from '../utils/format-number';
 import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
-import { MessageExchangeService } from '../services/message-exchange.service';
 import { ExampleWorkerCoordinator } from '../services/example-worker-coordinator.service';
 import { ComputeDemoService } from '../services/compute-demo.service';
 import { ErrorDemoService } from '../services/error-demo.service';
@@ -58,7 +57,6 @@ export function computeLimit(value: string, max = COMPUTE_INPUT_MAX): number {
 export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
-  private readonly exchange = inject(MessageExchangeService);
   private readonly coordinator = inject(ExampleWorkerCoordinator);
   private readonly compute = inject(ComputeDemoService);
   private readonly errors = inject(ErrorDemoService);
@@ -134,11 +132,6 @@ export class ExampleLayoutController {
   // los lanes tuvieran segmentos reales. Se deriva del mismo dato ya mostrado.
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
-
-  // message-exchange (03)
-  readonly messages = this.exchange.messages;
-  readonly pending = this.exchange.pending;
-  readonly exchangeError = this.exchange.error;
 
   // offload (04)
   readonly workerResult = this.compute.workerResult;
@@ -255,7 +248,6 @@ export class ExampleLayoutController {
       // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
       this.pool.reset();
-      this.exchange.reset();
       this.compute.reset();
       this.lifecycle.reset();
       this.backpressure.reset();
@@ -500,23 +492,6 @@ export class ExampleLayoutController {
     const ex = this.example();
     if (ex) {
       this.compositor.blockWorker(ex, this.COMPOSITOR_WORK);
-    }
-  }
-
-  send(text: string): void {
-    this.exchange.send(text);
-  }
-
-  /** Intenta mandar una función: devuelve el nombre del error que tira postMessage. */
-  sendUncloneable(): string | null {
-    return this.exchange.sendUncloneable();
-  }
-
-  resetExchange(): void {
-    const ex = this.example();
-    this.exchange.reset();
-    if (ex?.demo === 'message-exchange') {
-      this.exchange.open(ex);
     }
   }
 }

@@ -1,112 +1,156 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
+import { MessageExchangeService } from '../../../../core/services/message-exchange.service';
+import { formatNumber } from '../../../../core/utils/format-number';
 import { DefaultButton } from '../../primitives/default-button.component';
+import { messageLine } from '../lesson-lines';
+import { LessonStage } from '../lesson-stage.service';
 
-/** Lesson 03: a message goes to the worker and its answer comes back. */
+/** How many trips stay written down: enough to compare, without pushing anything. */
+const KEPT = 3;
+
+/** Lesson 03: a letter goes to the worker and its answer comes back. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-message-demo',
   host: { class: 'e-demo-body' },
   imports: [DefaultButton],
   template: `
-    @if (ctl.exchangeError(); as err) {
-      <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
-    }
     <div class="e-send">
       <input
-        #msg
+        #field
         class="e-input"
         value="hola"
-        placeholder="escribí un mensaje…"
-        aria-label="Mensaje para enviar al worker"
-        (keyup.enter)="ctl.send(msg.value); msg.value = ''"
+        maxlength="24"
+        autocomplete="off"
+        enterkeyhint="send"
+        aria-label="Lo que le mandás al worker"
+        (input)="empty.set(false)"
+        (keydown.enter)="send()"
       />
-      <default-button
-        variant="solid"
-        [disabled]="ctl.pending()"
-        (pressed)="ctl.send(msg.value); msg.value = ''"
-      >
-        Enviar
+      <default-button variant="main" [disabled]="traveling()" (pressed)="send()">
+        Mandar
       </default-button>
-      @if (ctl.messages().length) {
-        <default-button (pressed)="ctl.resetExchange()">Reiniciar</default-button>
-      }
     </div>
-    @if (ctl.messages().length) {
-      <div class="e-dialogue">
-        @for (m of ctl.messages(); track m.direction + m.id) {
-          <div class="e-msg" [attr.data-dir]="m.direction">
-            <p class="e-msg-line">
-              <span class="e-msg-who">{{ m.direction === 'out' ? 'Main →' : '← Worker' }}</span>
-              <span class="e-msg-text">{{ m.text }}</span>
-              @if (m.meta) {
-                <span class="e-msg-meta"> · {{ m.meta }}</span>
-              }
-            </p>
-            @if (m.roundTripMs != null) {
-              <p class="e-msg-rt">ida y vuelta: {{ ctl.fmtMs(m.roundTripMs) }} ms</p>
-            }
-          </div>
-        }
-        @if (ctl.pending()) {
-          <div class="e-msg e-msg-wait" data-dir="in">
-            <p class="e-msg-line">
-              <span class="e-msg-who">← Worker</span>
-              <span class="e-msg-text">procesando…</span>
-            </p>
-          </div>
-        }
-      </div>
-      <p class="e-hint">
-        El primero suele tardar más: incluye arrancar el worker. Mandá otro y compará.
-      </p>
-    } @else {
-      <p class="e-hint">
-        Mandá un mensaje: sale hacia el worker (→) y él contesta (←) con el mismo texto en
-        mayúsculas.
-      </p>
+    @if (exchange.error(); as error) {
+      <p class="pp-callout e-foot e-danger" role="alert">{{ error }}</p>
     }
+    <div class="m-log">
+      <p class="m-head">
+        <span>lo que mandaste y lo que volvió</span>
+        <span>ida y vuelta, con la espera incluida</span>
+      </p>
+      <ol>
+        @for (trip of rows(); track $index) {
+          <li>
+            @if (trip) {
+              <span class="m-text"
+                >{{ trip.sent }} → <b>{{ trip.back }}</b></span
+              >
+              <span class="m-ms">{{ ms(trip.ms) }} ms</span>
+            }
+          </li>
+        }
+      </ol>
+    </div>
   `,
   styles: `
-    .e-msg {
-      max-width: 84%;
-      padding: 7px 12px;
-      border: 1px solid var(--pp-ink-2);
-      border-radius: 10px;
-      box-shadow: var(--pp-flat);
-      animation: wwp-seg-in 0.18s ease-out;
+    .m-log {
+      font-size: var(--fs-label);
     }
-    .e-msg[data-dir='out'] {
-      align-self: flex-start;
-      background: var(--pp-peach);
+    .m-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 1em;
+      padding-bottom: 4px;
+      color: var(--ink-muted);
+      line-height: 1.3;
+
+      :last-child {
+        text-align: right;
+      }
     }
-    .e-msg[data-dir='in'] {
-      align-self: flex-end;
-      background: var(--pp-violet);
+    ol {
+      border-top: 1.5px solid var(--pp-ink-2);
+      font-size: var(--fs-body);
+      list-style: none;
     }
-    .e-msg-wait {
-      border-style: dashed;
-      box-shadow: none;
+    li {
+      display: flex;
+      align-items: center;
+      gap: 1em;
+      height: 2.1em;
+      border-bottom: 1px solid var(--pp-line-strong);
     }
-    .e-msg-line {
-      font-size: 13px;
-      line-height: 1.45;
-      overflow-wrap: anywhere;
+    .m-text {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .e-msg-who {
-      margin-right: 8px;
-      font-weight: 800;
-    }
-    .e-msg-meta,
-    .e-msg-rt {
-      color: var(--pp-ink-2);
-    }
-    .e-msg-rt {
-      margin-top: 2px;
-      font-size: 11.5px;
+    .m-ms {
+      flex: none;
+      font-variant-numeric: tabular-nums;
     }
   `,
 })
 export class MessageDemo {
-  protected readonly ctl = inject(ExampleLayoutController);
+  protected readonly exchange = inject(MessageExchangeService);
+  private readonly stage = inject(LessonStage);
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+
+  protected readonly traveling = signal(false);
+  protected readonly empty = signal(false);
+  private readonly trips = signal<{ sent: string; back: string; ms: number }[]>([]);
+  /** The lines are there before the letters: when an answer arrives, nothing moves. */
+  protected readonly rows = computed(() => Array.from({ length: KEPT }, (_, i) => this.trips()[i]));
+
+  constructor() {
+    const example = inject(ExampleLayoutController).example();
+    if (example) this.exchange.open(example);
+    inject(DestroyRef).onDestroy(() => this.exchange.reset());
+    this.stage.play({
+      line: () =>
+        messageLine({
+          empty: this.empty(),
+          failed: this.exchange.error() !== null,
+          answered: this.trips().length > 0,
+        }),
+      done: () => this.trips().length > 0,
+      workers: () => [{ mood: this.trips().length ? 'glad' : 'idle' }],
+    });
+  }
+
+  /** The real trip takes about a millisecond: the drawing goes slower, to be seen. */
+  protected async send(): Promise<void> {
+    const input = this.field().nativeElement;
+    const sent = input.value.trim();
+    this.empty.set(!sent);
+    if (!sent) return input.focus();
+    if (this.traveling()) return;
+    this.traveling.set(true);
+    const answer = this.exchange.send(sent);
+    await this.stage.fly({ from: 'main', text: sent });
+    const reply = await answer;
+    if (reply) {
+      await this.stage.fly({ from: 'worker', text: reply.text });
+      const trip = { sent, back: reply.text, ms: reply.roundTripMs };
+      this.trips.update((trips) => [...trips, trip].slice(-KEPT));
+    }
+    this.traveling.set(false);
+  }
+
+  protected ms(value: number): string {
+    return formatNumber(value, value < 10 ? 1 : 0);
+  }
 }
