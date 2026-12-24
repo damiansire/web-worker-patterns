@@ -110,6 +110,21 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
     }
   }
+  // Who does the job, not which answer is right: same size, same weight, another color.
+  .pp-btn--main {
+    background: var(--pp-peach);
+
+    &:hover:not(:disabled) {
+      background: var(--pp-peach-2);
+    }
+  }
+  .pp-btn--worker {
+    background: var(--pp-violet);
+
+    &:hover:not(:disabled) {
+      background: var(--pp-violet-2);
+    }
+  }
   .pp-btn--block {
     display: flex;
     width: 100%;

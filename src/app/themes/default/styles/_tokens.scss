@@ -1,9 +1,10 @@
 /**
  * Tokens del theme `default`: "papel y tinta". Papel crema, tinta casi negra,
  * todo en monoespaciada, bordes finos y piezas con borde de tinta y sombra
- * dura (el botón que "salta"). Los colores son pasteles que nombran cosas:
- * el durazno es main, el violeta es el worker, el verde es lo que anda (el
- * pulso, lo elegido, lo superado) y el rojo es el congelamiento.
+ * dura (el botón que "salta"). Hay cuatro colores para aprender, y valen igual en
+ * la escena, en la línea de tiempo y en las lecciones: el durazno es main, el
+ * violeta es el worker, el verde es seguir y el rojo es que algo salió mal de
+ * verdad. El congelamiento no es un color de esos: se dibuja con hielo.
  * Se activan con `<html data-theme='default'>`.
  */
 [data-theme='default'] {
@@ -31,6 +32,13 @@
   --font-display: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Consolas, monospace;
   --font-body: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Consolas, monospace;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Consolas, monospace;
+
+  // ─── Letra: cuatro tamaños para todo el juego. Crecen con la ventana: del teléfono
+  //     (390) a la laptop (1663) y al monitor de 3396 px, donde se lee desde la silla ───
+  --fs-label: clamp(13px, 9.2px + 0.29vw, 20px); // carteles, código, listas
+  --fs-body: clamp(15px, 10.2px + 0.35vw, 23px); // lo que se lee
+  --fs-talk: clamp(17px, 10.4px + 0.577vw, 31px); // lo que dice un personaje
+  --fs-title: clamp(24px, 12.8px + 1.154vw, 53px); // el título de la pantalla
 
   // ─── Papel: superficies y líneas ───
   --pp-paper: #f4ebe0;
@@ -63,6 +71,8 @@
   --pp-gold: #e8a33a;
   --pp-mint: #dff0de;
   --pp-sky: #d6e5f6;
+  --pp-ice: rgba(196, 224, 244, 0.62); // el vidrio helado de cuando la página se traba
+  --pp-ice-line: #8fb9d6;
   --pp-red: #f8d5cf;
   --pp-red-ink: #7d241d;
   --pp-rust: #d0683a;

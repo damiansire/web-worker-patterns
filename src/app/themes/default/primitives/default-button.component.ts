@@ -16,7 +16,9 @@ import { ButtonBehavior } from '../../../ui-contracts/button-behavior.directive'
     <button
       type="button"
       class="e-btn pp-btn"
-      [class.pp-btn--pop]="behavior.variant() === 'solid'"
+      [class.pp-btn--pop]="behavior.variant() !== 'ghost'"
+      [class.pp-btn--main]="behavior.variant() === 'main'"
+      [class.pp-btn--worker]="behavior.variant() === 'worker'"
       [attr.data-variant]="behavior.variant()"
       [disabled]="behavior.disabled()"
       (click)="behavior.pressed.emit()"

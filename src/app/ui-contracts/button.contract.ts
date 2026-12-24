@@ -4,7 +4,11 @@ import {
   type OutputEmitterRef,
 } from '@angular/core';
 
-export type ButtonVariant = 'solid' | 'ghost';
+/**
+ * `solid` is the way on (green) and `ghost` a plain one. `main` and `worker` say WHO does the
+ * job: same size and same weight, so the button never gives the answer away.
+ */
+export type ButtonVariant = 'solid' | 'ghost' | 'main' | 'worker';
 
 /**
  * Contrato de botón (ARQUITECTURA §5): la API que todo botón de tema expone.
