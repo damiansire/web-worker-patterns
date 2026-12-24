@@ -16,6 +16,7 @@ import { filter, map } from 'rxjs';
 import { ThemeService } from '../../../theming/theme.service';
 import { StoryListComponent } from '../story/story-list.component';
 import { StoryProgress } from '../story/story-progress.service';
+import { StoryTally } from '../story/story-tally.service';
 
 /** From this width on, the list is always at the side; narrower, it is a drawer. */
 const SIDE_BY_SIDE = '(min-width: 1080px)';
@@ -137,9 +138,11 @@ export class DefaultShellComponent {
   );
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
     const follow = (event: MediaQueryListEvent) => this.wide.set(event.matches);
     this.sideBySide.addEventListener('change', follow);
-    inject(DestroyRef).onDestroy(() => this.sideBySide.removeEventListener('change', follow));
+    destroyRef.onDestroy(() => this.sideBySide.removeEventListener('change', follow));
+    inject(StoryTally).watch(destroyRef);
 
     // The list opens showing where you are, even if it is longer than the window.
     effect(() => {
