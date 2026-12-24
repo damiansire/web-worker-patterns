@@ -129,8 +129,8 @@
         "title": "Puntos clave",
         "items": [
           "Un error que el worker no atrapa llega a main por worker.onerror.",
-          "Ni la página ni el worker se mueren: se pueden mandar más tareas.",
-          "Si querés dar más detalles, atrapá el error dentro del worker con try / catch y mandalo en un mensaje.",
+          "Ni la página ni el worker se apagan: el mismo worker puede recibir la tarea siguiente.",
+          "¿Cuál uso? Si ya sabés qué puede fallar, atrapalo adentro con try / catch y mandá un mensaje: así main sabe qué tarea falló. onerror queda de red, para lo que no esperabas.",
           "Una promesa rechazada dentro del worker no llega a onerror: hay que atraparla adentro."
         ],
         "tip": "En onerror, llamá a event.preventDefault() para avisar que ya te ocupaste. Si no, el navegador lo anota además como un error de la página."

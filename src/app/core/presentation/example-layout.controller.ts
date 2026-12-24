@@ -9,8 +9,6 @@ import { formatNumber } from '../utils/format-number';
 import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
-import { ExampleWorkerCoordinator } from '../services/example-worker-coordinator.service';
-import { ErrorDemoService } from '../services/error-demo.service';
 import { LifecycleDemoService } from '../services/lifecycle-demo.service';
 import { TransferDemoService } from '../services/transfer-demo.service';
 import { WorkerLimitsDemoService } from '../services/worker-limits-demo.service';
@@ -46,8 +44,6 @@ import { ThreadLane } from '../domain/thread-lane';
 export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
-  private readonly coordinator = inject(ExampleWorkerCoordinator);
-  private readonly errors = inject(ErrorDemoService);
   private readonly lifecycle = inject(LifecycleDemoService);
   private readonly transfer = inject(TransferDemoService);
   private readonly limits = inject(WorkerLimitsDemoService);
@@ -61,9 +57,6 @@ export class ExampleLayoutController {
   private readonly codeFlavor = inject(CodeFlavorService);
   private readonly oc = inject(OffscreenCanvasDemoService);
 
-  /** Payloads de muestra para la demo de manejo de errores (ej. 05). */
-  private readonly VALID_PAYLOAD = '{"user":"ada","role":"admin"}';
-  private readonly BROKEN_PAYLOAD = '{user: ada, role}';
   /** Pasos de la tarea larga del ejemplo 06. */
   private readonly LIFECYCLE_STEPS = 12;
   /** Tamaño del buffer de prueba del ejemplo 07. */
@@ -119,10 +112,6 @@ export class ExampleLayoutController {
   // los lanes tuvieran segmentos reales. Se deriva del mismo dato ya mostrado.
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
-
-  // error-handling (05)
-  readonly errorEvents = this.errors.events;
-  readonly errorBusy = this.errors.busy;
 
   // lifecycle (06)
   readonly lifeStatus = this.lifecycle.status;
@@ -232,14 +221,6 @@ export class ExampleLayoutController {
       this.oc.reset();
     });
 
-    // Abre el worker del ejemplo activo (no-op si ya está abierto para el mismo
-    // ejemplo → la conversación/log sobrevive al cambio de theme).
-    effect(() => {
-      const ex = this.example();
-      if (ex) {
-        this.coordinator.openFor(ex);
-      }
-    });
     // OffscreenCanvas (14): al entrar al ejemplo arrancamos limpio. El canvas se recrea y
     // transferControlToOffscreen() es de una sola vez, así que el estado no sobrevive al
     // re-montaje (inherente a un demo atado a un elemento del DOM, no a datos).
@@ -290,22 +271,6 @@ export class ExampleLayoutController {
 
   runMain(): void {
     this.runner.runMainBlockingDemo();
-  }
-
-  sendOk(): void {
-    this.errors.run(this.VALID_PAYLOAD);
-  }
-
-  sendFail(): void {
-    this.errors.run(this.BROKEN_PAYLOAD);
-  }
-
-  resetErrors(): void {
-    const ex = this.example();
-    this.errors.reset();
-    if (ex?.demo === 'error-handling') {
-      this.errors.open(ex);
-    }
   }
 
   startLife(): void {

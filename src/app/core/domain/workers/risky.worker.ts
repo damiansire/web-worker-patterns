@@ -11,11 +11,11 @@ import { riskyTask } from './risky.worker.logic';
  * y el worker sigue vivo para procesar más mensajes. Esa es la lección.
  *
  * Protocolo neutral:
- *   in:  { id: number, payload: string }
- *   out: { id: number, type: 'result', keys: number }   // sólo en el caso OK
+ *   in:  { payload: string }
+ *   out: { type: 'result', keys: number }   // sólo en el caso OK
  *   err: el throw no atrapado llega al main como ErrorEvent (worker.onerror)
  */
 addEventListener('message', ({ data }: MessageEvent) => {
   const keys = riskyTask(String(data?.payload ?? '')); // si lanza, va al onerror del main
-  postMessage({ id: data?.id, type: 'result', keys });
+  postMessage({ type: 'result', keys });
 });

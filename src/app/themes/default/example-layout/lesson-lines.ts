@@ -55,6 +55,15 @@ export function messageLine(s: { empty: boolean; failed: boolean; answered: bool
   return s.answered ? worker('Te lo devuelvo en mayúsculas.') : main('Mandale algo al worker.');
 }
 
+/** Lesson 05: a text that cannot be read, and the same worker right after. */
+export function errorLine(s: { last: boolean | null; survived: boolean }): Line {
+  if (s.last === false) return main('Falló él, no yo. ¿Seguirá andando?');
+  if (s.survived) return worker('Acá estoy. Un error no me apaga.');
+  return s.last
+    ? worker('Este lo leí bien. Probá con el roto.')
+    : main('Mandale el roto. A ver qué me pasa a mí.');
+}
+
 /** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */
 export function offloadLine(s: {
   phase: 'idle' | 'main' | 'worker';

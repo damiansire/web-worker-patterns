@@ -6,7 +6,7 @@ export type Actor = 'main' | 'worker';
  * Main and the worker of the levels, for the edge of a lesson: the very same drawing
  * (`scene.art.ts`), taken apart instead of drawn again, so what changes there changes here.
  * What a lesson adds: main's legs, hanging from the edge; the box each one holds while it
- * works; a drop of sweat and an open mouth. The poses are CSS (`lesson-cast.component.scss`).
+ * works; a drop of sweat, an open mouth and the face of a worker that failed. The poses are CSS (`lesson-cast.component.scss`).
  */
 const LEGS = `
   <g class="e-legs">
@@ -30,7 +30,8 @@ const EXTRAS: Record<Actor, { face: string; box: string }> = {
       <g class="e-mouth-open">
         <path d="M-7 18Q6 22 19 18Q19 34 6 35Q-7 34 -7 18Z"/>
         <path class="e-tongue" d="M-1 31Q6 26 13 31Q10 34 6 34Q2 34 -1 31Z"/>
-      </g>`,
+      </g>
+      <path class="e-ouch" d="M-28 -7L-12 8M-12 -7L-28 8M12 -9L29 9M29 -9L12 9M-8 25Q-3 18 2 24T12 24T20 23"/>`,
     box: 'translate(2 0) scale(0.66)',
   },
 };

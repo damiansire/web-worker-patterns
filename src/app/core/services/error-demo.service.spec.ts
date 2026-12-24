@@ -5,38 +5,36 @@ import { WorkerExample } from '../domain/examples/example.model';
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: { message?: string; preventDefault?: () => void }) => void) | null = null;
-  posted: Array<{ id: number; payload: string }> = [];
+  posted: unknown[] = [];
   terminated = false;
 
   postMessage(message: unknown): void {
-    this.posted.push(message as { id: number; payload: string });
+    this.posted.push(message);
   }
   terminate(): void {
     this.terminated = true;
   }
-  // Simulan lo que haría el worker real ante el último mensaje recibido.
+  // What the real worker would do with the last thing it got.
   succeed(keys: number): void {
-    const last = this.posted[this.posted.length - 1];
-    this.onmessage?.({ data: { id: last.id, type: 'result', keys } } as MessageEvent);
+    this.onmessage?.({ data: { type: 'result', keys } } as MessageEvent);
   }
-  fail(message: string): void {
+  /** Tells whether main took care of it (otherwise it also shows up as an error of the page). */
+  fail(message: string): boolean {
     let prevented = false;
     this.onerror?.({ message, preventDefault: () => (prevented = true) });
-    this.lastPrevented = prevented;
+    return prevented;
   }
-  lastPrevented = false;
 }
 
 describe('ErrorDemoService', () => {
   let svc: ErrorDemoService;
   let fake: FakeWorker;
-  let example: WorkerExample;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
     svc = TestBed.inject(ErrorDemoService);
     fake = new FakeWorker();
-    example = {
+    svc.open({
       id: '05-error-handling',
       order: 5,
       category: 'management',
@@ -44,55 +42,43 @@ describe('ErrorDemoService', () => {
       demo: 'error-handling',
       workerFactory: () => fake as unknown as Worker,
       snippets: {},
-    };
-    svc.open(example);
+    } as WorkerExample);
   });
 
-  it('registra una corrida OK con la cantidad de claves', () => {
-    svc.run('{"a":1,"b":2}');
-    expect(fake.posted[0]).toEqual({ id: 0, payload: '{"a":1,"b":2}' });
-    expect(svc.busy()).toBe(true);
-
+  it('a text that can be read comes back with its keys counted', async () => {
+    const outcome = svc.run('{"a":1,"b":2}');
+    expect(fake.posted).toEqual([{ payload: '{"a":1,"b":2}' }]);
     fake.succeed(2);
-    expect(svc.busy()).toBe(false);
-    expect(svc.events()).toEqual([{ id: 0, status: 'ok', input: '{"a":1,"b":2}', keys: 2 }]);
+    expect(await outcome).toEqual({ ok: true, keys: 2 });
   });
 
-  it('captura el error del worker sin romper, y lo silencia en consola', () => {
-    svc.run('{roto');
-    fake.fail('Uncaught SyntaxError: Unexpected token r in JSON');
-
-    expect(fake.lastPrevented).toBe(true); // preventDefault() llamado
-    expect(svc.busy()).toBe(false);
-    expect(svc.events()).toEqual([
-      {
-        id: 0,
-        status: 'error',
-        input: '{roto',
-        message: 'Uncaught SyntaxError: Unexpected token r in JSON',
-      },
-    ]);
+  it('an error nobody caught in the worker reaches main, with its message', async () => {
+    const outcome = svc.run('{broken');
+    expect(fake.fail('Uncaught SyntaxError: boom')).toBe(true);
+    expect(await outcome).toEqual({ ok: false, message: 'Uncaught SyntaxError: boom' });
   });
 
-  it('sigue vivo después de un error: se puede correr otra tarea', () => {
-    svc.run('{roto');
+  it('after an error the very same worker takes the next task', async () => {
+    const broken = svc.run('{broken');
     fake.fail('boom');
-    svc.run('{"x":1}');
+    await broken;
+    const good = svc.run('{"x":1}');
     fake.succeed(1);
-
-    const events = svc.events();
-    expect(events).toHaveLength(2);
-    expect(events[0].status).toBe('error');
-    expect(events[1]).toEqual({ id: 1, status: 'ok', input: '{"x":1}', keys: 1 });
+    expect(await good).toEqual({ ok: true, keys: 1 });
     expect(fake.terminated).toBe(false);
   });
 
-  it('reset limpia el log y termina el worker', () => {
-    svc.run('{"a":1}');
-    fake.succeed(1);
+  it('one at a time: while the worker reads, another one does not go out', async () => {
+    void svc.run('{"a":1}');
+    expect(await svc.run('{"b":1}')).toBeNull();
+    expect(fake.posted).toHaveLength(1);
+  });
+
+  it('reset ends the worker, and nobody is left waiting', async () => {
+    const outcome = svc.run('{"a":1}');
     svc.reset();
-    expect(svc.events()).toEqual([]);
-    expect(svc.busy()).toBe(false);
+    expect(await outcome).toBeNull();
     expect(fake.terminated).toBe(true);
+    expect(await svc.run('{"a":1}')).toBeNull();
   });
 });

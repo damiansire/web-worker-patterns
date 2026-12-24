@@ -25,6 +25,10 @@ const SAID: Record<string, lines.Line[]> = {
     count: [0, 3],
     together: either,
   }).map(lines.sharedTabsLine),
+  '05': every<Parameters<typeof lines.errorLine>[0]>({
+    last: [null, false, true],
+    survived: either,
+  }).map(lines.errorLine),
   '04': every<Parameters<typeof lines.offloadLine>[0]>({
     phase: ['idle', 'main', 'worker'],
     main: [null, 0.4, 60, 1712],

@@ -57,8 +57,14 @@ default-lesson-cast {
 }
 .e-box,
 .e-mouth-open,
+.e-ouch,
 .e-sweat {
   display: none;
+}
+.e-ouch {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 4.5;
 }
 .e-mouth-open {
   stroke: var(--jh-ink);
@@ -181,6 +187,26 @@ default-lesson-cast {
     transform: rotate(8deg);
   }
 }
+/* It failed: dizzy, with its helmet askew. It is still there. */
+.e-worker[data-mood='hurt'] {
+  .e-ouch {
+    display: inline;
+  }
+  :is(.jh-eye, .jh-mouth) {
+    display: none;
+  }
+  .jh-hat {
+    transform: translate(-6px, 4px) rotate(-17deg);
+  }
+  .jh-worker-head {
+    animation: e-dizzy 0.18s ease-in-out 3 alternate;
+  }
+}
+@keyframes e-dizzy {
+  to {
+    transform: rotate(5deg);
+  }
+}
 /* It is not there any more (or not yet): only its place. */
 .e-worker[data-mood='gone'] {
   opacity: 0.5;
@@ -297,5 +323,12 @@ default-lesson-cast {
     right: auto;
     left: 100%;
     transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .e-actor * {
+    animation: none !important;
+    transition: none !important;
   }
 }

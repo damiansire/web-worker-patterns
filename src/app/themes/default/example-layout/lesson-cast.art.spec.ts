@@ -40,6 +40,10 @@ describe('actorDrawing: the characters of the levels, on the edge of a lesson', 
     }
   });
 
+  it('a worker can look hurt', () => {
+    expect(drawn('worker').querySelector('.jh-worker-head .e-ouch')).not.toBeNull();
+  });
+
   it('the box is in front of the body and between the arms', () => {
     const order = [...drawn('worker').children].map((el) =>
       el.matches('.e-box')
