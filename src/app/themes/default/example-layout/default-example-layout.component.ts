@@ -8,7 +8,6 @@ import {
   Injector,
   input,
   signal,
-  viewChild,
   ElementRef,
   ViewEncapsulation,
 } from '@angular/core';
@@ -24,6 +23,7 @@ import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
 import { OffloadDemo } from './demos/offload-demo.component';
 import { TransferDemo } from './demos/transfer-demo.component';
 import { PoolDemo } from './demos/pool-demo.component';
+import { OffscreenDemo } from './demos/offscreen-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -42,6 +42,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    OffscreenDemo,
     PoolDemo,
     TransferDemo,
     OffloadDemo,
@@ -99,87 +100,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('offscreen-canvas') {
-                        @if (!ocSupported()) {
-                          <p class="pp-callout e-foot e-danger">
-                            Demo simulada: este navegador no tiene OffscreenCanvas, así que los dos
-                            relojes los dibuja main.
-                          </p>
-                        }
-                        <div class="e-oc-ctl">
-                          <default-button
-                            variant="solid"
-                            [disabled]="ocRunning()"
-                            (pressed)="ocStart()"
-                            >Iniciar los relojes</default-button
-                          >
-                          <default-button
-                            [disabled]="!ocRunning() || ocBlocked()"
-                            (pressed)="ocBlock()"
-                            >Congelar a main 2,5 s</default-button
-                          >
-                        </div>
-                        <div class="e-cmp">
-                          <section class="e-col e-col--worker">
-                            <h3>En un worker</h3>
-                            <p class="e-sub">lo dibuja otro hilo</p>
-                            <div class="e-oc-frame">
-                              <canvas
-                                #ocWorker
-                                class="e-oc-canvas"
-                                width="240"
-                                height="240"
-                                role="img"
-                                [attr.aria-label]="
-                                  ocRunning()
-                                    ? 'Reloj animado por un worker, fluido'
-                                    : 'Reloj del worker, detenido'
-                                "
-                              ></canvas>
-                            </div>
-                            <p class="pp-callout e-foot">
-                              {{
-                                ocRunning()
-                                  ? ocWorkerFps() + ' cuadros por segundo'
-                                  : 'Tocá «Iniciar los relojes».'
-                              }}
-                            </p>
-                          </section>
-                          <section class="e-col e-col--main">
-                            <h3>En main</h3>
-                            <p class="e-sub">lo dibuja el hilo de la página</p>
-                            <div class="e-oc-frame" [class.e-oc-dead]="ocBlocked()">
-                              <canvas
-                                #ocMain
-                                class="e-oc-canvas"
-                                width="240"
-                                height="240"
-                                role="img"
-                                [attr.aria-label]="
-                                  ocBlocked()
-                                    ? 'Reloj del main, congelado'
-                                    : 'Reloj animado por main'
-                                "
-                              ></canvas>
-                            </div>
-                            @if (ocBlocked()) {
-                              <p class="pp-callout e-foot e-danger" aria-live="polite">
-                                Main congelado: no dibuja nada.
-                              </p>
-                            } @else if (ocSkipped()) {
-                              <p class="pp-callout e-foot e-danger">
-                                Al volver se había perdido {{ fmtNum(ocSkipped()) }} cuadros.
-                              </p>
-                            } @else {
-                              <p class="pp-callout e-foot">
-                                {{
-                                  ocRunning()
-                                    ? ocMainFps() + ' cuadros por segundo'
-                                    : 'Tocá «Iniciar los relojes».'
-                                }}
-                              </p>
-                            }
-                          </section>
-                        </div>
+                        <default-offscreen-demo />
                       }
 
                       @case ('error-handling') {
@@ -727,10 +648,6 @@ export class DefaultExampleLayoutComponent {
   /** Toda la orquestación vive en el controller compartido (scoped a este componente). */
   protected readonly ctl = inject(ExampleLayoutController);
 
-  // El componente sólo posee las refs al DOM del theme; la lógica la maneja el controller.
-  private readonly ocWorkerCanvas = viewChild<ElementRef<HTMLCanvasElement>>('ocWorker');
-  private readonly ocMainCanvas = viewChild<ElementRef<HTMLCanvasElement>>('ocMain');
-
   // ── Alias del estado y handlers del controller (el template los lee sin prefijo) ──
   protected readonly example = this.ctl.example;
   protected readonly content = this.ctl.content;
@@ -793,16 +710,6 @@ export class DefaultExampleLayoutComponent {
   protected readonly degResult = this.ctl.degResult;
   protected readonly degRunning = this.ctl.degRunning;
 
-  // offscreen-canvas (14)
-  protected readonly ocSupported = this.ctl.ocSupported;
-  protected readonly ocRunning = this.ctl.ocRunning;
-  protected readonly ocBlocked = this.ctl.ocBlocked;
-  protected readonly ocWorkerFps = this.ctl.ocWorkerFps;
-  protected readonly ocMainFps = this.ctl.ocMainFps;
-  protected readonly ocWorkerFrames = this.ctl.ocWorkerFrames;
-  protected readonly ocMainFrames = this.ctl.ocMainFrames;
-  protected readonly ocSkipped = this.ctl.ocSkipped;
-
   // clone-cost (15)
   protected readonly ccSize = this.ctl.ccSize;
   protected readonly ccDepth = this.ctl.ccDepth;
@@ -842,19 +749,6 @@ export class DefaultExampleLayoutComponent {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.e-demo')?.focus(), {
       injector: this.injector,
     });
-  }
-
-  // ── Handlers que dependen de las refs al DOM del theme ──
-  ocStart(): void {
-    const wc = this.ocWorkerCanvas()?.nativeElement;
-    const mc = this.ocMainCanvas()?.nativeElement;
-    if (wc && mc) {
-      this.ctl.startOffscreen(wc, mc);
-    }
-  }
-
-  ocBlock(): void {
-    this.ctl.blockOffscreen();
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──

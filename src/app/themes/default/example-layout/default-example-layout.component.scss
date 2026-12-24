@@ -529,29 +529,6 @@ summary.e-card-title {
   color: var(--ink-muted);
 }
 
-/* ─── offscreen-canvas (ej. 14): los dos relojes ─── */
-/* El borde va por fuera, como sombra sin desenfoque: el canvas que dibuja
-   el worker se compone aparte y a medio píxel tapaba un borde común. */
-.e-oc-frame {
-  margin: 1.5px;
-  border-radius: 10px;
-  background: var(--pp-well);
-  box-shadow: 0 0 0 1.5px var(--ink);
-  line-height: 0;
-  overflow: hidden;
-}
-.e-oc-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1 / 1;
-}
-.e-oc-dead {
-  box-shadow: 0 0 0 1.5px var(--thread-blocked);
-  opacity: 0.55;
-  filter: grayscale(0.7);
-}
-
 /* ─── clone-cost (ej. 15): sliders + gráfica de costo ─── */
 .e-cc-ctl {
   display: flex;
