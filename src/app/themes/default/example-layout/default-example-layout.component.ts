@@ -23,6 +23,7 @@ import { MessageDemo } from './demos/message-demo.component';
 import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
 import { OffloadDemo } from './demos/offload-demo.component';
 import { TransferDemo } from './demos/transfer-demo.component';
+import { PoolDemo } from './demos/pool-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -41,6 +42,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    PoolDemo,
     TransferDemo,
     OffloadDemo,
     SharedWorkerDemo,
@@ -349,72 +351,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('worker-pool') {
-                        <div class="e-send">
-                          <default-button
-                            variant="solid"
-                            [disabled]="poolRunning()"
-                            (pressed)="runPool()"
-                          >
-                            {{
-                              poolRunning()
-                                ? 'Procesando… ' + poolProcessed() + '/' + poolTaskCount
-                                : 'Procesar la cola'
-                            }}
-                          </default-button>
-                          @if (poolTasks().length && !poolRunning()) {
-                            <default-button (pressed)="resetPool()">Reiniciar</default-button>
-                          }
-                        </div>
-
-                        @if (poolTasks().length) {
-                          <div class="e-group">
-                            <p class="e-lim-cpu">
-                              La cola: {{ poolProcessed() }} / {{ poolTaskCount }} hechas
-                            </p>
-                            <div class="e-pool-queue">
-                              @for (task of poolTasks(); track task.id) {
-                                <span class="e-pool-task" [attr.data-state]="task.state">
-                                  {{
-                                    task.state === 'done'
-                                      ? '✓'
-                                      : task.state === 'error'
-                                        ? '✗'
-                                        : 'T' + task.id
-                                  }}
-                                </span>
-                              }
-                            </div>
-                          </div>
-
-                          <div class="e-group">
-                            <p class="e-lim-cpu">El equipo: {{ poolSize() }} workers</p>
-                            <div class="e-pool-slots">
-                              @for (slot of poolSlots(); track slot.id) {
-                                <div class="e-pool-slot" [attr.data-busy]="slot.busy">
-                                  <span class="e-pool-slot-w">W{{ slot.id }}</span>
-                                  <span class="e-pool-slot-task">{{
-                                    slot.busy ? 'T' + slot.taskId : 'libre'
-                                  }}</span>
-                                  <span class="e-pool-slot-x">hizo {{ slot.processed }}</span>
-                                </div>
-                              }
-                            </div>
-                          </div>
-
-                          <p class="pp-callout e-foot">
-                            Con un equipo: {{ workersCreated() }} workers hacen las
-                            {{ poolTaskCount }} tareas.
-                          </p>
-                          <p class="pp-callout e-foot e-danger">
-                            Sin equipo serían {{ spawnedWithoutPool }} workers, uno por tarea, y
-                            cada uno cuesta crearlo.
-                          </p>
-                        } @else {
-                          <p class="e-hint">
-                            Hay 24 tareas y 4 workers. Tocá «Procesar la cola»: cuando un worker
-                            termina una tarea, agarra la siguiente, hasta que no queda ninguna.
-                          </p>
-                        }
+                        <default-pool-demo />
                       }
 
                       @case ('backpressure') {
@@ -833,16 +770,6 @@ export class DefaultExampleLayoutComponent {
   protected readonly limitError = this.ctl.limitError;
   protected readonly limitVerdict = this.ctl.limitVerdict;
 
-  // worker-pool (10)
-  protected readonly poolTasks = this.ctl.poolTasks;
-  protected readonly poolSlots = this.ctl.poolSlots;
-  protected readonly poolRunning = this.ctl.poolRunning;
-  protected readonly poolProcessed = this.ctl.poolProcessed;
-  protected readonly poolSize = this.ctl.poolSize;
-  protected readonly poolTaskCount = this.ctl.poolTaskCount;
-  protected readonly workersCreated = this.ctl.workersCreated;
-  protected readonly spawnedWithoutPool = this.ctl.spawnedWithoutPool;
-
   // backpressure (11)
   protected readonly bpMode = this.ctl.bpMode;
   protected readonly bpPending = this.ctl.bpPending;
@@ -965,14 +892,6 @@ export class DefaultExampleLayoutComponent {
 
   limitPct(ms: number): number {
     return this.ctl.limitPct(ms);
-  }
-
-  runPool(): void {
-    this.ctl.runPool();
-  }
-
-  resetPool(): void {
-    this.ctl.resetPool();
   }
 
   runNaive(): void {

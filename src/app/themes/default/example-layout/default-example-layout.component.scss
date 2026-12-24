@@ -505,75 +505,6 @@ summary.e-card-title {
   text-align: center;
 }
 
-/* ─── worker-pool (ej. 10): cola + slots ─── */
-.e-pool-queue {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.e-pool-task {
-  min-width: 32px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  padding: 0 5px;
-  border: 1px solid var(--pp-line-strong);
-  border-radius: 6px;
-  background: var(--pp-well);
-  color: var(--ink-muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-.e-pool-task[data-state='running'] {
-  border-color: var(--ink);
-  background: var(--pp-violet-2);
-  box-shadow: 1px 1.5px 0 var(--ink);
-  color: var(--ink);
-  font-weight: 800;
-}
-.e-pool-task[data-state='done'] {
-  border-color: var(--pp-ink-2);
-  background: var(--pp-green);
-  color: var(--ink);
-  font-weight: 800;
-}
-.e-pool-task[data-state='error'] {
-  border-color: var(--pp-red-ink);
-  background: var(--pp-red);
-  color: var(--pp-red-ink);
-}
-.e-pool-slots {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  /* Lugar para la sombra dura del slot ocupado. */
-  padding-bottom: 3px;
-}
-.e-pool-slot {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--pp-line-strong);
-  border-radius: 10px;
-  background: var(--pp-well);
-  font-size: 12px;
-}
-.e-pool-slot[data-busy='true'] {
-  border-color: var(--ink);
-  background: var(--pp-violet);
-  box-shadow: var(--pp-pop);
-}
-.e-pool-slot-w {
-  font-weight: 800;
-}
-.e-pool-slot-task {
-  font-weight: 600;
-}
-.e-pool-slot-x {
-  color: var(--ink-muted);
-}
-
 /* ─── worker-limits (ej. 09): filas de tiempo ─── */
 .e-lim {
   display: grid;
@@ -698,9 +629,6 @@ summary.e-card-title {
     min-width: 96px;
     padding: 10px 12px;
     font-size: 44px;
-  }
-  .e-pool-slot {
-    padding: 7px 8px;
   }
 }
 
