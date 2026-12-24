@@ -1,46 +1,76 @@
 import { ScriptedScene } from './story.levels';
 
 /**
- * Las estrellas de cada nivel con guion: lo que hace que valga la pena volver a
- * jugarlo. Son tres y cada una pide algo distinto, de menos a más:
+ * The stars of a level with a script: the same three in all of them, in the order they are won.
  *
- *  - `solved`: superar el nivel (recorrer el camino que aplica el patrón);
- *  - `explored`: ver qué pasa en todos los caminos, incluido el que duele (la
- *    lección está en la diferencia entre uno y otro);
- *  - `challenge`: el reto del nivel, que se cumple jugando: tocar a main
- *    mientras el worker trabaja prueba con las manos que main sigue vivo.
+ *  - `saw`: it happened to you. Main had the box and your page didn't answer.
+ *  - `fixed`: you saw the way out work.
+ *  - `knows`: another box came and you gave it to the right one.
  *
- * Lógica pura (se testea sin TestBed). Qué caminos tiene cada nivel lo define su
- * guion (`story.scripts.ts`); acá se repiten para que el índice pueda contar
- * estrellas sin cargar los guiones, y un test vigila que no se desfasen.
+ * None of them asks to be fast. Pure logic (tested without TestBed). The first two are paths in
+ * the save, so the ones won before these three existed still count: whoever had a star keeps it
+ * (the spec goes through every old save).
  */
-export type StarId = 'solved' | 'explored' | 'challenge';
+export type StarId = 'saw' | 'fixed' | 'knows';
 
-export const STAR_IDS: readonly StarId[] = ['solved', 'explored', 'challenge'];
+export const STAR_IDS: readonly StarId[] = ['saw', 'fixed', 'knows'];
+
+export const STAR_NAMES: Readonly<Record<StarId, string>> = {
+  saw: 'Lo viste',
+  fixed: 'Lo arreglaste',
+  knows: 'Sabés cuándo usarlo',
+};
 
 export interface LevelGoals {
-  /** Todos los caminos del nivel, por id. */
+  /** Every path the level saves. */
   paths: readonly string[];
-  /** El reto, dicho como una orden corta. */
-  challenge: string;
+  /** The paths that give each of the first two stars: any of them does. */
+  saw: readonly string[];
+  fixed: readonly string[];
+  /** What to do for each star. */
+  asks: Readonly<Record<StarId, string>>;
 }
 
 export const GOALS: Record<ScriptedScene, LevelGoals> = {
   prologue: {
     paths: ['main', 'worker'],
-    challenge: 'Tocá a main mientras el worker calcula',
+    saw: ['main'],
+    fixed: ['worker'],
+    asks: {
+      saw: 'Tocá a main mientras está ocupado.',
+      fixed: 'Mirá la misma caja en manos de un worker.',
+      knows: 'Dale la próxima caja a quien corresponda.',
+    },
   },
   counter: {
     paths: ['main', 'worker'],
-    challenge: 'Un toque a main por cada tic del worker',
+    saw: ['main'],
+    fixed: ['worker'],
+    asks: {
+      saw: 'Mirá qué luces se frenan cuando cae la caja.',
+      fixed: 'Mirá las luces que marca el worker.',
+      knows: 'Dale la próxima caja a quien corresponda.',
+    },
   },
   queue: {
     paths: ['block'],
-    challenge: 'Meté 5 clics o más en la fila',
+    saw: ['block'],
+    fixed: ['block'],
+    asks: {
+      saw: 'Tocá el botón mientras main está ocupado.',
+      fixed: 'Mirá la bandeja cuando la caja la hace un worker.',
+      knows: 'Dale la próxima caja a quien corresponda.',
+    },
   },
   fan: {
     paths: ['main', 'worker'],
-    challenge: 'Arrastrá a main mientras el worker trabaja',
+    saw: ['main'],
+    fixed: ['worker'],
+    asks: {
+      saw: 'Mirá qué sigue girando con main ocupado.',
+      fixed: 'Mirá la misma caja en manos de un worker.',
+      knows: 'Elegí quién mueve el cartel.',
+    },
   },
 };
 
@@ -49,55 +79,42 @@ export const TICK_TOUCHES = 5;
 /** Cuántos clics en fila pide el reto de "La fila de main". */
 export const QUEUE_CLICKS = 5;
 
-/** Lo que se sabe de un nivel para contarle las estrellas. */
+/** What is known about a level to count its stars. */
 export interface StarFacts {
+  /** The level is cleared. */
   solved: boolean;
   walked: (pathId: string) => boolean;
+  /** The last question was answered right. */
   challenge: boolean;
 }
 
 export interface Star {
   id: StarId;
   earned: boolean;
-  /** Ganada: qué se logró. Sin ganar: qué hay que hacer para ganarla. */
+  name: string;
+  /** What to do for it. */
   text: string;
 }
 
 export function starsOf(goals: LevelGoals, facts: StarFacts): Star[] {
-  const explored = goals.paths.every((id) => facts.walked(id));
-  const one = goals.paths.length === 1;
-  return [
-    {
-      id: 'solved',
-      earned: facts.solved,
-      text: facts.solved ? 'Nivel superado' : 'Superá el nivel',
-    },
-    {
-      id: 'explored',
-      earned: explored,
-      text: explored
-        ? one
-          ? 'Viste qué pasa'
-          : 'Probaste todos los caminos'
-        : one
-          ? 'Mirá hasta el final'
-          : 'Probá también el otro camino',
-    },
-    {
-      id: 'challenge',
-      earned: facts.challenge,
-      text: facts.challenge ? `Reto cumplido: ${lowerFirst(goals.challenge)}` : goals.challenge,
-    },
-  ];
+  const earned: Record<StarId, boolean> = {
+    saw: goals.saw.some(facts.walked),
+    fixed: facts.solved || goals.fixed.some(facts.walked),
+    knows: facts.challenge,
+  };
+  return STAR_IDS.map((id) => ({
+    id,
+    earned: earned[id],
+    name: STAR_NAMES[id],
+    text: goals.asks[id],
+  }));
 }
 
 export function countStars(stars: readonly Star[]): number {
   return stars.filter((s) => s.earned).length;
 }
 
-/** La primera estrella que falta: la pista que se muestra al terminar el nivel. */
+/** The first one missing: the one main asks for in the scene. */
 export function nextStar(stars: readonly Star[]): Star | null {
   return stars.find((s) => !s.earned) ?? null;
 }
-
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);

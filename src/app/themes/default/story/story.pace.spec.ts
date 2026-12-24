@@ -1,0 +1,65 @@
+import { createPace, readingMs } from './story.pace';
+
+describe('story pace', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** A pace on the fake clock, and what went on so far. */
+  const start = () => {
+    const log: string[] = [];
+    const pace = createPace(() => Date.now());
+    const note = (name: string, done: Promise<void>) => void done.then(() => log.push(name));
+    return { log, pace, note };
+  };
+
+  it('una frase más larga se queda más tiempo, y doce palabras entran en cinco segundos', () => {
+    expect(readingMs('Volví.')).toBeLessThan(readingMs('Volví. Me tocaste cuatro veces.'));
+    expect(readingMs(Array(12).fill('caja').join(' '))).toBeCloseTo(5000, -2);
+  });
+
+  it('la charla sigue sola cuando pasó el tiempo', async () => {
+    const { log, pace, note } = start();
+    note('leída', pace.read('Volví.'));
+    await vi.advanceTimersByTimeAsync(readingMs('Volví.') - 1);
+    expect(log).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log).toEqual(['leída']);
+  });
+
+  it('en pausa no corre el tiempo, y al seguir falta lo que faltaba', async () => {
+    const { log, pace, note } = start();
+    note('uno', pace.wait(1000));
+    await vi.advanceTimersByTimeAsync(700);
+    pace.pause();
+    note('dos', pace.wait(100)); // asked for while on pause: it waits too
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(log).toEqual([]);
+    pace.resume();
+    await vi.advanceTimersByTimeAsync(299);
+    expect(log).toEqual(['dos']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log).toEqual(['dos', 'uno']);
+  });
+
+  it('saltear una frase ya leída no apura lo que no es para leer', async () => {
+    const { log, pace, note } = start();
+    note('frase', pace.read('Volví. Me tocaste cuatro veces.'));
+    note('espera', pace.wait(3000));
+    pace.skip();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toEqual(['frase']);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(log).toEqual(['frase', 'espera']);
+  });
+
+  it('al parar, nada de lo que esperaba sigue', async () => {
+    const { log, pace, note } = start();
+    note('uno', pace.wait(500));
+    pace.stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(log).toEqual([]);
+    note('dos', pace.wait(10));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(log).toEqual(['dos']);
+  });
+});
