@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mi primer worker</title>
+    <style>
+      body {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+        background: #f4ebe0;
+        color: #1d1b18;
+        font: 17px/1.55 ui-monospace, Consolas, monospace;
+      }
+      h1 {
+        font-size: 32px;
+        line-height: 1.15;
+      }
+      h2 {
+        margin-top: 48px;
+        font-size: 21px;
+      }
+      #pista {
+        margin: 24px 0;
+        padding: 10px;
+        border: 2px solid #1d1b18;
+        border-radius: 14px;
+        background: #fbf7f1;
+      }
+      #bolita {
+        width: 36px;
+        height: 36px;
+        border: 2px solid #1d1b18;
+        border-radius: 50%;
+        background: #f3b47f;
+      }
+      button {
+        min-height: 52px;
+        margin: 0 10px 10px 0;
+        padding: 8px 20px;
+        border: 2px solid #1d1b18;
+        border-radius: 12px;
+        box-shadow: 2px 3px 0 #1d1b18;
+        color: inherit;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #con-worker {
+        background: #e7ddf5;
+      }
+      #con-main {
+        background: #fcdcbd;
+      }
+      #resultado {
+        min-height: 3em;
+        font-weight: 700;
+      }
+      pre {
+        overflow-x: auto;
+        padding: 14px 16px;
+        border: 1px solid #c6bbac;
+        border-radius: 10px;
+        background: #fbf7f1;
+        font-size: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Mi primer worker</h1>
+    <p>Los dos botones hacen la misma cuenta. Tocá uno y mirá la bolita.</p>
+
+    <div id="pista"><div id="bolita"></div></div>
+
+    <button id="con-worker">Que cuente el worker</button>
+    <button id="con-main">Que cuente main</button>
+    <p id="resultado" aria-live="polite">Todavía no contó nadie.</p>
+
+    <h2>Es tuyo: cambialo</h2>
+    <p>
+      Abrí este archivo con un editor de texto. Al final está el código, explicado paso a paso.
+    </p>
+
+    <h2>Para usarlo en tu proyecto</h2>
+    <p>Son dos archivos. En <b>worker.js</b> va el trabajo pesado:</p>
+    <pre>
+// Llegó un mensaje de la página: hasta qué número sumar.
+onmessage = (mensaje) => {
+  let suma = 0;
+  for (let i = 1; i &lt;= mensaje.data; i++) suma += i;
+  postMessage(suma);
+};</pre>
+    <p>En el código de <b>tu página</b> creás el worker y le mandás un mensaje:</p>
+    <pre>
+const worker = new Worker('worker.js');
+
+worker.onmessage = (mensaje) => {
+  console.log('El worker contestó', mensaje.data);
+};
+
+worker.postMessage(100000000);</pre>
+    <p>
+      Abrila desde un servidor, no con doble clic. Si tenés Node, parate en la carpeta y escribí
+      <b>npx serve</b>.
+    </p>
+
+    <h2>El truco de este archivo</h2>
+    <p>
+      Con doble clic, el navegador no deja que la página busque el worker en otro archivo. Por eso
+      acá el código del worker viaja adentro de la página, y ella misma le arma el archivo.
+    </p>
+
+    <script>
+      // El trabajo pesado: cuenta cuántos números primos hay, de a uno.
+      function contarPrimos(hasta) {
+        let total = 0;
+        for (let numero = 2; numero <= hasta; numero++) {
+          let esPrimo = true;
+          for (let divisor = 2; divisor * divisor <= numero; divisor++) {
+            if (numero % divisor === 0) {
+              esPrimo = false;
+              break;
+            }
+          }
+          if (esPrimo) total++;
+        }
+        return total;
+      }
+
+      // 1. EL WORKER. En tu proyecto, esto de acá es el archivo worker.js.
+      const codigoDelWorker = `
+        // Llegó un mensaje de la página: hasta qué número contar.
+        onmessage = (mensaje) => {
+          const total = contarPrimos(mensaje.data);
+          // Le mandamos el resultado de vuelta.
+          postMessage(total);
+        };
+        ${contarPrimos}
+      `;
+
+      // 2. TU PÁGINA lo crea. El truco: con ese texto armamos un archivo en memoria.
+      //    En tu proyecto es un solo renglón: const worker = new Worker('worker.js');
+      const archivo = new Blob([codigoDelWorker], { type: 'text/javascript' });
+      const worker = new Worker(URL.createObjectURL(archivo));
+
+      const HASTA = 3000000;
+      const resultado = document.getElementById('resultado');
+      let empezo = 0;
+
+      // 3. Botón violeta: le mandamos un mensaje al worker, y main sigue con lo suyo.
+      document.getElementById('con-worker').onclick = () => {
+        empezo = performance.now();
+        worker.postMessage(HASTA);
+        resultado.textContent = 'El worker está contando. La bolita sigue.';
+      };
+
+      // 4. Cuando termina, el worker contesta con otro mensaje.
+      worker.onmessage = (mensaje) => {
+        resultado.textContent = frase('El worker', mensaje.data);
+      };
+
+      // Botón durazno: la misma cuenta, pero la hace main. Mientras cuenta, no hace nada más.
+      document.getElementById('con-main').onclick = () => {
+        resultado.textContent = 'Main está contando. La página no contesta.';
+        // Una pausa cortita, para que ese cartel se llegue a ver antes de la traba.
+        setTimeout(() => {
+          empezo = performance.now();
+          resultado.textContent = frase('Main', contarPrimos(HASTA));
+        }, 100);
+      };
+
+      function frase(quien, total) {
+        const segundos = ((performance.now() - empezo) / 1000).toFixed(1).replace('.', ',');
+        return quien + ' contó ' + total + ' primos en ' + segundos + ' segundos.';
+      }
+
+      // La bolita la mueve main, cuadro por cuadro. Si main está ocupado, se queda quieta.
+      const pista = document.getElementById('pista');
+      const bolita = document.getElementById('bolita');
+      function mover(ahora) {
+        const lugar = pista.clientWidth - 60;
+        const vaiven = (1 - Math.cos(ahora / 600)) / 2;
+        bolita.style.transform = 'translateX(' + vaiven * lugar + 'px)';
+        requestAnimationFrame(mover);
+      }
+      requestAnimationFrame(mover);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,192 @@
+:host {
+  display: block;
+  flex: none;
+}
+.fg {
+  --line: 3.2px;
+  display: block;
+  width: calc(var(--w) * var(--unit, 1px));
+  height: calc(var(--h) * var(--unit, 1px));
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.fg text {
+  fill: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.main-skin,
+.main-dark,
+.worker-skin,
+.worker-dark,
+.hat,
+.hat-dark,
+.box-in,
+.box-back {
+  stroke: var(--ink);
+  stroke-width: var(--line);
+}
+.main-skin {
+  fill: var(--pp-peach);
+}
+.main-dark {
+  fill: var(--pp-peach-2);
+}
+.main-belly {
+  fill: #fdebd8;
+}
+.worker-skin {
+  fill: #d9cbf4;
+}
+.worker-dark {
+  fill: #b9a3ea;
+}
+.worker-belly {
+  fill: #ebe2fa;
+}
+.hat {
+  fill: #a9d99a;
+}
+.hat-dark {
+  fill: var(--pp-green-3);
+}
+.shadow,
+.sole {
+  fill: var(--ink);
+  opacity: 0.14;
+}
+.tag {
+  fill: #fffdf8;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.gold,
+.gold-dark {
+  fill: #f3c24f;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.gold-dark {
+  fill: var(--pp-gold);
+}
+.gem {
+  fill: var(--thread-blocked);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+.cheek {
+  fill: #f08d7c;
+  opacity: 0.5;
+}
+.eye,
+.white {
+  fill: #fffdf8;
+}
+.eye {
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.ink {
+  fill: var(--ink);
+}
+.line,
+.note {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4.5;
+}
+.line.thin {
+  stroke-width: 4;
+}
+.arm,
+.arm-ink {
+  fill: none;
+}
+.arm-ink {
+  stroke: var(--ink);
+  stroke-width: 21.5;
+}
+.arm {
+  stroke: var(--pp-peach);
+  stroke-width: 15;
+}
+.arm-ink.is-worker {
+  stroke-width: 17.5;
+}
+.arm.is-worker {
+  stroke: #d9cbf4;
+  stroke-width: 11;
+}
+.box-back {
+  fill: var(--ink);
+}
+.box-in {
+  fill: #34302b;
+}
+.strap {
+  fill: #f3c24f;
+}
+.fg .box-label {
+  fill: #fffdf8;
+  font-weight: 800;
+}
+.heap path {
+  fill-rule: evenodd;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+}
+
+/* Alive, and calm: this is a screen to read. */
+.breath {
+  transform-origin: 0 0;
+  animation: breath 3.6s ease-in-out infinite;
+}
+.arms {
+  animation: rummage 0.46s ease-in-out infinite alternate;
+}
+.arms-r {
+  animation-delay: -0.23s;
+}
+.arms-open {
+  animation-duration: 0.7s;
+}
+.note {
+  stroke-width: 4;
+  animation: whistle 2.4s ease-in-out infinite;
+}
+.note-2 {
+  animation-delay: -1.2s;
+}
+@keyframes breath {
+  50% {
+    transform: scale(1.012, 0.985);
+  }
+}
+@keyframes rummage {
+  to {
+    transform: translateY(-7px);
+  }
+}
+@keyframes whistle {
+  0% {
+    opacity: 0;
+    transform: translate(-14px, 18px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .breath,
+  .arms,
+  .note {
+    animation: none;
+  }
+}
