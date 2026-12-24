@@ -48,7 +48,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'play',
     title: 'Conocé a main',
     scene: 'intro',
-    idea: 'main hace una cosa por vez; lo demás espera en la bandeja',
+    idea: 'main hace una cosa por vez; el resto espera',
     minutes: 2,
   },
   {
@@ -179,7 +179,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'lookup',
     title: 'Dos pintores, una pared',
     scene: null,
-    idea: 'dos hilos en la misma memoria se pisan si no se turnan',
+    idea: 'dos hilos en la misma memoria, sin turnarse, se pisan',
     minutes: 2,
   },
   {
