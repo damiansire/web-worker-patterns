@@ -20,6 +20,7 @@ import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
 import { DefaultPulseMonitor } from '../primitives/default-pulse-monitor.component';
+import { MessageDemo } from './demos/message-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -38,6 +39,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    MessageDemo,
     DefaultCodeFlavor,
     DefaultPulseMonitor,
     CloneCostChartComponent,
@@ -83,68 +85,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                     <h2 class="e-card-title">Probalo</h2>
                     @switch (ex.demo) {
                       @case ('message-exchange') {
-                        @if (exchangeError(); as err) {
-                          <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
-                        }
-                        <div class="e-send">
-                          <input
-                            #msg
-                            class="e-input"
-                            value="hola"
-                            placeholder="escribí un mensaje…"
-                            aria-label="Mensaje para enviar al worker"
-                            (keyup.enter)="send(msg.value); msg.value = ''"
-                          />
-                          <default-button
-                            variant="solid"
-                            [disabled]="pending()"
-                            (pressed)="send(msg.value); msg.value = ''"
-                          >
-                            Enviar
-                          </default-button>
-                          @if (messages().length) {
-                            <default-button (pressed)="resetExchange()">Reiniciar</default-button>
-                          }
-                        </div>
-                        @if (messages().length) {
-                          <div class="e-dialogue">
-                            @for (m of messages(); track m.direction + m.id) {
-                              <div class="e-msg" [attr.data-dir]="m.direction">
-                                <p class="e-msg-line">
-                                  <span class="e-msg-who">{{
-                                    m.direction === 'out' ? 'Main →' : '← Worker'
-                                  }}</span>
-                                  <span class="e-msg-text">{{ m.text }}</span>
-                                  @if (m.meta) {
-                                    <span class="e-msg-meta"> · {{ m.meta }}</span>
-                                  }
-                                </p>
-                                @if (m.roundTripMs != null) {
-                                  <p class="e-msg-rt">
-                                    ida y vuelta: {{ fmtMs(m.roundTripMs) }} ms
-                                  </p>
-                                }
-                              </div>
-                            }
-                            @if (pending()) {
-                              <div class="e-msg e-msg-wait" data-dir="in">
-                                <p class="e-msg-line">
-                                  <span class="e-msg-who">← Worker</span>
-                                  <span class="e-msg-text">procesando…</span>
-                                </p>
-                              </div>
-                            }
-                          </div>
-                          <p class="e-hint">
-                            El primero suele tardar más: incluye arrancar el worker. Mandá otro y
-                            compará.
-                          </p>
-                        } @else {
-                          <p class="e-hint">
-                            Mandá un mensaje: sale hacia el worker (→) y él contesta (←) con el
-                            mismo texto en mayúsculas.
-                          </p>
-                        }
+                        <default-message-demo />
                       }
 
                       @case ('offload') {
@@ -1083,11 +1024,6 @@ export class DefaultExampleLayoutComponent {
     return lv ? levelCrumb(lv) : '';
   });
 
-  // message-exchange (03)
-  protected readonly messages = this.ctl.messages;
-  protected readonly pending = this.ctl.pending;
-  protected readonly exchangeError = this.ctl.exchangeError;
-
   // offload (04)
   protected readonly workerResult = this.ctl.workerResult;
   protected readonly mainResult = this.ctl.mainResult;
@@ -1347,13 +1283,5 @@ export class DefaultExampleLayoutComponent {
 
   fmtMs(ms: number): string {
     return this.ctl.fmtMs(ms);
-  }
-
-  send(text: string): void {
-    this.ctl.send(text);
-  }
-
-  resetExchange(): void {
-    this.ctl.resetExchange();
   }
 }
