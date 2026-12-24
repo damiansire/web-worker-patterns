@@ -26,6 +26,7 @@ import { OffscreenDemo } from './demos/offscreen-demo.component';
 import { CloneCostDemo } from './demos/clone-cost-demo.component';
 import { ErrorDemo } from './demos/error-demo.component';
 import { LifecycleDemo } from './demos/lifecycle-demo.component';
+import { LimitsDemo } from './demos/limits-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -44,6 +45,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    LimitsDemo,
     LifecycleDemo,
     ErrorDemo,
     CloneCostDemo,
@@ -124,61 +126,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('worker-limits') {
-                        <p class="e-lim-cpu">
-                          Tu computadora: {{ hardwareConcurrency() }} núcleos, según el navegador
-                        </p>
-                        <div class="e-send">
-                          <default-button
-                            variant="solid"
-                            [disabled]="limitRunning()"
-                            (pressed)="runLimits()"
-                          >
-                            {{
-                              limitRunning()
-                                ? 'Midiendo con ' + currentWorkers() + '…'
-                                : 'Medir con 1, 2, 4, 8, 16 y 32 workers'
-                            }}
-                          </default-button>
-                          @if (limitRuns().length && !limitRunning()) {
-                            <default-button (pressed)="resetLimits()">Reiniciar</default-button>
-                          }
-                        </div>
-                        @if (limitError(); as err) {
-                          <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
-                        }
-                        @if (limitRuns().length) {
-                          <p class="e-sub">
-                            Cuántos workers a la vez, y cuánto tardaron en terminar todos. En rojo,
-                            más workers que núcleos:
-                          </p>
-                          <div class="e-lim">
-                            @for (run of limitRuns(); track run.workers) {
-                              <div
-                                class="e-lim-row"
-                                [attr.data-over]="run.workers > hardwareConcurrency()"
-                              >
-                                <span class="e-lim-k">{{ run.workers }}</span>
-                                <div class="e-lim-bar">
-                                  <div class="e-lim-fill" [style.width.%]="limitPct(run.ms)"></div>
-                                </div>
-                                <span class="e-lim-ms">{{ fmtNum(run.ms) }} ms</span>
-                              </div>
-                            }
-                          </div>
-                          @if (limitVerdict(); as v) {
-                            <p class="pp-callout e-foot">
-                              Con {{ v.workers }} workers a la vez se tardó
-                              {{ fmtNum(v.times, 1) }} veces lo que tarda uno solo. Si hubiera manos
-                              para todos, tardarían lo mismo que uno.
-                            </p>
-                          }
-                        } @else {
-                          <p class="e-hint">
-                            Cada worker hace el mismo trabajo. Mientras haya núcleos libres, muchos
-                            tardan lo mismo que uno; cuando no alcanzan, se turnan y el tiempo
-                            crece.
-                          </p>
-                        }
+                        <default-limits-demo />
                       }
 
                       @case ('worker-pool') {
@@ -511,14 +459,6 @@ export class DefaultExampleLayoutComponent {
     return lv ? levelCrumb(lv) : '';
   });
 
-  // worker-limits (09)
-  protected readonly hardwareConcurrency = this.ctl.hardwareConcurrency;
-  protected readonly limitRuns = this.ctl.limitRuns;
-  protected readonly limitRunning = this.ctl.limitRunning;
-  protected readonly currentWorkers = this.ctl.currentWorkers;
-  protected readonly limitError = this.ctl.limitError;
-  protected readonly limitVerdict = this.ctl.limitVerdict;
-
   // backpressure (11)
   protected readonly bpMode = this.ctl.bpMode;
   protected readonly bpPending = this.ctl.bpPending;
@@ -574,18 +514,6 @@ export class DefaultExampleLayoutComponent {
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  runLimits(): void {
-    this.ctl.runLimits();
-  }
-
-  resetLimits(): void {
-    this.ctl.resetLimits();
-  }
-
-  limitPct(ms: number): number {
-    return this.ctl.limitPct(ms);
-  }
-
   runNaive(): void {
     this.ctl.runNaive();
   }

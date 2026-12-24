@@ -505,30 +505,6 @@ summary.e-card-title {
   text-align: center;
 }
 
-/* ─── worker-limits (ej. 09): filas de tiempo ─── */
-.e-lim {
-  display: grid;
-  gap: 7px;
-}
-.e-lim-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-}
-.e-lim-k {
-  width: 30px;
-  text-align: right;
-  font-weight: 700;
-}
-.e-lim-bar {
-  flex: 1;
-}
-.e-lim-ms {
-  width: 62px;
-  color: var(--ink-muted);
-}
-
 /* ─── La demo: foco, entrada y el aviso de que se rompió ─── */
 .e-demo:focus {
   outline: none;
