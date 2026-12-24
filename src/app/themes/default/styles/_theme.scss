@@ -159,6 +159,23 @@
     transform: none;
   }
 
+  // ─── Hielo: la parte de la página que no contesta mientras main está ocupado. Se pone
+  //     ANTES de trabar y queda quieto: con main trabado nadie dibuja un cuadro más ───
+  .pp-iced {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      border-radius: inherit;
+      background: var(--pp-ice);
+      box-shadow: inset 0 0 0 3px var(--pp-ice-line);
+      pointer-events: none;
+    }
+  }
+
   // ─── Globo: lo que dice un personaje. Dónde va la punta lo pone cada pantalla ───
   .pp-bubble {
     --bubble: var(--pp-well);

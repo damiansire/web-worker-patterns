@@ -12,6 +12,7 @@ import {
   LEVELS,
   LevelState,
   levelState,
+  nextLevel,
   PROLOGUE_ID,
   ScriptedScene,
 } from './story.levels';
@@ -24,6 +25,7 @@ import {
   serializeSave,
   StorySave,
   withChallenge,
+  withLesson,
   withPath,
 } from './story.save';
 import { countStars, GOALS, LevelGoals, Star, STAR_IDS, starsOf } from './story.stars';
@@ -56,7 +58,14 @@ const SCORED = LEVELS.filter((l) => goalsOf(l));
 const SHAPE: SaveShape = {
   paths: Object.fromEntries(Object.entries(OWN).map(([id, own]) => [id, own.paths])),
   challenges: SCORED.map((l) => l.id),
+  lessons: LEVELS.filter((l) => !l.scene).map((l) => l.id),
 };
+
+/** Adónde lleva «Seguir». Con `id` en null, a la portada. */
+export interface NextStep {
+  id: string | null;
+  label: string;
+}
 
 /** Un nivel como lo muestra el índice: con su estado y sus estrellas ganadas. */
 export interface IndexLevel {
@@ -166,6 +175,25 @@ export class StoryProgress {
     if (!SHAPE.challenges.includes(levelId) || this.isChallengeDone(levelId)) return false;
     this.store(withChallenge(this.save(), levelId));
     return true;
+  }
+
+  isLessonDone(lessonId: string): boolean {
+    return this.save().lessons.includes(lessonId);
+  }
+
+  /** Marca una lección como hecha. Devuelve si se cumplió recién ahora. */
+  completeLesson(lessonId: string): boolean {
+    if (!SHAPE.lessons.includes(lessonId) || this.isLessonDone(lessonId)) return false;
+    this.store(withLesson(this.save(), lessonId));
+    return true;
+  }
+
+  /** Adónde se sigue desde una pantalla: una sola regla para los niveles y las lecciones. */
+  nextStep(fromId: string): NextStep {
+    const next = nextLevel(fromId);
+    return next
+      ? { id: next.id, label: `Seguir: ${next.title}` }
+      : { id: null, label: 'Volver al inicio' };
   }
 
   /** Las tres estrellas de un nivel (ganadas o no), o null si el nivel no da estrellas. */

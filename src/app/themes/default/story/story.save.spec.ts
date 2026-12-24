@@ -6,12 +6,14 @@ import {
   SaveShape,
   serializeSave,
   withChallenge,
+  withLesson,
   withPath,
 } from './story.save';
 
 const SHAPE: SaveShape = {
   paths: { prologo: ['main', 'worker'], 'conoce-a-main': ['seen'] },
   challenges: ['prologo', '01-setinterval-counter'],
+  lessons: ['03-basic-communication'],
 };
 
 describe('story save', () => {
@@ -56,6 +58,21 @@ describe('story save', () => {
     expect(parseSave(raw, SHAPE)).toEqual({
       paths: { prologo: ['worker'] },
       challenges: ['prologo'],
+      lessons: [],
+    });
+  });
+
+  it('una lección se marca una vez, y un guardado de antes se lee sin perder lo jugado', () => {
+    const one = withLesson(EMPTY_SAVE, '03-basic-communication');
+    expect(withLesson(one, '03-basic-communication')).toBe(one);
+    expect(isEmpty(one)).toBe(false);
+    expect(parseSave(serializeSave(one), SHAPE)).toEqual(one);
+
+    const before = JSON.stringify({ version: 1, paths: {}, challenges: ['prologo'] });
+    expect(parseSave(before, SHAPE)).toEqual({
+      paths: {},
+      challenges: ['prologo'],
+      lessons: [],
     });
   });
 });
