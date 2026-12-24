@@ -24,6 +24,7 @@ import { TransferDemo } from './demos/transfer-demo.component';
 import { PoolDemo } from './demos/pool-demo.component';
 import { OffscreenDemo } from './demos/offscreen-demo.component';
 import { CloneCostDemo } from './demos/clone-cost-demo.component';
+import { ErrorDemo } from './demos/error-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -42,6 +43,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    ErrorDemo,
     CloneCostDemo,
     OffscreenDemo,
     PoolDemo,
@@ -104,48 +106,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('error-handling') {
-                        <div class="e-send">
-                          <default-button
-                            variant="solid"
-                            [disabled]="errorBusy()"
-                            (pressed)="sendOk()"
-                          >
-                            Enviar JSON válido
-                          </default-button>
-                          <default-button [disabled]="errorBusy()" (pressed)="sendFail()"
-                            >Enviar JSON roto</default-button
-                          >
-                          @if (errorEvents().length) {
-                            <default-button (pressed)="resetErrors()">Reiniciar</default-button>
-                          }
-                        </div>
-                        @if (errorEvents().length) {
-                          <div class="e-dialogue">
-                            @for (ev of errorEvents(); track ev.id) {
-                              <div class="e-evt" [attr.data-status]="ev.status">
-                                <p class="e-evt-line">
-                                  <span class="e-evt-mark">{{
-                                    ev.status === 'ok' ? '✓' : '✗'
-                                  }}</span>
-                                  <code class="e-evt-in">{{ ev.input }}</code>
-                                </p>
-                                @if (ev.status === 'ok') {
-                                  <p class="e-evt-text">Bien leído: tiene {{ ev.keys }} claves.</p>
-                                } @else {
-                                  <p class="e-evt-text e-evt-err">{{ ev.message }}</p>
-                                }
-                              </div>
-                            }
-                          </div>
-                          <p class="pp-callout e-foot">
-                            La página sigue andando y el worker también: podés mandarle más.
-                          </p>
-                        } @else {
-                          <p class="e-hint">
-                            Un JSON es un texto con datos. Mandá uno válido (✓ cuenta sus claves) y
-                            después uno roto (✗ el error le llega a main).
-                          </p>
-                        }
+                        <default-error-demo />
                       }
 
                       @case ('lifecycle') {
@@ -601,10 +562,6 @@ export class DefaultExampleLayoutComponent {
     return lv ? levelCrumb(lv) : '';
   });
 
-  // error-handling (05)
-  protected readonly errorEvents = this.ctl.errorEvents;
-  protected readonly errorBusy = this.ctl.errorBusy;
-
   // lifecycle (06)
   protected readonly lifeStatus = this.ctl.lifeStatus;
   protected readonly lifeStep = this.ctl.lifeStep;
@@ -674,18 +631,6 @@ export class DefaultExampleLayoutComponent {
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  sendOk(): void {
-    this.ctl.sendOk();
-  }
-
-  sendFail(): void {
-    this.ctl.sendFail();
-  }
-
-  resetErrors(): void {
-    this.ctl.resetErrors();
-  }
-
   startLife(): void {
     this.ctl.startLife();
   }
