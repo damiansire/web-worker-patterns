@@ -659,24 +659,6 @@ summary.e-card-title {
   color: var(--ink-muted);
 }
 
-/* ─── shared-worker (ej. 08): quién es el worker + contador ─── */
-.e-sw-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.pp-tag.e-sw-sim {
-  padding-block: 2px;
-  white-space: normal;
-}
-.e-sw-count {
-  font-size: 52px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
 /* ─── offscreen-canvas (ej. 14): los dos relojes ─── */
 /* El borde va por fuera, como sombra sin desenfoque: el canvas que dibuja
    el worker se compone aparte y a medio píxel tapaba un borde común. */

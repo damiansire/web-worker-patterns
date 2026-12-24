@@ -21,6 +21,7 @@ import { DefaultCodeBlock } from '../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
 import { DefaultPulseMonitor } from '../primitives/default-pulse-monitor.component';
 import { MessageDemo } from './demos/message-demo.component';
+import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -39,6 +40,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    SharedWorkerDemo,
     MessageDemo,
     DefaultCodeFlavor,
     DefaultPulseMonitor,
@@ -443,60 +445,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('shared-worker') {
-                        <div class="e-sw-banner">
-                          <span class="pp-tag pp-tag--violet e-sw-id"
-                            >un solo worker: {{ swInstanceId() || '…' }}</span
-                          >
-                          <span class="pp-tag pp-tag--mint e-sw-clients"
-                            >clientes conectados: {{ swClients() }}</span
-                          >
-                          @if (!swSupported()) {
-                            <span class="pp-tag pp-tag--red e-sw-sim"
-                              >demo simulada: este navegador no tiene SharedWorker</span
-                            >
-                          }
-                        </div>
-                        <div class="e-cmp">
-                          @for (panel of swPanels(); track panel.label) {
-                            <section class="e-col">
-                              <h3>Conexión {{ panel.label }}</h3>
-                              <p class="e-sub">como si fuera otra pestaña</p>
-                              <div class="e-sw-count">{{ swCount() }}</div>
-                              <div class="e-send">
-                                <default-button variant="solid" (pressed)="swInc(panel.label)"
-                                  >+1</default-button
-                                >
-                                <default-button (pressed)="swReset(panel.label)"
-                                  >A cero</default-button
-                                >
-                                @if (swPanels().length > 1) {
-                                  <default-button (pressed)="swClose(panel.label)"
-                                    >Cerrar</default-button
-                                  >
-                                }
-                              </div>
-                              @if (panel.logs.length) {
-                                <div class="e-dialogue">
-                                  @for (log of panel.logs.slice(-4); track log.id) {
-                                    <div class="e-evt" data-status="ok">
-                                      <p class="e-evt-line">
-                                        la conexión <span class="e-evt-in">{{ log.by }}</span> lo
-                                        dejó en
-                                        {{ log.count }}
-                                      </p>
-                                    </div>
-                                  }
-                                </div>
-                              } @else {
-                                <p class="e-hint">
-                                  Sumá acá y mirá los otros paneles: cambian todos, porque es la
-                                  misma cuenta.
-                                </p>
-                              }
-                            </section>
-                          }
-                        </div>
-                        <default-button (pressed)="swAdd()">Abrir otra conexión</default-button>
+                        <default-shared-worker-demo />
                       }
 
                       @case ('worker-limits') {
@@ -1048,13 +997,6 @@ export class DefaultExampleLayoutComponent {
   protected readonly transferBusy = this.ctl.transferBusy;
   protected readonly transferError = this.ctl.transferError;
 
-  // shared-worker (08)
-  protected readonly swInstanceId = this.ctl.swInstanceId;
-  protected readonly swClients = this.ctl.swClients;
-  protected readonly swCount = this.ctl.swCount;
-  protected readonly swPanels = this.ctl.swPanels;
-  protected readonly swSupported = this.ctl.swSupported;
-
   // worker-limits (09)
   protected readonly hardwareConcurrency = this.ctl.hardwareConcurrency;
   protected readonly limitRuns = this.ctl.limitRuns;
@@ -1199,22 +1141,6 @@ export class DefaultExampleLayoutComponent {
 
   runClone(): void {
     this.ctl.runClone();
-  }
-
-  swInc(label: string): void {
-    this.ctl.swInc(label);
-  }
-
-  swReset(label: string): void {
-    this.ctl.swReset(label);
-  }
-
-  swAdd(): void {
-    this.ctl.swAdd();
-  }
-
-  swClose(label: string): void {
-    this.ctl.swClose(label);
   }
 
   runLimits(): void {
