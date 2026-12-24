@@ -1,85 +1,35 @@
 /*
- * La portada. Sin encapsulación (comparte hoja con la escena): todo cuelga de
- * `.hm`. Las piezas son las del kit `pp-*`; acá va la maquetación.
+ * The home: one stage that fills the window. Not encapsulated (it shares the sheet with the
+ * scene), so everything hangs from `.hm`. Sizes come from the room there is (`cqw`, `cqh`) and,
+ * for what goes with the drawing, from `--k`, one unit of it; `--x`, `--y` and `--rope` are where
+ * main and the rope are.
  */
 .hm {
-  /* Text and air grow with the window: a big monitor gets a big page, not a small one with
-     empty sides. */
-  --hm-text: clamp(14.5px, 0.42vw + 8.6px, 21px);
-  --hm-air: clamp(20px, 2.9vw, 88px);
-  padding-top: 6px;
-  font-size: var(--hm-text);
-}
-.hm-sheet {
   display: grid;
-  gap: calc(var(--hm-air) * 1.15);
-  max-width: 2400px;
-  margin: 0 auto;
-  padding: var(--hm-air);
-  border: 1px solid var(--pp-line);
-  border-radius: 14px;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 220px), var(--pp-sheet);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 1px 0 rgba(80, 60, 35, 0.05),
-    0 18px 40px -30px rgba(80, 60, 35, 0.45);
+  gap: 24px;
+  height: 100%;
 }
-
-/* ─── Arriba: de qué se trata + main en vivo ─── */
-.hm-top {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: var(--hm-air);
-  align-items: stretch;
-}
-.hm-head {
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: 1.15em;
-}
-.hm-crumb {
-  color: var(--ink-muted);
-  font-size: 0.9em;
-}
-.hm-title {
-  font-size: clamp(34px, 3.7vw, 104px);
-  font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.hm-sub {
-  padding: 0 2px;
-  /* The marker goes behind the letters, not over them. */
-  background: linear-gradient(transparent 58%, var(--pp-green-2) 58% 92%, transparent 92%);
-  font-size: 1.25em;
-  font-weight: 700;
-}
-.hm-pitch {
-  max-width: 46ch;
-  color: var(--pp-ink-2);
-  line-height: 1.7;
-}
-.hm a.hm-play {
-  min-height: 3.4em;
-  margin-top: 0.7em;
-  padding-inline: 1.4em;
-  gap: 1.2em;
-  border-radius: 10px;
-  font-size: calc(var(--hm-text) * 1.05);
-}
-.hm-play b {
-  font-weight: 800;
-}
-
 .hm-stage {
+  --pad: clamp(14px, 3.4cqw, 96px);
+  --talk: max(var(--fs-talk), 2.5cqh);
+  container-type: size;
   position: relative;
-  /* Crece con la ventana: en un monitor grande main se ve grande. */
-  min-height: clamp(360px, 54vh, 780px);
+  min-height: 420px;
   overflow: hidden;
-  background: #faf3e9;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  isolation: isolate;
+}
+/* Only main and his box: here there is no worker yet, and a single thing moves. */
+.hm :is(.jh-cord, .jh-lampshade, .jh-bulb, .jh-door-at, .jh-slab-worker) {
+  display: none;
+}
+/* What pops over his head has to fit between the page and the rope. */
+.hm .jh-pop {
+  font-size: 22px;
+}
+.hm .jh-pop-strong {
+  font-size: 26px;
 }
 .hm-scene,
 .hm-scene .jh-stage {
@@ -88,190 +38,301 @@
   width: auto;
   aspect-ratio: auto;
 }
-.hm-hint {
+
+/* ─── The page and what main says, on his left ─── */
+.hm-left {
   position: absolute;
-  left: 14px;
-  bottom: 13px;
-  max-width: calc(100% - 28px);
-  padding: 5px 12px;
-  border: 1px solid var(--pp-line-strong);
-  border-radius: 11px;
-  background: rgba(251, 247, 241, 0.92);
-  color: var(--pp-ink-2);
-  font-size: 0.86em;
+  z-index: 2;
+  /* It ends over the floor: that is where main leaves the box when he is done. */
+  inset: 0 auto calc(100cqh - var(--y) + var(--k) * 100) 0;
+  display: grid;
+  align-content: end;
+  gap: 3.6cqh;
+  width: calc(var(--x) - var(--k) * 128);
+  padding-left: var(--pad);
+  container-type: inline-size;
   pointer-events: none;
 }
-
-/* ─── How it is played: three steps, loose on the sheet ─── */
-.hm-how {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--hm-air);
-  list-style: none;
+.hm-left > * {
+  pointer-events: auto;
 }
-.hm-how li {
+.hm-page {
+  border: max(2px, calc(var(--k) * 2.6)) solid var(--ink);
+  border-radius: calc(var(--k) * 14);
+  background: var(--pp-well);
+  box-shadow: calc(var(--k) * 5) calc(var(--k) * 6) 0 var(--ink);
+}
+.hm-bar {
   display: flex;
-  align-items: flex-start;
-  gap: 1em;
-  line-height: 1.6;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.55em 1em;
+  border-bottom: max(2px, calc(var(--k) * 2.6)) solid var(--ink);
+  border-radius: calc(var(--k) * 11) calc(var(--k) * 11) 0 0;
+  background: var(--pp-sand);
+  font-size: max(var(--fs-label), 1.9cqh);
+  font-weight: 700;
 }
-.hm-how b {
-  font-weight: 800;
-}
-.hm-how-n {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.3em;
-  height: 2.3em;
-  margin-top: -0.3em;
+.hm-bar i {
+  width: 0.75em;
+  height: 0.75em;
   border: 1.5px solid var(--ink);
   border-radius: 50%;
-  background: var(--pp-green);
-  box-shadow: 1px 1.5px 0 var(--ink);
-  font-weight: 700;
+  background: var(--thread-blocked);
+}
+.hm-bar i:nth-child(2) {
+  background: #f3c24f;
+}
+.hm-bar i:nth-child(3) {
+  margin-right: 0.5em;
+  background: var(--pp-green-3);
+}
+.hm-card {
+  display: grid;
+  gap: 2.2cqh;
+  justify-items: start;
+  padding: 3cqh 5.5cqi 3.6cqh;
+}
+.hm-title {
+  font-size: min(12.6cqi, 10cqh);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.hm-for {
+  color: var(--pp-ink-2);
+  font-size: max(var(--fs-body), min(2.5cqi, 3.2cqh));
+  line-height: 1.45;
+}
+.hm a.hm-play {
+  gap: 0.9em;
+  min-height: max(52px, 8.2cqh);
+  margin-top: 0.4cqh;
+  padding: 0.5em 1.5em;
+  border-width: 2px;
+  border-radius: 12px;
+  font-size: max(var(--fs-body), min(3.4cqi, 3.6cqh));
+  white-space: normal;
 }
 
-/* ─── Los capítulos ─── */
-.hm-kicker {
+/* ─── What he says, next to him ─── */
+/* As tall as the longest thing he says: the page above doesn't move when he says something else. */
+.hm-talk {
   display: grid;
-  gap: 0.5em;
-  /* Closer to its cards than to what comes before. */
-  margin-bottom: calc(var(--hm-air) * -0.5);
-}
-.hm-h2 {
-  font-size: 1.6em;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-.hm-kicker p {
-  color: var(--pp-ink-2);
-  line-height: 1.6;
-}
-.hm-kicker b {
-  color: var(--ink);
-  font-weight: 700;
-}
-/* Six chapters: 3 and 3, so that no row is left with a single card. */
-.hm-chapters {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(var(--hm-air) * 0.5);
-  list-style: none;
-}
-.hm-chapter {
-  padding: 1.4em 1.3em 1.2em;
-  background: var(--pp-card-2);
-}
-.hm-chapter-head {
-  display: flex;
   align-items: center;
-  gap: 0.7em;
-  padding: 0 0.4em 0.9em;
-  font-size: 1.08em;
-  font-weight: 800;
+  min-height: calc(var(--talk) * 5.2);
 }
-.hm-chapter-head span {
-  flex: 1;
-}
-.hm-chapter-head small,
-.hm-level small {
-  flex: none;
-  color: var(--ink-muted);
-  font-size: max(11px, 0.78em);
+.hm-says {
+  justify-self: end;
+  width: fit-content;
+  max-width: 24em;
+  margin-left: auto;
+  font-size: var(--talk);
   font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
 }
-.hm-folder {
-  width: 20px;
-  height: 16px;
-  flex: none;
-  fill: var(--pp-sand);
-  stroke: var(--ink);
-  stroke-width: 1.3;
-  stroke-linejoin: round;
-}
-.hm-folder[data-chapter='prologue'] {
-  fill: var(--pp-peach-2);
-}
-.hm-folder[data-chapter='understanding'] {
-  fill: #f3d27a;
-}
-.hm-folder[data-chapter='communication'] {
-  fill: #a9c8ee;
-}
-.hm-folder[data-chapter='optimization'] {
-  fill: var(--pp-green-3);
-}
-.hm-folder[data-chapter='management'] {
-  fill: var(--pp-violet-2);
-}
-.hm-folder[data-chapter='advanced'] {
-  fill: #ee9c8f;
-}
-.hm-levels {
-  display: grid;
-  gap: 2px;
-  list-style: none;
-}
-.hm-level {
-  display: flex;
-  align-items: center;
-  gap: 0.8em;
-  min-height: 2.7em;
-  padding: 0.3em 0.5em;
-  border-radius: 8px;
-  color: var(--pp-ink-2);
-  text-decoration: none;
-}
-a.hm-level:hover {
-  background: rgba(80, 60, 35, 0.07);
-  color: var(--ink);
-}
-.hm-level-name {
-  flex: 1;
-}
-.hm-doc {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  fill: none;
-  stroke: var(--ink-muted);
-  stroke-width: 1.3;
-  stroke-linejoin: round;
-}
-.hm-level[data-state='locked'] {
-  color: var(--pp-muted-2);
-}
-.hm-level[data-state='locked'] .pp-check {
-  border-style: dashed;
+.hm-tail {
+  top: 50%;
+  left: calc(100% - 0.12em);
+  width: 1.5em;
+  height: 1.6em;
+  margin-top: -0.8em;
+  transform: rotate(-90deg);
 }
 
-/* With room the same list is always at the side. */
+/* ─── The rope with its sign ─── */
+.hm-rope {
+  --line: max(2px, calc(var(--k) * 3));
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--y) - var(--k) * 372);
+  left: var(--rope);
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--k) * 58);
+  min-width: 64px;
+  padding: calc(var(--k) * 34) 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transform: translateX(-50%);
+  transition: transform 0.3s cubic-bezier(0.3, 1.9, 0.6, 1);
+}
+/* It comes down from the ceiling, way above the stage. */
+.hm-rope::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: calc(14px + var(--k) * 20);
+  left: 50%;
+  width: calc(var(--k) * 7);
+  height: 200cqh;
+  border: solid var(--ink);
+  border-width: 0 var(--line);
+  background: var(--pp-sand);
+  transform: translateX(-50%);
+}
+.hm-sign {
+  padding: 0.35em 0.75em;
+  border: var(--line) solid var(--ink);
+  border-radius: 0.5em;
+  background: var(--pp-well);
+  font-family: var(--font-display);
+  font-size: max(15px, calc(var(--k) * 21));
+  font-weight: 800;
+  white-space: nowrap;
+  transform: rotate(-3deg);
+}
+.hm-grip {
+  width: calc(var(--k) * 30);
+  height: calc(var(--k) * 44);
+  border: var(--line) solid var(--ink);
+  border-radius: calc(var(--k) * 15);
+  background: #f3c24f;
+}
+.hm-rope:hover:not([aria-disabled]) {
+  transform: translateX(-50%) translateY(calc(var(--k) * 6));
+}
+.hm-rope.is-held {
+  cursor: grabbing;
+  transform: translateX(-50%) translateY(calc(var(--k) * 26));
+  transition-duration: 0.12s;
+}
+.hm-rope[aria-disabled] {
+  cursor: default;
+}
+.hm-rope:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+/* ─── The list goes below when it is not always at the side ─── */
 @media (min-width: 1080px) {
   .hm-list {
     display: none;
   }
 }
-@media (max-width: 1000px) {
-  .hm-chapters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1079.98px) {
+  .hm {
+    grid-template-rows: 100% auto;
   }
 }
-@media (max-width: 560px) {
-  .hm-chapters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 900px) {
-  .hm-top {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media (max-width: 480px) {
   .hm-stage {
-    min-height: 0;
-    height: clamp(210px, 64vw, 380px);
+    min-height: 560px;
   }
-  .hm-how {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
+}
+/* A phone on its side. */
+@media (max-height: 480px) and (min-width: 481px) {
+  .hm-stage {
+    min-height: 320px;
+  }
+}
+
+/* Narrow: three lines for the longest thing he says. */
+@container (max-width: 1000px) and (min-aspect-ratio: 1/1) {
+  .hm-talk {
+    min-height: calc(var(--talk) * 6.6);
+  }
+}
+
+/* A phone on its side: everything in one line. */
+@container (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .hm-left {
+    inset: 0 auto 0 0;
+    align-content: center;
+    gap: 12px;
+  }
+  .hm-card {
+    gap: 8px;
+    padding-block: 10px 14px;
+  }
+  .hm-title {
+    font-size: min(7.6cqi, 12cqh);
+  }
+  .hm a.hm-play {
+    min-height: 46px;
+  }
+  .hm-talk {
+    min-height: calc(var(--talk) * 4.6);
+  }
+}
+
+/* Upright: the page above, main in the middle, what he says below him. */
+@container (max-aspect-ratio: 1/1) {
+  .hm-left {
+    inset: 0;
+    grid-template-rows: auto auto;
+    align-content: space-between;
+    width: auto;
+    padding: 12px;
+    pointer-events: none;
+  }
+  .hm-card {
+    gap: 1.4cqh;
+    padding: 2cqh 5cqi 2.4cqh;
+  }
+  .hm-title {
+    font-size: min(8.6cqi, 6cqh);
+  }
+  .hm-for {
+    font-size: var(--fs-body);
+  }
+  .hm a.hm-play {
+    justify-self: stretch;
+    justify-content: center;
+    padding-inline: 0.8em;
+    font-size: min(var(--talk), 4.7cqi);
+    text-align: center;
+    text-wrap: balance;
+  }
+  .hm-talk {
+    align-items: end;
+    min-height: 0;
+  }
+  /* Always the same size: nothing jumps when he says something shorter. */
+  .hm-says {
+    display: grid;
+    align-content: center;
+    width: auto;
+    max-width: none;
+    min-height: calc(var(--talk) * 6.4);
+    margin-left: 0;
+    justify-self: stretch;
+  }
+  .hm-tail {
+    top: auto;
+    bottom: calc(100% - 0.12em);
+    left: calc(var(--x) - 12px - 0.75em);
+    margin: 0;
+    transform: rotate(180deg);
+  }
+}
+
+@container (max-aspect-ratio: 1/1) and (min-width: 600px) {
+  .hm-for {
+    font-size: 2cqh;
+  }
+  .hm-says {
+    min-height: calc(var(--talk) * 4.8);
+  }
+}
+/* A short phone: the title in one line, to leave main his room. */
+@container (max-aspect-ratio: 1/1) and (max-height: 620px) {
+  .hm-title {
+    font-size: 7.4cqi;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-rope {
+    transition: none;
   }
 }
