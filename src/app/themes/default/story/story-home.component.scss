@@ -246,6 +246,12 @@ a.hm-level:hover {
   border-style: dashed;
 }
 
+/* With room the same list is always at the side. */
+@media (min-width: 1080px) {
+  .hm-list {
+    display: none;
+  }
+}
 @media (max-width: 1000px) {
   .hm-chapters {
     grid-template-columns: repeat(2, minmax(0, 1fr));

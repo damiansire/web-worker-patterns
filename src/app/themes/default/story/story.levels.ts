@@ -1,179 +1,236 @@
-import { EXAMPLES } from '../../../core/domain/examples/examples.registry';
-import { Category } from '../../../core/domain/examples/example.model';
-
 /**
- * The story in levels: which levels there are, in what order, which ones have a scene and
- * which can be played. Pure logic (tested without TestBed); the real progress is kept by
- * `LearningProgressService` and the prologue's by `StoryProgress`.
+ * The story in levels: which ones there are, in what order and in which group. Pure logic,
+ * tested without TestBed; what the player did is kept by `StoryProgress`.
  *
- * A level with a `scene` is played on its own screen and unlocks when the previous one with
- * a scene is cleared. The ones without a scene are lessons: read and tried in any order,
- * with no stars and no lock.
+ * A level with a `scene` is played on its own screen. The ones without a scene are lessons:
+ * a demo to use, with its code. Nothing is locked: the order is a suggestion.
  */
 export type SceneId = 'intro' | 'prologue' | 'counter' | 'queue' | 'fan';
 /** Las escenas que se juegan con un guion (`SCRIPTS`); el intro tiene su propia pantalla. */
 export type ScriptedScene = Exclude<SceneId, 'intro'>;
 
+export type ChapterKey = 'play' | 'enough' | 'more' | 'lookup';
+
 export interface Chapter {
-  key: Category | 'prologue';
-  n: number;
+  key: ChapterKey;
   title: string;
+  /** Why it is a group, in a few words. */
+  note: string;
 }
 
 export interface Level {
   /** Id de ruta: el del ejemplo del registry, `conoce-a-main` o `prologo`. */
   id: string;
-  /** Número que se muestra (0 = el de entrada). */
-  n: number;
-  chapter: Chapter['key'];
-  /** Nombre corto, de historia, no de API. */
+  chapter: ChapterKey;
+  /** What you do in it: a verb or a question, never the name of an API. */
   title: string;
   scene: SceneId | null;
+  /** What you take with you. Main repeats it when you come back another day. */
+  idea: string;
+  /** How long it takes, in whole minutes (see `scripts/measure-minutes.mjs`). */
+  minutes: number;
 }
 
-export type LevelState = 'locked' | 'open' | 'done' | 'lesson';
-
 export const PROLOGUE_ID = 'prologo';
-/**
- * El nivel de entrada: qué es main y de qué se encarga. Va primero, en el
- * capítulo del prólogo (comparte su hito, la casa de main). Es informativo: no
- * traba al prólogo, que se puede jugar aunque no se haya visto.
- */
+/** El nivel de entrada: qué es main y de qué se encarga. */
 export const INTRO_ID = 'conoce-a-main';
 
 export const CHAPTERS: readonly Chapter[] = [
-  { key: 'prologue', n: 0, title: 'Prólogo' },
-  { key: 'understanding', n: 1, title: 'Entender' },
-  { key: 'communication', n: 2, title: 'Comunicar' },
-  { key: 'optimization', n: 3, title: 'Optimizar' },
-  { key: 'management', n: 4, title: 'Gestionar' },
-  { key: 'advanced', n: 5, title: 'Avanzar' },
+  { key: 'play', title: 'Los niveles', note: 'Se juegan, con estrellas' },
+  { key: 'enough', title: 'Las cuatro que alcanzan', note: 'Para usar un worker' },
+  { key: 'more', title: 'Para ir más lejos', note: 'En el orden que quieras' },
+  { key: 'lookup', title: 'Para consultar', note: 'El día que te hagan falta' },
 ];
 
-const TITLES: Record<string, string> = {
-  '01-setinterval-counter': 'Tic, tac',
-  '02-main-thread': 'La fila de main',
-  '16-compositor-vs-main': 'Lo que no se congela',
-  '03-basic-communication': 'Mandar un mensaje',
-  '08-shared-worker': 'Un worker compartido',
-  '04-offloading-computation': 'Pasarle lo pesado',
-  '07-transferable-objects': 'Pasar sin copiar',
-  '10-worker-pool': 'Un equipo de workers',
-  '14-offscreen-canvas': 'Pintar desde otro hilo',
-  '15-clone-cost': 'Lo que cuesta copiar',
-  '05-error-handling': 'Cuando algo falla',
-  '06-lifecycle-termination': 'Despedir a un worker',
-  '09-worker-limits': 'No sobran manos',
-  '11-backpressure-scheduling': 'No inundar al worker',
-  '12-shared-array-buffer': 'Memoria compartida',
-  '13-graceful-degradation': 'Plan B',
-};
+export const LEVELS: readonly Level[] = [
+  {
+    id: INTRO_ID,
+    chapter: 'play',
+    title: 'Conocé a main',
+    scene: 'intro',
+    idea: 'main hace una cosa por vez; lo demás espera en la bandeja',
+    minutes: 2,
+  },
+  {
+    id: PROLOGUE_ID,
+    chapter: 'play',
+    title: 'Main y su malabar',
+    scene: 'prologue',
+    idea: 'con main ocupado, los clics esperan',
+    minutes: 2,
+  },
+  {
+    id: '01-setinterval-counter',
+    chapter: 'play',
+    title: 'Tic, tac',
+    scene: 'counter',
+    idea: 'con main ocupado, su reloj se atrasa; el del worker, no',
+    minutes: 2,
+  },
+  {
+    id: '02-main-thread',
+    chapter: 'play',
+    title: 'La fila de main',
+    scene: 'queue',
+    idea: 'lo que tocás no se pierde: espera en orden',
+    minutes: 2,
+  },
+  {
+    id: '16-compositor-vs-main',
+    chapter: 'play',
+    title: 'Lo que no se congela',
+    scene: 'fan',
+    idea: 'algunas animaciones siguen aunque main esté ocupado',
+    minutes: 2,
+  },
 
-/** Levels played in their own scene (the rest are lessons). */
-const SCENES: Record<string, SceneId> = {
-  [INTRO_ID]: 'intro',
-  [PROLOGUE_ID]: 'prologue',
-  '01-setinterval-counter': 'counter',
-  '02-main-thread': 'queue',
-  '16-compositor-vs-main': 'fan',
-};
+  {
+    id: '03-basic-communication',
+    chapter: 'enough',
+    title: 'Mandale una carta',
+    scene: null,
+    idea: 'con el worker se habla por mensajes',
+    minutes: 2,
+  },
+  {
+    id: '04-offloading-computation',
+    chapter: 'enough',
+    title: 'Pasale lo pesado',
+    scene: null,
+    idea: 'el worker no va más rápido: deja libre a main',
+    minutes: 2,
+  },
+  {
+    id: '05-error-handling',
+    chapter: 'enough',
+    title: 'Hacelo fallar',
+    scene: null,
+    idea: 'si el worker falla, main se entera y la página sigue',
+    minutes: 2,
+  },
+  {
+    id: '06-lifecycle-termination',
+    chapter: 'enough',
+    title: '¡Cortá!',
+    scene: null,
+    idea: 'a un worker se lo puede cortar en el medio',
+    minutes: 2,
+  },
 
-export function buildLevels(): Level[] {
-  const levels: Level[] = [
-    { id: INTRO_ID, n: 0, chapter: 'prologue', title: 'Conocé a main', scene: 'intro' },
-    { id: PROLOGUE_ID, n: 1, chapter: 'prologue', title: 'Main y su malabar', scene: 'prologue' },
-  ];
-  for (const chapter of CHAPTERS) {
-    if (chapter.key === 'prologue') continue;
-    const examples = EXAMPLES.filter((e) => e.category === chapter.key).sort(
-      (a, b) => a.order - b.order,
-    );
-    for (const e of examples) {
-      levels.push({
-        id: e.id,
-        n: levels.length,
-        chapter: chapter.key,
-        title: TITLES[e.id] ?? e.id,
-        scene: SCENES[e.id] ?? null,
-      });
-    }
-  }
-  return levels;
-}
+  {
+    id: '07-transferable-objects',
+    chapter: 'more',
+    title: '¿Copiar o dar?',
+    scene: null,
+    idea: 'dar un dato es casi gratis, pero te quedás sin él',
+    minutes: 2,
+  },
+  {
+    id: '15-clone-cost',
+    chapter: 'more',
+    title: 'La caja pesada',
+    scene: null,
+    idea: 'copiar algo grande para el worker también ocupa a main',
+    minutes: 2,
+  },
+  {
+    id: '10-worker-pool',
+    chapter: 'more',
+    title: 'Repartí las cajas',
+    scene: null,
+    idea: 'varios workers a la vez terminan antes',
+    minutes: 2,
+  },
+  {
+    id: '09-worker-limits',
+    chapter: 'more',
+    title: '¿Cuántas manos?',
+    scene: null,
+    idea: 'más workers que núcleos no terminan antes',
+    minutes: 2,
+  },
+  {
+    id: '11-backpressure-scheduling',
+    chapter: 'more',
+    title: 'Solo la última',
+    scene: null,
+    idea: 'si llegan muchos pedidos, alcanza con hacer el último',
+    minutes: 2,
+  },
+  {
+    id: '14-offscreen-canvas',
+    chapter: 'more',
+    title: 'Pintá con main ocupado',
+    scene: null,
+    idea: 'un worker también puede dibujar',
+    minutes: 2,
+  },
 
-export const LEVELS: readonly Level[] = buildLevels();
+  {
+    id: '08-shared-worker',
+    chapter: 'lookup',
+    title: 'Uno para dos pestañas',
+    scene: null,
+    idea: 'un mismo worker puede atender a varias pestañas',
+    minutes: 2,
+  },
+  {
+    id: '12-shared-array-buffer',
+    chapter: 'lookup',
+    title: 'Dos pintores, una pared',
+    scene: null,
+    idea: 'dos hilos en la misma memoria se pisan si no se turnan',
+    minutes: 2,
+  },
+  {
+    id: '13-graceful-degradation',
+    chapter: 'lookup',
+    title: '¿Y si no hay workers?',
+    scene: null,
+    idea: 'si el worker no arranca, lo hace main',
+    minutes: 2,
+  },
+];
+
+/** The steps of the entry level, in order. Its screen (`story.intro.logic.ts`) has the same ones. */
+export const INTRO_STEP_IDS = [
+  'hello',
+  'code',
+  'loop',
+  'paint',
+  'input',
+  'freeze',
+  'recap',
+] as const;
 
 export function findLevel(id: string): Level | undefined {
   return LEVELS.find((l) => l.id === id);
 }
 
-/** El capítulo como lo nombra el índice: "01. Entender". */
-export function chapterLabel(chapter: Chapter): string {
-  return `${String(chapter.n).padStart(2, '0')}. ${chapter.title}`;
+export function levelsOf(chapter: ChapterKey, levels: readonly Level[] = LEVELS): Level[] {
+  return levels.filter((l) => l.chapter === chapter);
 }
 
-/** Where a level is, for the crumb of its screen: "01. Entender / Nivel 1 de 3". */
+/** Where a level is, for the line above its title: "Las cuatro que alcanzan / Lección 1 de 4". */
 export function levelCrumb(level: Level, levels: readonly Level[] = LEVELS): string {
   const chapter = CHAPTERS.find((c) => c.key === level.chapter)!;
-  const mates = levels.filter((l) => l.chapter === level.chapter);
+  const mates = levelsOf(level.chapter, levels);
   const kind = level.scene ? 'Nivel' : 'Lección';
-  return `${chapterLabel(chapter)} / ${kind} ${mates.indexOf(level) + 1} de ${mates.length}`;
+  return `${chapter.title} / ${kind} ${mates.indexOf(level) + 1} de ${mates.length}`;
 }
 
-/**
- * Estado de un nivel según cuáles están superados. Lo destraba el anterior con
- * escena; el de entrada no traba a nadie (no hay nada que superar en él).
- */
-export function levelState(
-  level: Level,
-  isDone: (id: string) => boolean,
-  levels: readonly Level[] = LEVELS,
-): LevelState {
-  if (!level.scene) return 'lesson';
-  if (isDone(level.id)) return 'done';
-  const playable = levels.filter((l) => l.scene);
-  const i = playable.findIndex((l) => l.id === level.id);
-  if (i <= 0) return 'open';
-  const prev = playable[i - 1];
-  return prev.id === INTRO_ID || isDone(prev.id) ? 'open' : 'locked';
-}
-
-/** The next level of the story (to play or to read), or null at the end. */
+/** The next one in the list (to play or to read), or null at the end. */
 export function nextLevel(id: string, levels: readonly Level[] = LEVELS): Level | null {
   const i = levels.findIndex((l) => l.id === id);
   return i >= 0 && i + 1 < levels.length ? levels[i + 1] : null;
 }
 
-/** The lesson right before this one, or null: the scene levels may still be locked. */
+/** The lesson right before this one, or null if there is none. */
 export function previousLesson(id: string, levels: readonly Level[] = LEVELS): Level | null {
   const before = levels[levels.findIndex((l) => l.id === id) - 1];
   return before && !before.scene ? before : null;
 }
 
-/**
- * El nivel que toca jugar: el jugable que sigue al último superado
- * (el primero, si no hay ninguno; el último, si están todos). Así, si se jugó
- * el prólogo sin pasar por el de entrada, no se vuelve atrás.
- */
-export function currentLevel(
-  isDone: (id: string) => boolean,
-  levels: readonly Level[] = LEVELS,
-): Level {
-  const playable = levels.filter((l) => l.scene);
-  let last = -1;
-  playable.forEach((l, i) => {
-    if (isDone(l.id)) last = i;
-  });
-  return playable[Math.min(last + 1, playable.length - 1)];
-}
-
-/** Lessons have nothing to beat, so a chapter of lessons says how many it has, not a score. */
-export function chapterCount(states: readonly LevelState[]): string {
-  const playable = states.filter((state) => state !== 'lesson');
-  if (!playable.length) return `${states.length} lecciones`;
-  return `${playable.filter((state) => state === 'done').length} de ${playable.length} niveles`;
-}
-
-/** How many levels are played in a scene, and how many are lessons to read and try. */
+/** How many levels are played in a scene, and how many are lessons with a demo. */
 export const PLAYABLE_COUNT = LEVELS.filter((l) => l.scene).length;
 export const LESSON_COUNT = LEVELS.length - PLAYABLE_COUNT;

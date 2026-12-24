@@ -47,7 +47,7 @@ import {
   traceStart,
   traceStop,
 } from './story.intro.logic';
-import { INTRO_ID, levelCrumb, LEVELS, nextLevel } from './story.levels';
+import { INTRO_ID, levelCrumb, LEVELS } from './story.levels';
 
 interface Pt {
   x: number;
@@ -844,10 +844,7 @@ const CONFETTI = ['var(--in-gold)', 'var(--pp-green-2)', 'var(--in-heart)'];
               }
               @if (isLast()) {
                 <a class="pp-btn pp-btn--pop in-reply" [routerLink]="nextLink()">
-                  <span>
-                    <b>Seguir:</b>
-                    {{ nextTitle }}
-                  </span>
+                  <span>{{ after().label }}</span>
                   <span aria-hidden="true">→</span>
                 </a>
               }
@@ -977,7 +974,8 @@ export class StoryIntroComponent {
     return { x: queue.x - held.x, y: queue.y - held.y };
   });
 
-  protected readonly stepIndex = signal(0);
+  /** The talk goes on where it was left; a finished one starts over. */
+  protected readonly stepIndex = signal(this.firstMissing());
   protected readonly step = computed(() => INTRO_STEPS[this.stepIndex()]);
   protected readonly isLast = computed(() => nextStep(this.stepIndex()) === null);
   /** Lo que dice el bloque de la tarea larga: lo que dura de verdad. */
@@ -986,11 +984,11 @@ export class StoryIntroComponent {
   })} segundos`;
   /** Las letras que escribe la tecla de la tarjeta (para quien no tiene teclado). */
   private typedKeys = 0;
-  private readonly after = nextLevel(INTRO_ID);
-  protected readonly nextTitle = this.after?.title ?? 'el inicio';
-  protected readonly nextLink = computed(() =>
-    this.after ? ['/t', this.themeId(), 'example', this.after.id] : ['/t', this.themeId()],
-  );
+  protected readonly after = computed(() => this.progressSvc.nextStep(INTRO_ID));
+  protected readonly nextLink = computed(() => {
+    const { id } = this.after();
+    return id ? ['/t', this.themeId(), 'example', id] : ['/t', this.themeId()];
+  });
 
   // ── The talk ──
   /** What main says while he works, or a passing remark; empty, he says the step's words. */
@@ -1229,6 +1227,7 @@ export class StoryIntroComponent {
     const answers = this.answersEl().nativeElement;
     const focused = answers.contains(document.activeElement);
     this.carried = this.step().after;
+    this.progressSvc.completePath(INTRO_ID, this.step().id);
     this.answered = false;
     this.done.set(false);
     this.stepIndex.set(next);
@@ -1258,6 +1257,11 @@ export class StoryIntroComponent {
   }
 
   // ── Navegación entre pasos ──
+  /** Where to start: the first step not done yet (the first one, if they all are). */
+  private firstMissing(): number {
+    if (this.progressSvc.isDone(INTRO_ID)) return 0;
+    return INTRO_STEPS.findIndex((s) => !this.progressSvc.isPathDone(INTRO_ID, s.id));
+  }
   protected go(i: number): void {
     this.stepIndex.set(clampStep(i));
   }
@@ -1287,9 +1291,9 @@ export class StoryIntroComponent {
     const id = this.step().id;
     this.look(id === 'recap' ? { x: 0, y: -0.6 } : { x: 1, y: id === 'hello' ? 0.3 : -0.4 });
     if (id === 'recap') {
-      // Verlo entero cuenta como recorrido: la barra de niveles lo marca y main festeja.
-      this.progressSvc.completePath(INTRO_ID, 'seen');
-      this.cheer();
+      // Done is having done every step: jumping to the last number doesn't count.
+      this.progressSvc.completePath(INTRO_ID, id);
+      if (this.progressSvc.isDone(INTRO_ID)) this.cheer();
     }
   }
 

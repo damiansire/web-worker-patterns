@@ -1,9 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 import { DefaultExampleLayoutComponent } from '../example-layout/default-example-layout.component';
 import { StoryIntroComponent } from './story-intro.component';
+import { StoryProgress } from './story-progress.service';
 import { StoryStageComponent } from './story-stage.component';
 import { findLevel, Level } from './story.levels';
 
@@ -38,4 +46,13 @@ export class StoryLevelComponent {
     const lv = findLevel(this.id());
     return lv?.scene ? [lv] : [];
   });
+
+  constructor() {
+    // Opening it is being there: that's where the home takes you back to.
+    const progress = inject(StoryProgress);
+    effect(() => {
+      const id = this.id();
+      untracked(() => progress.visit(id));
+    });
+  }
 }

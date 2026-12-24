@@ -11,8 +11,8 @@ import {
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../../theming/theme.service';
 import { createScene } from './scene/scene';
+import { StoryListComponent } from './story-list.component';
 import { StoryProgress } from './story-progress.service';
-import { LESSON_COUNT, PLAYABLE_COUNT } from './story.levels';
 
 /** What the stage's frame covers of the scene (px): main's invitation goes at the bottom. */
 const STAGE_INSETS = { top: 10, bottom: 44 } as const;
@@ -36,7 +36,7 @@ const HOW = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-home',
-  imports: [RouterLink],
+  imports: [RouterLink, StoryListComponent],
   template: `
     <article class="hm">
       <div class="hm-sheet">
@@ -54,12 +54,9 @@ const HOW = [
             </p>
             <a
               class="pp-btn pp-btn--pop hm-play"
-              [routerLink]="['/t', themeId(), 'example', progress.current().id]"
+              [routerLink]="['/t', themeId(), 'example', progress.next().id]"
             >
-              <span>
-                <b>{{ progress.started() ? 'Seguir:' : 'Jugar:' }}</b>
-                {{ progress.current().title }}
-              </span>
+              <span>{{ progress.started() ? progress.next().label : 'Jugar' }}</span>
               <span aria-hidden="true">→</span>
             </a>
           </header>
@@ -85,64 +82,7 @@ const HOW = [
           }
         </ol>
 
-        <div class="hm-kicker">
-          <h2 class="hm-h2">Los capítulos</h2>
-          <p>
-            <b>{{ playableCount }} niveles para jugar</b>, en orden y con estrellas.
-            <b>{{ lessonCount }} lecciones para leer y probar</b>, en el orden que quieras.
-          </p>
-        </div>
-        <ol class="hm-chapters">
-          @for (ch of progress.chapters(); track ch.key) {
-            <li class="pp-card hm-chapter">
-              <h3 class="hm-chapter-head">
-                <svg class="hm-folder" viewBox="0 0 20 16" [attr.data-chapter]="ch.key">
-                  <path d="M1.5 3.5h6l2 2h9v9h-17z" />
-                </svg>
-                <span>{{ ch.label }}</span>
-                <small>{{ ch.count }}</small>
-              </h3>
-              <ul class="hm-levels">
-                @for (lv of ch.levels; track lv.id) {
-                  <li>
-                    @if (lv.state === 'locked') {
-                      <span class="hm-level" data-state="locked">
-                        <span class="pp-check" aria-hidden="true"></span>
-                        <span class="hm-level-name">{{ lv.title }}</span>
-                        <small>bloqueado</small>
-                      </span>
-                    } @else {
-                      <a
-                        class="hm-level"
-                        [attr.data-state]="lv.state"
-                        [routerLink]="['/t', themeId(), 'example', lv.id]"
-                      >
-                        @if (lv.state === 'lesson') {
-                          <svg class="hm-doc" viewBox="0 0 16 16" aria-hidden="true">
-                            <path d="M4 1.8h5.2L12 4.6v9.6H4zM9 1.8v3h3" />
-                          </svg>
-                        } @else {
-                          <span
-                            class="pp-check"
-                            [class.is-on]="lv.state === 'done'"
-                            aria-hidden="true"
-                            >✓</span
-                          >
-                        }
-                        <span class="hm-level-name">{{ lv.title }}</span>
-                        @if (lv.stars !== null) {
-                          <small [attr.aria-label]="lv.stars + ' de 3 estrellas'">
-                            ★ {{ lv.stars }}/3
-                          </small>
-                        }
-                      </a>
-                    }
-                  </li>
-                }
-              </ul>
-            </li>
-          }
-        </ol>
+        <default-story-list class="hm-list" />
       </div>
     </article>
   `,
@@ -151,8 +91,6 @@ const HOW = [
 export class StoryHomeComponent {
   protected readonly themeId = inject(ThemeService).activeId;
   protected readonly progress = inject(StoryProgress);
-  protected readonly playableCount = PLAYABLE_COUNT;
-  protected readonly lessonCount = LESSON_COUNT;
   protected readonly how = HOW;
 
   private readonly sceneHost = viewChild.required<ElementRef<HTMLElement>>('scene');
