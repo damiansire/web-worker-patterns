@@ -22,6 +22,7 @@ import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
 import { MessageDemo } from './demos/message-demo.component';
 import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
 import { OffloadDemo } from './demos/offload-demo.component';
+import { TransferDemo } from './demos/transfer-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -40,6 +41,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    TransferDemo,
     OffloadDemo,
     SharedWorkerDemo,
     MessageDemo,
@@ -281,60 +283,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('transferable') {
-                        <p class="e-bar-label">Lo que se manda: {{ transferMb }} MB de datos</p>
-                        @if (transferError(); as err) {
-                          <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
-                        }
-
-                        <div class="e-cmp">
-                          <section class="e-col">
-                            <h3>Transferir</h3>
-                            <p class="e-sub">cambia de dueño, sin copiar</p>
-                            <default-button
-                              variant="solid"
-                              [disabled]="transferBusy()"
-                              (pressed)="runTransfer()"
-                            >
-                              Transferir los datos
-                            </default-button>
-                            @if (transferResult(); as r) {
-                              <p class="pp-callout e-foot">
-                                <span class="e-ok-mark">✓</span> ida y vuelta: {{ fmtMs(r.ms) }} ms,
-                                sin copiar nada
-                              </p>
-                              <p class="pp-callout e-foot e-danger">
-                                A main no le quedó nada: 0 bytes. Ahora son del worker.
-                              </p>
-                            } @else {
-                              <p class="e-hint">
-                                Se entregan los datos tal cual. Es rápido, pero main se queda sin
-                                ellos.
-                              </p>
-                            }
-                          </section>
-
-                          <section class="e-col">
-                            <h3>Copiar</h3>
-                            <p class="e-sub">lo que hace postMessage si no le decís nada</p>
-                            <default-button [disabled]="transferBusy()" (pressed)="runClone()"
-                              >Copiar los datos</default-button
-                            >
-                            @if (cloneResult(); as r) {
-                              <p class="pp-callout e-foot">
-                                ida y vuelta: {{ fmtMs(r.ms) }} ms. Copió {{ r.mb }} MB al ir y otra
-                                vez al volver
-                              </p>
-                              <p class="pp-callout e-foot">
-                                Main conserva los suyos: {{ r.mb }} MB.
-                              </p>
-                            } @else {
-                              <p class="e-hint">
-                                Viaja una copia entera. Main se queda con los suyos, pero copiar
-                                lleva tiempo.
-                              </p>
-                            }
-                          </section>
-                        </div>
+                        <default-transfer-demo />
                       }
 
                       @case ('shared-worker') {
@@ -876,13 +825,6 @@ export class DefaultExampleLayoutComponent {
   protected readonly lifeSteps = this.ctl.lifeSteps;
   protected readonly lifePct = this.ctl.lifePct;
 
-  // transferable (07)
-  protected readonly transferMb = this.ctl.transferMb;
-  protected readonly transferResult = this.ctl.transferResult;
-  protected readonly cloneResult = this.ctl.cloneResult;
-  protected readonly transferBusy = this.ctl.transferBusy;
-  protected readonly transferError = this.ctl.transferError;
-
   // worker-limits (09)
   protected readonly hardwareConcurrency = this.ctl.hardwareConcurrency;
   protected readonly limitRuns = this.ctl.limitRuns;
@@ -1011,14 +953,6 @@ export class DefaultExampleLayoutComponent {
 
   resetLife(): void {
     this.ctl.resetLife();
-  }
-
-  runTransfer(): void {
-    this.ctl.runTransfer();
-  }
-
-  runClone(): void {
-    this.ctl.runClone();
   }
 
   runLimits(): void {
