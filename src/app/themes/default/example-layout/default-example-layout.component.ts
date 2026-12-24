@@ -28,6 +28,7 @@ import { ErrorDemo } from './demos/error-demo.component';
 import { LifecycleDemo } from './demos/lifecycle-demo.component';
 import { LimitsDemo } from './demos/limits-demo.component';
 import { BackpressureDemo } from './demos/backpressure-demo.component';
+import { SharedMemoryDemo } from './demos/shared-memory-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -46,6 +47,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    SharedMemoryDemo,
     BackpressureDemo,
     LimitsDemo,
     LifecycleDemo,
@@ -140,48 +142,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('shared-memory') {
-                        @if (!smSupported()) {
-                          <p class="pp-callout e-foot e-danger">
-                            Demo simulada: para compartir memoria de verdad, el servidor tiene que
-                            mandar las cabeceras COOP y COEP.
-                          </p>
-                        }
-                        <div class="e-sm">
-                          <div class="e-sm-side">
-                            <span class="pp-tag pp-tag--peach e-sm-who">Main</span>
-                            <span class="e-sub">lee →</span>
-                          </div>
-                          <div class="e-sm-cell">{{ smValue() }}</div>
-                          <div class="e-sm-side e-sm-r">
-                            <span class="pp-tag pp-tag--violet e-sm-who">Worker</span>
-                            <span class="e-sub">← escribe</span>
-                          </div>
-                        </div>
-                        <div class="e-meter">
-                          <div class="e-bar">
-                            <div class="e-bar-fill" [style.width.%]="smPct()"></div>
-                          </div>
-                          <p class="e-bar-label">
-                            Mensajes entre los dos: 0. Es la misma memoria: el worker la escribe y
-                            main la lee.
-                          </p>
-                        </div>
-                        <div class="e-send">
-                          <default-button
-                            variant="solid"
-                            [disabled]="smRunning()"
-                            (pressed)="startSm()"
-                          >
-                            {{
-                              smRunning()
-                                ? 'Contando… ' + smValue() + ' de ' + smTarget
-                                : 'Arrancar'
-                            }}
-                          </default-button>
-                          @if (smValue() && !smRunning()) {
-                            <default-button (pressed)="resetSm()">Reiniciar</default-button>
-                          }
-                        </div>
+                        <default-shared-memory-demo />
                       }
 
                       @case ('degradation') {
@@ -401,12 +362,6 @@ export class DefaultExampleLayoutComponent {
     return lv ? levelCrumb(lv) : '';
   });
 
-  // shared-memory (12)
-  protected readonly smValue = this.ctl.smValue;
-  protected readonly smRunning = this.ctl.smRunning;
-  protected readonly smSupported = this.ctl.smSupported;
-  protected readonly smTarget = this.ctl.smTarget;
-
   // degradation (13)
   protected readonly degSupported = this.ctl.degSupported;
   protected readonly degForce = this.ctl.degForce;
@@ -445,18 +400,6 @@ export class DefaultExampleLayoutComponent {
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  startSm(): void {
-    this.ctl.startSm();
-  }
-
-  resetSm(): void {
-    this.ctl.resetSm();
-  }
-
-  smPct(): number {
-    return this.ctl.smPct();
-  }
-
   toggleFallback(): void {
     this.ctl.toggleFallback();
   }
