@@ -29,6 +29,7 @@ import { LifecycleDemo } from './demos/lifecycle-demo.component';
 import { LimitsDemo } from './demos/limits-demo.component';
 import { BackpressureDemo } from './demos/backpressure-demo.component';
 import { SharedMemoryDemo } from './demos/shared-memory-demo.component';
+import { FallbackDemo } from './demos/fallback-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -47,6 +48,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    FallbackDemo,
     SharedMemoryDemo,
     BackpressureDemo,
     LimitsDemo,
@@ -146,48 +148,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('degradation') {
-                        <p class="e-lim-cpu">
-                          ¿Este navegador tiene workers? {{ degSupported() ? 'Sí' : 'No' }}
-                        </p>
-                        <div class="e-send">
-                          <default-button (pressed)="toggleFallback()">
-                            {{
-                              degForce()
-                                ? '☑ hacer de cuenta que no hay'
-                                : '☐ hacer de cuenta que no hay'
-                            }}
-                          </default-button>
-                          <default-button
-                            variant="solid"
-                            [disabled]="degRunning()"
-                            (pressed)="runDeg()"
-                          >
-                            {{ degRunning() ? 'Procesando…' : 'Procesar' }}
-                          </default-button>
-                          @if (degResult() && !degRunning()) {
-                            <default-button (pressed)="resetDeg()">Reiniciar</default-button>
-                          }
-                        </div>
-                        @if (degResult(); as r) {
-                          @if (r.path === 'worker') {
-                            <p class="pp-callout pp-callout--green e-foot e-ok">
-                              <span class="e-ok-mark">✓</span> Corrió en un worker:
-                              {{ fmtNum(r.value) }} primos en {{ fmtNum(r.ms) }} ms. La página no se
-                              congeló.
-                            </p>
-                          } @else {
-                            <p class="pp-callout e-foot e-danger">
-                              <span class="e-bad-mark">⚠</span> Plan B, corrió en main:
-                              {{ fmtNum(r.value) }} primos en {{ fmtNum(r.ms) }} ms. La página se
-                              congeló, pero el resultado es el mismo.
-                            </p>
-                          }
-                        } @else {
-                          <p class="e-hint">
-                            Tocá Procesar. Después marcá «hacer de cuenta que no hay» y repetí: el
-                            resultado es idéntico, pero la página se congela mientras calcula.
-                          </p>
-                        }
+                        <default-fallback-demo />
                       }
 
                       @case ('clone-cost') {
@@ -362,12 +323,6 @@ export class DefaultExampleLayoutComponent {
     return lv ? levelCrumb(lv) : '';
   });
 
-  // degradation (13)
-  protected readonly degSupported = this.ctl.degSupported;
-  protected readonly degForce = this.ctl.degForce;
-  protected readonly degResult = this.ctl.degResult;
-  protected readonly degRunning = this.ctl.degRunning;
-
   protected readonly fmtNum = this.ctl.fmtNum;
 
   /** La demo volvió de un reintento: anima su entrada (la carga inicial no). */
@@ -400,18 +355,6 @@ export class DefaultExampleLayoutComponent {
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  toggleFallback(): void {
-    this.ctl.toggleFallback();
-  }
-
-  runDeg(): void {
-    this.ctl.runDeg();
-  }
-
-  resetDeg(): void {
-    this.ctl.resetDeg();
-  }
-
   fmtMs(ms: number): string {
     return this.ctl.fmtMs(ms);
   }
