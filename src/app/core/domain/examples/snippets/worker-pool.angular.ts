@@ -10,51 +10,53 @@ export const WORKER_POOL_ANGULAR: Record<string, InAngular> = {
 @Injectable({ providedIn: 'root' })
 export class EquipoDeWorkers {
   readonly hechas = signal(0);
-  private cola: number[] = [];
+  private cajas: number[] = [];
   private readonly equipo = Array.from({ length: 4 }, () => new Worker(
-    new URL('./primes.worker', import.meta.url),
+    new URL('./primos.worker', import.meta.url),
     { type: 'module' },
   ));
 
-  /** Cada número es una tarea: hasta dónde contar primos. */
-  procesar(tareas: number[]) {
-    this.cola = [...tareas];
+  /** Cada número es una caja: hasta dónde contar primos. */
+  repartir(cajas: number[]) {
+    this.cajas = [...cajas];
     this.hechas.set(0);
-    for (const worker of this.equipo) this.siguiente(worker);
+    for (const worker of this.equipo) this.darleOtra(worker);
   }
 
-  private siguiente(worker: Worker) {
-    const limit = this.cola.shift();
-    if (limit === undefined) return; // no queda nada: descansa
+  private darleOtra(worker: Worker) {
+    const caja = this.cajas.shift();
+    if (!caja) return; // no queda ninguna: descansa
     worker.onmessage = () => {
       this.hechas.update((n) => n + 1);
-      this.siguiente(worker); // terminó: agarra otra
+      this.darleOtra(worker); // terminó: agarra otra
     };
-    worker.postMessage({ command: 'compute', limit });
+    worker.postMessage(caja);
   }
 }`,
   },
 
+  'primos.worker.js': 'same',
+
   'sin-pool.js': {
     file: 'sin-equipo.ts',
-    note: 'El mismo problema: 24 tareas abren 24 hilos.',
+    note: 'El mismo problema: 24 cajas abren 24 hilos.',
     code: `import { Injectable, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class SinEquipo {
   readonly hechas = signal(0);
 
-  procesar(tareas: number[]) {
-    for (const limit of tareas) {
+  repartir(cajas: number[]) {
+    for (const caja of cajas) {
       const worker = new Worker(
-        new URL('./primes.worker', import.meta.url),
+        new URL('./primos.worker', import.meta.url),
         { type: 'module' },
       );
       worker.onmessage = () => {
         this.hechas.update((n) => n + 1);
         worker.terminate();
       };
-      worker.postMessage({ command: 'compute', limit });
+      worker.postMessage(caja);
     }
   }
 }`,

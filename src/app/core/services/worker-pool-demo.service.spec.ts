@@ -1,37 +1,27 @@
 import { TestBed } from '@angular/core/testing';
+import { JobSize } from './job-size.service';
 import { WorkerPoolDemoService } from './worker-pool-demo.service';
 import { WorkerExample } from '../domain/examples/example.model';
 
+/** Answers on its own turn, like a real one, or fails if it is told to. */
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: unknown) => void) | null = null;
+  jobs: number[] = [];
   terminated = false;
-  postMessage(): void {
-    // Responde en un microtask (asíncrono, como un worker real), así el trabajo
-    // se reparte entre los slots del pool en vez de drenar todo un solo worker.
-    queueMicrotask(() => this.onmessage?.({ data: { type: 'result' } } as MessageEvent));
+
+  constructor(private readonly fails = false) {}
+
+  postMessage({ limit }: { limit: number }): void {
+    this.jobs.push(limit);
+    queueMicrotask(() =>
+      this.fails
+        ? this.onerror?.({ message: 'boom' })
+        : this.onmessage?.({ data: { type: 'result' } } as MessageEvent),
+    );
   }
   terminate(): void {
     this.terminated = true;
-  }
-}
-
-/** Worker que SIEMPRE falla (dispara onerror) en vez de responder. */
-class FailingWorker {
-  onmessage: ((event: MessageEvent) => void) | null = null;
-  onerror: ((event: unknown) => void) | null = null;
-  terminated = false;
-  postMessage(): void {
-    queueMicrotask(() => this.onerror?.(new ErrorEvent('error')));
-  }
-  terminate(): void {
-    this.terminated = true;
-  }
-}
-
-async function waitUntil(cond: () => boolean): Promise<void> {
-  for (let i = 0; i < 1000 && !cond(); i++) {
-    await new Promise((r) => setTimeout(r, 0));
   }
 }
 
@@ -39,12 +29,19 @@ describe('WorkerPoolDemoService', () => {
   let svc: WorkerPoolDemoService;
   let created: FakeWorker[];
   let example: WorkerExample;
+  let now: number;
+  let fails: boolean;
+  const finished = () => vi.waitUntil(() => svc.team() === 0);
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+      providers: [{ provide: JobSize, useValue: { limitFor: (ms: number) => ms } }],
+    });
     svc = TestBed.inject(WorkerPoolDemoService);
-    svc.stepDelayMs = 0; // sin throttle en el test
+    now = 0;
+    svc.clock = () => (now += 100);
     created = [];
+    fails = false;
     example = {
       id: '10-worker-pool',
       order: 10,
@@ -52,76 +49,74 @@ describe('WorkerPoolDemoService', () => {
       i18nKey: 'examples.10-worker-pool',
       demo: 'worker-pool',
       workerFactory: () => {
-        const w = new FakeWorker();
-        created.push(w);
-        return w as unknown as Worker;
+        const worker = new FakeWorker(fails);
+        created.push(worker);
+        return worker as unknown as Worker;
       },
       snippets: {},
     };
+    svc.pile([1, 3, 1, 2, 1, 2, 1, 3]);
   });
 
-  it('crea EXACTAMENTE N workers (no uno por tarea) y drena las M tareas', async () => {
-    svc.start(example, 1000);
-    await waitUntil(() => !svc.running());
-
-    // se crearon poolSize workers, NO taskCount.
-    expect(created).toHaveLength(svc.poolSize());
-    expect(created.length).toBeLessThan(svc.taskCount);
-    // todas las tareas quedaron hechas.
-    expect(svc.processed()).toBe(svc.taskCount);
-    expect(svc.tasks().every((t) => t.state === 'done')).toBe(true);
+  it('a few workers do the whole pile, and each box says who did it', async () => {
+    svc.run(example, 3, 10);
+    expect(svc.team()).toBe(3);
+    await finished();
+    expect(created).toHaveLength(3);
+    expect(svc.boxes().every((box) => box.done)).toBe(true);
+    const who = new Set(svc.boxes().map((box) => box.worker));
+    expect([...who].sort()).toEqual([1, 2, 3]);
+    expect(created.every((worker) => worker.terminated)).toBe(true);
   });
 
-  it('reusa los slots: la suma de procesados por slot es M y algún slot hizo más de una', async () => {
-    svc.start(example, 1000);
-    await waitUntil(() => !svc.running());
-
-    const perSlot = svc.slots().map((s) => s.processed);
-    expect(perSlot.reduce((a, b) => a + b, 0)).toBe(svc.taskCount);
-    expect(Math.max(...perSlot)).toBeGreaterThan(1); // hubo reuso real
+  it('a heavier box is more work, the same for one worker and for a team', async () => {
+    svc.run(example, 1, 10);
+    await finished();
+    expect(created[0].jobs).toEqual([10, 30, 10, 20, 10, 20, 10, 30]);
+    svc.run(example, 2, 10);
+    await finished();
+    const team = [...created[1].jobs, ...created[2].jobs];
+    expect(team.sort()).toEqual([...created[0].jobs].sort());
   });
 
-  it('termina los workers al vaciar la cola', async () => {
-    svc.start(example, 1000);
-    await waitUntil(() => !svc.running());
-    expect(created.every((w) => w.terminated)).toBe(true);
+  it('keeps the time of each team, and the last one measured goes last', async () => {
+    for (const workers of [1, 4, 1]) {
+      svc.run(example, workers, 10);
+      await finished();
+    }
+    expect([...svc.times()]).toEqual([
+      [4, 100],
+      [1, 100],
+    ]);
   });
 
-  it('la tesis numérica: workers creados = N, sin pool serían M', () => {
-    expect(svc.workersCreated()).toBe(svc.poolSize());
-    expect(svc.spawnedWithoutPool).toBe(svc.taskCount);
-    expect(svc.workersCreated()).toBeLessThan(svc.spawnedWithoutPool);
-  });
-
-  it('un worker que falla (onerror) no cuelga el pool: la cola drena y running() vuelve a false', async () => {
-    const failing: FailingWorker[] = [];
-    const failingExample: WorkerExample = {
-      ...example,
-      workerFactory: () => {
-        const w = new FailingWorker();
-        failing.push(w);
-        return w as unknown as Worker;
-      },
-    };
-
-    svc.start(failingExample, 1000);
-    await waitUntil(() => !svc.running());
-
-    // pese a que TODOS los workers fallan, el scheduler no queda colgado.
-    expect(svc.running()).toBe(false);
-    expect(svc.slots().every((s) => !s.busy)).toBe(true);
-    // Y una tarea que falló no cuenta como hecha: antes el pool mostraba 24/24 con
-    // todos los workers caídos.
-    expect(svc.tasks().every((t) => t.state === 'error')).toBe(true);
-    expect(svc.processed()).toBe(0);
-  });
-
-  it('reset limpia la cola y los slots', async () => {
-    svc.start(example, 1000);
-    await waitUntil(() => !svc.running());
+  it('while a team is at it, another one cannot start', () => {
+    svc.run(example, 2, 10);
+    svc.run(example, 4, 10);
+    expect(created).toHaveLength(2);
     svc.reset();
-    expect(svc.tasks()).toEqual([]);
-    expect(svc.slots()).toEqual([]);
-    expect(svc.running()).toBe(false);
+  });
+
+  it('if a worker fails it says so, counts no time and can be tried again', async () => {
+    fails = true;
+    svc.run(example, 2, 10);
+    await finished();
+    expect(svc.error()).toBe('boom');
+    expect(svc.times().size).toBe(0);
+    expect(svc.boxes().some((box) => box.worker || box.done)).toBe(false);
+
+    fails = false;
+    svc.run(example, 2, 10);
+    await finished();
+    expect(svc.error()).toBeNull();
+    expect(svc.times().size).toBe(1);
+  });
+
+  it('leaving halfway ends the workers', () => {
+    svc.run(example, 4, 10);
+    svc.reset();
+    expect(created.every((worker) => worker.terminated)).toBe(true);
+    expect(svc.team()).toBe(0);
+    expect(svc.boxes()).toEqual([]);
   });
 });

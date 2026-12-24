@@ -39,15 +39,23 @@ default-lesson-cast {
   /* What is under zero in the drawing, his legs, hangs over the demo. */
   margin-bottom: calc(-48 * var(--u));
 }
+/* Several workers get smaller before covering main or squeezing the bubble. */
 .e-crew {
+  --worker: calc(168 * var(--u));
   grid-area: crew;
   justify-self: end;
   display: flex;
-  justify-content: flex-end;
+  align-items: flex-end;
+  width: calc(var(--crew) * var(--worker));
+  max-width: 100%;
+}
+.e-ledge.is-crowded .e-crew {
+  --worker: calc(126 * var(--u));
 }
 .e-worker {
-  width: calc(168 * var(--u));
-  height: calc(200 * var(--u));
+  flex: 1 1 0;
+  min-width: 0;
+  aspect-ratio: 168 / 200;
   margin-bottom: calc(-6 * var(--u));
 }
 
@@ -187,22 +195,32 @@ default-lesson-cast {
     transform: rotate(8deg);
   }
 }
-/* Which one it is, when there are several: each has its own helmet. */
-.e-worker[data-hat='1'] {
+/* Which one it is, when there are several: each has its own helmet, and what it does takes that
+   color too. */
+[data-hat='1'] {
   --e-hat: var(--pp-green-2);
   --e-brim: var(--pp-green-3);
 }
-.e-worker[data-hat='2'] {
-  --e-hat: var(--pp-gold);
-  --e-brim: color-mix(in srgb, var(--pp-gold), var(--ink) 18%);
+[data-hat='2'] {
+  --e-hat: color-mix(in srgb, var(--pp-gold), var(--pp-well) 30%);
+  --e-brim: color-mix(in srgb, var(--pp-gold), var(--ink) 10%);
 }
-.e-worker[data-hat='3'] {
+[data-hat='3'] {
   --e-hat: var(--pp-sky);
   --e-brim: color-mix(in srgb, var(--pp-sky), var(--ink) 18%);
 }
-.e-worker[data-hat='4'] {
+[data-hat='4'] {
   --e-hat: var(--pp-violet-2);
   --e-brim: color-mix(in srgb, var(--pp-violet-2), var(--ink) 18%);
+}
+.e-worker[data-hat] .jh-badge {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: scale(0.75, 1.55);
+}
+.e-worker[data-hat] .jh-badge-text {
+  font-size: 25px;
+  transform: translateY(3.5px);
 }
 .e-worker[data-hat] .jh-hat-dome {
   fill: var(--e-hat);

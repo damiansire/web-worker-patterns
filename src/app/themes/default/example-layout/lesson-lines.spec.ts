@@ -42,6 +42,11 @@ const SAID: Record<string, lines.Line[]> = {
     last: [null, { pieces: 1, ms: 2 }, { pieces: 1000, ms: 48.2 }],
     before: [null, { pieces: 1, ms: 2 }, { pieces: 200_000, ms: 1200 }],
   }).map(lines.cloneCostLine),
+  '10': every<Parameters<typeof lines.poolLine>[0]>({
+    team: [0, 1, 4],
+    one: [null, 1400, 5200],
+    four: [null, 1300],
+  }).map(lines.poolLine),
   '04': every<Parameters<typeof lines.offloadLine>[0]>({
     phase: ['idle', 'main', 'worker'],
     main: [null, 0.4, 60, 1712],

@@ -111,6 +111,20 @@ export function cloneCostLine(s: {
     : main('Pesan lo mismo, y me costaron parecido.');
 }
 
+/** Lesson 10: the same pile of boxes, for one worker or for four. */
+export function poolLine(s: { team: number; one: number | null; four: number | null }): Line {
+  if (s.team === 1) return main('Va de a una. Las demás esperan.');
+  if (s.team) return main('El que termina, agarra otra.');
+  if (s.one !== null && s.four !== null) {
+    return s.one > s.four * CLEARLY_MORE
+      ? main('Las mismas cajas, y cuatro terminaron antes.')
+      : main('Las mismas cajas, y tardaron parecido.');
+  }
+  if (s.four !== null) return main(`Cuatro tardaron ${formatTime(s.four)}. ¿Y uno solo?`);
+  if (s.one !== null) return main(`Uno tardó ${formatTime(s.one)}. ¿Y entre cuatro?`);
+  return main('Hay 24 cajas. ¿Uno solo o cuatro?');
+}
+
 /** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */
 export function offloadLine(s: {
   phase: 'idle' | 'main' | 'worker';

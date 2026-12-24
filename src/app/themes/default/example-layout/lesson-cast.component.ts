@@ -37,6 +37,8 @@ export class LessonActor {
 const FLIGHT_MS = 620;
 /** Helmets of different colors, to tell the workers apart (`lesson-cast.component.scss`). */
 const HATS = 4;
+/** Which one the worker number `n` wears. */
+export const hatOf = (n: number | null | undefined) => (n ? ((n - 1) % HATS) + 1 : null);
 /** How much of a message fits in the envelope. */
 const LETTER_MAX = 9;
 
@@ -51,7 +53,12 @@ const LETTER_MAX = 9;
   selector: 'default-lesson-cast',
   imports: [LessonActor],
   template: `
-    <div class="jh e-ledge" [attr.data-who]="stage.line()?.who" [class.is-flying]="stage.flying()">
+    <div
+      class="jh e-ledge"
+      [attr.data-who]="stage.line()?.who"
+      [class.is-flying]="stage.flying()"
+      [class.is-crowded]="stage.workers().length > 2"
+    >
       <svg
         #mainSvg
         eActor="main"
@@ -86,7 +93,7 @@ const LETTER_MAX = 9;
             aria-hidden="true"
             [badge]="w.n ? '' + w.n : null"
             [attr.data-mood]="w.mood"
-            [attr.data-hat]="w.n ? ((w.n - 1) % HATS) + 1 : null"
+            [attr.data-hat]="hatOf(w.n)"
           ></svg>
         }
       </div>
@@ -106,7 +113,7 @@ export class LessonCast {
   private readonly mainSvg = viewChild.required<ElementRef<SVGSVGElement>>('mainSvg');
   private readonly crew = viewChild.required<ElementRef<HTMLElement>>('crew');
   private readonly letter = viewChild.required<ElementRef<HTMLElement>>('letter');
-  protected readonly HATS = HATS;
+  protected readonly hatOf = hatOf;
   protected readonly letterText = signal('');
   protected readonly inLines = inLines;
   protected readonly bubbleLetters = bubbleLetters;

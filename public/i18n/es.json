@@ -264,7 +264,7 @@
     "10-worker-pool": {
       "title": "Pool de workers",
       "mission": "Que cuatro hagan las 24",
-      "summary": "Si tenés muchas tareas, no conviene crear un worker para cada una. Mejor un equipo fijo: cada worker termina una tarea y agarra la siguiente de la cola. A ese equipo se lo llama pool.",
+      "summary": "Cada caja es una tarea. Si tenés muchas, no conviene crear un worker para cada una: mejor un equipo fijo, donde el que termina agarra la siguiente. A ese equipo se lo llama pool.",
       "terms": [
         {
           "term": "Pool",
@@ -279,15 +279,15 @@
           "meaning": "darle otra tarea al mismo worker en vez de crear uno nuevo."
         }
       ],
-      "note": "Main lleva la cuenta de qué workers están libres y qué tareas faltan. Cuando un worker contesta, main le manda la próxima en el mismo momento. Así nunca hay más de 4 tareas haciéndose a la vez, por larga que sea la cola.",
+      "note": "Main lleva la cuenta de qué workers están libres y qué cajas faltan. Cuando uno contesta, le manda la próxima en el mismo momento. Así nunca hay más de 4 haciéndose a la vez, por larga que sea la cola. Las cuentas son de verdad y no hay ninguna demora puesta: ves lo que tardan en tu aparato.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
           "Pocos workers pueden hacer muchas tareas, una detrás de otra.",
           "Crear un worker cuesta tiempo y memoria: con un pool se paga una sola vez.",
-          "El que reparte las tareas es main. El worker solo hace la que le toca."
+          "El que reparte es main. Como cada uno agarra otra al terminar, nadie se queda sin hacer nada mientras haya cajas."
         ],
-        "tip": "Para cálculos, usá más o menos tantos workers como núcleos. Para esperar respuestas de internet no hace falta un equipo: un solo hilo puede esperar muchas a la vez."
+        "tip": "¿Cuántos workers poner? Para cálculos, los que entren en el aparato: eso se prueba en «¿Cuántas manos?». Para esperar respuestas de internet no hace falta un equipo: un solo hilo puede esperar muchas a la vez."
       }
     },
     "11-backpressure-scheduling": {

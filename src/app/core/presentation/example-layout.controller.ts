@@ -10,7 +10,6 @@ import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
 import { WorkerLimitsDemoService } from '../services/worker-limits-demo.service';
-import { WorkerPoolDemoService } from '../services/worker-pool-demo.service';
 import { BackpressureDemoService } from '../services/backpressure-demo.service';
 import { SharedMemoryDemoService } from '../services/shared-memory-demo.service';
 import { DegradationDemoService } from '../services/degradation-demo.service';
@@ -41,7 +40,6 @@ export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
   private readonly limits = inject(WorkerLimitsDemoService);
-  private readonly pool = inject(WorkerPoolDemoService);
   private readonly backpressure = inject(BackpressureDemoService);
   private readonly sharedMem = inject(SharedMemoryDemoService);
   private readonly degradation = inject(DegradationDemoService);
@@ -52,8 +50,6 @@ export class ExampleLayoutController {
 
   /** Trabajo (primos hasta N) que corre cada worker en el ejemplo 09. */
   private readonly LIMITS_WORK = 600_000;
-  /** Trabajo por tarea del pool (ej. 10): mediano, para que el drenado se vea. */
-  private readonly POOL_WORK = 400_000;
   /** Trabajo por mensaje del ejemplo 11 (consumidor algo lento). */
   private readonly BP_WORK = 150_000;
   /** Trabajo del ejemplo 13: si cae al main, debe notarse el freeze. */
@@ -118,16 +114,6 @@ export class ExampleLayoutController {
     return { workers: biggest.workers, times: biggest.ms / Math.max(1, alone.ms) };
   });
 
-  // worker-pool (10)
-  readonly poolTasks = this.pool.tasks;
-  readonly poolSlots = this.pool.slots;
-  readonly poolRunning = this.pool.running;
-  readonly poolProcessed = this.pool.processed;
-  readonly poolSize = this.pool.poolSize;
-  readonly poolTaskCount = this.pool.taskCount;
-  readonly workersCreated = this.pool.workersCreated;
-  readonly spawnedWithoutPool = this.pool.spawnedWithoutPool;
-
   // backpressure (11)
   readonly bpMode = this.backpressure.mode;
   readonly bpPending = this.backpressure.pending;
@@ -171,7 +157,6 @@ export class ExampleLayoutController {
     inject(DestroyRef).onDestroy(() => {
       // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
-      this.pool.reset();
       this.backpressure.reset();
       this.limits.reset();
       this.sharedMem.reset();
@@ -245,17 +230,6 @@ export class ExampleLayoutController {
 
   limitPct(ms: number): number {
     return Math.round((ms / this.limitMaxMs()) * 100);
-  }
-
-  runPool(): void {
-    const ex = this.example();
-    if (ex) {
-      this.pool.start(ex, this.POOL_WORK);
-    }
-  }
-
-  resetPool(): void {
-    this.pool.reset();
   }
 
   runNaive(): void {
