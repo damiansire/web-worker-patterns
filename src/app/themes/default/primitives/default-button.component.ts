@@ -20,8 +20,8 @@ import { ButtonBehavior } from '../../../ui-contracts/button-behavior.directive'
       [class.pp-btn--main]="behavior.variant() === 'main'"
       [class.pp-btn--worker]="behavior.variant() === 'worker'"
       [attr.data-variant]="behavior.variant()"
-      [disabled]="behavior.disabled()"
-      (click)="behavior.pressed.emit()"
+      [attr.aria-disabled]="behavior.disabled() || null"
+      (click)="press()"
     >
       <ng-content />
     </button>
@@ -42,4 +42,9 @@ import { ButtonBehavior } from '../../../ui-contracts/button-behavior.directive'
 })
 export class DefaultButton {
   protected readonly behavior = inject(ButtonBehavior);
+
+  /** aria-disabled, not disabled: whoever plays with the keyboard keeps the focus here. */
+  protected press(): void {
+    if (!this.behavior.disabled()) this.behavior.pressed.emit();
+  }
 }

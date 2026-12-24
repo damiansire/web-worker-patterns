@@ -56,12 +56,12 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
         background: var(--pp-card-2);
         color: var(--ink-muted);
         font-family: var(--font-mono);
-        font-size: 11px;
+        font-size: var(--fs-label);
         font-weight: 700;
       }
       small {
         color: var(--accent-ink);
-        font-size: 10.5px;
+        font-size: 1em;
       }
       pre {
         margin: 0;
@@ -71,7 +71,7 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
       }
       code {
         font-family: var(--font-mono);
-        font-size: 12px;
+        font-size: var(--fs-label);
         line-height: 1.6;
         color: var(--ink);
         /* The code as it is typed: "=>" stays two characters, not an arrow. */
@@ -79,12 +79,11 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
         white-space: pre;
       }
       /* Side panel or phone: a long line wraps, so no code hides behind a sideways scroll. */
-      @container (max-width: 620px) {
+      @container (max-width: 78ch) {
         pre {
           padding-inline: 10px;
         }
         code {
-          font-size: 11.5px;
           white-space: pre-wrap;
           overflow-wrap: anywhere;
         }
