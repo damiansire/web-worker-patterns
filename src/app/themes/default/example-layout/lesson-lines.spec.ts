@@ -19,6 +19,12 @@ const SAID: Record<string, lines.Line[]> = {
     failed: either,
     answered: either,
   }).map(lines.messageLine),
+  '08': every<Parameters<typeof lines.sharedTabsLine>[0]>({
+    drawn: either,
+    others: [0, 1, 2],
+    count: [0, 3],
+    together: either,
+  }).map(lines.sharedTabsLine),
 };
 
 describe('lesson lines', () => {

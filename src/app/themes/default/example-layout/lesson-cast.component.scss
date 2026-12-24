@@ -107,6 +107,10 @@ default-lesson-cast {
     transform: rotate(-120deg) scale(1.1);
   }
 }
+/* Talking: this hand shows the demo, and leaves room for the tail of the bubble. */
+.e-ledge[data-who='worker'] .e-worker:first-child:not([data-mood='busy']) .jh-worker-arm-l {
+  transform: rotate(34deg) scale(1.15);
+}
 .e-actor[data-mood='busy'] {
   .e-box,
   .e-sweat {
@@ -255,8 +259,9 @@ default-lesson-cast {
     margin: 0 1.3em calc(74 * var(--u));
   }
   .e-bubble {
-    max-width: 26em;
     padding: 0.8em 1.1em 0.85em;
+    /* As wide as its two lines need: every letter measures the same. */
+    max-width: calc(max(30, var(--chars) / 2 + 5) * 1ch + 2.5em);
   }
   .e-tail {
     top: auto;

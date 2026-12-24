@@ -59,7 +59,11 @@ const LETTER_MAX = 9;
       ></svg>
       <div class="e-says">
         @if (stage.line(); as line) {
-          <div class="pp-bubble e-bubble" [class.pp-bubble--violet]="line.who === 'worker'">
+          <div
+            class="pp-bubble e-bubble"
+            [class.pp-bubble--violet]="line.who === 'worker'"
+            [style.--chars]="line.text.length"
+          >
             <svg class="pp-bubble-tail e-tail" viewBox="0 0 80 40" aria-hidden="true">
               <path d="M0 4L76 24L0 34" />
             </svg>

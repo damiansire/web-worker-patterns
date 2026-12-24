@@ -1,7 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { WorkerExample } from '../domain/examples/example.model';
 import { ErrorDemoService } from './error-demo.service';
-import { SharedWorkerDemoService } from './shared-worker-demo.service';
 
 /**
  * Coordina la apertura del worker correcto según el ejemplo activo (ARQUITECTURA
@@ -17,16 +16,12 @@ import { SharedWorkerDemoService } from './shared-worker-demo.service';
 @Injectable({ providedIn: 'root' })
 export class ExampleWorkerCoordinator {
   private readonly errors = inject(ErrorDemoService);
-  private readonly shared = inject(SharedWorkerDemoService);
 
   /** Abre el worker que corresponde al demo del ejemplo (no-op si no lleva uno persistente). */
   openFor(example: WorkerExample): void {
     switch (example.demo) {
       case 'error-handling':
         this.errors.open(example);
-        break;
-      case 'shared-worker':
-        this.shared.open(example);
         break;
     }
   }

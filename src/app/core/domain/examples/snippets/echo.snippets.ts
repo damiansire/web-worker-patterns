@@ -25,7 +25,7 @@ worker.postMessage({ id: 1, text: 'hola' });`,
 
   'que-se-copia.js': `// postMessage COPIA los datos (structured clone): el worker recibe
 // una copia, no el original. Para mensajes chicos alcanza. Para datos
-// grandes está la lección «Pasar sin copiar».
+// grandes está la lección «¿Copiar o dar?».
 worker.postMessage({ user: { name: 'Ada' }, items: [1, 2, 3] });
 
 // Esto NO se puede copiar y tira DataCloneError:

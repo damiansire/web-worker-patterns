@@ -2,8 +2,8 @@
  * Lesson 08, one worker for everybody: SharedWorker and its ports.
  */
 export const SHARED_WORKER_SNIPPETS: Record<string, string> = {
-  'shared-counter.worker.js': `// La cuenta vive acá, UNA sola vez. Cada pestaña que se conecta
-// trae un puerto: su propia línea para hablar con el worker.
+  'shared-counter.worker.js': `// El número vive acá, UNA sola vez. Cada pestaña que se conecta
+// trae un port: su propia línea para hablar con el worker.
 let count = 0;
 const ports = [];
 

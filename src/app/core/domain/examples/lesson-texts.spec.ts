@@ -14,11 +14,12 @@ describe('lesson texts', () => {
     expect(LESSONS).toHaveLength(13);
   });
 
-  it('every lesson says what it is about, what to look at, and explains its words', () => {
+  it('every lesson has a mission, says what it is about and explains its words', () => {
     for (const { id } of LESSONS) {
       const text = texts[id];
       expect(text.summary, id).toBeTruthy();
-      expect(text.whatToWatch, id).toBeTruthy();
+      expect(text.mission, id).toBeTruthy();
+      expect(text.mission!.split(' ').length, id).toBeLessThanOrEqual(6);
       expect(text.terms?.length ?? 0, id).toBeGreaterThanOrEqual(3);
       expect(
         text.terms!.every((t) => t.term && t.meaning),

@@ -14,7 +14,6 @@ import { ComputeDemoService } from '../services/compute-demo.service';
 import { ErrorDemoService } from '../services/error-demo.service';
 import { LifecycleDemoService } from '../services/lifecycle-demo.service';
 import { TransferDemoService } from '../services/transfer-demo.service';
-import { SharedWorkerDemoService } from '../services/shared-worker-demo.service';
 import { WorkerLimitsDemoService } from '../services/worker-limits-demo.service';
 import { WorkerPoolDemoService } from '../services/worker-pool-demo.service';
 import { BackpressureDemoService } from '../services/backpressure-demo.service';
@@ -62,7 +61,6 @@ export class ExampleLayoutController {
   private readonly errors = inject(ErrorDemoService);
   private readonly lifecycle = inject(LifecycleDemoService);
   private readonly transfer = inject(TransferDemoService);
-  private readonly shared = inject(SharedWorkerDemoService);
   private readonly limits = inject(WorkerLimitsDemoService);
   private readonly pool = inject(WorkerPoolDemoService);
   private readonly backpressure = inject(BackpressureDemoService);
@@ -159,13 +157,6 @@ export class ExampleLayoutController {
   readonly transferBusy = this.transfer.busy;
   readonly transferError = this.transfer.error;
 
-  // shared-worker (08)
-  readonly swInstanceId = this.shared.instanceId;
-  readonly swClients = this.shared.clients;
-  readonly swCount = this.shared.count;
-  readonly swPanels = this.shared.panels;
-  readonly swSupported = this.shared.supported;
-
   // worker-limits (09)
   readonly hardwareConcurrency = this.limits.hardwareConcurrency;
   readonly limitRuns = this.limits.runs;
@@ -253,7 +244,6 @@ export class ExampleLayoutController {
       this.backpressure.reset();
       this.limits.reset();
       this.transfer.reset();
-      this.shared.close();
       this.sharedMem.reset();
       this.degradation.reset();
       this.cloneCost.reset();
@@ -376,22 +366,6 @@ export class ExampleLayoutController {
     if (ex) {
       this.transfer.runClone(ex, this.transferMb);
     }
-  }
-
-  swInc(label: string): void {
-    this.shared.inc(label);
-  }
-
-  swReset(label: string): void {
-    this.shared.reset(label);
-  }
-
-  swAdd(): void {
-    this.shared.addPanel();
-  }
-
-  swClose(label: string): void {
-    this.shared.closePanel(label);
   }
 
   runLimits(): void {

@@ -1,80 +1,158 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
+import { SharedWorkerDemoService } from '../../../../core/services/shared-worker-demo.service';
 import { DefaultButton } from '../../primitives/default-button.component';
+import { sharedTabsLine } from '../lesson-lines';
+import { LessonStage } from '../lesson-stage.service';
 
-/** Lesson 08: one SharedWorker keeps a single count for every connection. */
+/** Lesson 08: one worker keeps a single number for every tab. The other tab is a real one. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-shared-worker-demo',
   host: { class: 'e-demo-body' },
   imports: [DefaultButton],
   template: `
-    <div class="e-sw-banner">
-      <span class="pp-tag pp-tag--violet e-sw-id"
-        >un solo worker: {{ ctl.swInstanceId() || '…' }}</span
-      >
-      <span class="pp-tag pp-tag--mint e-sw-clients"
-        >clientes conectados: {{ ctl.swClients() }}</span
-      >
-      @if (!ctl.swSupported()) {
-        <span class="pp-tag pp-tag--red e-sw-sim"
-          >demo simulada: este navegador no tiene SharedWorker</span
-        >
-      }
+    <div class="s-tabs">
+      <section class="s-tab">
+        <h3>Esta pestaña</h3>
+        <output class="s-n" [class.is-odd]="tabs.count() % 2">{{ tabs.count() }}</output>
+        <default-button variant="worker" (pressed)="tabs.add()">+1</default-button>
+      </section>
+      <section class="s-tab" [class.is-empty]="!tabs.others()">
+        <h3>{{ tabs.others() > 1 ? 'Las otras ' + tabs.others() : 'La otra pestaña' }}</h3>
+        @if (tabs.others()) {
+          <span class="s-n" [class.is-odd]="tabs.count() % 2">{{ tabs.count() }}</span>
+        } @else {
+          <span class="s-n s-n--none" aria-hidden="true">?</span>
+        }
+        @if (tabs.drawn()) {
+          <default-button variant="worker" (pressed)="tabs.add(true)">+1</default-button>
+        } @else if (tabs.others()) {
+          <p class="e-sub s-there">Sumá allá también.</p>
+        } @else {
+          <a
+            class="pp-btn pp-btn--pop pp-btn--main"
+            target="_blank"
+            [href]="url"
+            (click)="open($event)"
+          >
+            Abrir otra pestaña
+          </a>
+        }
+      </section>
     </div>
-    <div class="e-cmp">
-      @for (panel of ctl.swPanels(); track panel.label) {
-        <section class="e-col">
-          <h3>Conexión {{ panel.label }}</h3>
-          <p class="e-sub">como si fuera otra pestaña</p>
-          <div class="e-sw-count">{{ ctl.swCount() }}</div>
-          <div class="e-send">
-            <default-button variant="solid" (pressed)="ctl.swInc(panel.label)">+1</default-button>
-            <default-button (pressed)="ctl.swReset(panel.label)">A cero</default-button>
-            @if (ctl.swPanels().length > 1) {
-              <default-button (pressed)="ctl.swClose(panel.label)">Cerrar</default-button>
-            }
-          </div>
-          @if (panel.logs.length) {
-            <div class="e-dialogue">
-              @for (log of panel.logs.slice(-4); track log.id) {
-                <div class="e-evt" data-status="ok">
-                  <p class="e-evt-line">
-                    la conexión <span class="e-evt-in">{{ log.by }}</span> lo dejó en
-                    {{ log.count }}
-                  </p>
-                </div>
-              }
-            </div>
-          } @else {
-            <p class="e-hint">
-              Sumá acá y mirá los otros paneles: cambian todos, porque es la misma cuenta.
-            </p>
-          }
-        </section>
+    <p class="e-sub s-last">
+      @switch (tabs.lastByMe()) {
+        @case (true) {
+          El último +1 salió de esta pestaña.
+        }
+        @case (false) {
+          El último +1 salió de otra pestaña.
+        }
       }
-    </div>
-    <default-button (pressed)="ctl.swAdd()">Abrir otra conexión</default-button>
+    </p>
   `,
   styles: `
-    .e-sw-banner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
+    .s-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
     }
-    .pp-tag.e-sw-sim {
-      padding-block: 2px;
-      white-space: normal;
+    /* A little browser window. */
+    .s-tab {
+      display: grid;
+      grid-template-rows: auto auto minmax(2.9em, auto);
+      align-content: start;
+      place-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border: 1.5px solid var(--ink);
+      border-radius: 12px;
+      background: var(--pp-card);
+      overflow: hidden;
     }
-    .e-sw-count {
-      font-size: 52px;
+    h3 {
+      justify-self: stretch;
+      padding: 0.45em 0.9em;
+      border-bottom: 1.5px solid var(--ink);
+      background: var(--pp-sand);
+      font-size: var(--fs-label);
+      font-weight: 800;
+    }
+    .s-tab.is-empty {
+      border-style: dashed;
+      background: none;
+
+      h3 {
+        border-bottom-style: dashed;
+        background: none;
+      }
+    }
+    .s-n {
+      font-size: calc(2.8 * var(--fs-body));
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       line-height: 1;
+      animation: s-even 0.32s ease-out;
+    }
+    /* The same jump with another name: it plays again with each new number. */
+    .s-n.is-odd {
+      animation-name: s-odd;
+    }
+    .s-n--none {
+      color: var(--pp-line-strong);
+      animation: none;
+    }
+    @keyframes s-even {
+      from {
+        transform: scale(1.35);
+      }
+    }
+    @keyframes s-odd {
+      from {
+        transform: scale(1.35);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .s-n {
+        animation: none;
+      }
+    }
+    .s-last {
+      min-height: 1.4em;
     }
   `,
 })
 export class SharedWorkerDemo {
-  protected readonly ctl = inject(ExampleLayoutController);
+  protected readonly tabs = inject(SharedWorkerDemoService);
+  protected readonly url = location.href;
+
+  constructor() {
+    const example = inject(ExampleLayoutController).example();
+    if (example) this.tabs.open(example);
+    inject(DestroyRef).onDestroy(() => this.tabs.close());
+    inject(LessonStage).play({
+      line: () =>
+        sharedTabsLine({
+          drawn: this.tabs.drawn(),
+          others: this.tabs.others(),
+          count: this.tabs.count(),
+          together: this.tabs.together(),
+        }),
+      done: this.tabs.together,
+      workers: () => [{ mood: this.tabs.together() ? 'glad' : 'idle' }],
+    });
+  }
+
+  /**
+   * A small window over the list of levels, to see both numbers change at once. Where there
+   * are no windows (a phone) it is a tab; if the browser blocks it, the link does its job.
+   */
+  protected open(event: Event): void {
+    const top = screenY + outerHeight - innerHeight;
+    const size = `width=430,height=${Math.min(820, innerHeight)}`;
+    if (window.open(this.url, '_blank', `popup,${size},left=${screenX},top=${top}`)) {
+      event.preventDefault();
+    }
+  }
 }
