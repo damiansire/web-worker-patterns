@@ -16,6 +16,8 @@ export interface ExampleTerm {
 
 export interface ExampleContent {
   title: string;
+  /** What there is to do in the lesson, in about five words. It marks itself when it is done. */
+  mission?: string;
   /** Qué enseña el ejemplo (intro). */
   summary: string;
   /** Qué mirar en la demo. */

@@ -4,14 +4,18 @@
  * the global classes of the kit (styles/_theme.scss). Where a rule here touches up a piece of
  * the kit it uses both classes (.pp-callout.e-foot), to win without depending on load order.
  */
+default-example-layout,
+.e-ex {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The lesson fills the window, however big it is. */
 default-example-layout {
-  display: block;
+  min-height: 100%;
 }
 .e-ex {
-  max-width: 1480px;
-  margin: 0 auto;
-  /* Las columnas dependen del ancho de la hoja, no del de la ventana:
-     la barra de niveles del shell puede estar abierta o cerrada. */
+  /* What fits depends on the width of the sheet, not of the window: the list of levels may
+     be there or not. */
   container: e-ex / inline-size;
   /* El durazno de main, aclarado para fondo de panel. */
   --e-main-tile: color-mix(in srgb, var(--pp-peach) 40%, var(--pp-well));
@@ -19,245 +23,235 @@ default-example-layout {
   --e-red-line: color-mix(in srgb, var(--thread-blocked) 45%, var(--pp-red));
 }
 
-/* ─── La hoja y su encabezado ─── */
-.e-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 14px 16px 16px;
-  border: 1px solid var(--pp-line);
-  border-radius: 14px;
-  background: var(--pp-sheet);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 1px 0 rgba(80, 60, 35, 0.05),
-    0 18px 40px -30px rgba(80, 60, 35, 0.45);
-}
-.e-crumb {
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-.e-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
-}
-.e-title {
-  font-size: clamp(22px, 2.3vw, 30px);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
-  overflow-wrap: anywhere;
-}
-.e-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-}
-.e-subtitle {
-  margin-top: 2px;
-  color: var(--ink-muted);
-  font-size: 13px;
-}
-.e-note {
-  color: var(--ink-muted);
-  font-size: 13px;
-}
-
-/* ─── Columnas. Angosto: una sola, con la explicación antes de la demo ─── */
-.e-cols {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.e-col-demo,
-.e-col-read {
-  display: contents;
-}
-.e-intro {
-  order: 1;
-}
-.e-terms {
-  order: 2;
-}
-.e-demo,
-.e-crash {
-  order: 3;
-}
-.e-codes {
-  order: 4;
-}
-.e-take {
-  order: 5;
-}
-.e-noteedu {
-  order: 6;
-}
-@container e-ex (min-width: 800px) {
-  .e-cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 14px;
-  }
-  .e-col-demo,
-  .e-col-read {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-  }
-}
-/* Muy angosto: sin el marco de la hoja, las tarjetas van directo sobre el papel. */
-@container e-ex (max-width: 620px) {
-  .e-sheet {
-    padding: 6px 0 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .e-head {
-    padding: 0 4px;
-  }
-}
-
-/* ─── Tarjetas ─── */
-.e-demo,
-.e-intro,
-.e-terms,
-.e-take,
-.e-noteedu,
-.e-codes {
+/* ─── The page. Narrow: what is touched, the words, and at the end the text and the code ─── */
+.e-page {
   display: grid;
-  /* minmax(0, 1fr): sin esto el track es auto y crece al ancho de la línea más larga. */
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 10px;
+}
+.e-head {
   min-width: 0;
-  padding: 14px 16px 16px;
+  padding: 2px 4px 0;
 }
-.e-demo {
-  gap: 12px;
-  /* Las piezas de la demo se acomodan al ancho de su tarjeta. */
-  container: e-demo / inline-size;
+.e-crumb {
+  color: var(--ink-muted);
+  font-size: var(--fs-label);
 }
-.pp-card.e-intro,
-.pp-card.e-noteedu {
-  background: var(--pp-card-2);
-}
-.e-card-title {
-  font-size: 14px;
+.e-title {
+  font-size: var(--fs-title);
   font-weight: 800;
-  line-height: 1.3;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
 }
-.e-lead {
-  font-size: 13.5px;
-  line-height: 1.6;
+.e-note {
+  color: var(--ink-muted);
+  font-size: var(--fs-body);
 }
-.e-ico {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.e-words {
+  padding: 2px 4px;
 }
-.e-take ul {
+.e-more {
   display: grid;
-  gap: 8px;
-  list-style: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
 }
-.e-take li {
-  position: relative;
-  padding-left: 20px;
-  font-size: 13px;
-  line-height: 1.5;
+.pp-btn.e-more-btn {
+  min-height: 46px;
+  font-size: var(--fs-label);
 }
-.e-take li::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 0.45em;
-  width: 8px;
-  height: 8px;
-  border: 1.4px solid var(--ink);
-  border-radius: 2.5px;
-  background: var(--pp-green-2);
-}
-.e-noteedu {
-  display: block;
-}
-summary.e-card-title {
-  cursor: pointer;
-}
-.e-noteedu[open] summary {
-  margin-bottom: 8px;
-}
-.e-terms dl {
-  display: grid;
-  gap: 9px;
-}
-.e-terms dd::first-letter {
-  text-transform: uppercase;
-}
-.e-terms dt {
-  font-size: 13px;
+.pp-btn.e-more-btn[aria-expanded='true'] {
+  border: 1.5px solid var(--ink);
+  background: var(--pp-sand);
   font-weight: 800;
 }
-.e-terms dd {
-  margin: 0;
-  color: var(--pp-ink-2);
-  font-size: 13px;
-  line-height: 1.5;
+.e-side:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px 16px 18px;
+  /* Below, it stops short of the top: the two buttons stay in sight to change or to close. */
+  scroll-margin-top: 62px;
 }
-.e-codes-head {
+.e-side-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 12px;
+}
+.e-side-head .pp-btn {
+  min-height: 40px;
+  font-size: var(--fs-label);
+}
+.e-side-title {
+  font-size: var(--fs-talk);
+  font-weight: 800;
+}
+/* It takes the focus so the page goes to it; it is not a control. */
+.e-side-title:focus {
+  outline: none;
 }
 .e-snip {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 .e-snip-note {
   color: var(--pp-ink-2);
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   line-height: 1.5;
 }
-/* Moving through the course: the previous lesson on the left, the next on the right. */
-.e-nav {
+
+/* ─── The toy: a piece of wall with the demo, and main sitting on its edge ─── */
+.e-stage {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 12px 8px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  container: e-stage / inline-size;
+
+  > * {
+    --u: 0.5px; /* what one unit of the drawing of the levels measures */
+    width: 100%;
+  }
 }
-.e-nav .pp-btn {
-  gap: 12px;
-}
-.e-nav b {
-  font-weight: 800;
-}
-.e-nav-next {
-  margin-left: auto;
-}
-.e-noteedu p {
-  color: var(--pp-ink-2);
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-.e-snips {
+.e-demo {
   display: grid;
+  /* minmax(0, 1fr): sin esto el track es auto y crece al ancho de la línea más larga. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--pp-well);
+  box-shadow: 3px 5px 0 var(--ink);
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  /* Las piezas de la demo se acomodan al ancho de su tarjeta. */
+  container: e-demo / inline-size;
+
+  .pp-btn {
+    min-height: 2.9em;
+    padding: 0.45em 1.1em;
+    border-radius: 0.6em;
+    font-size: 1em;
+    text-align: center;
+  }
+}
+/* To the right of main's legs, which hang over the top of the demo. */
+.e-mission {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: calc(46 * var(--u));
+  margin-left: calc(238 * var(--u));
+  font-size: var(--fs-label);
+  line-height: 1.3;
+
+  .pp-check {
+    width: 1.7em;
+    height: 1.7em;
+    border-radius: 0.45em;
+    font-size: 1em;
+  }
+}
+/* Done now, or done another day: it is always the same row and nothing moves. */
+.e-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 2.9em;
+}
+.e-next-back {
+  width: 2.9em;
+  flex: none;
+}
+.e-next-go {
+  flex: 1;
+}
+.e-next-skip {
+  margin-left: auto;
+  padding: 0.7em 0.4em;
+  color: var(--ink-muted);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.e-next-skip:hover {
+  color: var(--ink);
+}
+
+@container e-stage (min-width: 720px) {
+  .e-stage > * {
+    --u: clamp(0.6px, min(0.047vw, 0.1vh), 1.4px);
+    max-width: min(76%, 1700px);
+  }
+  .e-stage > :only-child {
+    max-width: none;
+  }
+  .e-demo {
+    gap: 18px;
+    padding: 12px 24px 20px;
+  }
+  .e-next-go {
+    flex: none;
+    margin-left: auto;
+  }
+}
+@container e-ex (min-width: 1000px) {
+  .e-page {
+    grid-template:
+      'head more' auto
+      'stage stage' minmax(auto, 1fr)
+      'words words' auto / minmax(0, 1fr) auto;
+    align-content: stretch;
+  }
+  .e-page.is-open {
+    grid-template:
+      'head more' auto
+      'stage side' minmax(auto, 1fr)
+      'words side' auto / minmax(0, 1fr) clamp(360px, 36%, 1100px);
+  }
+  .e-head {
+    grid-area: head;
+  }
+  .e-stage {
+    grid-area: stage;
+    padding: 18px 16px 24px;
+  }
+  .e-words {
+    grid-area: words;
+  }
+  .e-more {
+    grid-area: more;
+    align-self: center;
+    justify-self: end;
+  }
+  /* As tall as the toy and not one line more: the rest is read inside. */
+  .e-side:not([hidden]) {
+    grid-area: side;
+    contain: size;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--pp-line-strong) transparent;
+  }
+  .e-side-head {
+    position: sticky;
+    z-index: 1;
+    top: -14px;
+    margin: -14px -16px 0;
+    padding: 12px 16px 8px;
+    background: var(--pp-card);
+  }
 }
 
 /* ─── Piezas que comparten las demos ─── */
@@ -269,7 +263,7 @@ summary.e-card-title {
 .e-cmp {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 .e-col {
   display: grid;
@@ -279,7 +273,7 @@ summary.e-card-title {
   padding: 12px;
   border: 1px solid var(--pp-line);
   border-radius: 10px;
-  background: var(--pp-well);
+  background: var(--pp-card);
 }
 .e-col--worker {
   border-color: var(--pp-violet-line);
@@ -290,13 +284,13 @@ summary.e-card-title {
   background: var(--e-main-tile);
 }
 .e-col h3 {
-  font-size: 14px;
+  font-size: 1em;
   font-weight: 800;
   line-height: 1.25;
 }
 .e-sub {
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   line-height: 1.4;
 }
 .e-col > default-button,
@@ -326,7 +320,7 @@ summary.e-card-title {
   border: 1px dashed var(--pp-line-strong);
   border-radius: 8px;
   color: var(--ink-muted);
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   line-height: 1.5;
 }
 /* La caja de resultado: neutra, verde si anduvo, roja si se trabó o falló. */
@@ -334,6 +328,7 @@ summary.e-card-title {
   border-color: var(--pp-line-strong);
   background: var(--pp-well);
   color: var(--pp-ink-2);
+  font-size: var(--fs-label);
   overflow-wrap: anywhere;
 }
 .pp-callout.e-foot.e-ok {
@@ -374,13 +369,13 @@ summary.e-card-title {
 }
 .e-input,
 .e-input-n {
-  min-height: 34px;
-  padding: 5px 12px;
-  border: 1px solid var(--pp-ink-2);
-  border-radius: 8px;
-  background: var(--pp-well);
+  min-height: 2.9em;
+  padding: 0.4em 0.9em;
+  border: 1.5px solid var(--pp-ink-2);
+  border-radius: 0.6em;
+  background: #fffdf9;
   color: var(--ink);
-  font: 500 13px/1.25 var(--font-body);
+  font: 600 1em/1.25 var(--font-body);
 }
 .e-input {
   flex: 1 1 180px;
@@ -427,13 +422,13 @@ summary.e-card-title {
 }
 .e-bar-label {
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   line-height: 1.5;
 }
 /* Rótulo de un dato de la demo ("Tu CPU: 8 núcleos", "La cola: 3 / 24"). */
 .e-lim-cpu {
   color: var(--pp-ink-2);
-  font-size: 12.5px;
+  font-size: var(--fs-label);
   font-weight: 700;
 }
 
@@ -453,12 +448,11 @@ summary.e-card-title {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-label);
   line-height: 1.5;
 }
 .e-evt-in {
   font-family: var(--font-mono);
-  font-size: 12px;
   font-weight: 600;
   color: var(--pp-ink-2);
   word-break: break-all;
@@ -466,12 +460,19 @@ summary.e-card-title {
 .e-evt-text {
   margin-top: 4px;
   color: var(--pp-ink-2);
-  font-size: 12.5px;
+  font-size: var(--fs-label);
 }
 .e-evt-err {
   color: var(--pp-red-ink);
   font-weight: 600;
   word-break: break-word;
+}
+
+/* A narrow demo card (a phone, or half a sheet): the panels are stacked. */
+@container e-demo (max-width: 420px) {
+  .e-cmp {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ─── La demo: foco, entrada y el aviso de que se rompió ─── */
@@ -503,19 +504,20 @@ summary.e-card-title {
   padding: 14px 16px 16px;
   border-color: var(--e-red-line);
   background: var(--pp-red);
-}
-.e-crash h2 {
-  color: var(--pp-red-ink);
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.3;
-}
-.e-crash p {
-  max-width: 62ch;
-  font-size: 13px;
-  line-height: 1.6;
-}
-.e-crash code {
-  font-family: var(--font-mono);
-  font-weight: 700;
+  font-size: var(--fs-body);
+
+  h2 {
+    color: var(--pp-red-ink);
+    font-size: 1.1em;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+  p {
+    max-width: 62ch;
+    line-height: 1.6;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
 }

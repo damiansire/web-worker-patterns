@@ -4,293 +4,264 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   Injector,
   input,
+  linkedSignal,
   signal,
-  ElementRef,
   ViewEncapsulation,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
 import { ThemeService } from '../../../theming/theme.service';
 import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
-import { MessageDemo } from './demos/message-demo.component';
-import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
-import { OffloadDemo } from './demos/offload-demo.component';
-import { TransferDemo } from './demos/transfer-demo.component';
-import { PoolDemo } from './demos/pool-demo.component';
-import { OffscreenDemo } from './demos/offscreen-demo.component';
+import { findLevel, levelCrumb, previousLesson } from '../story/story.levels';
+import { BackpressureDemo } from './demos/backpressure-demo.component';
 import { CloneCostDemo } from './demos/clone-cost-demo.component';
 import { ErrorDemo } from './demos/error-demo.component';
+import { FallbackDemo } from './demos/fallback-demo.component';
 import { LifecycleDemo } from './demos/lifecycle-demo.component';
 import { LimitsDemo } from './demos/limits-demo.component';
-import { BackpressureDemo } from './demos/backpressure-demo.component';
+import { MessageDemo } from './demos/message-demo.component';
+import { OffloadDemo } from './demos/offload-demo.component';
+import { OffscreenDemo } from './demos/offscreen-demo.component';
+import { PoolDemo } from './demos/pool-demo.component';
 import { SharedMemoryDemo } from './demos/shared-memory-demo.component';
-import { FallbackDemo } from './demos/fallback-demo.component';
-import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
+import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
+import { TransferDemo } from './demos/transfer-demo.component';
+import { LessonCast } from './lesson-cast.component';
+import { LessonNotes } from './lesson-notes.component';
+import { LessonStage } from './lesson-stage.service';
+import { LessonWords } from './lesson-words.component';
+
+/** What can be opened next to the toy: one at a time, and nothing to begin with. */
+type Side = 'notes' | 'code';
 
 /**
  * Default example layout: a lesson of the course (the levels that are not played in a
- * scene). A sheet with its header (where it is, its story name, the example title) and,
- * if it fits, two columns: on the left what you try (the demo and, below, its code in
- * JavaScript or in Angular); on the right what you read (what it is about, the new words,
- * the key points). At the foot, the next lesson. Narrow: a single column, with the
- * explanation before the demo. The pieces (card, button, tag, callout) are the `pp-*` kit.
+ * scene). It starts with the toy: main sitting on the edge of the demo, one short phrase and
+ * a mission that marks itself. The words of the lesson are in sight; the long text and the
+ * code wait behind two buttons and open next to the toy, or below it if there is no room.
+ * Each demo is a component of its own (`demos/`) that tells the page what is going on
+ * through `LessonStage`. The pieces (card, button, tag, callout) are the `pp-*` kit.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-example-layout',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
-    FallbackDemo,
-    SharedMemoryDemo,
+    DefaultCodeFlavor,
+    LessonCast,
+    LessonNotes,
+    LessonWords,
     BackpressureDemo,
-    LimitsDemo,
-    LifecycleDemo,
-    ErrorDemo,
     CloneCostDemo,
+    ErrorDemo,
+    FallbackDemo,
+    LifecycleDemo,
+    LimitsDemo,
+    MessageDemo,
+    OffloadDemo,
     OffscreenDemo,
     PoolDemo,
-    TransferDemo,
-    OffloadDemo,
+    SharedMemoryDemo,
     SharedWorkerDemo,
-    MessageDemo,
-    DefaultCodeFlavor,
+    TransferDemo,
   ],
-  providers: [ExampleLayoutController],
+  providers: [ExampleLayoutController, LessonStage],
   template: `
     <article class="e-ex">
-      <div class="e-sheet">
-        @if (example(); as ex) {
+      @if (example(); as ex) {
+        <div class="e-page" [class.is-open]="side()">
           <header class="e-head">
             @if (where(); as crumb) {
               <p class="e-crumb">{{ crumb }}</p>
             }
-            <div class="e-title-row">
-              <div>
-                <h1 class="e-title">{{ level()?.title ?? content()?.title ?? ex.id }}</h1>
-                <!-- The example title becomes the subtitle when the h1 is the story name. -->
-                @if (level() && content()?.title; as exampleTitle) {
-                  <p class="e-subtitle">{{ exampleTitle }}</p>
-                }
-              </div>
-              <ul class="e-tags" aria-label="Sobre esta lección">
-                <li class="pp-tag pp-tag--sand">lección</li>
-                <li class="pp-tag pp-tag--mint">para leer y probar</li>
-              </ul>
-            </div>
+            <h1 class="e-title">{{ level()?.title ?? content()?.title ?? ex.id }}</h1>
           </header>
 
-          @if (ex.workerFactory || ex.sharedWorkerFactory || content()) {
-            <div class="e-cols">
-              <div class="e-col-demo">
-                <!-- @boundary aísla la demo: si algo tira al dibujarla, cae el @error
-                     de abajo y el resto de la página (texto, código) sigue en pie. -->
-                @boundary {
-                  <!-- tabindex=-1: destino del foco al reintentar (no entra en el orden de Tab). -->
-                  <div
-                    class="pp-card e-demo"
-                    tabindex="-1"
-                    role="region"
-                    aria-label="Demo interactiva"
-                    [class.e-demo--back]="demoBack()"
-                  >
-                    <h2 class="e-card-title">Probalo</h2>
-                    @switch (ex.demo) {
-                      @case ('message-exchange') {
-                        <default-message-demo />
-                      }
-
-                      @case ('offload') {
-                        <default-offload-demo />
-                      }
-
-                      @case ('offscreen-canvas') {
-                        <default-offscreen-demo />
-                      }
-
-                      @case ('error-handling') {
-                        <default-error-demo />
-                      }
-
-                      @case ('lifecycle') {
-                        <default-lifecycle-demo />
-                      }
-
-                      @case ('transferable') {
-                        <default-transfer-demo />
-                      }
-
-                      @case ('shared-worker') {
-                        <default-shared-worker-demo />
-                      }
-
-                      @case ('worker-limits') {
-                        <default-limits-demo />
-                      }
-
-                      @case ('worker-pool') {
-                        <default-pool-demo />
-                      }
-
-                      @case ('backpressure') {
-                        <default-backpressure-demo />
-                      }
-
-                      @case ('shared-memory') {
-                        <default-shared-memory-demo />
-                      }
-
-                      @case ('degradation') {
-                        <default-fallback-demo />
-                      }
-
-                      @case ('clone-cost') {
-                        <default-clone-cost-demo />
-                      }
-                    }
-                  </div>
-                } @error (let reset = $reset) {
-                  <!-- Sin $error a propósito: en 22.2, al descartar la vista rota se
-                       ensucian los viewChild (ocWorker, ocMain) y eso tira un
-                       NG0600 que pisa a $error. El error original llega primero al
-                       ErrorHandler (consola); acá solo avisamos y ofrecemos reintentar. -->
-                  <section class="pp-card e-crash" role="alert">
-                    <h2>Esta demo se rompió al dibujarse</h2>
-                    <p>
-                      El error quedó contenido acá: el resto de la página sigue vivo. Es la misma
-                      idea que el <code>onerror</code> de un worker, pero aplicada a la vista. El
-                      detalle está en la consola.
-                    </p>
-                    <default-button variant="solid" (pressed)="retryDemo(reset)">
-                      Reintentar la demo
-                    </default-button>
-                  </section>
+          <section class="e-stage pp-iso-grid" aria-label="Para probar">
+            <!-- @boundary aísla la demo: si algo tira al dibujarla, cae el @error de abajo
+                 y el resto de la página (texto, código) sigue en pie. -->
+            @boundary {
+              <default-lesson-cast />
+              <!-- tabindex=-1: destino del foco al reintentar (no entra en el orden de Tab). -->
+              <div
+                class="e-demo"
+                tabindex="-1"
+                role="region"
+                aria-label="Demo interactiva"
+                [class.e-demo--back]="demoBack()"
+                [class.pp-iced]="stage.stuck()"
+              >
+                @if (content()?.mission; as mission) {
+                  <p class="e-mission" [class.is-done]="stage.missionDone()">
+                    <span class="pp-check" aria-hidden="true" [class.is-on]="stage.missionDone()"
+                      >✓</span
+                    >
+                    <span>
+                      <b>{{ stage.missionDone() ? 'Hecha:' : 'Misión:' }}</b> {{ mission }}
+                    </span>
+                  </p>
                 }
-
-                @if (snippets().length) {
-                  <section class="pp-card e-codes" aria-labelledby="e-code-title">
-                    <div class="e-codes-head">
-                      <h2 id="e-code-title" class="e-card-title">El código</h2>
-                      <default-code-flavor />
-                    </div>
-                    <div class="e-snips">
-                      @for (snip of snippets(); track $index) {
-                        <div class="e-snip">
-                          @if (snip.note) {
-                            <p class="e-snip-note">{{ snip.note }}</p>
-                          }
-                          <default-code-block
-                            [label]="snip.file"
-                            [code]="snip.code"
-                            [badge]="snip.same ? 'igual en Angular' : null"
-                          />
-                        </div>
-                      }
-                    </div>
-                  </section>
+                @switch (ex.demo) {
+                  @case ('message-exchange') {
+                    <default-message-demo />
+                  }
+                  @case ('offload') {
+                    <default-offload-demo />
+                  }
+                  @case ('offscreen-canvas') {
+                    <default-offscreen-demo />
+                  }
+                  @case ('error-handling') {
+                    <default-error-demo />
+                  }
+                  @case ('lifecycle') {
+                    <default-lifecycle-demo />
+                  }
+                  @case ('transferable') {
+                    <default-transfer-demo />
+                  }
+                  @case ('shared-worker') {
+                    <default-shared-worker-demo />
+                  }
+                  @case ('worker-limits') {
+                    <default-limits-demo />
+                  }
+                  @case ('worker-pool') {
+                    <default-pool-demo />
+                  }
+                  @case ('backpressure') {
+                    <default-backpressure-demo />
+                  }
+                  @case ('shared-memory') {
+                    <default-shared-memory-demo />
+                  }
+                  @case ('degradation') {
+                    <default-fallback-demo />
+                  }
+                  @case ('clone-cost') {
+                    <default-clone-cost-demo />
+                  }
                 }
+                <ng-container [ngTemplateOutlet]="wayOut" />
               </div>
-
-              <div class="e-col-read">
-                @if (content()?.summary || content()?.whatToWatch) {
-                  <section class="pp-card e-intro">
-                    <h2 class="e-card-title">De qué se trata</h2>
-                    @if (content()?.summary; as summary) {
-                      <p class="e-lead">{{ summary }}</p>
-                    }
-                    @if (content()?.whatToWatch; as ww) {
-                      <p class="pp-callout e-watch">
-                        <span class="pp-callout-icon" aria-hidden="true">
-                          <svg class="e-ico" viewBox="0 0 16 16">
-                            <path
-                              d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"
-                            />
-                            <circle cx="8" cy="8" r="1.9" />
-                          </svg>
-                        </span>
-                        <span>{{ ww }}</span>
-                      </p>
-                    }
-                  </section>
-                }
-
-                @if (content()?.terms; as terms) {
-                  <section class="pp-card e-terms">
-                    <h2 class="e-card-title">Palabras de esta lección</h2>
-                    <dl>
-                      @for (t of terms; track t.term) {
-                        <div>
-                          <dt>{{ t.term }}</dt>
-                          <dd>{{ t.meaning }}</dd>
-                        </div>
-                      }
-                    </dl>
-                  </section>
-                }
-
-                @if (content()?.takeaways; as tk) {
-                  <section class="pp-card e-take">
-                    <h2 class="e-card-title">{{ tk.title }}</h2>
-                    <ul>
-                      @for (item of tk.items; track $index) {
-                        <li>{{ item }}</li>
-                      }
-                    </ul>
-                    @if (tk.tip; as tip) {
-                      <p class="pp-callout pp-callout--green e-tip">
-                        <span class="pp-callout-icon" aria-hidden="true">
-                          <svg class="e-ico" viewBox="0 0 16 16">
-                            <path
-                              d="M5.6 10.4a4.2 4.2 0 1 1 4.8 0c-.5.4-.7.9-.7 1.6H6.3c0-.7-.2-1.2-.7-1.6zM6.6 14.3h2.8"
-                            />
-                          </svg>
-                        </span>
-                        <span>{{ tip }}</span>
-                      </p>
-                    }
-                  </section>
-                }
-
-                @if (content()?.note; as note) {
-                  <details class="pp-card e-noteedu">
-                    <summary class="e-card-title">Para saber más</summary>
-                    <p>{{ note }}</p>
-                  </details>
-                }
-              </div>
-            </div>
-
-            @if (level()) {
-              <nav class="e-nav" aria-label="Seguir el curso">
-                @if (previous(); as prev) {
-                  <a class="pp-btn" [routerLink]="linkTo(prev.id)">
-                    <span aria-hidden="true">←</span>
-                    <span><b>Anterior:</b> {{ prev.title }}</span>
-                  </a>
-                }
-                <a class="pp-btn pp-btn--pop e-nav-next" [routerLink]="linkTo(next()?.id)">
-                  <span>
-                    <b>{{ next() ? 'Siguiente:' : 'Es la última:' }}</b>
-                    {{ next()?.title ?? 'volver al inicio' }}
-                  </span>
-                  <span aria-hidden="true">→</span>
-                </a>
-              </nav>
+            } @error (let reset = $reset) {
+              <!-- El error original llega al ErrorHandler (consola); acá solo avisamos y
+                   ofrecemos reintentar. -->
+              <section class="pp-card e-crash" role="alert">
+                <h2>Esta demo se rompió al dibujarse</h2>
+                <p>
+                  El error quedó contenido acá: el resto de la página sigue vivo. Es la misma idea
+                  que el <code>onerror</code> de un worker, pero aplicada a la vista. El detalle
+                  está en la consola.
+                </p>
+                <default-button variant="solid" (pressed)="retryDemo(reset)">
+                  Reintentar la demo
+                </default-button>
+              </section>
+              <ng-container [ngTemplateOutlet]="wayOut" />
             }
-          } @else {
-            <p class="e-note">Este ejemplo todavía no expone un worker neutral.</p>
+          </section>
+
+          @if (content()?.terms; as terms) {
+            <default-lesson-words class="e-words" [terms]="terms" />
           }
-        } @else {
-          <p class="e-note">Ejemplo no encontrado.</p>
-        }
-      </div>
+
+          <div class="e-more">
+            @if (content()) {
+              <button
+                type="button"
+                class="pp-btn e-more-btn"
+                aria-controls="e-side"
+                [attr.aria-expanded]="side() === 'notes'"
+                (click)="toggle('notes', $event)"
+              >
+                La explicación
+              </button>
+            }
+            @if (snippets().length) {
+              <button
+                type="button"
+                class="pp-btn e-more-btn"
+                aria-controls="e-side"
+                [attr.aria-expanded]="side() === 'code'"
+                (click)="toggle('code', $event)"
+              >
+                El código
+              </button>
+            }
+          </div>
+
+          <aside id="e-side" class="pp-card e-side" [hidden]="!side()">
+            @if (side(); as open) {
+              <div class="e-side-head">
+                <h2 class="e-side-title" tabindex="-1">
+                  {{ open === 'notes' ? 'La explicación' : 'El código' }}
+                </h2>
+                <button type="button" class="pp-btn" (click)="close()">Cerrar</button>
+              </div>
+              @if (open === 'notes') {
+                @if (content(); as c) {
+                  <default-lesson-notes [content]="c" />
+                }
+              } @else {
+                <default-code-flavor />
+                @for (snip of snippets(); track $index) {
+                  <div class="e-snip">
+                    @if (snip.note) {
+                      <p class="e-snip-note">{{ snip.note }}</p>
+                    }
+                    <default-code-block
+                      [label]="snip.file"
+                      [code]="snip.code"
+                      [badge]="snip.same ? 'igual en Angular' : null"
+                    />
+                  </div>
+                }
+              }
+            }
+          </aside>
+        </div>
+
+        <!-- The way out is always in the same place. With the mission done, it turns green. -->
+        <ng-template #wayOut>
+          @if (level()) {
+            <nav class="e-next" aria-label="Seguir el curso">
+              @if (previous(); as prev) {
+                <a
+                  class="pp-btn e-next-back"
+                  [routerLink]="linkTo(prev.id)"
+                  [attr.aria-label]="'Anterior: ' + prev.title"
+                  [title]="'Anterior: ' + prev.title"
+                >
+                  <span aria-hidden="true">←</span>
+                </a>
+              }
+              @if (stage.missionDone()) {
+                <a class="pp-btn pp-btn--pop e-next-go" [routerLink]="linkTo(stage.next().id)">
+                  {{ stage.next().label }} <span aria-hidden="true">→</span>
+                </a>
+              } @else {
+                <a class="e-next-skip" [routerLink]="linkTo(stage.next().id)">
+                  Saltearla <span aria-hidden="true">→</span>
+                </a>
+              }
+            </nav>
+          }
+        </ng-template>
+      } @else {
+        <p class="e-note">Ejemplo no encontrado.</p>
+      }
     </article>
   `,
   styleUrl: './default-example-layout.component.scss',
@@ -299,31 +270,31 @@ export class DefaultExampleLayoutComponent {
   /** Ejemplo a mostrar, por input. Si queda en `null`, el controller lo saca de la ruta. */
   readonly exampleId = input<string | null>(null);
 
-  /** Toda la orquestación vive en el controller compartido (scoped a este componente). */
-  protected readonly ctl = inject(ExampleLayoutController);
-
-  // ── Alias del estado y handlers del controller (el template los lee sin prefijo) ──
+  private readonly ctl = inject(ExampleLayoutController);
+  protected readonly stage = inject(LessonStage);
   protected readonly example = this.ctl.example;
   protected readonly content = this.ctl.content;
   protected readonly snippets = this.ctl.snippets;
 
   /** El nivel de la historia que corresponde a este ejemplo: de ahí sale el nombre que se muestra. */
   protected readonly level = computed(() => findLevel(this.example()?.id ?? ''));
-  /** Where to go from here: the course does not end at the bottom of a lesson. */
-  protected readonly next = computed(() => nextLevel(this.level()?.id ?? ''));
   protected readonly previous = computed(() => previousLesson(this.level()?.id ?? ''));
-  private readonly themeId = inject(ThemeService).activeId;
-  protected linkTo(levelId?: string): string[] {
-    return ['/t', this.themeId(), ...(levelId ? ['example', levelId] : [])];
-  }
-
   /** Where it is: "03. Optimizar / Lección 1 de 5" (empty if the example is not a level). */
   protected readonly where = computed(() => {
     const lv = this.level();
     return lv ? levelCrumb(lv) : '';
   });
+  private readonly themeId = inject(ThemeService).activeId;
+  protected linkTo(levelId?: string | null): string[] {
+    return ['/t', this.themeId(), ...(levelId ? ['example', levelId] : [])];
+  }
 
-  protected readonly fmtNum = this.ctl.fmtNum;
+  /** What is open next to the toy. Another lesson starts with everything closed. */
+  protected readonly side = linkedSignal<string, Side | null>({
+    source: this.stage.id,
+    computation: () => null,
+  });
+  private opener?: HTMLElement;
 
   /** La demo volvió de un reintento: anima su entrada (la carga inicial no). */
   protected readonly demoBack = signal(false);
@@ -340,22 +311,36 @@ export class DefaultExampleLayoutComponent {
     });
   }
 
+  protected toggle(side: Side, event: Event): void {
+    if (this.side() === side) return this.close();
+    this.opener = event.currentTarget as HTMLElement;
+    this.side.set(side);
+    this.afterDrawing(() => {
+      this.find('.e-side-title')?.focus({ preventScroll: true });
+      this.find('.e-side')?.scrollIntoView({ block: 'nearest' }); // narrow, it opens below
+    });
+  }
+
+  protected close(): void {
+    this.side.set(null);
+    this.opener?.focus();
+  }
+
   /**
-   * Reintenta la demo caída (`$reset` del @boundary) y devuelve el foco a la
-   * demo remontada: sin esto, quien usa teclado queda en `<body>`. Se busca por
-   * DOM y no por `viewChild` porque un query dentro del @boundary es justo lo
-   * que dispara el NG0600 de 22.2.
+   * Reintenta la demo caída (`$reset` del @boundary) y devuelve el foco a la demo
+   * remontada: sin esto, quien usa teclado queda en `<body>`.
    */
   protected retryDemo(reset: () => void): void {
     this.demoBack.set(true);
     reset();
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.e-demo')?.focus(), {
-      injector: this.injector,
-    });
+    this.afterDrawing(() => this.find('.e-demo')?.focus());
   }
 
-  // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  fmtMs(ms: number): string {
-    return this.ctl.fmtMs(ms);
+  private find(selector: string): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(selector);
+  }
+
+  private afterDrawing(run: () => void): void {
+    afterNextRender(run, { injector: this.injector });
   }
 }

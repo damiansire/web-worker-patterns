@@ -36,6 +36,7 @@
     },
     "03-basic-communication": {
       "title": "Comunicación básica",
+      "mission": "Que el worker te conteste",
       "summary": "Main y un worker son dos hilos separados: ninguno puede tocar las variables del otro. Para hablarse se mandan mensajes. Escribís un texto, sale hacia el worker, él lo pasa a mayúsculas y te lo devuelve.",
       "whatToWatch": "La flecha → es lo que sale de main hacia el worker; la flecha ← es la respuesta. Debajo de cada respuesta dice cuánto tardó en ir y volver.",
       "terms": [
@@ -74,6 +75,7 @@
     },
     "04-offloading-computation": {
       "title": "Descargar cómputo pesado",
+      "mission": "Que la página no se trabe",
       "summary": "Para esto sirve un worker: hacer el trabajo pesado aparte, para que la página no se congele. La tarea es contar números primos, que lleva bastante cálculo. Podés dársela a un worker o a main y comparar.",
       "whatToWatch": "El pulso de arriba lo dibuja main. Con el worker sigue latiendo mientras se calcula; con main se corta, y tampoco responden los botones hasta que termina.",
       "terms": [
@@ -104,6 +106,7 @@
     },
     "05-error-handling": {
       "title": "Manejo de errores",
+      "mission": "Rompelo y seguí usándolo",
       "summary": "Si algo falla dentro de un worker, la página no se cae: el error le llega a main, que decide qué hacer. Acá el worker lee un JSON. Con uno bien escrito cuenta sus claves; con uno roto, la lectura falla de verdad.",
       "whatToWatch": "Mandá uno válido y después uno roto. El segundo aparece con ✗ en la lista, y enseguida podés mandar otro: el worker sigue funcionando.",
       "terms": [
@@ -138,6 +141,7 @@
     },
     "06-lifecycle-termination": {
       "title": "Ciclo de vida y terminación",
+      "mission": "Cortalo antes del final",
       "summary": "Un worker se crea, trabaja y en algún momento se termina. Acá arranca una tarea larga que avanza de a pasos, y podés cortarla por la mitad. Cortar es inmediato: lo que estaba haciendo se pierde.",
       "whatToWatch": "Tocá «Iniciar tarea» y, antes de que se llene la barra, «Terminar». La barra queda donde estaba. Después probá dejarla llegar al final: el worker se cierra solo.",
       "terms": [
@@ -168,6 +172,7 @@
     },
     "07-transferable-objects": {
       "title": "Objetos transferibles",
+      "mission": "Mandá la caja sin copiarla",
       "summary": "Normalmente postMessage copia lo que mandás, y con muchos datos esa copia tarda. Algunos datos se pueden transferir: cambian de dueño sin copiarse. Es mucho más rápido, pero quien los manda se queda sin ellos.",
       "whatToWatch": "Mandá los mismos datos de las dos formas y compará los tiempos. Fijate también con qué se queda main: con nada, si los transfirió; con los suyos, si los copió.",
       "terms": [
@@ -202,6 +207,7 @@
     },
     "08-shared-worker": {
       "title": "SharedWorker",
+      "mission": "Que cambien los dos números",
       "summary": "Un worker común es solo de la página que lo creó. Un SharedWorker es uno solo para varias: por ejemplo, todas las pestañas abiertas del mismo sitio. Acá cada panel hace de cuenta que es una pestaña, y todos usan la misma cuenta.",
       "whatToWatch": "Sumá en un panel y mirá cómo cambia el número en los demás. Después agregá una conexión: arranca con el número que ya había, porque la cuenta la guarda el worker.",
       "terms": [
@@ -236,6 +242,7 @@
     },
     "09-worker-limits": {
       "title": "Límites del paralelismo",
+      "mission": "Encontrá cuántas manos alcanzan",
       "summary": "Los workers trabajan al mismo tiempo de verdad, pero solo hasta donde da tu procesador. Cada núcleo hace una cosa por vez: si hay más workers que núcleos, se turnan. Acá ponemos a 1, 2, 4, 8, 16 y 32 workers a hacer el mismo trabajo y medimos cuánto tardan.",
       "whatToWatch": "Si hubiera lugar para todos, las barras medirían lo mismo. En algún punto empiezan a crecer: ahí los workers ya se están turnando.",
       "terms": [
@@ -265,6 +272,7 @@
     },
     "10-worker-pool": {
       "title": "Pool de workers",
+      "mission": "Que cuatro hagan las 24",
       "summary": "Si tenés muchas tareas, no conviene crear un worker para cada una. Mejor un equipo fijo: cada worker termina una tarea y agarra la siguiente de la cola. A ese equipo se lo llama pool.",
       "whatToWatch": "Cada cuadrito es una tarea y su color dice quién la está haciendo. Abajo ves a los 4 workers y cuántas tareas hizo cada uno.",
       "terms": [
@@ -294,6 +302,7 @@
     },
     "11-backpressure-scheduling": {
       "title": "Backpressure",
+      "mission": "Que lo urgente no espere",
       "summary": "postMessage nunca dice «pará»: si mandás más rápido de lo que el worker trabaja, los mensajes se amontonan en su fila. La solución es mandar de a poco: unos pocos, esperar una respuesta y recién ahí mandar otro. A eso se lo llama backpressure.",
       "whatToWatch": "Corré los dos lados, con las mismas 40 tareas. Compará cuántas llegó a haber esperando y cuánto tardó en volver la que más esperó.",
       "terms": [
@@ -324,6 +333,7 @@
     },
     "12-shared-array-buffer": {
       "title": "SharedArrayBuffer",
+      "mission": "Que quede toda pintada",
       "summary": "Hasta acá, main y los workers se pasaban los datos en mensajes. También pueden compartir un pedazo de memoria: el worker escribe un número ahí y main lo lee directamente, sin que nadie mande nada.",
       "whatToWatch": "Tocá «Arrancar» y mirá subir el número. Lo escribe el worker y lo lee main, y los mensajes entre los dos siguen en 0.",
       "terms": [
@@ -354,6 +364,7 @@
     },
     "13-graceful-degradation": {
       "title": "Degradación elegante",
+      "mission": "El mismo resultado, sin workers",
       "summary": "A veces no se puede usar un worker: el navegador no lo tiene o su archivo no cargó. Para que la página funcione igual, hace falta un plan B: hacer la misma cuenta en main.",
       "whatToWatch": "Tocá «Procesar». Después marcá la casilla para hacer de cuenta que no hay workers y repetí: el resultado es el mismo, pero la página se congela mientras calcula.",
       "terms": [
@@ -383,6 +394,7 @@
     },
     "14-offscreen-canvas": {
       "title": "Renderizar fuera del main thread (OffscreenCanvas)",
+      "mission": "Un reloj que no pare",
       "summary": "Un canvas es una zona de la página donde se dibuja con código. Normalmente dibuja main, pero le puede dar el control a un worker. Desde ahí el worker dibuja solo, y la animación sigue aunque main esté congelado.",
       "whatToWatch": "Iniciá los dos relojes y después congelá a main. El del worker sigue; el de main se queda quieto y, al volver, salta de golpe.",
       "terms": [
@@ -417,6 +429,7 @@
     },
     "15-clone-cost": {
       "title": "El costo de clonar mensajes",
+      "mission": "Medí dos cajas distintas",
       "summary": "Cada mensaje viaja como una copia, y copiar lleva tiempo. Cuánto depende de dos cosas: cuántos datos son y qué tan anidados están. Acá lo medís en tu propia computadora.",
       "whatToWatch": "Cada punto del gráfico es un mensaje que fue y volvió. Más a la derecha, más datos; más arriba, más tardó. Después subí la complejidad y medí de nuevo.",
       "terms": [
