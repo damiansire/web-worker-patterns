@@ -34,14 +34,14 @@ export class Primos {
 
   contar() {
     this.contando.set(true);
-    this.worker.postMessage({ command: 'compute', limit: 500_000 });
+    this.worker.postMessage({ command: 'compute', limit: 5_000_000 });
   }
 }`,
   },
 
   'en-main.js': {
     file: 'primos-en-main.ts',
-    note: 'Los signals no evitan el congelamiento: Angular también corre en main.',
+    note: 'Los signals no evitan que se trabe: Angular también corre en main.',
     code: `import { Component, signal } from '@angular/core';
 import { countPrimesUpTo } from './primes';
 
@@ -56,8 +56,8 @@ export class PrimosEnMain {
   readonly total = signal(0);
 
   contar() {
-    // Acá se congela todo, Angular incluido.
-    this.total.set(countPrimesUpTo(500_000));
+    // Acá se traba todo, Angular incluido.
+    this.total.set(countPrimesUpTo(5_000_000));
   }
 }`,
   },

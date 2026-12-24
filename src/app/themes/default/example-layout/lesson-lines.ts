@@ -1,3 +1,5 @@
+import { formatTime } from '../../../core/utils/format-time';
+
 /**
  * What main and the worker say in each lesson: pure logic, from what happened to what is said.
  * One idea per line, twelve words at most (`lesson-lines.spec.ts` counts them), and nothing
@@ -7,6 +9,26 @@ export interface Line {
   who: 'main' | 'worker';
   text: string;
 }
+
+/** What fits in half a bubble, in letters. */
+const HALF = 30;
+
+/** Two short sentences go one under the other; anything else wraps on its own. */
+export function inLines(text: string): string {
+  const parts = text.split(/(?<=[.:?!]) /);
+  return parts.length === 2 && parts.every((p) => p.length <= HALF) ? parts.join('\n') : text;
+}
+
+/** How wide a bubble has to be, in letters: one line if it fits, and if not two even ones. */
+export function bubbleLetters(text: string): number {
+  const parts = inLines(text).split('\n');
+  return parts.length > 1 || text.length <= HALF + 4
+    ? Math.max(...parts.map((p) => p.length))
+    : Math.ceil(text.length / 2) + 5;
+}
+
+/** From here on a page that stops is felt. */
+const FELT_MS = 50;
 
 const main = (text: string): Line => ({ who: 'main', text });
 const worker = (text: string): Line => ({ who: 'worker', text });
@@ -31,4 +53,31 @@ export function messageLine(s: { empty: boolean; failed: boolean; answered: bool
   if (s.failed) return main('El worker no pudo contestar.');
   if (s.empty) return main('Escribí algo primero.');
   return s.answered ? worker('Te lo devuelvo en mayúsculas.') : main('Mandale algo al worker.');
+}
+
+/** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */
+export function offloadLine(s: {
+  phase: 'idle' | 'main' | 'worker';
+  main: number | null;
+  worker: number | null;
+  size: string | null;
+}): Line {
+  if (s.phase === 'main') return main('Estoy ocupado. La página no contesta.');
+  if (s.phase === 'worker') return worker('La hago yo. Mirá: la página sigue.');
+  if (s.main !== null && s.worker !== null) return offloadVerdict(s.main, s.worker);
+  if (s.main !== null) return main(`Me ocupó ${formatTime(s.main)}. ¿Y si la hace el worker?`);
+  if (s.worker !== null) return main('Yo seguí atendiendo. ¿Y si la hago yo?');
+  return main(`${s.size ? `Ahora es ${s.size}` : 'Esta cuenta es pesada'}. ¿Quién la hace?`);
+}
+
+function offloadVerdict(mainMs: number, workerMs: number): Line {
+  if (mainMs < FELT_MS) {
+    return mainMs < workerMs
+      ? main('Para algo tan chico, conviene que lo haga yo.')
+      : main('Es tan poco que da igual quién la haga.');
+  }
+  const ratio = workerMs / mainMs;
+  if (ratio > 1.35) return worker('Tardé más, pero tu página siguió viva.');
+  if (ratio < 0.75) return worker('Tardé menos, y tu página siguió viva.');
+  return worker('Tardé parecido. La diferencia es que tu página siguió viva.');
 }

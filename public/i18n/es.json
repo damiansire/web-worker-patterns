@@ -75,31 +75,31 @@
     "04-offloading-computation": {
       "title": "Descargar cómputo pesado",
       "mission": "Que la página no se trabe",
-      "summary": "Para esto sirve un worker: hacer el trabajo pesado aparte, para que la página no se congele. La tarea es contar números primos, que lleva bastante cálculo. Podés dársela a un worker o a main y comparar.",
+      "summary": "Para esto sirve un worker: hacer lo pesado aparte, así la página no se traba. El trabajo es contar números primos, y es el mismo para los dos. Que lo haga uno, que lo haga el otro, y mirá qué le pasó a la página.",
       "terms": [
         {
-          "term": "Cómputo pesado",
-          "meaning": "un cálculo que ocupa al procesador por un buen rato, sin pausas."
+          "term": "trabarse",
+          "meaning": "main está ocupado: no atiende clics ni dibuja nada nuevo. Al terminar, atiende todo junto."
         },
         {
-          "term": "Congelarse",
-          "meaning": "main está ocupado y no puede atender clics ni dibujar. Atiende todo junto al terminar."
-        },
-        {
-          "term": "Cuadro",
+          "term": "cuadro",
           "meaning": "cada dibujo de la pantalla. Suelen ser 60 por segundo: uno cada 16 ms."
+        },
+        {
+          "term": "número primo",
+          "meaning": "el que solo se divide por 1 y por sí mismo: 2, 3, 5, 7… Buscarlos lleva mucha cuenta."
         }
       ],
-      "note": "En una pantalla de 120 Hz el cuadro dura la mitad, unos 8 ms, así que el margen es menor. La medida que usan los navegadores para esto se llama INP: cuánto tarda la página en reaccionar a lo que hacés. Pasar trabajo a un worker puede no bajar el tiempo total, pero sí mejora el INP. Si el resultado es grande, conviene pasarlo sin copiar: está en «Pasar sin copiar».",
+      "note": "La medida que usan los navegadores para esto se llama INP: cuánto tarda la página en reaccionar a lo que hacés. Pasarle trabajo a un worker puede no bajar el tiempo total, pero sí mejora el INP. Si el resultado es grande, conviene darlo sin copiar: está en «¿Copiar o dar?».",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Mientras main hace un cálculo largo, la página no responde ni se redibuja.",
+          "Mientras main hace un cálculo largo, la página no responde ni dibuja nada nuevo.",
           "En un worker, el mismo cálculo corre aparte y main queda libre.",
-          "El worker no calcula más rápido: lo que gana es que la página no se congela.",
-          "El resultado vuelve en un mensaje, igual que cualquier otro dato."
+          "El worker no calcula más rápido: lo que ganás es que la página no se traba.",
+          "Llamarlo también lleva tiempo: nacer, ir y volver. Para algo muy chico, no conviene."
         ],
-        "tip": "Si una tarea puede tardar más que un cuadro (unos 16 ms), es buena candidata para un worker."
+        "tip": "Si una tarea ocupa a main más de 50 ms, ya se nota. Es buena candidata para un worker."
       }
     },
     "05-error-handling": {

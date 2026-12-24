@@ -74,6 +74,24 @@ default-lesson-cast {
   stroke: var(--jh-ink);
   stroke-width: 2.4;
 }
+.e-tile {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
+}
+.e-tile-text,
+.e-box-words {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.e-tile-text {
+  fill: var(--jh-ink);
+  font-size: 21px;
+}
+.e-box-words {
+  fill: var(--jh-white);
+  font-size: 23px;
+}
 .e-main .jh-pupil {
   transform: translate(3px, 3px);
 }
@@ -149,18 +167,18 @@ default-lesson-cast {
 }
 @keyframes e-carry-l {
   from {
-    transform: rotate(-26deg);
+    transform: rotate(-8deg);
   }
   to {
-    transform: rotate(-52deg);
+    transform: rotate(-30deg);
   }
 }
 @keyframes e-carry-r {
   from {
-    transform: rotate(52deg);
+    transform: rotate(30deg);
   }
   to {
-    transform: rotate(26deg);
+    transform: rotate(8deg);
   }
 }
 /* It is not there any more (or not yet): only its place. */
@@ -198,6 +216,7 @@ default-lesson-cast {
   font-weight: 600;
   line-height: 1.35;
   text-wrap: balance;
+  white-space: pre-line;
 }
 .e-tail {
   top: 100%;
@@ -260,8 +279,8 @@ default-lesson-cast {
   }
   .e-bubble {
     padding: 0.8em 1.1em 0.85em;
-    /* As wide as its two lines need: every letter measures the same. */
-    max-width: calc(max(30, var(--chars) / 2 + 5) * 1ch + 2.5em);
+    /* As wide as its words need: every letter measures the same. */
+    max-width: calc((var(--letters) + 1) * 1ch + 2.5em);
   }
   .e-tail {
     top: auto;

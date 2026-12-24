@@ -1,174 +1,185 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
-import { DefaultPulseMonitor } from '../../primitives/default-pulse-monitor.component';
+import { ComputeDemoService } from '../../../../core/services/compute-demo.service';
+import { JobSize } from '../../../../core/services/job-size.service';
+import { formatTime } from '../../../../core/utils/format-time';
 import { DefaultButton } from '../../primitives/default-button.component';
+import { offloadLine } from '../lesson-lines';
+import { LessonStage } from '../lesson-stage.service';
+import { LessonStrip } from '../lesson-strip.component';
 
-/** Lesson 04: the same count done by a worker and by main, with the pulse of the page. */
+/** From something nobody notices to something everybody does: about how long it takes, in ms. */
+const SIZES = [
+  { name: 'poquito', ms: 0.2 },
+  { name: 'poco', ms: 60 },
+  { name: 'bastante', ms: 300 },
+  { name: 'mucho', ms: 900 },
+  { name: 'muchísimo', ms: 1700 },
+];
+/** Shorter than this, the page stops and nobody notices: no ice, and no mission either. */
+const FELT_MS = 100;
+
+/** Lesson 04: the same count done by main and by a worker, and what the page did meanwhile. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-offload-demo',
   host: { class: 'e-demo-body' },
-  imports: [DefaultButton, DefaultPulseMonitor],
+  imports: [DefaultButton, LessonStrip],
   template: `
-    @if (ctl.computeError(); as err) {
-      <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
+    @if (job.error(); as error) {
+      <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
     }
-
-    <div class="e-pat">
-      <!-- La cara de main: durazno mientras late, roja y tiesa si se congela. -->
-      <svg
-        class="e-pat-face"
-        viewBox="0 0 40 40"
-        aria-hidden="true"
-        [attr.data-phase]="ctl.computePhase()"
-      >
-        <circle cx="19" cy="19" r="16" />
-        @if (ctl.computePhase() === 'main') {
-          <path d="M11 13.5l5 5m0-5l-5 5M22 13.5l5 5m0-5l-5 5M13 26.5h12" />
-        } @else {
-          <path d="M14 14.5v3.6M24 14.5v3.6M12.5 23c3.4 4.6 9.6 4.6 13 0" />
-        }
-      </svg>
-      <div class="e-pat-id">
-        <div class="e-pat-name">Main</div>
-        <div
-          class="pp-tag e-pat-st"
-          [class.pp-tag--green]="ctl.computePhase() === 'idle'"
-          [class.pp-tag--violet]="ctl.computePhase() === 'worker'"
-          [class.pp-tag--red]="ctl.computePhase() === 'main'"
-          [attr.data-phase]="ctl.computePhase()"
-        >
-          @switch (ctl.computePhase()) {
-            @case ('worker') {
-              libre · un worker calcula aparte
-            }
-            @case ('main') {
-              CONGELADO · nada responde
-            }
-            @default {
-              tranquilo · la página responde
-            }
-          }
-        </div>
-      </div>
-    </div>
-
-    <default-pulse-monitor />
-
-    <div class="e-nrow">
-      <label class="e-nlabel" for="e-n">Contar los números primos hasta</label>
-      <input #n id="e-n" class="e-input-n" type="number" value="500000" min="10000" step="100000" />
-      <span class="e-nhint">más alto, más tiempo congelado</span>
-    </div>
-
-    <div class="e-two">
-      <default-button
-        variant="solid"
-        [disabled]="ctl.computePhase() !== 'idle'"
-        (pressed)="ctl.computeWorker(n.value)"
-      >
-        Que lo haga un worker
+    <div class="o-rows">
+      <default-button variant="main" [disabled]="busy()" (pressed)="run('main')">
+        Que la haga main
       </default-button>
-      <default-button
-        [disabled]="ctl.computePhase() !== 'idle'"
-        (pressed)="ctl.computeMain(n.value)"
-      >
-        Que lo haga main
+      <default-lesson-strip [run]="job.main()" />
+      <default-button variant="worker" [disabled]="busy()" (pressed)="run('worker')">
+        Que la haga el worker
       </default-button>
+      <default-lesson-strip [run]="job.worker()" />
     </div>
-
-    @if (ctl.computePhase() === 'worker') {
-      <p class="pp-callout e-foot">
-        Calculando en otro hilo… {{ ctl.fmtNum(ctl.liveMs()) }} ms. Mirá el pulso: no se corta.
-      </p>
-    }
-    <!-- The two results stay side by side: comparing them is the lesson. -->
-    @if (ctl.computePhase() !== 'worker' && ctl.workerResult(); as r) {
-      <p class="pp-callout pp-callout--green e-foot e-ok">
-        <span class="e-ok-mark">✓</span> <b>Con el worker:</b> {{ ctl.fmtNum(r.count) }} primos en
-        {{ ctl.fmtNum(r.ms) }} ms, contando lo que tardó en arrancar. La página nunca se congeló.
-        @if (!ctl.mainResult()) {
-          Ahora probá con main.
-        }
-      </p>
-    }
-    @if (ctl.mainResult(); as r) {
-      <p class="pp-callout e-foot e-danger">
-        <span class="e-bad-mark">✗</span> <b>Con main:</b> {{ ctl.fmtNum(r.count) }} primos en
-        {{ ctl.fmtNum(r.ms) }} ms, y la página estuvo congelada todo ese tiempo.
-        @if (!ctl.workerResult()) {
-          Ahora probá con el worker.
-        }
-      </p>
-    }
-    @if (ctl.computePhase() !== 'worker' && !ctl.workerResult() && !ctl.mainResult()) {
-      <p class="e-hint">
-        La misma cuenta, de dos formas. Elegí una y mirá el pulso: es lo que main alcanza a dibujar.
-      </p>
-    }
+    <p class="e-sub o-note">
+      Cada rayita es un cuadro que la página alcanzó a dibujar.
+      @if (birth(); as time) {
+        El worker tardó {{ time }} en nacer, una sola vez.
+      }
+    </p>
+    <div class="o-size">
+      @if (resized()) {
+        <label for="o-size">La cuenta es</label>
+        <input
+          #range
+          id="o-size"
+          type="range"
+          min="0"
+          step="1"
+          [max]="sizes.length - 1"
+          [value]="step()"
+          [disabled]="busy()"
+          [attr.aria-valuetext]="size().name"
+          (input)="resize(range.valueAsNumber)"
+        />
+        <b>{{ size().name }}</b>
+      } @else if (job.main() && job.worker() && !busy()) {
+        <button type="button" class="pp-btn" (click)="tryLittle()">¿Y si es poquito?</button>
+      }
+    </div>
   `,
   styles: `
-    .e-pat {
+    .o-rows {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 12px 16px;
+      align-items: center;
+    }
+    /* Room for the longest version: when the worker is born, nothing moves. */
+    .o-note {
+      min-height: 1.4em;
+    }
+    .o-size {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 0.8em;
+      min-height: 2.9em;
     }
-    .e-pat-face {
+    label,
+    b {
       flex: none;
-      width: 40px;
-      height: 40px;
-      overflow: visible;
     }
-    .e-pat-face circle {
-      fill: var(--pp-peach-2);
-      stroke: var(--ink);
-      stroke-width: 1.8;
-      /* La sombra dura de las piezas, sin desenfoque. */
-      filter: drop-shadow(1.5px 2px 0 var(--ink));
-    }
-    .e-pat-face[data-phase='main'] circle {
-      fill: var(--pp-red);
-    }
-    .e-pat-face path {
-      fill: none;
-      stroke: var(--ink);
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .e-pat-id {
-      flex: 1;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px 10px;
+    input {
+      flex: 0 1 18em;
       min-width: 0;
+      height: 44px;
+      accent-color: var(--ink);
+      cursor: pointer;
     }
-    .e-pat-name {
-      font-size: 14px;
-      font-weight: 800;
-    }
-    .pp-tag.e-pat-st {
-      padding-block: 2px;
-      white-space: normal;
-    }
-    .e-nrow {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px 10px;
-    }
-    .e-nlabel {
-      font-size: 13px;
-      font-weight: 700;
-    }
-    .e-nhint {
-      color: var(--ink-muted);
-      font-size: 12px;
+    @container e-demo (max-width: 560px) {
+      .o-rows {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+      }
+      default-lesson-strip {
+        margin-bottom: 6px;
+      }
+      .o-note {
+        min-height: 4.2em;
+      }
+      .o-size {
+        flex-wrap: wrap;
+        gap: 0 0.5em;
+        min-height: calc(1.5em + 44px);
+      }
+      input {
+        order: 1;
+        flex: 1 0 100%;
+      }
     }
   `,
 })
 export class OffloadDemo {
-  protected readonly ctl = inject(ExampleLayoutController);
+  protected readonly job = inject(ComputeDemoService);
+  private readonly jobSize = inject(JobSize);
+  private readonly example = inject(ExampleLayoutController).example;
+  private readonly injector = inject(Injector);
+  private readonly range = viewChild<ElementRef<HTMLInputElement>>('range');
+
+  protected readonly sizes = SIZES;
+  protected readonly step = signal(SIZES.length - 1);
+  protected readonly size = computed(() => SIZES[this.step()]);
+  protected readonly resized = signal(false);
+  protected readonly busy = computed(() => this.job.phase() !== 'idle');
+  protected readonly birth = computed(() => {
+    const ms = this.job.birthMs();
+    return ms === null ? null : formatTime(ms);
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.job.reset());
+    inject(LessonStage).play({
+      line: () =>
+        offloadLine({
+          phase: this.job.phase(),
+          main: this.job.main()?.ms ?? null,
+          worker: this.job.worker()?.ms ?? null,
+          size: this.resized() ? this.size().name : null,
+        }),
+      done: () => !this.busy() && !!this.job.worker() && this.size().ms >= FELT_MS,
+      stuck: () => this.job.phase() === 'main' && this.size().ms >= FELT_MS,
+      workers: () => [{ mood: this.job.phase() === 'worker' ? 'busy' : 'idle' }],
+    });
+  }
+
+  protected async run(who: 'main' | 'worker'): Promise<void> {
+    const example = this.example();
+    const limit = this.jobSize.limitFor(this.size().ms);
+    if (who === 'main') await this.job.runMain(limit);
+    else if (example) await this.job.runWorker(example, limit);
+  }
+
+  protected resize(step: number): void {
+    this.step.set(step);
+    this.job.clear();
+  }
+
+  /** So little that both answer at once: they do it without being asked. */
+  protected async tryLittle(): Promise<void> {
+    this.resized.set(true);
+    this.resize(0);
+    await this.run('main');
+    await this.run('worker');
+    // The button that was here is gone: the focus goes to what replaced it.
+    afterNextRender(() => this.range()?.nativeElement.focus(), { injector: this.injector });
+  }
 }

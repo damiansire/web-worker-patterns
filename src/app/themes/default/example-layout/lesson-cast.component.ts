@@ -13,6 +13,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { Actor, actorDrawing } from './lesson-cast.art';
+import { bubbleLetters, inLines } from './lesson-lines';
 import { Flight, LessonStage } from './lesson-stage.service';
 
 /** Draws a character of the levels inside an `<svg>`: `<svg eActor="main">`. */
@@ -62,14 +63,14 @@ const LETTER_MAX = 9;
           <div
             class="pp-bubble e-bubble"
             [class.pp-bubble--violet]="line.who === 'worker'"
-            [style.--chars]="line.text.length"
+            [style.--letters]="bubbleLetters(line.text)"
           >
             <svg class="pp-bubble-tail e-tail" viewBox="0 0 80 40" aria-hidden="true">
               <path d="M0 4L76 24L0 34" />
             </svg>
             <p class="e-line" aria-live="polite">
               <span class="e-sr">{{ line.who === 'main' ? 'Main dice:' : 'El worker dice:' }}</span>
-              {{ line.text }}
+              {{ inLines(line.text) }}
             </p>
           </div>
         }
@@ -104,6 +105,8 @@ export class LessonCast {
   private readonly crew = viewChild.required<ElementRef<HTMLElement>>('crew');
   private readonly letter = viewChild.required<ElementRef<HTMLElement>>('letter');
   protected readonly letterText = signal('');
+  protected readonly inLines = inLines;
+  protected readonly bubbleLetters = bubbleLetters;
 
   /** Busy goes first: with main stuck there is no other frame to correct it. */
   protected readonly mood = computed(() => {

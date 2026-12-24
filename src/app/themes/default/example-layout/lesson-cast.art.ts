@@ -35,6 +35,18 @@ const EXTRAS: Record<Actor, { face: string; box: string }> = {
   },
 };
 
+/** The heavy job, as the levels draw it: a black box that shows on top what it carries. */
+const tile = (n: number, x: number) => `
+  <rect class="e-tile" x="${x - 16}" y="-103" width="32" height="29" rx="5"/>
+  <text class="e-tile-text" x="${x}" y="-81" text-anchor="middle">${n}</text>`;
+const BOX = `
+  <rect class="jh-block-side" x="-74" y="-112" width="148" height="112" rx="12"/>
+  <rect class="jh-block-face" x="-74" y="-112" width="148" height="104" rx="12"/>
+  <rect class="jh-strap" x="-74" y="-26" width="148" height="9"/>
+  ${tile(2, -38)}${tile(3, 0)}${tile(5, 38)}
+  <text class="e-box-words" x="0" y="-54" text-anchor="middle">contar</text>
+  <text class="e-box-words" x="0" y="-32" text-anchor="middle">primos</text>`;
+
 const SVG = 'http://www.w3.org/2000/svg';
 const parse = (markup: string): Element =>
   new DOMParser().parseFromString(markup.trim(), 'image/svg+xml').documentElement;
@@ -59,18 +71,15 @@ function takeActor(actor: Actor): string {
   const arm = (side: 'l' | 'r') => piece(`.jh-${actor}-arm-${side}`).parentElement!;
 
   const all = piece(`.jh-${actor}-all`);
-  // The frost and the stars are the scene's: it turns them on and off by code.
-  all.querySelectorAll('.jh-frost, .jh-stars').forEach((el) => el.remove());
+  // These are the scene's: it turns them on and off by code.
+  all.querySelectorAll('.jh-frost, .jh-stars, .jh-held').forEach((el) => el.remove());
 
   const face = parse(`<svg xmlns="${SVG}">${EXTRAS[actor].face}</svg>`);
   piece(`.jh-${actor}-head .jh-mouth`).after(...face.children);
 
-  const box = scene.ownerDocument.createElementNS(SVG, 'g');
-  box.setAttribute('class', 'e-box');
-  box.setAttribute('transform', EXTRAS[actor].box);
-  box.append(...piece('.jh-block').children);
-  box.querySelector('.jh-block-small')!.textContent = 'contar';
-  box.querySelector('.jh-block-big')!.textContent = 'primos';
+  const box = parse(
+    `<svg xmlns="${SVG}"><g class="e-box" transform="${EXTRAS[actor].box}">${BOX}</g></svg>`,
+  ).firstElementChild!;
   // In front of the body and between the arms.
   piece(`.jh-${actor}-body`).after(box, arm('l'), arm('r'));
 

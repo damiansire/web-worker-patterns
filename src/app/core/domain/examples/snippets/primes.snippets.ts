@@ -18,12 +18,12 @@ const worker = new Worker(
 );
 
 worker.onmessage = ({ data }) => mostrar(data.count);
-worker.postMessage({ command: 'compute', limit: 500_000 });`,
+worker.postMessage({ command: 'compute', limit: 5_000_000 });`,
 
   'en-main.js': `import { countPrimesUpTo } from './primes.js';
 
 // En main: la MISMA cuenta ocupa el hilo. La página no pinta
 // ni atiende clics hasta que termina.
-const count = countPrimesUpTo(500_000); // acá se congela
+const count = countPrimesUpTo(5_000_000); // acá la página se traba
 mostrar(count);`,
 };

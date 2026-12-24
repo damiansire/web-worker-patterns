@@ -1,123 +1,109 @@
 import { Injectable, signal } from '@angular/core';
 import { WorkerExample } from '../domain/examples/example.model';
-import { WorkerLike } from '../domain/workers/worker-like';
-import { countPrimesUpTo } from '../domain/workers/primes.worker.logic';
 import { afterNextPaint } from '../domain/thread-demo';
+import { countPrimesUpTo } from '../domain/workers/primes.worker.logic';
+import { WorkerHost } from '../domain/workers/worker-host';
+import { everyFrame } from '../utils/every-frame';
 
-export interface ComputeResult {
-  count: number;
+/** A job, done or in progress: how long it takes, and when the page got to draw meanwhile. */
+export interface Run {
   ms: number;
-  limit: number;
+  /** Every frame main drew during the job, counted from its start. */
+  frames: readonly number[];
 }
 
-export type ComputePhase = 'idle' | 'worker' | 'main';
-
 /**
- * Demo de offloading de cómputo pesado (ejemplo 04). Corre el MISMO cálculo en
- * dos lugares:
- *   - en un worker: la UI sigue fluida y un cronómetro en vivo sube mientras
- *     calcula (prueba de que el main está libre);
- *   - en el main: el mismo cálculo bloquea el hilo y la página entera se congela
- *     hasta que termina.
- * Estado en signals root para que sobreviva el cambio de theme.
+ * Lesson 04: the SAME job in two places. In main it takes the whole thread, so nothing is
+ * drawn until it ends; in a worker main goes on drawing, and the frames it draws are the proof.
  */
 @Injectable({ providedIn: 'root' })
 export class ComputeDemoService {
-  /** Reloj inyectable para tests deterministas. */
-  clock: () => number = () => (typeof performance !== 'undefined' ? performance.now() : 0);
-  /** Cuándo arranca el bloqueo del main. Inyectable para tests sincrónicos. */
+  /** Injectable, so the tests do not wait nor compute for real. */
+  clock: () => number = () => performance.now();
   defer: (run: () => void) => void = afterNextPaint;
+  everyFrame: (run: () => void) => () => void = everyFrame;
 
-  private worker?: WorkerLike;
-  private liveTimer?: ReturnType<typeof setInterval>;
-  private liveStart = 0;
+  private readonly host = new WorkerHost();
+  private answered?: (ok: boolean) => void;
 
-  readonly workerResult = signal<ComputeResult | null>(null);
-  readonly mainResult = signal<ComputeResult | null>(null);
-  /** Cronómetro en vivo mientras el worker calcula (sube solo si el main está libre). */
-  readonly liveMs = signal(0);
-  readonly phase = signal<ComputePhase>('idle');
-  /** Mensaje del último fallo de worker (null = ninguno). Lo muestra la UI. */
+  readonly phase = signal<'idle' | 'main' | 'worker'>('idle');
+  readonly main = signal<Run | null>(null);
+  readonly worker = signal<Run | null>(null);
+  /** What the worker took to be born and answer something trivial. It is paid only once. */
+  readonly birthMs = signal<number | null>(null);
   readonly error = signal<string | null>(null);
 
-  /** Corre el cómputo EN UN WORKER: la UI no se traba; el cronómetro sube en vivo. */
-  runWorker(example: WorkerExample, limit: number): void {
-    if (this.phase() === 'worker' || !example.workerFactory) {
-      return;
-    }
-    this.stopLive();
-    this.phase.set('worker');
-    this.workerResult.set(null);
-    this.error.set(null);
-
-    const worker = example.workerFactory();
-    this.worker = worker;
-    const t0 = this.clock();
-    this.liveStart = t0;
-    this.liveMs.set(0);
-    this.liveTimer = setInterval(
-      () => this.liveMs.set(Math.round(this.clock() - this.liveStart)),
-      50,
-    );
-
-    worker.onmessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; count?: number };
-      if (data?.type === 'result') {
-        const ms = Math.round(this.clock() - t0);
-        this.stopLive();
-        this.liveMs.set(ms);
-        this.workerResult.set({ count: data.count ?? 0, ms, limit });
+  /** Main does it. It starts on the next paint: what says "busy" has to be on screen by then. */
+  runMain(limit: number): Promise<void> {
+    if (this.phase() !== 'idle') return Promise.resolve();
+    this.phase.set('main');
+    this.main.set(null);
+    return new Promise((finished) =>
+      this.defer(() => {
+        const start = this.clock();
+        countPrimesUpTo(limit); // <- here the whole page stops
+        this.main.set({ ms: this.clock() - start, frames: [] });
         this.phase.set('idle');
-        worker.terminate();
-        this.worker = undefined;
-      }
-    };
-    // Camino de error: si el worker falla al instanciarse o computar, sin esto el
-    // cronómetro seguiría corriendo y phase quedaría en 'worker' para siempre,
-    // bloqueando toda re-corrida. Lo tratamos como término: paramos, liberamos y avisamos.
-    worker.onerror = (event) => {
-      (event as { preventDefault?: () => void })?.preventDefault?.();
-      this.stopLive();
-      const message = (event as { message?: string })?.message;
-      this.error.set(message ?? 'El worker falló durante el cómputo');
-      this.phase.set('idle');
-      worker.terminate();
-      this.worker = undefined;
-    };
-    worker.postMessage({ command: 'compute', limit });
+        finished();
+      }),
+    );
   }
 
-  /** Corre el MISMO cómputo EN EL MAIN: bloquea el hilo, la página se congela. */
-  runMain(limit: number): void {
-    if (this.phase() !== 'idle') {
-      return;
+  /** A worker does it. The one of the first time stays, waiting for more. */
+  async runWorker(example: WorkerExample, limit: number): Promise<void> {
+    if (this.phase() !== 'idle') return;
+    this.phase.set('worker');
+    this.worker.set(null);
+    this.error.set(null);
+    if (await this.isBorn(example)) {
+      const start = this.clock();
+      const frames: number[] = [];
+      const stop = this.everyFrame(() => {
+        frames.push(this.clock() - start);
+        this.worker.set({ ms: frames.at(-1)!, frames: [...frames] });
+      });
+      const ok = await this.ask(limit);
+      stop();
+      this.worker.set(ok ? { ms: this.clock() - start, frames } : null);
     }
-    this.phase.set('main');
-    this.mainResult.set(null);
-    // Diferido: el estado "congelado" tiene que llegar a pintarse ANTES del freeze.
-    this.defer(() => {
-      const t0 = this.clock();
-      const count = countPrimesUpTo(limit); // <- acá se congela todo
-      this.mainResult.set({ count, ms: Math.round(this.clock() - t0), limit });
-      this.phase.set('idle');
-    });
+    this.phase.set('idle');
+  }
+
+  /** Another job: what was measured is not of this one. */
+  clear(): void {
+    this.main.set(null);
+    this.worker.set(null);
   }
 
   reset(): void {
-    this.stopLive();
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.workerResult.set(null);
-    this.mainResult.set(null);
-    this.liveMs.set(0);
-    this.phase.set('idle');
+    this.host.close();
+    this.answered?.(false);
+    this.clear();
+    this.birthMs.set(null);
     this.error.set(null);
+    this.phase.set('idle');
   }
 
-  private stopLive(): void {
-    if (this.liveTimer !== undefined) {
-      clearInterval(this.liveTimer);
-      this.liveTimer = undefined;
-    }
+  private async isBorn(example: WorkerExample): Promise<boolean> {
+    if (this.host.isOpen) return true;
+    const start = this.clock();
+    this.host.open(example, {
+      onMessage: () => this.answered?.(true),
+      onError: (message) => {
+        this.error.set(message);
+        this.host.close();
+        this.answered?.(false);
+      },
+    });
+    const ok = await this.ask(1);
+    if (ok) this.birthMs.set(this.clock() - start);
+    return ok;
+  }
+
+  private ask(limit: number): Promise<boolean> {
+    return new Promise((answered) => {
+      this.answered = answered;
+      this.host.post({ command: 'compute', limit });
+    });
   }
 }

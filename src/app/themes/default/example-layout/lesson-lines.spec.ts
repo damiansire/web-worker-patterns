@@ -25,6 +25,12 @@ const SAID: Record<string, lines.Line[]> = {
     count: [0, 3],
     together: either,
   }).map(lines.sharedTabsLine),
+  '04': every<Parameters<typeof lines.offloadLine>[0]>({
+    phase: ['idle', 'main', 'worker'],
+    main: [null, 0.4, 60, 1712],
+    worker: [null, 0.3, 9.4, 61, 1698, 3000],
+    size: [null, 'muchísimo'],
+  }).map(lines.offloadLine),
 };
 
 describe('lesson lines', () => {
@@ -35,6 +41,34 @@ describe('lesson lines', () => {
         expect(words(text), `${lesson}: ${text}`).toBeLessThanOrEqual(12);
       }
     }
+  });
+
+  it('two short sentences go one under the other, never cut in the middle', () => {
+    expect(lines.inLines('Estoy ocupado. La página no contesta.')).toBe(
+      'Estoy ocupado.\nLa página no contesta.',
+    );
+    expect(lines.inLines('Me ocupó 1,5 s. ¿Y si la hace el worker?')).toContain('s.\n¿Y');
+    const long = 'Tardé parecido. La diferencia es que tu página siguió viva.';
+    expect(lines.inLines(long)).toBe(long);
+    expect(lines.inLines('Mandale algo al worker.')).toBe('Mandale algo al worker.');
+  });
+
+  it('the bubble is as wide as what it says, in one line or in two', () => {
+    expect(lines.bubbleLetters('Mandale algo al worker.')).toBe(23);
+    expect(lines.bubbleLetters('Estoy ocupado. La página no contesta.')).toBe(22);
+    expect(lines.bubbleLetters('Tardé parecido. La diferencia es que tu página siguió viva.')).toBe(
+      35,
+    );
+  });
+
+  it('04: it says who won only by what was measured', () => {
+    const said = (main: number, worker: number) =>
+      lines.offloadLine({ phase: 'idle', main, worker, size: null }).text;
+    expect(said(1700, 1750)).toContain('parecido');
+    expect(said(1700, 2900)).toContain('Tardé más');
+    expect(said(1700, 900)).toContain('Tardé menos');
+    expect(said(0.5, 1.6)).toContain('conviene que lo haga yo');
+    expect(said(0.5, 0.4)).toContain('da igual');
   });
 
   it('03: it asks for something to send, and the worker answers', () => {

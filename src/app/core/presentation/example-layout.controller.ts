@@ -10,7 +10,6 @@ import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
 import { ExampleWorkerCoordinator } from '../services/example-worker-coordinator.service';
-import { ComputeDemoService } from '../services/compute-demo.service';
 import { ErrorDemoService } from '../services/error-demo.service';
 import { LifecycleDemoService } from '../services/lifecycle-demo.service';
 import { TransferDemoService } from '../services/transfer-demo.service';
@@ -24,15 +23,6 @@ import { CloneCostDemoService } from '../services/clone-cost-demo.service';
 import { CompositorDemoService } from '../services/compositor-demo.service';
 import { type CloneCostPoint, formatBytes } from '../domain/clone-cost';
 import { ThreadLane } from '../domain/thread-lane';
-
-/** Tope del cómputo cuando el número lo escribe una persona en un campo. */
-const COMPUTE_INPUT_MAX = 5_000_000;
-
-/** Hasta dónde contar: lo pedido, acotado a `max`. Sin un número válido, un trabajo chico. */
-export function computeLimit(value: string, max = COMPUTE_INPUT_MAX): number {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 500_000;
-}
 
 /**
  * Orquestación neutral del example-layout, compartida por los 5 themes.
@@ -57,7 +47,6 @@ export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
   private readonly coordinator = inject(ExampleWorkerCoordinator);
-  private readonly compute = inject(ComputeDemoService);
   private readonly errors = inject(ErrorDemoService);
   private readonly lifecycle = inject(LifecycleDemoService);
   private readonly transfer = inject(TransferDemoService);
@@ -130,13 +119,6 @@ export class ExampleLayoutController {
   // los lanes tuvieran segmentos reales. Se deriva del mismo dato ya mostrado.
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
-
-  // offload (04)
-  readonly workerResult = this.compute.workerResult;
-  readonly mainResult = this.compute.mainResult;
-  readonly liveMs = this.compute.liveMs;
-  readonly computePhase = this.compute.phase;
-  readonly computeError = this.compute.error;
 
   // error-handling (05)
   readonly errorEvents = this.errors.events;
@@ -239,7 +221,6 @@ export class ExampleLayoutController {
       // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
       this.pool.reset();
-      this.compute.reset();
       this.lifecycle.reset();
       this.backpressure.reset();
       this.limits.reset();
@@ -309,18 +290,6 @@ export class ExampleLayoutController {
 
   runMain(): void {
     this.runner.runMainBlockingDemo();
-  }
-
-  /** `max` es el tope de lo que se acepta: lo que escribe una persona se acota más. */
-  computeWorker(value: string, max = COMPUTE_INPUT_MAX): void {
-    const ex = this.example();
-    if (ex) {
-      this.compute.runWorker(ex, computeLimit(value, max));
-    }
-  }
-
-  computeMain(value: string, max = COMPUTE_INPUT_MAX): void {
-    this.compute.runMain(computeLimit(value, max));
   }
 
   sendOk(): void {
