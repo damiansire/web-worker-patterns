@@ -37,6 +37,11 @@ const SAID: Record<string, lines.Line[]> = {
     last: [null, 'copy', 'give'],
     copyMs: [0.04, 15.2],
   }).map(lines.transferLine),
+  '15': every<Parameters<typeof lines.cloneCostLine>[0]>({
+    running: either,
+    last: [null, { pieces: 1, ms: 2 }, { pieces: 1000, ms: 48.2 }],
+    before: [null, { pieces: 1, ms: 2 }, { pieces: 200_000, ms: 1200 }],
+  }).map(lines.cloneCostLine),
   '04': every<Parameters<typeof lines.offloadLine>[0]>({
     phase: ['idle', 'main', 'worker'],
     main: [null, 0.4, 60, 1712],
@@ -81,6 +86,16 @@ describe('lesson lines', () => {
     expect(said(1700, 900)).toContain('Tardé menos');
     expect(said(0.5, 1.6)).toContain('conviene que lo haga yo');
     expect(said(0.5, 0.4)).toContain('da igual');
+  });
+
+  it('15: it blames the pieces only if they were really slower, whichever went first', () => {
+    const whole = { pieces: 1, ms: 2 };
+    const cut = { pieces: 1000, ms: 20 };
+    const said = (last: typeof whole, before: typeof whole) =>
+      lines.cloneCostLine({ running: false, last, before }).text;
+    expect(said(cut, whole)).toContain('en pedacitos me cuesta más');
+    expect(said(whole, cut)).toContain('en pedacitos me cuesta más');
+    expect(said({ ...cut, ms: 2.1 }, whole)).toContain('parecido');
   });
 
   it('03: it asks for something to send, and the worker answers', () => {

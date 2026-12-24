@@ -29,6 +29,9 @@ export function bubbleLetters(text: string): number {
     : Math.ceil(text.length / 2) + 5;
 }
 
+/** Less of a difference than this may be chance. */
+const CLEARLY_MORE = 1.35;
+
 /** From here on a page that stops is felt. */
 const FELT_MS = 50;
 
@@ -89,6 +92,25 @@ export function transferLine(s: { last: Handing | null; copyMs: number }): Line 
   return main('Esta caja pesa 64 MB. ¿La copio o la doy?');
 }
 
+interface Copied {
+  pieces: number;
+  ms: number;
+}
+/** Lesson 15: heavier and heavier boxes, whole or in pieces. `before`: the ones of the other curve. */
+export function cloneCostLine(s: {
+  running: boolean;
+  last: Copied | null;
+  before: Copied | null;
+}): Line {
+  if (s.running) return main('Copio cajas cada vez más pesadas.');
+  if (!s.last) return main('¿Cuánto me ocupa copiar una caja? Medí una.');
+  if (!s.before) return main(`La más pesada me ocupó ${formatTime(s.last.ms)}. Ahora medí otra.`);
+  const [few, many] = s.last.pieces > s.before.pieces ? [s.before, s.last] : [s.last, s.before];
+  return many.ms > few.ms * CLEARLY_MORE
+    ? main('Pesan lo mismo, pero en pedacitos me cuesta más.')
+    : main('Pesan lo mismo, y me costaron parecido.');
+}
+
 /** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */
 export function offloadLine(s: {
   phase: 'idle' | 'main' | 'worker';
@@ -111,7 +133,7 @@ function offloadVerdict(mainMs: number, workerMs: number): Line {
       : main('Es tan poco que da igual quién la haga.');
   }
   const ratio = workerMs / mainMs;
-  if (ratio > 1.35) return worker('Tardé más, pero tu página siguió viva.');
+  if (ratio > CLEARLY_MORE) return worker('Tardé más, pero tu página siguió viva.');
   if (ratio < 0.75) return worker('Tardé menos, y tu página siguió viva.');
   return worker('Tardé parecido. La diferencia es que tu página siguió viva.');
 }

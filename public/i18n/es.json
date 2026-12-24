@@ -416,35 +416,35 @@
     "15-clone-cost": {
       "title": "El costo de clonar mensajes",
       "mission": "Medí dos cajas distintas",
-      "summary": "Cada mensaje viaja como una copia, y copiar lleva tiempo. Cuánto depende de dos cosas: cuántos datos son y qué tan anidados están. Acá lo medís en tu propia computadora.",
+      "summary": "Cada mensaje viaja como una copia, y la copia la hace main: mientras copia, no hace otra cosa. Cuánto tarda depende de cuánto pesan los datos y de en cuántos pedazos vienen. Acá lo medís en tu propio aparato.",
       "terms": [
         {
           "term": "Clonar",
-          "meaning": "hacer una copia completa, con todo lo que hay adentro."
+          "meaning": "hacer una copia completa, con todo lo que hay adentro. Es lo que hace postMessage."
         },
         {
-          "term": "Registro",
-          "meaning": "un objeto con datos, como una fila de una tabla. El control de tamaño dice cuántos van."
+          "term": "Pedazo",
+          "meaning": "cada objeto suelto. Una lista de mil personas son mil pedazos."
         },
         {
-          "term": "Complejidad",
-          "meaning": "cuántos objetos hay uno adentro del otro, en cada registro."
+          "term": "MB",
+          "meaning": "cuánto pesan los datos. 1 MB es, más o menos, un millón de letras."
         },
         {
-          "term": "KB y MB",
-          "meaning": "cuánto ocupan los datos. 1 MB son 1024 KB."
+          "term": "ms",
+          "meaning": "milisegundos: mil son un segundo. La pantalla necesita un dibujo nuevo cada 16 ms, más o menos."
         }
       ],
-      "note": "El worker devuelve lo que recibe sin tocarlo, así que casi todo el tiempo es de copiar: una vez al ir y otra al volver. El tamaño que ves es el de los datos escritos como JSON; sirve para comparar, aunque la copia real no ocupa exactamente eso.",
+      "note": "Para medir, main mira el reloj justo antes y justo después de postMessage: ahí adentro se hace la copia. Del otro lado, el worker también tiene que armarla. Y si el worker devuelve algo grande, a main le toca armarlo cuando lo lee.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
           "Lo que tarda es copiar los datos, no pasar de un hilo al otro.",
-          "Más datos y más objetos anidados llevan más tiempo.",
-          "No hay un número a partir del cual «es mucho»: se mide.",
-          "Si pesa demasiado, se puede transferir («Pasar sin copiar») o compartir la memoria («Memoria compartida»)."
+          "La misma cantidad de datos tarda más si viene en muchos objetos chicos.",
+          "Si copiar lleva más de 16 ms, la página se saltea algún dibujo. No hay un tamaño a partir del cual «es mucho»: se mide.",
+          "Si pesa demasiado, se puede dar en vez de copiar («¿Copiar o dar?») o compartir la memoria («Dos pintores, una pared»)."
         ],
-        "tip": "Medí con tus datos y en un teléfono común antes de cambiar nada: ahí copiar tarda más que en tu computadora."
+        "tip": "Medí con tus datos y en un teléfono común antes de cambiar nada: ahí copiar suele tardar más."
       }
     },
     "16-compositor-vs-main": {

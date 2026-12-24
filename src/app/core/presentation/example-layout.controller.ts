@@ -15,9 +15,7 @@ import { BackpressureDemoService } from '../services/backpressure-demo.service';
 import { SharedMemoryDemoService } from '../services/shared-memory-demo.service';
 import { DegradationDemoService } from '../services/degradation-demo.service';
 import { OffscreenCanvasDemoService } from '../services/offscreen-canvas-demo.service';
-import { CloneCostDemoService } from '../services/clone-cost-demo.service';
 import { CompositorDemoService } from '../services/compositor-demo.service';
-import { type CloneCostPoint, formatBytes } from '../domain/clone-cost';
 import { ThreadLane } from '../domain/thread-lane';
 
 /**
@@ -47,7 +45,6 @@ export class ExampleLayoutController {
   private readonly backpressure = inject(BackpressureDemoService);
   private readonly sharedMem = inject(SharedMemoryDemoService);
   private readonly degradation = inject(DegradationDemoService);
-  private readonly cloneCost = inject(CloneCostDemoService);
   private readonly compositor = inject(CompositorDemoService);
   private readonly contentSvc = inject(ExampleContentService);
   private readonly codeFlavor = inject(CodeFlavorService);
@@ -164,19 +161,7 @@ export class ExampleLayoutController {
   readonly ocMainFrames = this.oc.mainFrames;
   readonly ocSkipped = this.oc.skippedFrames;
 
-  // clone-cost (15)
-  readonly ccSize = signal(8000);
-  readonly ccDepth = signal(1);
-  readonly cloneMeasurements = this.cloneCost.measurements;
-  readonly cloneRunning = this.cloneCost.running;
-  readonly cloneError = this.cloneCost.error;
-  readonly cloneDepthRun = this.cloneCost.depth;
-  readonly chartPoints = computed<CloneCostPoint[]>(() =>
-    this.cloneMeasurements().map((m) => ({ x: m.serializedBytes, y: m.ms })),
-  );
-  readonly fmtBytes = formatBytes;
   readonly fmtNum = formatNumber;
-  readonly cloneLast = computed(() => this.cloneMeasurements().at(-1) ?? null);
 
   // compositor-jank (16)
   readonly mainFps = this.compositor.mainFps;
@@ -191,7 +176,6 @@ export class ExampleLayoutController {
       this.limits.reset();
       this.sharedMem.reset();
       this.degradation.reset();
-      this.cloneCost.reset();
       this.compositor.reset();
       this.oc.reset();
     });
@@ -320,17 +304,6 @@ export class ExampleLayoutController {
 
   resetDeg(): void {
     this.degradation.reset();
-  }
-
-  runCloneSweep(): void {
-    const ex = this.example();
-    if (ex) {
-      this.cloneCost.runSweep(ex, { maxSize: this.ccSize(), depth: this.ccDepth() });
-    }
-  }
-
-  resetClone(): void {
-    this.cloneCost.reset();
   }
 
   /** Formatea el round-trip: sub-10ms con un decimal, el resto entero. */
