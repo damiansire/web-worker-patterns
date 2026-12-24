@@ -11,17 +11,14 @@ import {
   viewChild,
   ElementRef,
 } from '@angular/core';
-import { NgComponentOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
 import { ThemeService } from '../../../theming/theme.service';
-import { THREAD_VISUALIZER } from '../../../ui-contracts/thread-visualizer.contract';
 import { CloneCostChartComponent } from '../../../ui-primitives/clone-cost-chart.component';
 import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
 import { DefaultPulseMonitor } from '../primitives/default-pulse-monitor.component';
-import { DEFAULT_PROVIDERS } from '../default.providers';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -36,7 +33,6 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-example-layout',
   imports: [
-    NgComponentOutlet,
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
@@ -44,7 +40,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     DefaultPulseMonitor,
     CloneCostChartComponent,
   ],
-  providers: [DEFAULT_PROVIDERS, ExampleLayoutController],
+  providers: [ExampleLayoutController],
   template: `
     <article class="e-ex">
       <div class="e-sheet">
@@ -84,61 +80,6 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                   >
                     <h2 class="e-card-title">Probalo</h2>
                     @switch (ex.demo) {
-                      @case ('thread-block') {
-                        <div class="e-cmp">
-                          <section class="e-col e-col--worker">
-                            <h3>En un worker</h3>
-                            <p class="e-sub">main queda libre</p>
-                            <default-button
-                              variant="solid"
-                              [disabled]="phase() === 'worker'"
-                              (pressed)="runWorker()"
-                            >
-                              Ejecutar en worker
-                            </default-button>
-                            @if (workerLanes(); as wl) {
-                              <ng-container
-                                *ngComponentOutlet="
-                                  visualizer;
-                                  inputs: { lanes: wl, elapsedMs: workerElapsedMs() }
-                                "
-                              />
-                              <p class="pp-callout e-foot">
-                                {{ workerTicks() }} ticks · la UI nunca se trabó
-                              </p>
-                            } @else {
-                              <p class="e-hint">
-                                Tocá para ver el worker emitir ticks mientras el main queda libre.
-                              </p>
-                            }
-                          </section>
-
-                          <section class="e-col e-col--main">
-                            <h3>En main</h3>
-                            <p class="e-sub">la página se congela 2,5 s</p>
-                            <default-button [disabled]="phase() === 'main'" (pressed)="runMain()"
-                              >Bloquear main</default-button
-                            >
-                            @if (mainLanes(); as ml) {
-                              <ng-container
-                                *ngComponentOutlet="
-                                  visualizer;
-                                  inputs: { lanes: ml, elapsedMs: mainElapsedMs() }
-                                "
-                              />
-                              <p class="pp-callout e-foot e-danger">
-                                se congeló · {{ mainTicks() }} ticks que no se pintaron
-                              </p>
-                            } @else {
-                              <p class="e-hint">
-                                Tocá y la página se congela: el contador no actualiza, los clicks
-                                mueren.
-                              </p>
-                            }
-                          </section>
-                        </div>
-                      }
-
                       @case ('message-exchange') {
                         @if (exchangeError(); as err) {
                           <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
@@ -967,71 +908,11 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                           </p>
                         }
                       }
-
-                      @case ('compositor-jank') {
-                        <div class="e-send">
-                          <default-button
-                            variant="solid"
-                            [disabled]="compMode() !== 'idle'"
-                            (pressed)="blockMainComp()"
-                          >
-                            Bloquear el main
-                          </default-button>
-                          <default-button
-                            [disabled]="compMode() !== 'idle'"
-                            (pressed)="blockWorkerComp()"
-                          >
-                            Bloquear en un worker
-                          </default-button>
-                        </div>
-                        <div class="e-comp">
-                          <div class="e-comp-cell">
-                            <span class="e-comp-tag">CSS transform · compositor</span>
-                            <div class="e-comp-box e-comp-css"></div>
-                            <span class="e-comp-sub">sigue girando aunque el main se trabe</span>
-                          </div>
-                          <div class="e-comp-cell">
-                            <span class="e-comp-tag">JS · main thread</span>
-                            <div class="e-comp-box e-comp-js" #compJs></div>
-                            <span class="e-comp-sub">se congela cuando el main se bloquea</span>
-                          </div>
-                          <div class="e-comp-cell">
-                            <span class="e-comp-tag">FPS del main</span>
-                            <div class="e-comp-fps" [attr.data-low]="mainFps() < 30">
-                              {{ mainFps() }}
-                            </div>
-                            <span class="e-comp-sub">~60 libre · ~0 bloqueado</span>
-                          </div>
-                        </div>
-                        <div aria-live="polite">
-                          @switch (compMode()) {
-                            @case ('main') {
-                              <p class="pp-callout e-foot e-danger">
-                                Bloqueando el main: la caja JS y los FPS están congelados; la CSS
-                                no.
-                              </p>
-                            }
-                            @case ('worker') {
-                              <p class="pp-callout e-foot">
-                                El mismo cómputo corre en un worker: el main sigue libre, todo
-                                fluido.
-                              </p>
-                            }
-                            @default {
-                              <p class="e-hint">
-                                Tocá «Bloquear el main»: se congela todo menos la caja CSS (la mueve
-                                el compositor, otro hilo). Después probá en un worker: nada se
-                                congela.
-                              </p>
-                            }
-                          }
-                        </div>
-                      }
                     }
                   </div>
                 } @error (let reset = $reset) {
                   <!-- Sin $error a propósito: en 22.2, al descartar la vista rota se
-                       ensucian los viewChild (compJs, ocWorker, ocMain) y eso tira un
+                       ensucian los viewChild (ocWorker, ocMain) y eso tira un
                        NG0600 que pisa a $error. El error original llega primero al
                        ErrorHandler (consola); acá solo avisamos y ofrecemos reintentar. -->
                   <section class="pp-card e-crash" role="alert">
@@ -1969,69 +1850,9 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
         box-shadow: var(--pp-flat);
       }
 
-      /* ─── compositor-jank (ej. 16): caja CSS (compositor) vs caja JS (main) + FPS ─── */
-      .e-comp {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px;
-      }
-      .e-comp-cell {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 10px;
-        padding: 14px 8px;
-        border: 1px solid var(--pp-line);
-        border-radius: 10px;
-        background: var(--pp-well);
-        text-align: center;
-      }
-      .e-comp-tag {
-        font-size: 12px;
-        font-weight: 700;
-      }
-      .e-comp-sub {
-        color: var(--ink-muted);
-        font-size: 11.5px;
-        line-height: 1.4;
-      }
-      .e-comp-box {
-        width: 48px;
-        height: 48px;
-        border: 1.5px solid var(--ink);
-        border-radius: 10px;
-        background: var(--pp-green-2);
-      }
-      .e-comp-js {
-        background: var(--pp-peach-2);
-      }
-      .e-comp-css {
-        animation: e-comp-spin 2s linear infinite;
-      }
-      .e-comp-fps {
-        font-size: 44px;
-        font-weight: 800;
-        font-variant-numeric: tabular-nums;
-        line-height: 1;
-      }
-      .e-comp-fps[data-low='true'] {
-        color: var(--thread-blocked);
-      }
-      @keyframes e-comp-spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .e-comp-css {
-          animation: none;
-        }
-      }
-
       /* Tarjeta de demo angosta (celular, o media hoja): los paneles se apilan. */
       @container e-demo (max-width: 420px) {
-        .e-cmp,
-        .e-comp {
+        .e-cmp {
           grid-template-columns: minmax(0, 1fr);
         }
         .e-sm {
@@ -2102,11 +1923,7 @@ export class DefaultExampleLayoutComponent {
   /** Toda la orquestación vive en el controller compartido (scoped a este componente). */
   protected readonly ctl = inject(ExampleLayoutController);
 
-  /** ThreadVisualizer del theme activo, resuelto por DI (§5). */
-  protected readonly visualizer = inject(THREAD_VISUALIZER);
-
   // El componente sólo posee las refs al DOM del theme; la lógica la maneja el controller.
-  private readonly compJsBox = viewChild<ElementRef<HTMLElement>>('compJs');
   private readonly ocWorkerCanvas = viewChild<ElementRef<HTMLCanvasElement>>('ocWorker');
   private readonly ocMainCanvas = viewChild<ElementRef<HTMLCanvasElement>>('ocMain');
 
@@ -2130,15 +1947,6 @@ export class DefaultExampleLayoutComponent {
     const lv = this.level();
     return lv ? levelCrumb(lv) : '';
   });
-
-  // thread-block (01)
-  protected readonly workerLanes = this.ctl.workerLanes;
-  protected readonly mainLanes = this.ctl.mainLanes;
-  protected readonly workerTicks = this.ctl.workerTicks;
-  protected readonly mainTicks = this.ctl.mainTicks;
-  protected readonly workerElapsedMs = this.ctl.workerElapsedMs;
-  protected readonly mainElapsedMs = this.ctl.mainElapsedMs;
-  protected readonly phase = this.ctl.phase;
 
   // message-exchange (03)
   protected readonly messages = this.ctl.messages;
@@ -2239,10 +2047,6 @@ export class DefaultExampleLayoutComponent {
   protected readonly fmtNum = this.ctl.fmtNum;
   protected readonly cloneLast = this.ctl.cloneLast;
 
-  // compositor-jank (16)
-  protected readonly mainFps = this.ctl.mainFps;
-  protected readonly compMode = this.ctl.compMode;
-
   /** La demo volvió de un reintento: anima su entrada (la carga inicial no). */
   protected readonly demoBack = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -2254,13 +2058,6 @@ export class DefaultExampleLayoutComponent {
       const id = this.exampleId();
       if (id) {
         this.ctl.useExample(id);
-      }
-    });
-
-    // Registra la caja JS del compositor cuando el @case la renderiza.
-    effect(() => {
-      if (this.example()?.demo === 'compositor-jank') {
-        this.ctl.setCompositorJsBox(this.compJsBox()?.nativeElement);
       }
     });
   }
@@ -2293,14 +2090,6 @@ export class DefaultExampleLayoutComponent {
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  runWorker(): void {
-    this.ctl.runWorker();
-  }
-
-  runMain(): void {
-    this.ctl.runMain();
-  }
-
   computeWorker(value: string): void {
     this.ctl.computeWorker(value);
   }
@@ -2423,14 +2212,6 @@ export class DefaultExampleLayoutComponent {
 
   fmtMs(ms: number): string {
     return this.ctl.fmtMs(ms);
-  }
-
-  blockMainComp(): void {
-    this.ctl.blockMainComp();
-  }
-
-  blockWorkerComp(): void {
-    this.ctl.blockWorkerComp();
   }
 
   send(text: string): void {

@@ -45,15 +45,15 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
 
   it('contiene el error de la demo, conserva el resto y se recupera con reintentar', async () => {
     const fixture = TestBed.createComponent(DefaultExampleLayoutComponent);
-    fixture.componentRef.setInput('exampleId', '01-setinterval-counter');
+    fixture.componentRef.setInput('exampleId', '06-lifecycle-termination');
 
-    // Rompemos una signal que SOLO lee la demo thread-block.
+    // Rompemos una signal que SOLO lee la demo de esta lección.
     let broken = true;
-    const layout = fixture.componentInstance as unknown as { phase: () => string };
-    const realPhase = layout.phase;
-    layout.phase = () => {
+    const layout = fixture.componentInstance as unknown as { lifeStatus: () => string };
+    const realStatus = layout.lifeStatus;
+    layout.lifeStatus = () => {
       if (broken) throw new Error('demo rota a propósito');
-      return realPhase();
+      return realStatus();
     };
 
     fixture.detectChanges();
@@ -68,7 +68,7 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
     expect((handler.seen[0] as Error).message).toBe('demo rota a propósito');
     // Lo de afuera del boundary sigue en pie.
     expect(el.querySelector('h1')).not.toBeNull();
-    expect(el.querySelector('.e-cmp')).toBeNull();
+    expect(el.querySelector('.e-meter')).toBeNull();
 
     // Arreglado el fallo, «Reintentar» vuelve a montar la demo.
     broken = false;
@@ -77,7 +77,7 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
     await fixture.whenStable();
 
     expect(el.querySelector('.e-crash')).toBeNull();
-    expect(el.querySelector('.e-cmp')).not.toBeNull();
+    expect(el.querySelector('.e-meter')).not.toBeNull();
     // Quien usa teclado no queda en <body>: el foco va a la demo remontada.
     expect(document.activeElement).toBe(el.querySelector('.e-demo'));
     // Y el lector de pantalla anuncia a dónde fue el foco, no un div anónimo.
@@ -90,12 +90,12 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
 
   it('sin errores, la demo se dibuja normal y no aparece el fallback', async () => {
     const fixture = TestBed.createComponent(DefaultExampleLayoutComponent);
-    fixture.componentRef.setInput('exampleId', '01-setinterval-counter');
+    fixture.componentRef.setInput('exampleId', '06-lifecycle-termination');
     fixture.detectChanges();
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('.e-cmp')).not.toBeNull();
+    expect(el.querySelector('.e-meter')).not.toBeNull();
     expect(el.querySelector('.e-crash')).toBeNull();
     expect(handler.seen).toEqual([]);
     // En la carga inicial la demo no se anima.
