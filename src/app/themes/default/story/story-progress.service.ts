@@ -59,6 +59,7 @@ const SHAPE: SaveShape = {
   paths: Object.fromEntries(Object.entries(OWN).map(([id, own]) => [id, own.paths])),
   challenges: SCORED.map((l) => l.id),
   lessons: LEVELS.filter((l) => !l.scene).map((l) => l.id),
+  places: LEVELS.map((l) => l.id),
 };
 
 /** Adónde lleva «Seguir». Con `id` en null, a la portada. */
