@@ -142,21 +142,6 @@ import { DefaultButton } from '../../primitives/default-button.component';
       background: var(--pp-well);
       box-shadow: var(--pp-flat);
     }
-
-    /* Tarjeta de demo angosta (celular, o media hoja): los paneles se apilan. */
-    @container e-demo (max-width: 420px) {
-      .e-cmp {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .e-sm {
-        gap: 10px;
-      }
-      .e-sm-cell {
-        min-width: 96px;
-        padding: 10px 12px;
-        font-size: 44px;
-      }
-    }
   `,
 })
 export class CloneCostDemo {

@@ -129,8 +129,10 @@ import { DefaultButton } from '../../primitives/default-button.component';
     .e-pool-slot-x {
       color: var(--ink-muted);
     }
-    .e-pool-slot {
-      padding: 7px 8px;
+    @container e-demo (max-width: 420px) {
+      .e-pool-slot {
+        padding: 7px 8px;
+      }
     }
   `,
 })

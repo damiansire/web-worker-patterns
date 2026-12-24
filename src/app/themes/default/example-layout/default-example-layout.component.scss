@@ -505,6 +505,13 @@ summary.e-card-title {
   text-align: center;
 }
 
+/* A narrow demo card (a phone, or half a sheet): the panels are stacked. */
+@container e-demo (max-width: 420px) {
+  .e-cmp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ─── La demo: foco, entrada y el aviso de que se rompió ─── */
 .e-demo:focus {
   outline: none;
