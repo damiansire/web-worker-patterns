@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { provideTransloco, Translation, TranslocoLoader } from '@jsverse/transloco';
 import { provideThemeRegistry } from '../../../theming/theme.registry';
+import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
 import { DefaultExampleLayoutComponent } from './default-example-layout.component';
 
 class EmptyLoader implements TranslocoLoader {
@@ -49,9 +50,11 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
 
     // Rompemos una signal que SOLO lee la demo de esta lección.
     let broken = true;
-    const layout = fixture.componentInstance as unknown as { lifeStatus: () => string };
-    const realStatus = layout.lifeStatus;
-    layout.lifeStatus = () => {
+    const ctl = fixture.debugElement.injector.get(ExampleLayoutController) as unknown as {
+      lifeStatus: () => string;
+    };
+    const realStatus = ctl.lifeStatus;
+    ctl.lifeStatus = () => {
       if (broken) throw new Error('demo rota a propósito');
       return realStatus();
     };

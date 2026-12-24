@@ -25,6 +25,7 @@ import { PoolDemo } from './demos/pool-demo.component';
 import { OffscreenDemo } from './demos/offscreen-demo.component';
 import { CloneCostDemo } from './demos/clone-cost-demo.component';
 import { ErrorDemo } from './demos/error-demo.component';
+import { LifecycleDemo } from './demos/lifecycle-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -43,6 +44,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    LifecycleDemo,
     ErrorDemo,
     CloneCostDemo,
     OffscreenDemo,
@@ -110,60 +112,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('lifecycle') {
-                        <div class="e-send">
-                          <default-button
-                            variant="solid"
-                            [disabled]="lifeStatus() === 'running'"
-                            (pressed)="startLife()"
-                          >
-                            Iniciar tarea
-                          </default-button>
-                          <default-button
-                            [disabled]="lifeStatus() !== 'running'"
-                            (pressed)="terminateLife()"
-                          >
-                            Terminar
-                          </default-button>
-                          @if (lifeStatus() !== 'idle') {
-                            <default-button (pressed)="resetLife()">Reiniciar</default-button>
-                          }
-                        </div>
-
-                        <div class="e-meter">
-                          <div class="e-bar" [attr.data-status]="lifeStatus()">
-                            <div class="e-bar-fill" [style.width.%]="lifePct()"></div>
-                          </div>
-                          @if (lifeSteps()) {
-                            <p class="e-bar-label">paso {{ lifeStep() }} de {{ lifeSteps() }}</p>
-                          }
-                        </div>
-
-                        @switch (lifeStatus()) {
-                          @case ('idle') {
-                            <p class="e-hint">
-                              Iniciá la tarea: el worker avanza de a un paso. Tocá Terminar antes de
-                              que llegue al final y mirá qué pasa.
-                            </p>
-                          }
-                          @case ('running') {
-                            <p class="pp-callout e-foot">
-                              El worker está trabajando y cuenta por qué paso va.
-                            </p>
-                          }
-                          @case ('terminated') {
-                            <p class="pp-callout e-foot e-danger">
-                              Lo cortaste en el paso {{ lifeStep() }} de {{ lifeSteps() }}. Lo que
-                              estaba haciendo se perdió y ese worker ya no existe: «Iniciar tarea»
-                              crea otro.
-                            </p>
-                          }
-                          @case ('done') {
-                            <p class="pp-callout e-foot">
-                              Llegó al final, {{ lifeSteps() }} de {{ lifeSteps() }}, y se cerró
-                              solo con close().
-                            </p>
-                          }
-                        }
+                        <default-lifecycle-demo />
                       }
 
                       @case ('transferable') {
@@ -562,12 +511,6 @@ export class DefaultExampleLayoutComponent {
     return lv ? levelCrumb(lv) : '';
   });
 
-  // lifecycle (06)
-  protected readonly lifeStatus = this.ctl.lifeStatus;
-  protected readonly lifeStep = this.ctl.lifeStep;
-  protected readonly lifeSteps = this.ctl.lifeSteps;
-  protected readonly lifePct = this.ctl.lifePct;
-
   // worker-limits (09)
   protected readonly hardwareConcurrency = this.ctl.hardwareConcurrency;
   protected readonly limitRuns = this.ctl.limitRuns;
@@ -631,18 +574,6 @@ export class DefaultExampleLayoutComponent {
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  startLife(): void {
-    this.ctl.startLife();
-  }
-
-  terminateLife(): void {
-    this.ctl.terminateLife();
-  }
-
-  resetLife(): void {
-    this.ctl.resetLife();
-  }
-
   runLimits(): void {
     this.ctl.runLimits();
   }
