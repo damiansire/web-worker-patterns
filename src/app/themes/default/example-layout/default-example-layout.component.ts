@@ -14,7 +14,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
 import { ThemeService } from '../../../theming/theme.service';
-import { CloneCostChartComponent } from '../../../ui-primitives/clone-cost-chart.component';
 import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
@@ -24,6 +23,7 @@ import { OffloadDemo } from './demos/offload-demo.component';
 import { TransferDemo } from './demos/transfer-demo.component';
 import { PoolDemo } from './demos/pool-demo.component';
 import { OffscreenDemo } from './demos/offscreen-demo.component';
+import { CloneCostDemo } from './demos/clone-cost-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -42,6 +42,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    CloneCostDemo,
     OffscreenDemo,
     PoolDemo,
     TransferDemo,
@@ -49,7 +50,6 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     SharedWorkerDemo,
     MessageDemo,
     DefaultCodeFlavor,
-    CloneCostChartComponent,
   ],
   providers: [ExampleLayoutController],
   template: `
@@ -430,75 +430,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('clone-cost') {
-                        @if (cloneError(); as err) {
-                          <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
-                        }
-
-                        <div class="e-cc-ctl">
-                          <label class="e-cc-field">
-                            <span
-                              >Tamaño: {{ fmtNum(ccSize()) }}
-                              {{ ccSize() === 1 ? 'registro' : 'registros' }}</span
-                            >
-                            <input
-                              type="range"
-                              min="500"
-                              max="20000"
-                              step="500"
-                              [value]="ccSize()"
-                              [disabled]="cloneRunning()"
-                              (input)="ccSize.set(+$any($event.target).value)"
-                              aria-label="Tamaño: cuántos registros se mandan"
-                            />
-                          </label>
-                          <label class="e-cc-field">
-                            <span
-                              >Complejidad: {{ ccDepth() }}
-                              {{ ccDepth() === 1 ? 'nivel' : 'niveles' }}</span
-                            >
-                            <input
-                              type="range"
-                              min="0"
-                              max="8"
-                              step="1"
-                              [value]="ccDepth()"
-                              [disabled]="cloneRunning()"
-                              (input)="ccDepth.set(+$any($event.target).value)"
-                              aria-label="Complejidad: cuántos objetos hay uno adentro del otro"
-                            />
-                          </label>
-                        </div>
-
-                        <div class="e-send">
-                          <default-button
-                            variant="solid"
-                            [disabled]="cloneRunning()"
-                            (pressed)="runCloneSweep()"
-                          >
-                            {{ cloneRunning() ? 'midiendo…' : 'Medir' }}
-                          </default-button>
-                          @if (cloneMeasurements().length && !cloneRunning()) {
-                            <default-button (pressed)="resetClone()">Reiniciar</default-button>
-                          }
-                        </div>
-
-                        <div class="e-cc-chart">
-                          <wwp-clone-cost-chart [points]="chartPoints()" />
-                        </div>
-
-                        @if (cloneLast(); as last) {
-                          <p class="pp-callout e-foot">
-                            En la medición más grande, {{ fmtBytes(last.serializedBytes) }} de datos
-                            con {{ cloneDepthRun() }}
-                            {{ cloneDepthRun() === 1 ? 'nivel' : 'niveles' }} tardaron
-                            {{ fmtMs(last.ms) }} ms en ir y volver.
-                          </p>
-                        } @else {
-                          <p class="e-hint">
-                            Elegí cuántos datos y qué tan anidados, y tocá Medir: salen mensajes
-                            cada vez más grandes y cada punto es lo que tardó uno en ir y volver.
-                          </p>
-                        }
+                        <default-clone-cost-demo />
                       }
                     }
                   </div>
@@ -710,17 +642,7 @@ export class DefaultExampleLayoutComponent {
   protected readonly degResult = this.ctl.degResult;
   protected readonly degRunning = this.ctl.degRunning;
 
-  // clone-cost (15)
-  protected readonly ccSize = this.ctl.ccSize;
-  protected readonly ccDepth = this.ctl.ccDepth;
-  protected readonly cloneMeasurements = this.ctl.cloneMeasurements;
-  protected readonly cloneRunning = this.ctl.cloneRunning;
-  protected readonly cloneError = this.ctl.cloneError;
-  protected readonly cloneDepthRun = this.ctl.cloneDepthRun;
-  protected readonly chartPoints = this.ctl.chartPoints;
-  protected readonly fmtBytes = this.ctl.fmtBytes;
   protected readonly fmtNum = this.ctl.fmtNum;
-  protected readonly cloneLast = this.ctl.cloneLast;
 
   /** La demo volvió de un reintento: anima su entrada (la carga inicial no). */
   protected readonly demoBack = signal(false);
@@ -822,14 +744,6 @@ export class DefaultExampleLayoutComponent {
 
   resetDeg(): void {
     this.ctl.resetDeg();
-  }
-
-  runCloneSweep(): void {
-    this.ctl.runCloneSweep();
-  }
-
-  resetClone(): void {
-    this.ctl.resetClone();
   }
 
   fmtMs(ms: number): string {
