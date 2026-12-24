@@ -33,6 +33,10 @@ const SAID: Record<string, lines.Line[]> = {
     status: ['idle', 'running', 'terminated', 'done'],
     births: [0, 1, 2],
   }).map(lines.lifecycleLine),
+  '07': every<Parameters<typeof lines.transferLine>[0]>({
+    last: [null, 'copy', 'give'],
+    copyMs: [0.04, 15.2],
+  }).map(lines.transferLine),
   '04': every<Parameters<typeof lines.offloadLine>[0]>({
     phase: ['idle', 'main', 'worker'],
     main: [null, 0.4, 60, 1712],

@@ -420,6 +420,23 @@ default-example-layout {
   font-weight: 700;
 }
 
+/* Several ways of doing the same: the button of each one and, next to it, what it took. */
+.e-runs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: center;
+}
+@container e-demo (max-width: 560px) {
+  .e-runs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .e-runs > :nth-child(even):not(:last-child) {
+    margin-bottom: 6px;
+  }
+}
+
 /* A narrow demo card (a phone, or half a sheet): the panels are stacked. */
 @container e-demo (max-width: 420px) {
   .e-cmp {

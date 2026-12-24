@@ -1,4 +1,5 @@
 import type { LifecycleStatus } from '../../../core/services/lifecycle-demo.service';
+import type { Handing } from '../../../core/services/transfer-demo.service';
 import { formatTime } from '../../../core/utils/format-time';
 
 /**
@@ -79,6 +80,13 @@ export function lifecycleLine(s: { status: LifecycleStatus; births: number }): L
     case 'done':
       return main('Llegó al final y se cerró solo.');
   }
+}
+
+/** Lesson 07: a box of data goes to the worker, copied or given. */
+export function transferLine(s: { last: Handing | null; copyMs: number }): Line {
+  if (s.last === 'copy') return main(`La copia la hice yo: me ocupó ${formatTime(s.copyMs)}.`);
+  if (s.last === 'give') return main('Casi ni me ocupó. Pero me quedé sin la caja.');
+  return main('Esta caja pesa 64 MB. ¿La copio o la doy?');
 }
 
 /** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */

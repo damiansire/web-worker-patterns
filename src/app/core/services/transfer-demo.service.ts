@@ -1,107 +1,77 @@
 import { Injectable, signal } from '@angular/core';
 import { WorkerExample } from '../domain/examples/example.model';
-import { WorkerLike } from '../domain/workers/worker-like';
+import { WorkerHost } from '../domain/workers/worker-host';
 
-export interface TransferResult {
-  /** Round-trip en ms (ida + vuelta del buffer). */
-  ms: number;
-  /** Tamaño del buffer en MB. */
-  mb: number;
-  /**
-   * Estado del buffer ORIGINAL del main después de mandarlo:
-   *   - 'transfer': queda detached (byteLength 0): el main perdió la propiedad.
-   *   - 'clone': intacto: el main conserva su copia.
-   */
-  detached: boolean;
-}
+/** How a box goes to the worker: a copy of it, or the box itself. */
+export type Handing = 'copy' | 'give';
+
+/** What a photo of 16 megapixels takes in memory. */
+export const BOX_BYTES = 64 * 1024 * 1024;
 
 /**
- * Demo de objetos transferibles (ejemplo 07). Manda el MISMO ArrayBuffer de dos
- * maneras y mide el round-trip de cada una:
- *   - transferir: `postMessage(msg, [buf])` no copia (zero-copy), pero deja el
- *     buffer del main detached (byteLength 0): cambió de dueño.
- *   - clonar: `postMessage(msg)` copia el buffer (structured clone); el main
- *     conserva el suyo, pero para datos grandes la copia cuesta.
- * Estado en signals root para que sobreviva el cambio de theme.
+ * The same box of data, copied or given (example 07). Copying is what `postMessage` does if
+ * nobody says otherwise, and it does it right there, in main: that is what is measured. Given
+ * (the box goes in the transfer list) nothing is copied, and main is left with a box of 0 bytes.
  */
 @Injectable({ providedIn: 'root' })
 export class TransferDemoService {
-  /** Reloj inyectable para tests deterministas. */
-  clock: () => number = () => (typeof performance !== 'undefined' ? performance.now() : 0);
+  /** Injectable, so the tests do not depend on the machine. */
+  clock: () => number = () => performance.now();
 
-  private worker?: WorkerLike;
+  private readonly host = new WorkerHost();
+  private box = new ArrayBuffer(0);
+  private arrived?: (bytes: number | null) => void;
 
-  readonly transferResult = signal<TransferResult | null>(null);
-  readonly cloneResult = signal<TransferResult | null>(null);
-  readonly busy = signal(false);
-  /** Mensaje del último fallo de worker (null = ninguno). Lo muestra la UI. */
+  /** What main has right now, as the browser tells it. */
+  readonly mainBytes = signal(0);
+  /** How long each way kept main busy. */
+  readonly mainMs = signal<Partial<Record<Handing, number>>>({});
   readonly error = signal<string | null>(null);
 
-  /** Manda el buffer CON transfer list (zero-copy) y lo trae de vuelta. */
-  runTransfer(example: WorkerExample, mb: number): void {
-    this.run(example, mb, 'transfer');
+  open(example: WorkerExample): void {
+    this.host.open(example, {
+      onMessage: (data) => this.settle((data as { bytes: number }).bytes),
+      onError: (message) => {
+        this.error.set(message);
+        this.settle(null);
+      },
+    });
+    this.newBox();
   }
 
-  /** Manda el buffer SIN transfer list (structured clone) y lo trae de vuelta. */
-  runClone(example: WorkerExample, mb: number): void {
-    this.run(example, mb, 'clone');
-  }
-
-  private run(example: WorkerExample, mb: number, mode: 'transfer' | 'clone'): void {
-    if (this.busy() || !example.workerFactory) {
-      return;
+  /** Main has a full box: the same one, or another if it gave it away. */
+  newBox(): void {
+    if (!this.box.byteLength) {
+      this.box = new ArrayBuffer(BOX_BYTES);
+      // Bytes that were never written may not take any memory yet, and copying them says nothing.
+      new Uint8Array(this.box).fill(7);
     }
-    const worker = example.workerFactory();
-    this.worker = worker;
-    const buf = new ArrayBuffer(mb * 1024 * 1024);
-    this.busy.set(true);
-    this.error.set(null);
+    this.mainBytes.set(this.box.byteLength);
+  }
 
-    let t0 = 0;
-    worker.onmessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; buffer?: ArrayBuffer };
-      if (data?.type === 'ready') {
-        // El worker ya arrancó: recién ahora se cronometra, así el número mide el
-        // envío del buffer y no la carga del script del worker.
-        t0 = this.clock();
-        if (mode === 'transfer') {
-          worker.postMessage({ buf, mode }, [buf]); // transfer list: zero-copy, deja buf detached
-        } else {
-          worker.postMessage({ buf, mode }); // structured clone: copia
-        }
-        return;
-      }
-      if (data?.type === 'result') {
-        const ms = Math.round((this.clock() - t0) * 10) / 10;
-        const result: TransferResult = { ms, mb, detached: buf.byteLength === 0 };
-        if (mode === 'transfer') {
-          this.transferResult.set(result);
-        } else {
-          this.cloneResult.set(result);
-        }
-        this.busy.set(false);
-        worker.terminate();
-        this.worker = undefined;
-      }
-    };
-    // Sin esto, un fallo del worker (ej. OOM al reservar el buffer de 64MB) dejaba
-    // busy=true para siempre y el guard bloqueaba toda re-corrida.
-    worker.onerror = (event) => {
-      (event as { preventDefault?: () => void })?.preventDefault?.();
-      const message = (event as { message?: string })?.message;
-      this.error.set(message ?? 'El worker falló durante la transferencia');
-      this.busy.set(false);
-      worker.terminate();
-      this.worker = undefined;
-    };
+  /** Sends the box. Resolves with what the worker got (`null`: it failed, or it was forgotten). */
+  send(how: Handing): Promise<number | null> {
+    if (!this.host.isOpen || this.arrived) return Promise.resolve(null);
+    const start = this.clock();
+    this.host.post({ box: this.box }, how === 'give' ? [this.box] : []);
+    const ms = this.clock() - start;
+    this.mainMs.update((all) => ({ ...all, [how]: ms }));
+    this.mainBytes.set(this.box.byteLength);
+    return new Promise((arrived) => (this.arrived = arrived));
+  }
+
+  private settle(bytes: number | null): void {
+    const arrived = this.arrived;
+    this.arrived = undefined;
+    arrived?.(bytes);
   }
 
   reset(): void {
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.transferResult.set(null);
-    this.cloneResult.set(null);
-    this.busy.set(false);
+    this.host.close();
+    this.settle(null);
+    this.box = new ArrayBuffer(0);
+    this.mainBytes.set(0);
+    this.mainMs.set({});
     this.error.set(null);
   }
 }

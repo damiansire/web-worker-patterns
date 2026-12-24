@@ -40,7 +40,7 @@ const FELT_MS = 100;
     @if (job.error(); as error) {
       <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
     }
-    <div class="o-rows">
+    <div class="e-runs">
       <default-button variant="main" [disabled]="busy()" (pressed)="run('main')">
         Que la haga main
       </default-button>
@@ -78,12 +78,6 @@ const FELT_MS = 100;
     </div>
   `,
   styles: `
-    .o-rows {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: 12px 16px;
-      align-items: center;
-    }
     /* Room for the longest version: when the worker is born, nothing moves. */
     .o-note {
       min-height: 1.4em;
@@ -106,13 +100,6 @@ const FELT_MS = 100;
       cursor: pointer;
     }
     @container e-demo (max-width: 560px) {
-      .o-rows {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 8px;
-      }
-      default-lesson-strip {
-        margin-bottom: 6px;
-      }
       .o-note {
         min-height: 4.2em;
       }

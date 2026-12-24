@@ -50,9 +50,9 @@ export class WorkerHost {
     return this.worker !== undefined;
   }
 
-  /** Envía un mensaje al worker abierto (no-op si no hay ninguno). */
-  post(message: unknown): void {
-    this.worker?.postMessage(message);
+  /** Envía un mensaje al worker abierto (no-op si no hay ninguno). `transfer`: lo que cambia de dueño. */
+  post(message: unknown, transfer: Transferable[] = []): void {
+    this.worker?.postMessage(message, transfer);
   }
 
   /** Termina el worker y olvida el id. El estado del servicio lo limpia el servicio. */

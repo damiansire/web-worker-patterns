@@ -9,7 +9,6 @@ import { formatNumber } from '../utils/format-number';
 import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
-import { TransferDemoService } from '../services/transfer-demo.service';
 import { WorkerLimitsDemoService } from '../services/worker-limits-demo.service';
 import { WorkerPoolDemoService } from '../services/worker-pool-demo.service';
 import { BackpressureDemoService } from '../services/backpressure-demo.service';
@@ -43,7 +42,6 @@ import { ThreadLane } from '../domain/thread-lane';
 export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
-  private readonly transfer = inject(TransferDemoService);
   private readonly limits = inject(WorkerLimitsDemoService);
   private readonly pool = inject(WorkerPoolDemoService);
   private readonly backpressure = inject(BackpressureDemoService);
@@ -55,8 +53,6 @@ export class ExampleLayoutController {
   private readonly codeFlavor = inject(CodeFlavorService);
   private readonly oc = inject(OffscreenCanvasDemoService);
 
-  /** Tamaño del buffer de prueba del ejemplo 07. */
-  readonly transferMb = 64;
   /** Trabajo (primos hasta N) que corre cada worker en el ejemplo 09. */
   private readonly LIMITS_WORK = 600_000;
   /** Trabajo por tarea del pool (ej. 10): mediano, para que el drenado se vea. */
@@ -108,12 +104,6 @@ export class ExampleLayoutController {
   // los lanes tuvieran segmentos reales. Se deriva del mismo dato ya mostrado.
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
-
-  // transferable (07)
-  readonly transferResult = this.transfer.transferResult;
-  readonly cloneResult = this.transfer.cloneResult;
-  readonly transferBusy = this.transfer.busy;
-  readonly transferError = this.transfer.error;
 
   // worker-limits (09)
   readonly hardwareConcurrency = this.limits.hardwareConcurrency;
@@ -199,7 +189,6 @@ export class ExampleLayoutController {
       this.pool.reset();
       this.backpressure.reset();
       this.limits.reset();
-      this.transfer.reset();
       this.sharedMem.reset();
       this.degradation.reset();
       this.cloneCost.reset();
@@ -257,20 +246,6 @@ export class ExampleLayoutController {
 
   runMain(): void {
     this.runner.runMainBlockingDemo();
-  }
-
-  runTransfer(): void {
-    const ex = this.example();
-    if (ex) {
-      this.transfer.runTransfer(ex, this.transferMb);
-    }
-  }
-
-  runClone(): void {
-    const ex = this.example();
-    if (ex) {
-      this.transfer.runClone(ex, this.transferMb);
-    }
   }
 
   runLimits(): void {

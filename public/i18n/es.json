@@ -170,7 +170,7 @@
     "07-transferable-objects": {
       "title": "Objetos transferibles",
       "mission": "Mandá la caja sin copiarla",
-      "summary": "Normalmente postMessage copia lo que mandás, y con muchos datos esa copia tarda. Algunos datos se pueden transferir: cambian de dueño sin copiarse. Es mucho más rápido, pero quien los manda se queda sin ellos.",
+      "summary": "Normalmente postMessage copia lo que mandás, y esa copia la hace main: con muchos datos, lo ocupa. Algunos datos se pueden dar (transferir): cambian de dueño sin copiarse. Es mucho más rápido, pero quien los da se queda sin ellos.",
       "terms": [
         {
           "term": "Copiar",
@@ -178,24 +178,21 @@
         },
         {
           "term": "Transferir",
-          "meaning": "el worker recibe el original y main se queda sin nada."
+          "meaning": "darlo: el worker recibe el original y main se queda sin nada."
         },
         {
           "term": "ArrayBuffer",
-          "meaning": "un bloque de memoria con datos en crudo: una imagen, un audio, muchos números."
-        },
-        {
-          "term": "Buffer",
-          "meaning": "el nombre corto de ese bloque de memoria. En el código es la variable buf."
+          "meaning": "un bloque de memoria con datos en crudo: una foto, un audio, muchos números. Es la caja de esta lección."
         }
       ],
-      "note": "Cuando un buffer se transfiere, el que lo mandó lo ve como «detached»: su byteLength es 0 y usarlo da error. Si tenés un Uint8Array, lo que se transfiere es su .buffer. También se transfieren MessagePort y los streams.",
+      "note": "Cuando un ArrayBuffer se transfiere, el que lo mandó lo ve como «detached»: su byteLength es 0 y usarlo da error. Si main lo necesita de vuelta, el worker se lo puede dar de la misma forma. Si tenés un Uint8Array, lo que se transfiere es su .buffer. También se transfieren MessagePort y los streams.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "postMessage copia por defecto. Para transferir se agrega una lista: postMessage(buffer, [buffer]).",
+          "postMessage copia por defecto, y la copia la hace main: mientras copia, la página no contesta.",
+          "Para transferir se agrega una lista al final: postMessage(caja, [caja]).",
           "Transferir no copia nada, así que casi no depende de cuántos datos sean.",
-          "Después de transferir, el buffer de main mide 0 bytes y ya no sirve.",
+          "Después de transferir, lo que le queda a main mide 0 bytes y ya no sirve.",
           "Solo se transfieren algunos tipos, como ArrayBuffer, ImageBitmap u OffscreenCanvas. Un objeto común siempre se copia."
         ],
         "tip": "Si después de mandar los datos ya no los vas a usar, transferilos."

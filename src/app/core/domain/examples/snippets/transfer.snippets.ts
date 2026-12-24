@@ -2,31 +2,30 @@
  * Lesson 07, passing without copying: transferable objects against the usual copy.
  */
 export const TRANSFER_SNIPPETS: Record<string, string> = {
-  'transferir.js': `// 64 MB de datos en un ArrayBuffer (bytes en memoria).
-const buf = new ArrayBuffer(64 * 1024 * 1024);
+  'en-main.js': `const worker = new Worker(
+  new URL('./transfer.worker.js', import.meta.url),
+  { type: 'module' },
+);
+worker.onmessage = ({ data }) =>
+  console.log('El worker tiene ' + data.bytes + ' bytes');
 
-// El segundo argumento dice qué se TRANSFIERE: cambia de dueño
-// sin copiarse.
-worker.postMessage({ buf, mode: 'transfer' }, [buf]);
+// 64 MB de datos en un ArrayBuffer (bytes en memoria).
+const box = new ArrayBuffer(64 * 1024 * 1024);
 
-// Main ya no lo tiene: acá quedó vacío.
-console.log(buf.byteLength); // 0
+// COPIAR es lo normal. La copia la hace main, acá mismo,
+// y se queda con la suya.
+worker.postMessage({ box });
+console.log(box.byteLength); // 67108864: sigue acá
 
-// Un Uint8Array no se transfiere: se transfiere su buffer.
-const vista = new Uint8Array(1024);
-worker.postMessage({ buf: vista.buffer, mode: 'transfer' }, [vista.buffer]);`,
+// DAR (transferir): la lista del final dice qué cambia de dueño.
+// No se copia nada.
+worker.postMessage({ box }, [box]);
+console.log(box.byteLength); // 0: ya no es de main`,
 
-  'copiar.js': `// Lo normal: sin el segundo argumento, postMessage COPIA los
-// 64 MB enteros, y main se queda con los suyos.
-const buf = new ArrayBuffer(64 * 1024 * 1024);
-worker.postMessage({ buf, mode: 'clone' });
+  'transfer.worker.js': `let box; // la que tiene el worker
 
-console.log(buf.byteLength); // 67108864: sigue acá`,
-
-  'transfer.worker.js': `// El worker devuelve los datos de la misma forma en que llegaron.
 addEventListener('message', ({ data }) => {
-  const { buf, mode } = data;
-  const lista = mode === 'transfer' ? [buf] : [];
-  postMessage({ type: 'result', mode, buffer: buf }, lista);
+  box = data.box;
+  postMessage({ bytes: box.byteLength });
 });`,
 };
