@@ -437,67 +437,6 @@ summary.e-card-title {
   font-weight: 700;
 }
 
-/* ─── offload (ej. 04): main, su pulso y el peso de la tarea ─── */
-.e-pat {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.e-pat-face {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  overflow: visible;
-}
-.e-pat-face circle {
-  fill: var(--pp-peach-2);
-  stroke: var(--ink);
-  stroke-width: 1.8;
-  /* La sombra dura de las piezas, sin desenfoque. */
-  filter: drop-shadow(1.5px 2px 0 var(--ink));
-}
-.e-pat-face[data-phase='main'] circle {
-  fill: var(--pp-red);
-}
-.e-pat-face path {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.e-pat-id {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 10px;
-  min-width: 0;
-}
-.e-pat-name {
-  font-size: 14px;
-  font-weight: 800;
-}
-.pp-tag.e-pat-st {
-  padding-block: 2px;
-  white-space: normal;
-}
-.e-nrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-}
-.e-nlabel {
-  font-size: 13px;
-  font-weight: 700;
-}
-.e-nhint {
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-
 /* ─── error-handling (ej. 05): bitácora de corridas ─── */
 .e-evt {
   padding: 8px 12px;

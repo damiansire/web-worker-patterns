@@ -19,9 +19,9 @@ import { CloneCostChartComponent } from '../../../ui-primitives/clone-cost-chart
 import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
-import { DefaultPulseMonitor } from '../primitives/default-pulse-monitor.component';
 import { MessageDemo } from './demos/message-demo.component';
 import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
+import { OffloadDemo } from './demos/offload-demo.component';
 import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story.levels';
 
 /**
@@ -40,10 +40,10 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
     RouterLink,
     DefaultButton,
     DefaultCodeBlock,
+    OffloadDemo,
     SharedWorkerDemo,
     MessageDemo,
     DefaultCodeFlavor,
-    DefaultPulseMonitor,
     CloneCostChartComponent,
   ],
   providers: [ExampleLayoutController],
@@ -91,114 +91,7 @@ import { findLevel, levelCrumb, nextLevel, previousLesson } from '../story/story
                       }
 
                       @case ('offload') {
-                        @if (computeError(); as err) {
-                          <p class="pp-callout e-foot e-danger" role="alert">⚠ {{ err }}</p>
-                        }
-
-                        <div class="e-pat">
-                          <!-- La cara de main: durazno mientras late, roja y tiesa si se congela. -->
-                          <svg
-                            class="e-pat-face"
-                            viewBox="0 0 40 40"
-                            aria-hidden="true"
-                            [attr.data-phase]="computePhase()"
-                          >
-                            <circle cx="19" cy="19" r="16" />
-                            @if (computePhase() === 'main') {
-                              <path d="M11 13.5l5 5m0-5l-5 5M22 13.5l5 5m0-5l-5 5M13 26.5h12" />
-                            } @else {
-                              <path d="M14 14.5v3.6M24 14.5v3.6M12.5 23c3.4 4.6 9.6 4.6 13 0" />
-                            }
-                          </svg>
-                          <div class="e-pat-id">
-                            <div class="e-pat-name">Main</div>
-                            <div
-                              class="pp-tag e-pat-st"
-                              [class.pp-tag--green]="computePhase() === 'idle'"
-                              [class.pp-tag--violet]="computePhase() === 'worker'"
-                              [class.pp-tag--red]="computePhase() === 'main'"
-                              [attr.data-phase]="computePhase()"
-                            >
-                              @switch (computePhase()) {
-                                @case ('worker') {
-                                  libre · un worker calcula aparte
-                                }
-                                @case ('main') {
-                                  CONGELADO · nada responde
-                                }
-                                @default {
-                                  tranquilo · la página responde
-                                }
-                              }
-                            </div>
-                          </div>
-                        </div>
-
-                        <default-pulse-monitor />
-
-                        <div class="e-nrow">
-                          <label class="e-nlabel" for="e-n">Contar los números primos hasta</label>
-                          <input
-                            #n
-                            id="e-n"
-                            class="e-input-n"
-                            type="number"
-                            value="500000"
-                            min="10000"
-                            step="100000"
-                          />
-                          <span class="e-nhint">más alto, más tiempo congelado</span>
-                        </div>
-
-                        <div class="e-two">
-                          <default-button
-                            variant="solid"
-                            [disabled]="computePhase() !== 'idle'"
-                            (pressed)="computeWorker(n.value)"
-                          >
-                            Que lo haga un worker
-                          </default-button>
-                          <default-button
-                            [disabled]="computePhase() !== 'idle'"
-                            (pressed)="computeMain(n.value)"
-                          >
-                            Que lo haga main
-                          </default-button>
-                        </div>
-
-                        @if (computePhase() === 'worker') {
-                          <p class="pp-callout e-foot">
-                            Calculando en otro hilo… {{ fmtNum(liveMs()) }} ms. Mirá el pulso: no se
-                            corta.
-                          </p>
-                        }
-                        <!-- The two results stay side by side: comparing them is the lesson. -->
-                        @if (computePhase() !== 'worker' && workerResult(); as r) {
-                          <p class="pp-callout pp-callout--green e-foot e-ok">
-                            <span class="e-ok-mark">✓</span> <b>Con el worker:</b>
-                            {{ fmtNum(r.count) }} primos en {{ fmtNum(r.ms) }} ms, contando lo que
-                            tardó en arrancar. La página nunca se congeló.
-                            @if (!mainResult()) {
-                              Ahora probá con main.
-                            }
-                          </p>
-                        }
-                        @if (mainResult(); as r) {
-                          <p class="pp-callout e-foot e-danger">
-                            <span class="e-bad-mark">✗</span> <b>Con main:</b>
-                            {{ fmtNum(r.count) }} primos en {{ fmtNum(r.ms) }} ms, y la página
-                            estuvo congelada todo ese tiempo.
-                            @if (!workerResult()) {
-                              Ahora probá con el worker.
-                            }
-                          </p>
-                        }
-                        @if (computePhase() !== 'worker' && !workerResult() && !mainResult()) {
-                          <p class="e-hint">
-                            La misma cuenta, de dos formas. Elegí una y mirá el pulso: es lo que
-                            main alcanza a dibujar.
-                          </p>
-                        }
+                        <default-offload-demo />
                       }
 
                       @case ('offscreen-canvas') {
@@ -973,13 +866,6 @@ export class DefaultExampleLayoutComponent {
     return lv ? levelCrumb(lv) : '';
   });
 
-  // offload (04)
-  protected readonly workerResult = this.ctl.workerResult;
-  protected readonly mainResult = this.ctl.mainResult;
-  protected readonly liveMs = this.ctl.liveMs;
-  protected readonly computePhase = this.ctl.computePhase;
-  protected readonly computeError = this.ctl.computeError;
-
   // error-handling (05)
   protected readonly errorEvents = this.ctl.errorEvents;
   protected readonly errorBusy = this.ctl.errorBusy;
@@ -1103,14 +989,6 @@ export class DefaultExampleLayoutComponent {
   }
 
   // ── Resto de handlers: delegan al controller (el template los invoca sin prefijo) ──
-  computeWorker(value: string): void {
-    this.ctl.computeWorker(value);
-  }
-
-  computeMain(value: string): void {
-    this.ctl.computeMain(value);
-  }
-
   sendOk(): void {
     this.ctl.sendOk();
   }
