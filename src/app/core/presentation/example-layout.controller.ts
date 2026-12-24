@@ -9,7 +9,6 @@ import { formatNumber } from '../utils/format-number';
 import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
-import { LifecycleDemoService } from '../services/lifecycle-demo.service';
 import { TransferDemoService } from '../services/transfer-demo.service';
 import { WorkerLimitsDemoService } from '../services/worker-limits-demo.service';
 import { WorkerPoolDemoService } from '../services/worker-pool-demo.service';
@@ -44,7 +43,6 @@ import { ThreadLane } from '../domain/thread-lane';
 export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
-  private readonly lifecycle = inject(LifecycleDemoService);
   private readonly transfer = inject(TransferDemoService);
   private readonly limits = inject(WorkerLimitsDemoService);
   private readonly pool = inject(WorkerPoolDemoService);
@@ -57,8 +55,6 @@ export class ExampleLayoutController {
   private readonly codeFlavor = inject(CodeFlavorService);
   private readonly oc = inject(OffscreenCanvasDemoService);
 
-  /** Pasos de la tarea larga del ejemplo 06. */
-  private readonly LIFECYCLE_STEPS = 12;
   /** Tamaño del buffer de prueba del ejemplo 07. */
   readonly transferMb = 64;
   /** Trabajo (primos hasta N) que corre cada worker en el ejemplo 09. */
@@ -112,15 +108,6 @@ export class ExampleLayoutController {
   // los lanes tuvieran segmentos reales. Se deriva del mismo dato ya mostrado.
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
-
-  // lifecycle (06)
-  readonly lifeStatus = this.lifecycle.status;
-  readonly lifeStep = this.lifecycle.step;
-  readonly lifeSteps = this.lifecycle.steps;
-  readonly lifePct = computed(() => {
-    const total = this.lifeSteps();
-    return total > 0 ? Math.round((this.lifeStep() / total) * 100) : 0;
-  });
 
   // transferable (07)
   readonly transferResult = this.transfer.transferResult;
@@ -210,7 +197,6 @@ export class ExampleLayoutController {
       // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
       this.pool.reset();
-      this.lifecycle.reset();
       this.backpressure.reset();
       this.limits.reset();
       this.transfer.reset();
@@ -271,21 +257,6 @@ export class ExampleLayoutController {
 
   runMain(): void {
     this.runner.runMainBlockingDemo();
-  }
-
-  startLife(): void {
-    const ex = this.example();
-    if (ex) {
-      this.lifecycle.start(ex, this.LIFECYCLE_STEPS);
-    }
-  }
-
-  terminateLife(): void {
-    this.lifecycle.terminate();
-  }
-
-  resetLife(): void {
-    this.lifecycle.reset();
   }
 
   runTransfer(): void {

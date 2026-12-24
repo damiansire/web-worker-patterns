@@ -1,10 +1,10 @@
-import { ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
+import { ErrorHandler, provideZonelessChangeDetection, Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { provideTransloco, Translation, TranslocoLoader } from '@jsverse/transloco';
 import { provideThemeRegistry } from '../../../theming/theme.registry';
-import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
+import { LifecycleDemoService } from '../../../core/services/lifecycle-demo.service';
 import { DefaultExampleLayoutComponent } from './default-example-layout.component';
 
 class EmptyLoader implements TranslocoLoader {
@@ -50,14 +50,12 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
 
     // Rompemos una signal que SOLO lee la demo de esta lección.
     let broken = true;
-    const ctl = fixture.debugElement.injector.get(ExampleLayoutController) as unknown as {
-      lifeStatus: () => string;
-    };
-    const realStatus = ctl.lifeStatus;
-    ctl.lifeStatus = () => {
+    const demo = TestBed.inject(LifecycleDemoService) as unknown as { step: Signal<number> };
+    const realStep = demo.step;
+    demo.step = Object.assign(() => {
       if (broken) throw new Error('demo rota a propósito');
-      return realStatus();
-    };
+      return realStep();
+    }, realStep);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -71,7 +69,7 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
     expect((handler.seen[0] as Error).message).toBe('demo rota a propósito');
     // Lo de afuera del boundary sigue en pie.
     expect(el.querySelector('h1')).not.toBeNull();
-    expect(el.querySelector('.e-meter')).toBeNull();
+    expect(el.querySelector('.l-steps')).toBeNull();
 
     // Arreglado el fallo, «Reintentar» vuelve a montar la demo.
     broken = false;
@@ -80,7 +78,7 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
     await fixture.whenStable();
 
     expect(el.querySelector('.e-crash')).toBeNull();
-    expect(el.querySelector('.e-meter')).not.toBeNull();
+    expect(el.querySelector('.l-steps')).not.toBeNull();
     // Quien usa teclado no queda en <body>: el foco va a la demo remontada.
     expect(document.activeElement).toBe(el.querySelector('.e-demo'));
     // Y el lector de pantalla anuncia a dónde fue el foco, no un div anónimo.
@@ -98,7 +96,7 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('.e-meter')).not.toBeNull();
+    expect(el.querySelector('.l-steps')).not.toBeNull();
     expect(el.querySelector('.e-crash')).toBeNull();
     expect(handler.seen).toEqual([]);
     // En la carga inicial la demo no se anima.

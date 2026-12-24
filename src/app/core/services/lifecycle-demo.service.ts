@@ -5,69 +5,59 @@ import { WorkerLike } from '../domain/workers/worker-like';
 export type LifecycleStatus = 'idle' | 'running' | 'terminated' | 'done';
 
 /**
- * Demo del ciclo de vida de un worker (ejemplo 06). Arranca una tarea larga que
- * reporta progreso por pasos y la deja controlar desde el main:
- *   - `terminate()` la mata al instante: el paso en curso se descarta y el
- *     worker deja de existir (un worker terminado NO se reusa: hay que crear
- *     otro). El progreso queda congelado donde estaba.
- *   - si se la deja completar, el worker se cierra solo (`self.close()`).
- *
- * Estado en signals root para que sobreviva el cambio de theme.
+ * The life of a worker (example 06): it is born with each task, and it ends because main cuts it
+ * (`terminate()`: at once, and what it was doing is lost) or because it got to the end and closed
+ * itself. Either way it is not used again: the next task needs another one.
  */
 @Injectable({ providedIn: 'root' })
 export class LifecycleDemoService {
   private worker?: WorkerLike;
 
   readonly status = signal<LifecycleStatus>('idle');
+  /** Steps done by the worker that is there now, or by the last one there was. */
   readonly step = signal(0);
-  readonly steps = signal(0);
+  /** How many workers were born so far. */
+  readonly births = signal(0);
 
-  /** Arranca una tarea nueva. Siempre crea un worker fresco (el anterior, si lo había, se descarta). */
   start(example: WorkerExample, steps: number): void {
-    if (this.status() === 'running' || !example.workerFactory) {
-      return;
-    }
-    this.worker?.terminate();
-    this.step.set(0);
-    this.steps.set(steps);
-    this.status.set('running');
-
+    if (this.status() === 'running' || !example.workerFactory) return;
     const worker = example.workerFactory();
     this.worker = worker;
-    worker.onmessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; step?: number; steps?: number };
-      if (data?.type === 'progress') {
-        this.step.set(data.step ?? 0);
-        this.steps.set(data.steps ?? steps);
-      } else if (data?.type === 'done') {
+    this.births.update((births) => births + 1);
+    this.step.set(0);
+    this.status.set('running');
+
+    worker.onmessage = ({ data }: MessageEvent<{ type: string; step: number }>) => {
+      if (data.type === 'step') {
+        this.step.set(data.step);
+      } else {
         this.status.set('done');
-        this.worker = undefined; // el worker se cerró solo (self.close)
+        this.worker = undefined; // it closed itself
       }
     };
-    // Si el worker no carga o falla, la tarea no va a terminar nunca: la damos por
-    // cortada, igual que un terminate(), para que el estado no quede en 'running'.
+    // A worker that did not load is never going to finish: it is as good as cut.
     worker.onerror = (event) => {
       (event as { preventDefault?: () => void })?.preventDefault?.();
       this.terminate();
     };
-    worker.postMessage({ command: 'start', steps });
+    worker.postMessage({ steps });
   }
 
-  /** Corta la tarea a mitad: mata el worker ya, el trabajo en curso se pierde. */
   terminate(): void {
-    if (this.status() !== 'running') {
-      return;
-    }
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.status.set('terminated'); // el progreso queda donde estaba
+    if (this.status() !== 'running') return;
+    this.end();
+    this.status.set('terminated');
   }
 
   reset(): void {
+    this.end();
+    this.step.set(0);
+    this.births.set(0);
+    this.status.set('idle');
+  }
+
+  private end(): void {
     this.worker?.terminate();
     this.worker = undefined;
-    this.step.set(0);
-    this.steps.set(0);
-    this.status.set('idle');
   }
 }

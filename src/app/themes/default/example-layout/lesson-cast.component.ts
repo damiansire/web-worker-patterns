@@ -35,6 +35,8 @@ export class LessonActor {
 
 /** Long enough to be followed with the eyes, short enough not to make anybody wait. */
 const FLIGHT_MS = 620;
+/** Helmets of different colors, to tell the workers apart (`lesson-cast.component.scss`). */
+const HATS = 4;
 /** How much of a message fits in the envelope. */
 const LETTER_MAX = 9;
 
@@ -84,7 +86,7 @@ const LETTER_MAX = 9;
             aria-hidden="true"
             [badge]="w.n ? '' + w.n : null"
             [attr.data-mood]="w.mood"
-            [attr.data-n]="w.n"
+            [attr.data-hat]="w.n ? ((w.n - 1) % HATS) + 1 : null"
           ></svg>
         }
       </div>
@@ -104,6 +106,7 @@ export class LessonCast {
   private readonly mainSvg = viewChild.required<ElementRef<SVGSVGElement>>('mainSvg');
   private readonly crew = viewChild.required<ElementRef<HTMLElement>>('crew');
   private readonly letter = viewChild.required<ElementRef<HTMLElement>>('letter');
+  protected readonly HATS = HATS;
   protected readonly letterText = signal('');
   protected readonly inLines = inLines;
   protected readonly bubbleLetters = bubbleLetters;
@@ -111,8 +114,8 @@ export class LessonCast {
   /** Busy goes first: with main stuck there is no other frame to correct it. */
   protected readonly mood = computed(() => {
     if (this.stage.stuck()) return 'busy';
-    if (this.stage.accomplished()) return 'glad';
-    return this.stage.line()?.who === 'main' ? 'asking' : 'idle';
+    if (this.stage.line()?.who === 'main') return 'asking';
+    return this.stage.accomplished() ? 'glad' : 'idle';
   });
 
   constructor() {

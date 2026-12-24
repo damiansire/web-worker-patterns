@@ -29,6 +29,10 @@ const SAID: Record<string, lines.Line[]> = {
     last: [null, false, true],
     survived: either,
   }).map(lines.errorLine),
+  '06': every<Parameters<typeof lines.lifecycleLine>[0]>({
+    status: ['idle', 'running', 'terminated', 'done'],
+    births: [0, 1, 2],
+  }).map(lines.lifecycleLine),
   '04': every<Parameters<typeof lines.offloadLine>[0]>({
     phase: ['idle', 'main', 'worker'],
     main: [null, 0.4, 60, 1712],

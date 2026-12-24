@@ -1,64 +1,105 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
+import { LifecycleDemoService } from '../../../../core/services/lifecycle-demo.service';
 import { DefaultButton } from '../../primitives/default-button.component';
+import { lifecycleLine } from '../lesson-lines';
+import { LessonStage } from '../lesson-stage.service';
 
-/** Lesson 06: a task that can be cut in the middle with terminate(). */
+/** Seven seconds in all: time enough to cut it without hurrying. */
+const STEPS = 10;
+
+/** Lesson 06: a worker is born with its task, and terminate() cuts it in the middle. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-lifecycle-demo',
   host: { class: 'e-demo-body' },
   imports: [DefaultButton],
   template: `
-    <div class="e-send">
+    <div class="e-two">
+      <default-button variant="main" [disabled]="svc.status() === 'running'" (pressed)="start()">
+        Empezar
+      </default-button>
       <default-button
-        variant="solid"
-        [disabled]="ctl.lifeStatus() === 'running'"
-        (pressed)="ctl.startLife()"
+        variant="main"
+        [disabled]="svc.status() !== 'running'"
+        (pressed)="svc.terminate()"
       >
-        Iniciar tarea
+        ¡Cortá!
       </default-button>
-      <default-button [disabled]="ctl.lifeStatus() !== 'running'" (pressed)="ctl.terminateLife()">
-        Terminar
-      </default-button>
-      @if (ctl.lifeStatus() !== 'idle') {
-        <default-button (pressed)="ctl.resetLife()">Reiniciar</default-button>
+    </div>
+    <div
+      class="l-steps"
+      role="progressbar"
+      aria-label="La tarea"
+      aria-valuemin="0"
+      [attr.aria-valuemax]="steps.length"
+      [attr.aria-valuenow]="svc.step()"
+      [attr.data-status]="svc.status()"
+    >
+      @for (step of steps; track step) {
+        <span [class.is-done]="step <= svc.step()" [class.is-now]="step === svc.step() + 1"></span>
       }
     </div>
-
-    <div class="e-meter">
-      <div class="e-bar" [attr.data-status]="ctl.lifeStatus()">
-        <div class="e-bar-fill" [style.width.%]="ctl.lifePct()"></div>
-      </div>
-      @if (ctl.lifeSteps()) {
-        <p class="e-bar-label">paso {{ ctl.lifeStep() }} de {{ ctl.lifeSteps() }}</p>
-      }
-    </div>
-
-    @switch (ctl.lifeStatus()) {
-      @case ('idle') {
-        <p class="e-hint">
-          Iniciá la tarea: el worker avanza de a un paso. Tocá Terminar antes de que llegue al final
-          y mirá qué pasa.
-        </p>
-      }
-      @case ('running') {
-        <p class="pp-callout e-foot">El worker está trabajando y cuenta por qué paso va.</p>
-      }
-      @case ('terminated') {
-        <p class="pp-callout e-foot e-danger">
-          Lo cortaste en el paso {{ ctl.lifeStep() }} de {{ ctl.lifeSteps() }}. Lo que estaba
-          haciendo se perdió y ese worker ya no existe: «Iniciar tarea» crea otro.
-        </p>
-      }
-      @case ('done') {
-        <p class="pp-callout e-foot">
-          Llegó al final, {{ ctl.lifeSteps() }} de {{ ctl.lifeSteps() }}, y se cerró solo con
-          close().
-        </p>
-      }
+  `,
+  styles: `
+    .l-steps {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: 0.3em;
+      height: 2.6em;
+      margin-block: 0.3em 0.6em;
+    }
+    span {
+      border: 1.5px solid var(--pp-line-strong);
+      border-radius: 0.35em;
+      background: #fffdf9;
+    }
+    .is-done {
+      border-color: var(--ink);
+      background: var(--pp-violet-2);
+    }
+    [data-status='running'] .is-now {
+      border-color: var(--ink);
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--pp-violet) 0 0.4em,
+        var(--pp-violet-tile) 0.4em 0.8em
+      );
+    }
+    [data-status='terminated'] :is(.is-done, .is-now) {
+      border-color: var(--ink);
+      background: var(--thread-blocked);
+    }
+    [data-status='done'] .is-done {
+      background: var(--pp-green-2);
     }
   `,
 })
 export class LifecycleDemo {
-  protected readonly ctl = inject(ExampleLayoutController);
+  protected readonly svc = inject(LifecycleDemoService);
+  private readonly ctl = inject(ExampleLayoutController);
+  protected readonly steps = Array.from({ length: STEPS }, (_, i) => i + 1);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.svc.reset());
+    inject(LessonStage).play({
+      line: () => lifecycleLine({ status: this.svc.status(), births: this.svc.births() }),
+      done: () => this.svc.status() === 'terminated',
+      workers: () => {
+        const births = this.svc.births();
+        return [
+          {
+            mood: this.svc.status() === 'running' ? 'busy' : 'gone',
+            n: births > 1 ? births : undefined,
+          },
+        ];
+      },
+    });
+  }
+
+  protected start(): void {
+    const example = this.ctl.example();
+    if (example) this.svc.start(example, STEPS);
+  }
 }

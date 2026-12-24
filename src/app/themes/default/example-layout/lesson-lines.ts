@@ -1,3 +1,4 @@
+import type { LifecycleStatus } from '../../../core/services/lifecycle-demo.service';
 import { formatTime } from '../../../core/utils/format-time';
 
 /**
@@ -62,6 +63,22 @@ export function errorLine(s: { last: boolean | null; survived: boolean }): Line 
   return s.last
     ? worker('Este lo leí bien. Probá con el roto.')
     : main('Mandale el roto. A ver qué me pasa a mí.');
+}
+
+/** Lesson 06: a worker is born with its task and can be cut in the middle. */
+export function lifecycleLine(s: { status: LifecycleStatus; births: number }): Line {
+  switch (s.status) {
+    case 'idle':
+      return main('Todavía no hay worker. Nace cuando empezás.');
+    case 'running':
+      return s.births > 1
+        ? worker('Soy otro worker. Empiezo de cero.')
+        : worker('Estoy contando. Si me cortás, se pierde.');
+    case 'terminated':
+      return main('Lo corté en el acto. Lo que hacía se perdió.');
+    case 'done':
+      return main('Llegó al final y se cerró solo.');
+  }
 }
 
 /** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */

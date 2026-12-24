@@ -4,11 +4,12 @@ import { WorkerExample } from '../domain/examples/example.model';
 
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
-  posted: Array<{ command: string; steps: number }> = [];
+  onerror: ((event: unknown) => void) | null = null;
+  posted: unknown[] = [];
   terminated = false;
 
   postMessage(message: unknown): void {
-    this.posted.push(message as { command: string; steps: number });
+    this.posted.push(message);
   }
   terminate(): void {
     this.terminated = true;
@@ -42,50 +43,57 @@ describe('LifecycleDemoService', () => {
     };
   });
 
-  it('arranca la tarea y refleja el progreso', () => {
+  it('there is no worker until a task starts, and then it says how far it is', () => {
+    expect(workers).toHaveLength(0);
     svc.start(example, 10);
-    expect(workers[0].posted[0]).toEqual({ command: 'start', steps: 10 });
+    expect(workers[0].posted).toEqual([{ steps: 10 }]);
     expect(svc.status()).toBe('running');
 
-    workers[0].emit({ type: 'progress', step: 3, steps: 10 });
+    workers[0].emit({ type: 'step', step: 3 });
     expect(svc.step()).toBe(3);
-    expect(svc.steps()).toBe(10);
   });
 
-  it('terminate corta a mitad: mata el worker y congela el progreso', () => {
+  it('cut in the middle: that worker is over and what was done stays in sight', () => {
     svc.start(example, 10);
-    workers[0].emit({ type: 'progress', step: 4, steps: 10 });
+    workers[0].emit({ type: 'step', step: 4 });
     svc.terminate();
 
     expect(workers[0].terminated).toBe(true);
     expect(svc.status()).toBe('terminated');
-    expect(svc.step()).toBe(4); // el progreso queda donde estaba
+    expect(svc.step()).toBe(4);
   });
 
-  it('marca done cuando la tarea completa', () => {
+  it('left alone, it gets to the end and closes itself: nobody has to cut it', () => {
     svc.start(example, 3);
-    workers[0].emit({ type: 'progress', step: 3, steps: 3 });
-    workers[0].emit({ type: 'done', steps: 3 });
+    workers[0].emit({ type: 'step', step: 3 });
+    workers[0].emit({ type: 'done' });
     expect(svc.status()).toBe('done');
+    expect(workers[0].terminated).toBe(false);
   });
 
-  it('un worker terminado no se reusa: start crea uno nuevo', () => {
+  it('a worker that is over is not used again: another one is born, from zero', () => {
     svc.start(example, 10);
-    workers[0].emit({ type: 'progress', step: 4, steps: 10 });
+    workers[0].emit({ type: 'step', step: 4 });
     svc.terminate();
 
-    svc.start(example, 5);
-    expect(workers).toHaveLength(2); // se creó un worker fresco
-    expect(workers[1].posted[0]).toEqual({ command: 'start', steps: 5 });
+    svc.start(example, 10);
+    expect(workers).toHaveLength(2);
+    expect(svc.births()).toBe(2);
     expect(svc.status()).toBe('running');
     expect(svc.step()).toBe(0);
   });
 
-  it('reset vuelve a idle y termina el worker', () => {
+  it('a worker that fails does not leave the task running forever', () => {
+    svc.start(example, 10);
+    workers[0].onerror?.({ message: 'boom' });
+    expect(svc.status()).toBe('terminated');
+  });
+
+  it('reset leaves no worker behind', () => {
     svc.start(example, 10);
     svc.reset();
     expect(svc.status()).toBe('idle');
-    expect(svc.step()).toBe(0);
+    expect(svc.births()).toBe(0);
     expect(workers[0].terminated).toBe(true);
   });
 });

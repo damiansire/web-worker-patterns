@@ -159,6 +159,7 @@
         "title": "Puntos clave",
         "items": [
           "terminate() corta al worker al instante, sin avisarle y sin que pueda guardar nada.",
+          "Metido en un bucle largo, un worker no puede leer un mensaje que diga «pará». terminate() lo corta igual.",
           "Un worker terminado no se puede volver a usar: hay que crear otro.",
           "Con close() el worker se cierra a sí mismo cuando ya no tiene nada que hacer.",
           "Mientras no lo termines, sigue ocupando memoria aunque no haga nada."

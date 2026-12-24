@@ -187,6 +187,29 @@ default-lesson-cast {
     transform: rotate(8deg);
   }
 }
+/* Which one it is, when there are several: each has its own helmet. */
+.e-worker[data-hat='1'] {
+  --e-hat: var(--pp-green-2);
+  --e-brim: var(--pp-green-3);
+}
+.e-worker[data-hat='2'] {
+  --e-hat: var(--pp-gold);
+  --e-brim: color-mix(in srgb, var(--pp-gold), var(--ink) 18%);
+}
+.e-worker[data-hat='3'] {
+  --e-hat: var(--pp-sky);
+  --e-brim: color-mix(in srgb, var(--pp-sky), var(--ink) 18%);
+}
+.e-worker[data-hat='4'] {
+  --e-hat: var(--pp-violet-2);
+  --e-brim: color-mix(in srgb, var(--pp-violet-2), var(--ink) 18%);
+}
+.e-worker[data-hat] .jh-hat-dome {
+  fill: var(--e-hat);
+}
+.e-worker[data-hat] .jh-hat-brim {
+  fill: var(--e-brim);
+}
 /* It failed: dizzy, with its helmet askew. It is still there. */
 .e-worker[data-mood='hurt'] {
   .e-ouch {
@@ -215,7 +238,7 @@ default-lesson-cast {
     fill: none;
     stroke-dasharray: 5 9;
   }
-  :is(.jh-worker-head, .jh-badge, .jh-badge-text, .jh-hat-hi, .jh-gold) {
+  :is(.jh-worker-head, .jh-worker-arm-l, .jh-worker-arm-r, .jh-badge, .jh-badge-text, .jh-gold) {
     display: none;
   }
 }
