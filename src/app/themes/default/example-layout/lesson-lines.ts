@@ -44,6 +44,9 @@ const main = (text: string): Line => ({ who: 'main', text });
 const sorry = (text: string): Line => ({ who: 'main', text, sorry: true });
 const worker = (text: string): Line => ({ who: 'worker', text });
 
+/** An address with no lesson behind it. */
+export const LOST = main('Esta dirección no lleva a ningún lado. ¿Jugamos?');
+
 /** Lesson 08: one number, kept by one worker, for every tab. */
 export function sharedTabsLine(s: {
   drawn: boolean;

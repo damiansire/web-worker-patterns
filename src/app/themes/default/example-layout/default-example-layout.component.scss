@@ -51,10 +51,6 @@ default-example-layout {
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
-.e-note {
-  color: var(--ink-muted);
-  font-size: var(--fs-body);
-}
 .e-words {
   padding: 2px 4px;
 }
@@ -567,7 +563,7 @@ default-example-layout {
     grid-template-columns: clamp(196px, 32%, 300px) minmax(0, 1fr);
     gap: 0 12px;
     align-items: stretch;
-    min-height: calc(100dvh - var(--sh-top-h) - 14px);
+    min-height: calc(100dvh - var(--sh-top-h) - 16px);
     padding: 7px 11px 11px 8px;
 
     > * {
@@ -663,5 +659,30 @@ default-example-layout {
         padding-block: 7px 10px;
       }
     }
+  }
+}
+
+/* ─── An address with nothing behind it: only main, bigger, and a button next to his legs ─── */
+.e-lost .pp-btn {
+  margin-left: calc(238 * var(--e-u));
+}
+@container e-stage (min-width: 720px) {
+  .e-stage.e-lost > * {
+    --e-u: min(0.09cqw, 0.16vh, 2px);
+    max-width: calc(640 * var(--e-u));
+  }
+}
+@media (orientation: portrait) {
+  .e-page:has(> .e-lost) {
+    grid-template-rows: auto minmax(auto, 1fr);
+    align-content: stretch;
+  }
+}
+@include small {
+  .e-lost .e-demo {
+    align-self: center;
+  }
+  .e-lost .pp-btn {
+    margin-left: 0;
   }
 }

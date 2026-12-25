@@ -26,6 +26,7 @@ import { ErrorDemo } from './demos/error-demo.component';
 import { FallbackDemo } from './demos/fallback-demo.component';
 import { LifecycleDemo } from './demos/lifecycle-demo.component';
 import { LimitsDemo } from './demos/limits-demo.component';
+import { LostDemo } from './demos/lost-demo.component';
 import { MessageDemo } from './demos/message-demo.component';
 import { OffloadDemo } from './demos/offload-demo.component';
 import { OffscreenDemo } from './demos/offscreen-demo.component';
@@ -71,6 +72,7 @@ type Side = 'notes' | 'code';
     FallbackDemo,
     LifecycleDemo,
     LimitsDemo,
+    LostDemo,
     MessageDemo,
     OffloadDemo,
     OffscreenDemo,
@@ -273,7 +275,13 @@ type Side = 'notes' | 'code';
           }
         </ng-template>
       } @else {
-        <p class="e-note">Ejemplo no encontrado.</p>
+        <div class="e-page">
+          <header class="e-head pp-bar"><h1 class="e-title">Acá no hay nada</h1></header>
+          <section class="e-stage e-lost pp-iso-grid" aria-label="Para seguir">
+            <default-lesson-cast />
+            <div class="e-demo"><default-lost-demo /></div>
+          </section>
+        </div>
       }
     </article>
   `,

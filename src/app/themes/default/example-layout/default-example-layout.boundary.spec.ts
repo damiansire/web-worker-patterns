@@ -116,4 +116,19 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
     // En la carga inicial la demo no se anima.
     expect(el.querySelector('.e-demo')!.classList).not.toContain('e-demo--back');
   });
+
+  it('an address with nothing behind it is not a dead end: main says so, and takes you to play', async () => {
+    const fixture = TestBed.createComponent(DefaultExampleLayoutComponent);
+    fixture.componentRef.setInput('exampleId', 'cualquiera');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.e-line')!.textContent).toContain('no lleva a ningún lado');
+    expect(el.querySelector('.e-worker')).toBeNull();
+    const way = el.querySelector('.e-demo a')!;
+    expect(way.textContent).toContain('Jugar');
+    expect(way.getAttribute('href')).toMatch(/^\/t\/default\/example\/./);
+    expect(handler.seen).toEqual([]);
+  });
 });

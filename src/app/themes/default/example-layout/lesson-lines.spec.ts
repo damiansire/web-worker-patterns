@@ -31,6 +31,7 @@ function typedIn(keep: Keep, pace: number): Round {
 
 /** Everything that can be said, lesson by lesson. */
 const SAID: Record<string, lines.Line[]> = {
+  lost: [lines.LOST],
   '03': every<Parameters<typeof lines.messageLine>[0]>({
     empty: either,
     failed: either,

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
-import { ThemeService } from '../../../../theming/theme.service';
+import { DefaultExampleLayoutComponent } from '../../example-layout/default-example-layout.component';
 import { MinuteComponent } from './minute.component';
 import { SixBoxesComponent } from './six-boxes.component';
 
@@ -13,7 +13,7 @@ import { SixBoxesComponent } from './six-boxes.component';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-story-trial',
-  imports: [MinuteComponent, RouterLink, SixBoxesComponent],
+  imports: [DefaultExampleLayoutComponent, MinuteComponent, SixBoxesComponent],
   template: `
     @switch (id()) {
       @case ('seis-cajas') {
@@ -27,10 +27,10 @@ import { SixBoxesComponent } from './six-boxes.component';
         }
       }
       @default {
-        <p>
-          Acá no hay nada para probar.
-          <a class="pp-btn" [routerLink]="['/t', themeId()]">Ir al inicio</a>
-        </p>
+        <!-- An address with nothing behind it, as any other. -->
+        @defer (on immediate) {
+          <default-example-layout />
+        }
       }
     }
   `,
@@ -43,7 +43,6 @@ import { SixBoxesComponent } from './six-boxes.component';
   `,
 })
 export class StoryTrialComponent {
-  protected readonly themeId = inject(ThemeService).activeId;
   protected readonly id = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id'))),
   );
