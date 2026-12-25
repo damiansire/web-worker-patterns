@@ -276,10 +276,14 @@
   h2 {
     font-size: calc(var(--fs-body) * 1.15);
     font-weight: 800;
+    text-wrap: balance;
   }
   .pp-btn {
-    width: 44px;
+    flex: none;
     min-height: 44px;
+  }
+  .pp-btn--icon {
+    width: 44px;
   }
   svg {
     width: 20px;

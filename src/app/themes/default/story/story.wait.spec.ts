@@ -1,6 +1,6 @@
 import { Component, provideZonelessChangeDetection, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { waitsUnderList } from './story.wait';
+import { underList, waitsUnseen } from './story.wait';
 
 /** A go at a level: whether it runs, and what it was told. */
 const aPlay = () => {
@@ -23,7 +23,7 @@ const play = signal<ReturnType<typeof aPlay> | null>(null);
 
 @Component({ selector: 'default-a-level', template: '' })
 class ALevel {
-  readonly held = waitsUnderList(play);
+  readonly held = waitsUnseen(play, underList());
 }
 @Component({
   imports: [ALevel],
@@ -34,7 +34,7 @@ class Shell {
   readonly level = viewChild.required(ALevel);
 }
 
-describe('waitsUnderList', () => {
+describe('lo que se juega espera mientras no se ve', () => {
   let fixture: ComponentFixture<Shell>;
   const list = async (open: boolean) => {
     fixture.componentInstance.list.set(open);

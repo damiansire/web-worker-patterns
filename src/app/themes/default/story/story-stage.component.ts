@@ -49,7 +49,7 @@ import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, ScriptedScene } from './story.levels';
 import { LEVEL_THINGS, tells, ThingId } from './story.signs';
 import { GOALS, countStars, StarId, starsTell } from './story.stars';
-import { waitsUnderList } from './story.wait';
+import { underList, waitsUnseen } from './story.wait';
 
 /** What no sign should cover, if there is room for it somewhere else. */
 const BETTER_SEEN =
@@ -379,15 +379,21 @@ const NAMES = 3;
         <aside #side class="pp-card lv-side" tabindex="-1">
           <header class="lv-side-head">
             <h2>Lo que pasó, en código</h2>
-            <button
-              type="button"
-              class="pp-btn pp-btn--icon"
-              aria-label="Cerrar"
-              title="Cerrar"
-              (click)="showCode(false)"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
+            @if (place() === 'below' && !play()?.told()) {
+              <button type="button" class="pp-btn" (click)="showCode(false)">
+                Volver al nivel
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="pp-btn pp-btn--icon"
+                aria-label="Cerrar"
+                title="Cerrar"
+                (click)="showCode(false)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            }
           </header>
           <default-level-code [scene]="scene()" />
           @if (cleared()) {
@@ -460,8 +466,14 @@ export class StoryStageComponent {
 
   /** The word being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
-  /** It also waits for the list of levels, while it is over the screen. */
-  private readonly held = waitsUnderList(this.play);
+  /** The scene was left above, and what is being read is the code under it. */
+  private readonly above = signal(false);
+  private readonly covered = underList();
+  /** It also waits when it can't be seen. Once it is over there is nothing to miss. */
+  private readonly held = waitsUnseen(
+    this.play,
+    computed(() => this.covered() || (this.above() && !this.play()?.told())),
+  );
   protected readonly stopped = computed(
     () => !!this.play()?.paused() && !this.word() && !this.asking() && !this.held(),
   );
@@ -550,6 +562,10 @@ export class StoryStageComponent {
       const resized = new ResizeObserver(() => this.arrange());
       resized.observe(this.rootEl().nativeElement);
       resized.observe(set);
+      const inSight = new IntersectionObserver((seen) =>
+        this.above.set(!seen[seen.length - 1].isIntersecting),
+      );
+      inSight.observe(set);
       // The page doesn't go on by itself with nobody watching.
       const onVisibility = () => {
         this.hidden.set(document.hidden);
@@ -561,6 +577,7 @@ export class StoryStageComponent {
       document.addEventListener('visibilitychange', onVisibility);
       destroyRef.onDestroy(() => {
         resized.disconnect();
+        inSight.disconnect();
         document.removeEventListener('visibilitychange', onVisibility);
       });
       this.start();
@@ -731,6 +748,9 @@ export class StoryStageComponent {
   /** Beside the scene, it takes room from it or gives it back. */
   protected showCode(on: boolean): void {
     if (on !== this.code() && this.place() === 'beside') this.stage?.travel();
+    // The scene was left above.
+    if (!on && this.code() && this.place() === 'below')
+      this.rootEl().nativeElement.scrollIntoView();
     this.code.set(on);
     if (!on) this.codeIsNew.set(false);
   }

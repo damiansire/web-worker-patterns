@@ -31,7 +31,7 @@ import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
 import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId } from './story.levels';
 import { INTRO_THINGS, newIn, tells, ThingId } from './story.signs';
-import { waitsUnderList } from './story.wait';
+import { underList, waitsUnseen } from './story.wait';
 
 /** What is told in slow motion, for whoever asks. */
 const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
@@ -362,7 +362,7 @@ export class StoryIntroComponent {
   protected readonly fresh = computed(() => newIn(this.step(), this.seen()));
   protected readonly marked = signal<ThingId | null>(null);
   /** The list of levels is over the screen, and the talk waits. */
-  private readonly held = waitsUnderList(this.play);
+  private readonly held = waitsUnseen(this.play, underList());
   protected readonly stopped = computed(
     () =>
       !!this.play()?.paused() && !this.word() && !this.listing() && !this.asking() && !this.held(),
