@@ -141,8 +141,8 @@ export const LEVELS: readonly Level[] = [
     chapter: 'more',
     title: 'Repartí las cajas',
     scene: null,
-    idea: 'con muchas cajas, varios workers terminan antes',
-    minutes: 2,
+    idea: 'con una fila, el que termina agarra la que sigue',
+    minutes: 3,
   },
   {
     id: '09-worker-limits',
