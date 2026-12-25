@@ -10,8 +10,8 @@ import {
   tappedAt,
   tapRows,
   times,
+  tookText,
   waitOf,
-  waitText,
 } from './story.taps';
 
 const tap = (at: number, handled: number): Tap => ({ at, handled, spot: { x: 1, y: 2 } });
@@ -41,35 +41,61 @@ describe('story taps', () => {
   });
 
   it('los tiempos van en segundos y con coma', () => {
-    expect(secs(1840)).toBe('1,8 s');
-    expect(secs(2004)).toBe('2 s');
-    expect(waitText(12)).toBe('al toque');
-    expect(waitText(430)).toBe('0,4 s');
+    expect(secs(1840)).toBe('1,8\xa0s');
+    expect(secs(2004)).toBe('2\xa0s');
+    expect(tookText(430)).toBe('0,4\xa0s');
+    expect(tookText(12)).toBe('menos de 0,1\xa0s');
     expect(times(1)).toBe('una vez');
     expect(times(4)).toBe('4 veces');
   });
 
   it('cada toque es un renglón tan largo como lo que esperó: el primero, el que más', () => {
-    const { rows, more } = tapRows(blocked.taps, 2000);
+    const { rows, more } = tapRows(blocked, 2000);
     expect(rows.map((r) => r.n)).toEqual([1, 2, 3, 4]);
-    expect(rows.map((r) => r.text)).toEqual(['1,5 s', '1 s', '0,6 s', '0,2 s']);
+    expect(rows.map((r) => r.text)).toEqual(['1,5\xa0s', '1\xa0s', '0,6\xa0s', '0,2\xa0s']);
     expect(rows[0].share).toBeCloseTo(0.755);
     expect([...rows].sort((a, b) => b.share - a.share)).toEqual(rows);
     expect(more).toBe(0);
   });
 
+  it('con main libre un toque sale "al toque"; con main ocupado, esperó aunque sea un poco', () => {
+    expect(tapRows(free, 2000).rows.map((r) => r.text)).toEqual(['al toque', 'al toque']);
+    const last = { ...blocked, taps: [tap(2060, 2110)] };
+    expect(tapRows(last, 2000).rows[0].text).toBe('menos de 0,1\xa0s');
+  });
+
   it('si no entran todos los renglones, dice cuántos quedaron afuera', () => {
-    const many = Array.from({ length: 9 }, (_, i) => tap(i * 100, 2000));
-    const { rows, more } = tapRows(many, 2000, 5);
-    expect(rows).toHaveLength(5);
-    expect(more).toBe(4);
+    const many = (length: number): Round => ({
+      ...blocked,
+      taps: Array.from({ length }, (_, i) => tap(i * 100, 2000)),
+    });
+    const { rows, more } = tapRows(many(9), 2000, 5);
+    expect(rows).toHaveLength(4); // and the fifth line says "y 5 más"
+    expect(more).toBe(5);
+    expect(tapRows(many(5), 2000, 5)).toMatchObject({ more: 0, rows: { length: 5 } });
+  });
+
+  it('un trabajo cortito también llevó algo: nunca dice "0 s"', () => {
+    const tiny: Round = { start: 0, jobs: [{ lane: 'worker', from: 10, to: 14 }], taps: [] };
+    const [, { jobs }] = lanesOf(tiny, spanOf([tiny]));
+    expect(jobs[0]).toMatchObject({ text: 'menos de 0,1\xa0s', textOut: true });
+  });
+
+  it('el tiempo de la caja no pisa los toques: si hay alguno al final, va afuera', () => {
+    const outWithTapAt = (at: number) => {
+      const jobs = [{ lane: 'main', from: 150, to: 2350 }] as const;
+      const [main] = lanesOf({ start: 0, jobs, taps: [tap(at, 2350)] }, 3000);
+      return main.jobs[0].textOut;
+    };
+    expect(outWithTapAt(400)).toBe(false);
+    expect(outWithTapAt(2000)).toBe(true);
   });
 
   it('las barras de las dos vueltas van en la misma escala', () => {
     const span = spanOf([blocked, free]);
     const [main, worker] = lanesOf(blocked, span);
     expect(main.jobs).toHaveLength(1);
-    expect(main.jobs[0]).toMatchObject({ left: 0, text: '2 s' });
+    expect(main.jobs[0]).toMatchObject({ left: 0, text: '2\xa0s' });
     expect(main.taps.map((t) => t.n)).toEqual([1, 2, 3, 4]);
     expect(worker).toMatchObject({ jobs: [], taps: [] });
 
@@ -82,14 +108,38 @@ describe('story taps', () => {
 
   it('todo entra en las barras, aunque el trabajo sea más largo que lo previsto', () => {
     const slow: Round = { start: 0, jobs: [{ lane: 'worker', from: 10, to: 9000 }], taps: [] };
-    const [, { jobs }] = lanesOf(slow, spanOf([slow, null]));
+    const [, { jobs }] = lanesOf(slow, spanOf([slow]));
     expect(jobs[0].left + jobs[0].width).toBeLessThanOrEqual(100);
-    expect(spanOf([null])).toBe(3000);
+    expect(spanOf([])).toBe(3400);
+  });
+
+  it('la barra de lo que todavía no terminó crece con la hora, y no dice cuánto tardó', () => {
+    const going: Round = { start: 0, jobs: [{ lane: 'worker', from: 0, to: null }], taps: [] };
+    const widthAt = (now: number) => lanesOf(going, spanOf([going], now), now)[1].jobs[0];
+    expect(widthAt(1500).width).toBeGreaterThan(widthAt(600).width);
+    expect(widthAt(1500).text).toBe('');
+    expect(widthAt(8000).width).toBeLessThanOrEqual(100);
+    expect(busyMs(going)).toBe(0);
+  });
+
+  it('los tics de cada reloj van en su barra, y se resume lo que main dejó de marcar', () => {
+    const round: Round = {
+      start: 0,
+      jobs: [{ lane: 'main', from: 1200, to: 3400 }],
+      taps: [],
+      ticks: { main: [500, 1000, 3410], worker: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000] },
+    };
+    const [main, worker] = lanesOf(round, spanOf([round]));
+    expect(main.ticks).toHaveLength(3);
+    expect(worker.ticks).toHaveLength(8);
+    expect(Math.max(...worker.ticks)).toBeLessThan(100);
+    expect(roundText(round)).toBe('2,2\xa0s sin un tic');
+    expect(roundText({ ...round, jobs: [] })).toBe('Los dos a la par');
   });
 
   it('cada vuelta se resume en una frase que sale de lo medido', () => {
     expect(busyMs(blocked)).toBe(2000);
-    expect(roundText(blocked)).toBe('2 s sin contestarte');
+    expect(roundText(blocked)).toBe('2\xa0s sin contestarte');
     expect(roundText(free)).toBe('Te contestó siempre');
     expect(roundText({ ...free, taps: [] })).toBe('Main estuvo libre');
   });
@@ -99,5 +149,7 @@ describe('story taps', () => {
     expect(comparedToMain(1700, 2000)).toBe('Tardé lo mismo que main.');
     expect(comparedToMain(3100, 2000)).toBe('Tardé un poco más que main.');
     expect(comparedToMain(1200, 2000)).toBe('Tardé un poco menos que main.');
+    expect(comparedToMain(600, 2200)).toBe('Tardé menos que main.');
+    expect(comparedToMain(5000, 2200)).toBe('Tardé más que main.');
   });
 });
