@@ -16,7 +16,7 @@ function empezar() {
 }
 
 function cortar() {
-  // AL INSTANTE: lo que estaba haciendo se pierde.
+  // Main no espera: lo que hacía se pierde.
   worker?.terminate();
   // No se vuelve a usar: empezar() crea otro.
   worker = undefined;

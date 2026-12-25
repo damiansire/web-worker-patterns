@@ -80,7 +80,7 @@ export function lifecycleLine(s: { status: LifecycleStatus; births: number }): L
         ? worker('Soy otro worker. Empiezo de cero.')
         : worker('Estoy contando. Si me cortás, se pierde.');
     case 'terminated':
-      return main('Lo corté en el acto. Lo que hacía se perdió.');
+      return main('Lo corté a la mitad. Lo que hacía se perdió.');
     case 'done':
       return main('Llegó al final y se cerró solo.');
   }

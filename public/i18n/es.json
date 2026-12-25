@@ -139,7 +139,7 @@
     "06-lifecycle-termination": {
       "title": "Ciclo de vida y terminación",
       "mission": "Cortalo antes del final",
-      "summary": "Un worker se crea, trabaja y en algún momento se termina. Acá arranca una tarea larga que avanza de a pasos, y podés cortarla por la mitad. Cortar es inmediato: lo que estaba haciendo se pierde.",
+      "summary": "Un worker se crea, trabaja y en algún momento se termina. Acá arranca una tarea larga que avanza de a pasos, y podés cortarla por la mitad. Main la corta sin esperar: lo que el worker estaba haciendo se pierde.",
       "terms": [
         {
           "term": "new Worker(…)",
@@ -147,18 +147,18 @@
         },
         {
           "term": "worker.terminate()",
-          "meaning": "main lo corta en el acto, esté haciendo lo que esté haciendo."
+          "meaning": "main lo corta sin esperarlo, esté haciendo lo que esté haciendo."
         },
         {
           "term": "close()",
           "meaning": "el worker se cierra solo, desde adentro, cuando terminó."
         }
       ],
-      "note": "Crear un worker lleva tiempo y memoria, porque el navegador le arma un entorno de JavaScript completo y separado. Al terminarlo, todo eso se libera, junto con los temporizadores que tuviera pendientes. Main no recibe ningún aviso cuando un worker se cierra solo: si le interesa saberlo, el worker tiene que mandar un mensaje antes.",
+      "note": "Crear un worker lleva tiempo y memoria, porque el navegador le arma un entorno de JavaScript completo y separado. Al terminarlo, todo eso se libera, junto con los temporizadores que tuviera pendientes. Para main el corte es inmediato, pero el worker puede tardar en apagarse: si está metido en un bucle, Chrome lo deja seguir hasta 2 segundos antes de cortarlo a la fuerza. Main no recibe ningún aviso cuando un worker se cierra solo: si le interesa saberlo, el worker tiene que mandar un mensaje antes.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "terminate() corta al worker al instante, sin avisarle y sin que pueda guardar nada.",
+          "terminate() corta al worker sin avisarle y sin que pueda guardar nada. A main no le llega ni un mensaje más.",
           "Metido en un bucle largo, un worker no puede leer un mensaje que diga «pará». terminate() lo corta igual.",
           "Un worker terminado no se puede volver a usar: hay que crear otro.",
           "Con close() el worker se cierra a sí mismo cuando ya no tiene nada que hacer.",
@@ -814,7 +814,7 @@
         "npc": "Sereno",
         "hello": "Una tarea larga: doce pasos.",
         "ask": "Podés cortarla cuando quieras.",
-        "done": "{El corte|terminate} es inmediato y final.",
+        "done": "{El corte|terminate} no avisa, y es final.",
         "paths": {
           "cut": {
             "label": "Arrancar la tarea",
