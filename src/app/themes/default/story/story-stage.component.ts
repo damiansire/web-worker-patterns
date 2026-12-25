@@ -200,8 +200,8 @@ const NAMES = 3;
             <svg class="pp-bubble-tail lv-tail" viewBox="0 0 80 40" aria-hidden="true">
               <path d="M0 4L76 24L0 34" />
             </svg>
-            @if (line()?.who === 'compositor') {
-              <default-level-face class="lv-who" who="compositor" />
+            @if (aside(); as who) {
+              <default-level-face class="lv-who" [who]="who" />
             }
             @for (said of shown(); track said.line) {
               <p class="lv-line">
@@ -439,6 +439,11 @@ export class StoryStageComponent {
   protected readonly spoken = computed(() => {
     const line = this.line();
     return line ? (line.who === 'note' ? line.text : `${line.who}: ${line.text}`) : '';
+  });
+  /** Who says it, if it isn't main. */
+  protected readonly aside = computed(() => {
+    const who = this.line()?.who;
+    return who === 'worker' || who === 'compositor' ? who : null;
   });
   /** Whose mouth is moving. */
   protected readonly talking = signal<Speaker | null>(null);

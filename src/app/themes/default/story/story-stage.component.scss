@@ -392,19 +392,9 @@
     .lv-before {
       display: none;
     }
-    /* Low and wide: over him is what is at hand. */
-    .lv-talk[data-who='worker'] {
-      bottom: calc(100% - var(--y0) - var(--u) * 298);
-      left: calc(var(--x0) + var(--u) * 740);
-      width: min(var(--u) * 576 + 12px, 100% - var(--x0) - var(--u) * 740 - 4px);
-      font-size: 15px;
-
-      .lv-tail {
-        left: calc(var(--u) * 378);
-      }
-    }
-    /* Next to him there is no room for words: they go where main talks, with his face on them. */
-    .lv-talk[data-who='compositor'] {
+    /* Next to them there is no room for words, only over your page: they go where main talks, with the
+       face of who says them. */
+    .lv-talk:is([data-who='worker'], [data-who='compositor']) {
       right: calc(100% - var(--x0) - var(--u) * 336);
       left: auto;
       top: auto;
