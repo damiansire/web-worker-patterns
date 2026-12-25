@@ -6,8 +6,10 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
+import { Point } from '../../../../core/domain/bridge';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
 import {
   ClockFace,
@@ -62,7 +64,9 @@ const FELT_MS = 100;
         <default-bridge-scene
           class="o-bridge"
           [goal]="svc.crossing().goal"
-          (finger)="svc.lead($event)"
+          [place]="svc.crossing().goal ?? svc.crossing().at"
+          [hint]="hint()"
+          (finger)="lead($event)"
         />
       }
     </div>
@@ -241,6 +245,16 @@ export class OffscreenDemo {
   });
   private readonly ending = computed(() => this.svc.crossing().ending);
   private readonly hasMap = computed(() => this.svc.crossing().hasMap);
+  private readonly touched = signal(false);
+  /** The bridge can be touched: it is shown when it is time to cross it, and at the end. */
+  protected readonly hint = computed(
+    () =>
+      !this.touched() &&
+      !this.svc.blocked() &&
+      !this.svc.error() &&
+      this.svc.gaps() !== null &&
+      (this.ending() === null || this.ending() === 'alone'),
+  );
 
   /** What can be done with the walker now: one thing at a time. */
   protected readonly move = computed(() => {
@@ -281,6 +295,8 @@ export class OffscreenDemo {
           blocked: this.svc.blocked(),
           sent: this.svc.crossing().goal !== null,
           finger: this.svc.crossing().byFinger,
+          late: this.svc.crossing().late,
+          touched: this.touched(),
           hasMap: this.hasMap(),
           ending: this.ending(),
           kept: this.kept(),
@@ -293,6 +309,11 @@ export class OffscreenDemo {
       // The worker is not on the edge: he is the one on the bridge.
       workers: () => [],
     });
+  }
+
+  protected lead({ at, since }: { at: Point; since: number }): void {
+    this.touched.set(true);
+    this.svc.lead(at, since);
   }
 
   protected toggle(): void {

@@ -297,8 +297,9 @@ export function wallLine(s: {
 
 /**
  * Lesson 14: main paints one clock and the worker the other, and the worker crosses a bridge that
- * turns. `sent`: he is on his way. `finger`: to where the finger is, or already there. `again`:
- * he fell once, and the map he got was taken away.
+ * turns. `sent`: he is on his way. `finger`: to where the finger is, or already there. `late`:
+ * that finger touched with main busy. `touched`: the bridge was, at some moment. `again`: he fell
+ * once, and the map he got was taken away.
  */
 export function offscreenLine(s: {
   supported: boolean;
@@ -306,6 +307,8 @@ export function offscreenLine(s: {
   blocked: boolean;
   sent: boolean;
   finger: boolean;
+  late: boolean;
+  touched: boolean;
   hasMap: boolean;
   ending: Ending | null;
   kept: boolean | null;
@@ -320,13 +323,22 @@ export function offscreenLine(s: {
   }
   if (!s.supported) return main('Acá un worker no puede pintar. Los pinto yo a los dos.');
   if (s.failed) return sorry('El worker no llegó. Sin él no hay quien cruce.');
-  if (s.finger) return main('Oigo tu dedo y se lo cuento. Ocupame.');
+  if (s.late && s.ending !== 'fell') return sorry('Tocaste hace rato, y recién ahora te oigo.');
+  if (s.finger) {
+    return s.ending === 'alone'
+      ? main('Te oigo y se lo cuento. Ocupame y tocá otra vez.')
+      : main('Oigo tu dedo y se lo cuento. Ocupame.');
+  }
   if (s.sent) {
     return s.hasMap
       ? main('Yo ni le hablo: va con el mapa.')
       : main('Yo lo guío: le aviso dónde doblar.');
   }
-  if (s.ending === 'alone') return main('Cruzó sin mí. Eso sí: tu dedo lo sigo oyendo yo.');
+  if (s.ending === 'alone') {
+    return s.touched
+      ? main('Cruzó sin mí. Eso sí: tu dedo lo sigo oyendo yo.')
+      : main('Cruzó sin mí. Pero tu dedo lo oigo yo: tocá el puente.');
+  }
   if (s.ending === 'mapped') return main('Fue solo, y yo estaba libre. Ocupame.');
   if (s.hasMap) return main('Ahora sabe el camino. Ocupame de nuevo.');
   if (s.ending === 'fell') return sorry('Doblaba, y no le pude avisar. ¿Y si tiene el mapa?');

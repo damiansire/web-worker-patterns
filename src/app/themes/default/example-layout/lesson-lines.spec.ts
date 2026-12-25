@@ -115,6 +115,8 @@ const SAID: Record<string, lines.Line[]> = {
     blocked: either,
     sent: either,
     finger: either,
+    late: either,
+    touched: either,
     hasMap: either,
     ending: [null, 'led', 'fell', 'straight', 'mapped', 'alone'],
     kept: [null, ...either],
