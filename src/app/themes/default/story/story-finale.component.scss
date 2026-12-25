@@ -8,10 +8,15 @@
   min-height: 400px;
   container-type: size;
 }
-/* What it says and its three buttons don't fit in less: the smallest phones scroll a little. */
+/* What it says and its buttons don't fit in less: the smallest phones scroll a little. */
 @media (max-width: 480px) {
   :host {
-    min-height: 680px;
+    min-height: 560px;
+  }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  :host {
+    min-height: 290px;
   }
 }
 .fi {
@@ -362,10 +367,35 @@
     min-height: 52px;
   }
 }
+/* A short one: there is no height for three rows of buttons. */
+@container (max-aspect-ratio: 1/1) and (max-width: 560px) and (max-height: 690px) {
+  .fi {
+    --gap: 10px;
+  }
+  .fi-go {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .fi-btn:first-child {
+    grid-column: 1 / -1;
+  }
+  .fi .fi-btn {
+    padding-inline: 0.5em;
+  }
+}
 /* A phone on its side: no room above anybody. */
 @container (max-height: 520px) and (min-aspect-ratio: 1/1) {
   .fi {
-    --unit: min(0.17cqh, 0.1cqw);
+    --gap: clamp(8px, 2.4cqh, 12px);
+    --unit: min(0.165cqh, 0.1cqw);
+  }
+  .fi .fi-btn {
+    min-height: 44px;
+    padding-block: 0.2em;
+    line-height: 1.15;
+  }
+  .fi-go {
+    min-height: 44px;
   }
   .fi-cast {
     grid-template-areas: 'says main worker';
@@ -383,6 +413,16 @@
   }
   .fi-set {
     --unit: min(0.15cqh, 0.105cqw);
+  }
+  .fi-window {
+    align-self: center;
+    width: 230px;
+    margin-bottom: 0;
+  }
+  .fi-page {
+    gap: 6px;
+    min-height: 0;
+    padding: 12px;
   }
 }
 

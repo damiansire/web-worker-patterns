@@ -1,20 +1,20 @@
 import { howMany, mainRemembers, seconds } from './story.finale';
 
-const words = (text: string) => text.split(/\s+/).length;
+const words = (text: string) => text.split(/\s+/).length; // \s takes the hard space, too
 
 describe('what is said at the end', () => {
   it('says the numbers of whoever played', () => {
     expect(mainRemembers({ touches: 63, freezes: 7, frozenMs: 14_200 })).toBe(
-      'Me tocaste 63 veces y me trabaste 7: 14 segundos en total.',
+      'Me tocaste 63 veces y me trabaste 7. En\xa0total, 14 segundos.',
     );
     expect(mainRemembers({ touches: 1, freezes: 1, frozenMs: 1240 })).toBe(
-      'Me tocaste 1 vez y me trabaste 1: 1,2 segundos en total.',
+      'Me tocaste 1 vez y me trabaste 1. En\xa0total, 1,2 segundos.',
     );
   });
 
   it('says only what it knows', () => {
     expect(mainRemembers({ touches: 0, freezes: 2, frozenMs: 5000 })).toBe(
-      'Me trabaste 2 veces: 5 segundos en total.',
+      'Me trabaste 2 veces. En\xa0total, 5 segundos.',
     );
     expect(mainRemembers({ touches: 12, freezes: 0, frozenMs: 0 })).toBe('Me tocaste 12 veces.');
     // Whoever got the stars before the game counted them.

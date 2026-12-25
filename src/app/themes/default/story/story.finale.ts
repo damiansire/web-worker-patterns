@@ -15,10 +15,10 @@ export function seconds(ms: number): string {
 export function mainRemembers({ touches, freezes, frozenMs }: Tally): string {
   if (!touches && !freezes) return '¡Las juntaste todas!';
   if (!freezes) return `Me tocaste ${times(touches)}.`;
-  const total = `${seconds(frozenMs)} en total.`;
+  const total = `En\xa0total, ${seconds(frozenMs)}.`;
   return touches
-    ? `Me tocaste ${times(touches)} y me trabaste ${freezes.toLocaleString('es')}: ${total}`
-    : `Me trabaste ${times(freezes)}: ${total}`;
+    ? `Me tocaste ${times(touches)} y me trabaste ${freezes.toLocaleString('es')}. ${total}`
+    : `Me trabaste ${times(freezes)}. ${total}`;
 }
 
 /** «3 millones», «850 mil»: how many things went in the pile. */
