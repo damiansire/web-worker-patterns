@@ -1,5 +1,5 @@
 import { secs, times } from '../story.taps';
-import { Fate, Job, Score } from './six.deal';
+import { Fate, Given, Job, noticedMs, Place, Score, wellPlaced, worstOf } from './six.deal';
 
 /** What is said in "Seis cajas". Every number in it was measured. */
 
@@ -87,9 +87,65 @@ export function results({ well, of, stuckMs }: Score): { well: string; stuck: st
   };
 }
 
-/** What main says about the round, before the rule. */
+/** What main says about the round, first of all. */
 export function closing({ well, of, stuckMs }: Score): string {
   if (well === of) return '¡Todas en su lugar! No paré ni una vez.';
+  if (!well) return '¡Ni una! Qué día me diste. ¿Otra?';
   if (stuckMs) return '¿Otra vuelta? A ver si no me trabás.';
   return 'No me trabaste. ¿Otra, sin viajes de más?';
+}
+
+const NAMES: Readonly<Record<Job['kind'], string>> = {
+  photo: 'La foto',
+  stars: 'Las estrellas',
+  sort: 'La lista',
+  sum: 'La cuenta',
+  button: 'El botón',
+};
+/** Where it goes, and why. It is as true for whoever got it right. */
+const GOES: Readonly<Record<Job['kind'], string>> = {
+  photo: 'La foto es pesada, y hace falta: al worker.',
+  stars: 'Las estrellas son de la página: yo, en pedazos.',
+  sort: 'La lista es pesada y de una pieza: al worker.',
+  sum: 'La cuenta es chiquita: la hago yo, sin viaje.',
+  button: 'El botón es de la página, y chiquito: yo.',
+};
+/** The photo has two good answers, and this is the other one. */
+const CUT_TOO = 'Cortada también anda: te atiendo entre pedazo y pedazo.';
+
+/** Where a box went, for whoever can't see the drawings. */
+export const TO: Readonly<Record<Place, string>> = {
+  main: 'a main',
+  worker: 'al worker',
+  scissors: 'en pedazos',
+  trash: 'a la basura',
+};
+
+/** What main says about one box, when the round is over. If it held the page, with its time. */
+export function lesson(given: Given): string {
+  const { kind, again } = given.job;
+  const ms = noticedMs(given);
+  if (kind === 'photo' && wellPlaced(given) && given.places[0] === 'scissors') return CUT_TOO;
+  if (!ms) return again ? `${NAMES[kind]} ya estaba hecha: a la basura.` : GOES[kind];
+  const held = `${NAMES[kind]} me ${kind === 'stars' ? 'trabaron' : 'trabó'} ${secs(ms)}`;
+  if (again) return `${held}, y ya estaba hecha.`;
+  return `${held}. ${kind === 'stars' ? 'Dámelas en pedazos.' : 'Esa es para el worker.'}`;
+}
+
+export interface Said {
+  text: string;
+  /** Something went wrong, and it shows in his face. */
+  sorry?: boolean;
+  /** The box he is talking about. */
+  about?: Job['id'];
+}
+
+/** How the round ends: how it went, the box there is more to learn from, and the rule. */
+export function ending(score: Score, given: readonly Given[]): readonly Said[] {
+  const worst = worstOf(given);
+  return [
+    { text: closing(score), sorry: !score.well },
+    ...(worst ? [{ text: lesson(worst), about: worst.job.id }] : []),
+    { text: THE_RULE },
+  ];
 }

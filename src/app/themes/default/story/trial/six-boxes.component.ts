@@ -24,7 +24,7 @@ import { SixPageComponent } from './six-page.component';
 import { bestFor, Given, Place, PLACES, wellPlaced } from './six.deal';
 import { Line, SixPlay } from './six.play';
 import { SixStage } from './six.stage';
-import { BOX_WORDS, BUSY_NOTE, results } from './six.words';
+import { BOX_WORDS, BUSY_NOTE, results, TO } from './six.words';
 import { SixWorks } from './six.works';
 
 const readSound = () => {
@@ -59,6 +59,7 @@ const readSound = () => {
       [class.is-picking]="picking()"
       [class.is-choosing]="choosing()"
       [class.is-hinting]="hinting()"
+      [class.is-sorry]="play.line()?.sorry"
     >
       <header class="six-top">
         <h1 class="six-title">Seis cajas</h1>
@@ -194,27 +195,36 @@ const readSound = () => {
               <p class="six-stuck" [class.is-good]="!play.score().stuckMs">{{ results().stuck }}</p>
               <ol class="six-given">
                 @for (one of given(); track one.job.id) {
-                  <li [class.is-well]="isWell(one)" [attr.data-by]="one.places[0]">
-                    <default-six-art [job]="one.job" />
-                    <span class="six-by">
-                      <ng-container
-                        [ngTemplateOutlet]="who"
-                        [ngTemplateOutletContext]="{ $implicit: one.places[0] }"
-                      />
-                      @if (isWell(one)) {
-                        <svg class="six-tick" viewBox="0 0 20 20" aria-label="bien">
-                          <path d="M4 10.500L8.500 15L16 5.500" />
-                        </svg>
-                      } @else {
-                        <svg class="six-to" viewBox="0 0 20 20" aria-label="mejor">
-                          <path d="M3 10H16M11 5L16 10L11 15" />
-                        </svg>
+                  <li>
+                    <button
+                      type="button"
+                      class="six-one"
+                      [class.is-told]="told() === one.job.id"
+                      [attr.data-by]="one.places[0]"
+                      [attr.aria-label]="howItWent(one)"
+                      (click)="play.ask(one)"
+                    >
+                      <default-six-art [job]="one.job" />
+                      <span class="six-by">
                         <ng-container
                           [ngTemplateOutlet]="who"
-                          [ngTemplateOutletContext]="{ $implicit: best(one) }"
+                          [ngTemplateOutletContext]="{ $implicit: one.places[0] }"
                         />
-                      }
-                    </span>
+                        @if (isWell(one)) {
+                          <svg class="six-tick" viewBox="0 0 20 20">
+                            <path d="M4 10.500L8.500 15L16 5.500" />
+                          </svg>
+                        } @else {
+                          <svg class="six-to" viewBox="0 0 20 20">
+                            <path d="M3 10H16M11 5L16 10L11 15" />
+                          </svg>
+                          <ng-container
+                            [ngTemplateOutlet]="who"
+                            [ngTemplateOutletContext]="{ $implicit: best(one) }"
+                          />
+                        }
+                      </span>
+                    </button>
                   </li>
                 }
               </ol>
@@ -319,6 +329,8 @@ export class SixBoxesComponent {
     [...this.play.given()].sort((a, b) => a.job.id - b.job.id),
   );
   protected readonly isWell = wellPlaced;
+  /** The box main is talking about, once the round is over. */
+  protected readonly told = computed(() => this.play.line()?.about ?? null);
   protected readonly talking = signal<Line['who'] | null>(null);
 
   // ── Sound: off until somebody asks for it, and then it is remembered ──
@@ -327,7 +339,7 @@ export class SixBoxesComponent {
   /** The worker has a box: his part joins the music. */
   private readonly loaded = signal(false);
   private readonly mood = computed(() => {
-    if (this.play.phase() === 'over') return 'won';
+    if (this.play.phase() === 'over' && this.play.score().well) return 'won';
     return this.loaded() ? 'worker' : 'main';
   });
 
@@ -340,6 +352,17 @@ export class SixBoxesComponent {
       }
     });
     effect(() => this.audio?.mood(this.mood()));
+    // His eyes go to the box he is talking about.
+    effect(() => {
+      const told = this.told() !== null;
+      afterNextRender(
+        () => {
+          const { nativeElement } = this.stageEl();
+          this.stage.lookAt(told ? nativeElement.querySelector('.is-told') : null);
+        },
+        { injector: this.injector },
+      );
+    });
     // Whoever talks moves their mouth for as long as the line takes to say.
     effect((onCleanup) => {
       const line = calm ? null : this.play.line();
@@ -463,6 +486,11 @@ export class SixBoxesComponent {
 
   protected best(given: Given): Place {
     return bestFor(given.job)[0];
+  }
+
+  protected howItWent(one: Given): string {
+    const went = `${BOX_WORDS[one.job.kind]}, ${TO[one.places[0]]}`;
+    return wellPlaced(one) ? `${went}: bien` : `${went}. Mejor, ${TO[this.best(one)]}`;
   }
 
   private startAudio(): void {

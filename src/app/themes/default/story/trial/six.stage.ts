@@ -110,6 +110,13 @@ export class SixStage implements SixScene {
     (who === 'main' ? this.main : this.worker).touch(who, at);
   }
 
+  /** Main looks at what he is talking about. */
+  lookAt(el: Element | null): void {
+    if (!el) return this.main.look(null);
+    const { left, top, width, height } = el.getBoundingClientRect();
+    this.main.look(this.toUnits({ clientX: left + width / 2, clientY: top + height / 2 }));
+  }
+
   // ── Where everything goes ──
   arrange(view: View): void {
     const { body, stage, mainRoom, workerRoom, back, front } = this.parts;
@@ -125,6 +132,7 @@ export class SixStage implements SixScene {
     body.style.setProperty('--u', `${at.k.toFixed(4)}px`);
     body.style.setProperty('--wall-at', px(rooms.wallAt));
     body.style.setProperty('--other-at', px(rooms.otherAt));
+    body.style.setProperty('--above', px(stage.offsetTop));
     body.parentElement?.classList.toggle('is-small', at.small);
     body.parentElement?.classList.toggle('is-flat', at.flat);
     this.main.frame(rooms.main);
@@ -675,13 +683,14 @@ export class SixStage implements SixScene {
   /** Whoever has something else to do at the party. */
   onCheer: () => void = () => undefined;
 
-  cheer(): void {
+  cheer(share: number): void {
     this.onCheer();
+    if (!share) return;
     this.main.celebrate('main');
     this.worker.celebrate('worker');
     if (this.calm) return;
     const { content, top } = this.at;
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 46 * share; i++) {
       const x = content.x + ((i * 0.618) % 1) * content.w;
       const bit = svgEl(this.parts.front, 'rect', {
         class: 'six-confetti',

@@ -9,9 +9,8 @@ import * as words from './six.words';
  * and what happens happens. What was sent away goes on by itself while the next one comes. It
  * doesn't draw anything nor work: it tells the stage and the ones who work what to do.
  */
-export interface Line {
+export interface Line extends words.Said {
   who: 'main' | 'worker';
-  text: string;
 }
 
 /** What is seen. Every promise resolves when it was seen. */
@@ -39,7 +38,8 @@ export interface SixScene {
   refuse(job: Job, place: Place): Promise<void>;
   /** The answer gets to the page. */
   land(job: Job): Promise<void>;
-  cheer(): void;
+  /** The page is ready. How many went well, from 0 to 1: that is how big the party is. */
+  cheer(share: number): void;
 }
 
 /** The ones who work (`SixWorks`). */
@@ -112,6 +112,11 @@ export class SixPlay {
     choose?.(place);
   }
 
+  /** With the round over, one of its boxes was touched: main tells where it goes, and why. */
+  ask(given: Given): void {
+    void this.tell([{ text: words.lesson(given), about: given.job.id }, { text: words.THE_RULE }]);
+  }
+
   /** The button of the page was pressed. */
   press(): void {
     if (this.phase() === 'waiting') this.say(words.WAIT_FOR_IT);
@@ -178,16 +183,24 @@ export class SixPlay {
     ]);
     if (gone()) return;
     this.line.set(null);
-    this.scene.cheer();
+    const { well, of } = this.score();
+    this.scene.cheer(well / of);
     await this.pace.wait(PARTY_MS);
     this.phase.set('over');
-    this.say(words.closing(this.score()));
-    await this.pace.read(words.closing(this.score()));
-    this.say(words.THE_RULE);
+    await this.tell(words.ending(this.score(), this.given()));
   }
 
-  private say(text: string, who: Line['who'] = 'main'): void {
-    this.line.set(text ? { who, text } : null);
+  /** One thing after the other, instead of whatever he was saying. */
+  private async tell(all: readonly words.Said[]): Promise<void> {
+    this.pace.stop();
+    for (const said of all) {
+      this.line.set({ who: 'main', ...said });
+      await this.pace.read(said.text);
+    }
+  }
+
+  private say(text: string, who: Line['who'] = 'main', sorry = false): void {
+    this.line.set(text ? { who, text, sorry } : null);
   }
 
   private async happen(
@@ -207,7 +220,7 @@ export class SixPlay {
         if (gone()) return;
         this.stuck.set(false);
         this.finish(job, block, block.ms);
-        this.say(words.afterStuck(job, block.ms, block.touches));
+        this.say(words.afterStuck(job, block.ms, block.touches), 'main', true);
         return scene.offMain(job);
       }
       case 'quick': {
@@ -282,7 +295,7 @@ export class SixPlay {
       } catch {
         if (gone()) return;
         await scene.giveBack(job);
-        this.say(words.WORKER_BROKE);
+        this.say(words.WORKER_BROKE, 'main', true);
         back(job);
       }
     });

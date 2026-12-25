@@ -9,6 +9,7 @@ import {
   scoreOf,
   slotsOf,
   wellPlaced,
+  worstOf,
 } from './six.deal';
 
 const ROUNDS = [1, 2, 3, 4, 5, 6];
@@ -117,5 +118,20 @@ describe('how it went', () => {
       given(again, ['scissors'], 14),
     ]);
     expect(score).toEqual({ well: 1, of: 3, stuckMs: 1700 });
+  });
+
+  it('the mistake to talk about is the one that held the page for the longest', () => {
+    const heavy = given(again, ['main'], 1650);
+    expect(worstOf([given(photo, ['main'], 1600), given(sum, ['worker']), heavy])).toBe(heavy);
+  });
+
+  it('if nothing held it, it is the first one that came down, whenever it was done', () => {
+    const first = given(photo, ['trash', 'worker']);
+    // In pieces main holds the page for an instant that nobody can notice.
+    expect(worstOf([given(again, ['scissors'], 14), first, given(sum, ['worker'])])).toBe(first);
+  });
+
+  it('with everything in its place there is none', () => {
+    expect(worstOf([given(photo, ['worker']), given(sum, ['main'])])).toBeNull();
   });
 });

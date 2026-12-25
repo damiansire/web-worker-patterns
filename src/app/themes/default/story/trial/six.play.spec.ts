@@ -153,7 +153,39 @@ describe('a round of "Seis cajas"', () => {
       phases.add(play.phase());
       return bestFor(job)[0];
     });
-    expect(scene.cheer).toHaveBeenCalledOnce();
+    expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(1);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(play.line()?.text).toBe(THE_RULE);
+  });
+
+  it('with none in its place there is no party, and main tells what to do next time', async () => {
+    const { play, scene, playRound } = rehearse();
+    // The very worst: the big ones on main, and the small ones on a trip.
+    const worst: Readonly<Record<Job['kind'], Place>> = {
+      photo: 'main',
+      stars: 'main',
+      sort: 'main',
+      sum: 'worker',
+      button: 'worker',
+    };
+    await playRound((job, tries) => (tries ? 'main' : worst[job.kind]));
+    expect(play.score().well).toBe(0);
+    expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(0);
+    expect(play.line()?.sorry).toBe(true);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(play.line()?.about).toBe(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(play.line()?.text).toBe(THE_RULE);
+  });
+
+  it('at the end every box can be asked about, over whatever main was saying', async () => {
+    const { play, playRound } = rehearse();
+    await playRound((job) => bestFor(job)[0]);
+    for (const one of play.given()) {
+      play.ask(one);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(play.line()?.about).toBe(one.job.id);
+    }
     await vi.advanceTimersByTimeAsync(20_000);
     expect(play.line()?.text).toBe(THE_RULE);
   });

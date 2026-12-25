@@ -1,8 +1,14 @@
-import { dealFor } from './six.deal';
+import { dealFor, Given, Job, Place, PLACES } from './six.deal';
 import * as words from './six.words';
 
-const [photo, sum, stars, again, , button] = dealFor(1);
+const round = dealFor(1);
+const [photo, sum, stars, again, sort, button] = round;
 const trip = { ms: 0, totalMs: 40, queued: false };
+const given = (job: Job, place: Place, stuckMs = 0): Given => ({ job, places: [place], stuckMs });
+/** Every box, wherever it went, and with the page held for as long as main took. */
+const lessons = [...round, { ...sort, again: true }].flatMap((job) =>
+  PLACES.flatMap((place) => [0, 1712].map((ms) => words.lesson(given(job, place, ms)))),
+);
 
 const everything = [
   words.FIRST_LINE,
@@ -28,6 +34,8 @@ const everything = [
   words.closing({ well: 6, of: 6, stuckMs: 0 }),
   words.closing({ well: 4, of: 6, stuckMs: 1700 }),
   words.closing({ well: 4, of: 6, stuckMs: 0 }),
+  words.closing({ well: 0, of: 6, stuckMs: 6100 }),
+  ...lessons,
 ];
 
 describe('what is said in "Seis cajas"', () => {
@@ -50,6 +58,33 @@ describe('what is said in "Seis cajas"', () => {
       'Tardé más',
     );
     expect(words.afterTrip(sum, 5, { ms: 30, totalMs: 40, queued: false })).toBe('Da 5.');
+  });
+
+  it('of the box that held the page, it says for how long and where it goes', () => {
+    expect(words.lesson(given(photo, 'main', 1712))).toBe(
+      'La foto me trabó 1,7\xa0s. Esa es para el worker.',
+    );
+    expect(words.lesson(given(stars, 'main', 1712))).toContain('en pedazos');
+    expect(words.lesson(given(again, 'main', 1712))).toContain('ya estaba hecha');
+  });
+
+  it('whoever cut the photo is not told to give it to the worker', () => {
+    expect(words.lesson(given(photo, 'scissors', 12))).not.toContain('worker');
+    expect(words.lesson(given(photo, 'worker'))).toContain('worker');
+  });
+
+  it('the round ends with how it went, the worst mistake and the rule', () => {
+    const all = [given(photo, 'main', 1712), given(sum, 'worker'), given(stars, 'main', 1650)];
+    const said = words.ending({ well: 0, of: 3, stuckMs: 3362 }, all);
+    expect(said.map(({ about }) => about)).toEqual([undefined, photo.id, undefined]);
+    expect(said[0].sorry).toBe(true);
+    expect(said.at(-1)?.text).toBe(words.THE_RULE);
+  });
+
+  it('with everything in its place there is no mistake to talk about', () => {
+    const said = words.ending({ well: 1, of: 1, stuckMs: 0 }, [given(photo, 'worker')]);
+    expect(said).toHaveLength(2);
+    expect(said[0].sorry).toBe(false);
   });
 
   it('with the photo, the worker lets it speak for itself', () => {

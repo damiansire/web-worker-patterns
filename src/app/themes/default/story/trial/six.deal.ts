@@ -170,12 +170,20 @@ export interface Score {
 }
 
 /** Shorter than this, nobody can tell that the page stopped. */
-export const NOTICED_MS = 100;
+const NOTICED_MS = 100;
+export const noticedMs = ({ stuckMs }: Given): number => (stuckMs < NOTICED_MS ? 0 : stuckMs);
 
 export function scoreOf(given: readonly Given[]): Score {
   return {
     well: given.filter(wellPlaced).length,
     of: given.length,
-    stuckMs: given.reduce((ms, g) => ms + (g.stuckMs < NOTICED_MS ? 0 : g.stuckMs), 0),
+    stuckMs: given.reduce((ms, g) => ms + noticedMs(g), 0),
   };
+}
+
+/** The mistake to talk about: what held the page for the longest, or the first one there was. */
+export function worstOf(given: readonly Given[]): Given | null {
+  const wrong = given.filter((g) => !wellPlaced(g));
+  const [worst] = wrong.sort((a, b) => noticedMs(b) - noticedMs(a) || a.job.id - b.job.id);
+  return worst ?? null;
 }
