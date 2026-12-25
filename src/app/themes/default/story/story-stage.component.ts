@@ -49,6 +49,7 @@ import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, ScriptedScene } from './story.levels';
 import { LEVEL_THINGS, tells, ThingId } from './story.signs';
 import { GOALS, countStars, StarId, starsTell } from './story.stars';
+import { waitsUnderList } from './story.wait';
 
 /** What no sign should cover, if there is room for it somewhere else. */
 const BETTER_SEEN =
@@ -459,8 +460,10 @@ export class StoryStageComponent {
 
   /** The word being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
+  /** It also waits for the list of levels, while it is over the screen. */
+  private readonly held = waitsUnderList(this.play);
   protected readonly stopped = computed(
-    () => !!this.play()?.paused() && !this.word() && !this.asking(),
+    () => !!this.play()?.paused() && !this.word() && !this.asking() && !this.held(),
   );
   /** For what the pause covers: it can't be pressed. */
   protected readonly behind = computed(() => (this.stopped() ? '' : null));
@@ -753,6 +756,8 @@ export class StoryStageComponent {
   }
 
   protected escape(): void {
+    // The one that closes the list isn't for what is under it.
+    if (this.rootEl().nativeElement.closest('[inert]')) return;
     if (this.asking()) this.closeAsk();
     else if (this.word()) this.closeWord();
     else this.showCode(false);
