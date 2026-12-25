@@ -21,7 +21,7 @@
     "02-main-thread": {
       "title": "El main thread y el event loop",
       "summary": "Todo lo que hace tu página (ejecutar JavaScript, calcular el layout, pintar, responder clics y teclas) corre en UN SOLO hilo: el main thread, sobre un único event loop que procesa una tarea por vez. Y las tareas son atómicas: una vez que una empezó, no se puede interrumpir hasta que termina. Por eso una función que tarda 50 ms congela TODO durante esos 50 ms: no hay un segundo hilo que atienda mientras tanto. Ese es el cuello de botella que los Web Workers vienen a destrabar.",
-      "whatToWatch": "Velo en acción: «Tic, tac» (un contador en el main y en un worker) y «Pasarle lo pesado» muestran este bloqueo; «Pintar desde otro hilo» muestra el otro lado, un dibujo que sigue porque corre fuera del main.",
+      "whatToWatch": "Velo en acción: «Tic, tac» (un contador en el main y en un worker) y «Pasale lo pesado» muestran este bloqueo; «Pintá con main ocupado» muestra el otro lado, un dibujo que sigue porque corre fuera del main.",
       "note": "Pero «se congela todo» no es del todo exacto. El navegador tiene OTRO hilo (el compositor) que sigue vivo aunque el main esté bloqueado: puede recomponer y mover capas YA pintadas. Por eso una animación CSS de transform u opacity (que maneja el compositor) puede seguir fluida durante el jank, mientras que un setInterval, el layout, el repintado y los eventos (todo lo que vive en el main) se congelan. Es el mismo principio de «sacar trabajo del main», pero del lado del navegador.",
       "takeaways": {
         "title": "Puntos clave",
