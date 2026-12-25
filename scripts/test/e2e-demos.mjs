@@ -422,6 +422,24 @@ await check('07 · darla ocupa a main menos que copiarla', async (page) => {
   return `darla ${give}ms · copiarla ${copy}ms (64 MB)`;
 });
 
+await check('10 · la fila reparte mejor que darle todas a uno', async (page) => {
+  await openExample(page, '10-worker-pool');
+  /** With everything done, the bar says when each worker ended. */
+  const took = async (row) => {
+    const bar = page.locator('default-lesson-bar').nth(row);
+    await bar.getByRole('img', { name: /^El 1 terminó/ }).waitFor({ timeout: 60_000 });
+    return msOf(await bar.getByText(A_TIME).innerText());
+  };
+  const first = page.getByRole('button', { name: /al worker 1\b/ });
+  for (let i = 0; i < 8; i++) await first.click();
+  const hand = await took(0);
+  await page.getByRole('button', { name: 'La fila', exact: true }).click();
+  const line = await took(1);
+  assert(line * 1.3 < hand, `la fila (${line}ms) no fue mucho mejor que uno solo (${hand}ms)`);
+  await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 10_000 });
+  return `todas a uno ${hand}ms · la fila ${line}ms`;
+});
+
 await check('11 · guardando solo la última, tu búsqueda llega mucho antes', async (page) => {
   await openExample(page, '11-backpressure-scheduling');
   /** Whoever looks for "naranja" that way: how many searches it took, and the wait, in ms. */
@@ -515,7 +533,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 16;
+const EXPECTED_CHECKS = 17;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
