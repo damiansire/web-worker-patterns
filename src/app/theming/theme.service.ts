@@ -12,9 +12,8 @@ const THEME_STORAGE_KEY = 'wwp-theme';
  * global de la librería UI de cada theme sin que se pisen. El `data-theme` en
  * `<html>` activa el bloque de tokens correspondiente (§6).
  *
- * El estado de dominio NO vive acá: cambiar de theme no toca el
- * ExampleRunnerService ni los demo-services, así un worker corriendo sigue
- * corriendo al hacer el switch.
+ * El estado de dominio NO vive acá: cambiar de theme no toca los demo-services,
+ * así un worker corriendo sigue corriendo al hacer el switch.
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {

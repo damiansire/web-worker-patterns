@@ -3,9 +3,7 @@ import { createCounter } from './counter.worker.logic';
 
 /**
  * Worker canónico del contador (ARQUITECTURA §3.1). Cablea la lógica pura
- * (`counter.worker.logic.ts`) a `postMessage`. Valida el pipeline
- * worker -> runner -> thread-monitor: un worker emite ticks en un hilo separado
- * y el monitor los registra.
+ * (`counter.worker.logic.ts`) a `postMessage`: emite ticks en un hilo separado.
  *
  * Protocolo neutral:
  *   in:  { command: 'start', intervalMs?: number } | { command: 'stop' } | { command: 'reset' }

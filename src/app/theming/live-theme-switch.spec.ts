@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ExampleRunnerService } from '../core/services/example-runner.service';
+import { LifecycleDemoService } from '../core/services/lifecycle-demo.service';
 import { ThemeService } from './theme.service';
 import { THEME_REGISTRY } from './theme.tokens';
 import { ThemeId, ThemePack } from './theme.types';
@@ -7,8 +7,11 @@ import { WorkerExample } from '../core/domain/examples/example.model';
 
 class FakeWorker {
   onmessage: ((e: MessageEvent) => void) | null = null;
+  terminated = false;
   postMessage(): void {}
-  terminate(): void {}
+  terminate(): void {
+    this.terminated = true;
+  }
   emit(data: unknown): void {
     this.onmessage?.({ data } as MessageEvent);
   }
@@ -20,14 +23,13 @@ function pack(id: ThemeId): ThemePack {
 }
 
 /**
- * El requisito clave de la arquitectura (§1 / §10.9): cambiar de theme con un
- * worker corriendo NO reinicia el estado. El runner es singleton root e
- * independiente del ThemeService, así que un switch de theme no lo toca.
+ * The key requirement of the architecture (§1 / §10.9): changing the theme with a worker running
+ * does NOT start anything again. The service of each demo is a root singleton that knows nothing
+ * about themes, so a switch doesn't touch it.
  */
 describe('live theme switching preserves domain state', () => {
-  it('conserva el worker corriendo y los carriles al cambiar de theme', () => {
-    // Dos themes fake: el motor es data-driven, así que alcanza con dos ids
-    // cualquiera en el registry para ejercitar el switch (§10.9).
+  it('the worker goes on, and so does what it had done', () => {
+    // Two made-up themes: the engine is driven by data, so any two ids in the registry will do.
     const registry = new Map<ThemeId, ThemePack>([
       ['alpha', pack('alpha')],
       ['beta', pack('beta')],
@@ -35,34 +37,31 @@ describe('live theme switching preserves domain state', () => {
     TestBed.configureTestingModule({
       providers: [{ provide: THEME_REGISTRY, useValue: registry }],
     });
-    const runner = TestBed.inject(ExampleRunnerService);
+    const demo = TestBed.inject(LifecycleDemoService);
     const theme = TestBed.inject(ThemeService);
 
     const fake = new FakeWorker();
     const example: WorkerExample = {
-      id: '01-setinterval-counter',
-      order: 1,
-      category: 'understanding',
-      i18nKey: 'examples.01-setinterval-counter',
+      id: '06-lifecycle-termination',
+      order: 6,
+      category: 'management',
+      i18nKey: 'examples.06-lifecycle-termination',
       workerFactory: () => fake as unknown as Worker,
       snippets: {},
     };
 
-    runner.runWorkerDemo(example, { intervalMs: 10, ticks: 10 });
-    fake.emit({ type: 'tick', tick: 1 });
-    fake.emit({ type: 'tick', tick: 2 });
-    const lanesBefore = runner.workerLanes()!.find((l) => l.id === 'worker')!.segments.length;
-    expect(runner.workerTicks()).toBe(2);
+    demo.start(example, 10);
+    fake.emit({ type: 'step', step: 1 });
+    fake.emit({ type: 'step', step: 2 });
 
-    // Cambiar de theme en pleno funcionamiento.
     theme.setTheme('beta');
+    expect(theme.activeId()).toBe('beta');
+    expect(fake.terminated).toBe(false);
+    expect(demo.status()).toBe('running');
+    expect(demo.step()).toBe(2);
 
-    // El worker sigue corriendo y el runner conserva sus carriles.
-    expect(runner.workerTicks()).toBe(2);
-    expect(runner.workerLanes()!.find((l) => l.id === 'worker')!.segments.length).toBe(lanesBefore);
-
-    // Y sigue emitiendo después del switch.
-    fake.emit({ type: 'tick', tick: 3 });
-    expect(runner.workerTicks()).toBe(3);
+    // And what it says after the switch still arrives.
+    fake.emit({ type: 'step', step: 3 });
+    expect(demo.step()).toBe(3);
   });
 });

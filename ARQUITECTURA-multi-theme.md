@@ -29,7 +29,7 @@ La consecuencia práctica más linda: como el estado vive en signals a nivel roo
 ```
 ┌─────────────────────────────────────────────┐
 │  DOMINIO (neutral, se escribe una vez)        │
-│  workers reales · runner · thread-monitor     │
+│  workers reales · un servicio por demo        │
 │  registry de 10 ejemplos · i18n · estado      │
 └───────────────────┬─────────────────────────┘
                     │ contratos (interfaces)
@@ -67,7 +67,6 @@ src/app/
 │   │       ├── heavy-compute.worker.ts
 │   │       └── ...
 │   ├── services/
-│   │   ├── example-runner.service.ts    # spawnea workers, corre demos
 │   │   ├── thread-monitor.service.ts    # emite actividad de hilos (signals)
 │   │   └── language.service.ts          # wrapper de Transloco
 │   └── tokens/
@@ -468,7 +467,7 @@ export const routes: Routes = [
 ## 10. Plan de implementación (orden sugerido para Claude Desktop)
 
 1. **Andamiaje.** Angular 22 zoneless, Transloco, estructura de carpetas, lint de boundaries (`core` no importa `themes`).
-2. **Dominio primero.** Migrar los 10 workers reales + `examples.registry` + `ThreadMonitorService` + `ExampleRunnerService`. Sin UI todavía: testear con Vitest que un worker emite ticks y el monitor los registra.
+2. **Dominio primero.** Migrar los 10 workers reales + `examples.registry` + `ThreadMonitorService`. Sin UI todavía: testear con Vitest que un worker emite ticks y el monitor los registra.
 3. **Contrato de tokens.** Definir los nombres semánticos y un theme "skeleton" gris que los rellene, para validar el puente.
 4. **Motor de theming.** `ThemePack`, `ThemeService` (con inyección/purga de CSS), host con `ngComponentOutlet`, guard de ruta.
 5. **Theme 1 completo (brutalist).** Es el más simple (sin librería) → valida el pipeline punta a punta: shell, home, example-layout, los 4 primitivos, su `ThreadVisualizer`.

@@ -59,7 +59,7 @@ export interface WorkerExample {
   i18nKey: string;
   /** Qué demo educativa muestra (si tiene worker). */
   demo?: DemoKind;
-  /** El worker real, si el ejemplo usa uno. Cada theme lo corre vía el runner. */
+  /** El worker real, si el ejemplo usa uno. Lo levanta el servicio de su demo. */
   workerFactory?: () => Worker;
   /** Fábrica de SharedWorker (ej. 08): se llama una vez por cada conexión/panel. */
   sharedWorkerFactory?: () => SharedWorker;
