@@ -1,6 +1,6 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { LearningProgressService } from '../../../core/services/learning-progress.service';
-import { readStored, writeStored } from '../../../core/utils/safe-storage';
+import { onStoredElsewhere, readStored, writeStored } from '../../../core/utils/safe-storage';
 import {
   Chapter,
   CHAPTERS,
@@ -171,6 +171,11 @@ export class StoryProgress {
       }),
     })),
   );
+
+  constructor() {
+    const stop = onStoredElsewhere(SAVE_KEY, () => this.save.set(load()));
+    inject(DestroyRef).onDestroy(stop);
+  }
 
   /** Whether a level is cleared or a lesson is done. */
   isDone(id: string): boolean {

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { completePath, parse, serialize } from '../domain/learning/progress';
 import { LearningProgressService } from './learning-progress.service';
 
 const fresh = () => {
@@ -54,6 +55,19 @@ describe('LearningProgressService', () => {
 
     expect(reloaded.learned().has('post-message')).toBe(true);
     expect(reloaded.isPathDone('03-basic-communication', 'message')).toBe(true);
+  });
+
+  it('lo que se recorre en otra pestaña no se pierde al seguir en esta', () => {
+    localStorage.clear();
+    const here = fresh();
+    // La otra pestaña guarda lo suyo, y el navegador le avisa a esta.
+    const there = completePath(parse(null), '03-basic-communication', 'message');
+    localStorage.setItem('wwp-progress', serialize(there));
+    dispatchEvent(new StorageEvent('storage', { key: 'wwp-progress' }));
+    here.completePath('01-setinterval-counter', 'worker');
+
+    expect(fresh().isPathDone('03-basic-communication', 'message')).toBe(true);
+    expect(fresh().isPathDone('01-setinterval-counter', 'worker')).toBe(true);
   });
 
   it('un guardado roto no impide arrancar', () => {

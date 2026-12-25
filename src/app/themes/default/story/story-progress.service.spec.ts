@@ -91,6 +91,22 @@ describe('StoryProgress', () => {
     expect(progress.lastIdea()).toBe('el worker no va más rápido, pero me deja libre');
   });
 
+  it('lo que se hace en otra pestaña cuenta en esta, y ninguna le borra lo suyo a la otra', () => {
+    const here = load();
+    here.completeLesson('08-shared-worker');
+    // The other tab started from what was saved, and does one more lesson.
+    const saved = JSON.parse(localStorage.getItem('wwp-story')!) as { lessons: string[] };
+    saved.lessons.push('12-shared-array-buffer');
+    localStorage.setItem('wwp-story', JSON.stringify(saved));
+    dispatchEvent(new StorageEvent('storage', { key: 'wwp-story' }));
+    expect(here.isLessonDone('12-shared-array-buffer')).toBe(true);
+
+    here.visit('03-basic-communication');
+    const later = load();
+    expect(later.isLessonDone('08-shared-worker')).toBe(true);
+    expect(later.isLessonDone('12-shared-array-buffer')).toBe(true);
+  });
+
   it('con las 12 estrellas toca el final, una vez', () => {
     const progress = load();
     for (const step of INTRO_STEP_IDS) progress.completePath(INTRO_ID, step);
