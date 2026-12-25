@@ -16,12 +16,13 @@ import {
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../../../theming/theme.service';
 import { HAND } from '../../primitives/hand.art';
-import { View, viewFor } from '../level/level.layout';
+import type { View } from '../level/level.layout';
 import { LevelFace } from '../level/level-face.component';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
 import { SixArtComponent } from './six-art.component';
 import { SixPageComponent } from './six-page.component';
 import { bestFor, Given, Place, PLACES, wellPlaced } from './six.deal';
+import { sixViewFor } from './six.layout';
 import { Line, SixPlay } from './six.play';
 import { SixStage } from './six.stage';
 import { BOX_WORDS, BUSY_NOTE, results, TO } from './six.words';
@@ -284,7 +285,7 @@ export class SixBoxesComponent {
   private readonly stage = new SixStage();
   protected readonly play = new SixPlay(this.stage, this.works);
 
-  protected readonly view = signal<View>(viewFor(innerWidth, innerHeight));
+  protected readonly view = signal<View>(sixViewFor(innerWidth, innerHeight));
   /** In the hand of the player, and where it would fall. */
   protected readonly held = signal(false);
   protected readonly over = signal<Place | null>(null);
@@ -404,7 +405,7 @@ export class SixBoxesComponent {
       this.stage.onCheer = () => this.party.set(true);
       if (this.soundOn()) this.startAudio();
       const resize = new ResizeObserver(() => {
-        this.view.set(viewFor(innerWidth, innerHeight));
+        this.view.set(sixViewFor(innerWidth, innerHeight));
         afterNextRender(() => this.stage.arrange(this.view()), { injector: this.injector });
       });
       resize.observe(stage);

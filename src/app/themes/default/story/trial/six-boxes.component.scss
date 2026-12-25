@@ -812,6 +812,8 @@
 
 /* ─── Lying down, with no room over their heads: what they say goes where the title was ─── */
 .six.is-flat {
+  position: relative;
+
   .six-title {
     position: absolute;
     clip-path: inset(50%);
@@ -819,22 +821,28 @@
     height: 1px;
     overflow: hidden;
   }
+  // The row above is all for what they say: these go on the floor, under the page.
   .six-pips {
+    position: absolute;
+    z-index: 1;
+    bottom: 10px;
+    left: 14px;
     gap: 4px;
-    margin-left: auto;
+    pointer-events: none;
 
     li {
       width: 20px;
       height: 18px;
       border-width: 1.5px;
       border-radius: 5px;
+
+      &:not([data-by]) {
+        background: var(--pp-well);
+      }
     }
     default-six-art {
       display: none;
     }
-  }
-  &:not([data-phase='over']) .six-sound {
-    margin-left: 0;
   }
   .six-body {
     overflow: visible;
@@ -849,22 +857,20 @@
     width: auto;
     height: 0;
   }
-  // Over his head, up to the little squares: a long line goes to the left, and its tail stays.
+  // Over his head, up to the button of the sound: a long line goes to the left, and its tail stays.
   .six-talk .six-says {
-    --taken: 198px;
+    --taken: 50px;
     --free: calc(100cqw - var(--taken) - var(--x0) - var(--u) * 470);
     position: absolute;
     bottom: 0;
     left: calc(var(--x0) + var(--u) * 470);
     width: max-content;
+    max-width: calc(100cqw - var(--taken));
     margin: 0;
     padding: 0.35em 0.9em;
-    font-size: 15px;
+    font-size: clamp(13px, 2.5cqw, 15px);
     white-space: normal;
     translate: min(-50%, var(--free) - 100%);
-  }
-  &[data-phase='over'] .six-talk .six-says {
-    --taken: 50px; // the little squares are gone
   }
   .six-talk .six-tail {
     left: calc(max(50%, 100% - var(--free)) - 0.75em);
@@ -879,14 +885,20 @@
     right: calc(100cqw - 54px - var(--x0) - var(--u) * 1042 - 0.75em);
     left: auto;
   }
+  .six-page {
+    font-size: clamp(10px, calc(var(--u) * 28.8), 12px);
+  }
   .six-board {
     top: 6px;
     right: 9px;
-    left: calc(var(--x0) + var(--u) * 588);
+    left: min(calc(var(--x0) + var(--u) * 588), calc(100% - 258px));
     gap: 0.35em;
     width: auto;
     padding: 0.4em 0.4em 0.7em;
-    font-size: 13.5px;
+    font-size: clamp(12.5px, calc(var(--u) * 34), 13.5px);
+  }
+  .six-well {
+    line-height: 1.1;
   }
 }
 

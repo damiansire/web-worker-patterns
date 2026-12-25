@@ -1,11 +1,12 @@
 import { CONTENT, MAIN_AT } from '../scene/scene.art';
-import { layoutFor, placeAt, roomsOf } from './six.layout';
+import { layoutFor, placeAt, roomsOf, sixViewFor } from './six.layout';
 
 /** The room the stage has in each screen: monitor, laptop, tablet, phones. */
 const STAGES = [
   ['wide', 2960, 1270],
   ['wide', 1366, 800],
   ['wide', 828, 270],
+  ['wide', 542, 194],
   ['tall', 804, 760],
   ['tall', 374, 500],
   ['tall', 344, 330],
@@ -34,10 +35,18 @@ describe('where everything goes in "Seis cajas"', () => {
       [false, false],
       [false, false],
       [true, true],
+      [true, true],
       [false, false],
       [false, false],
       [true, false],
     ]);
+  });
+
+  it('the two rooms go side by side on a phone lying down, however small it is', () => {
+    expect(sixViewFor(844, 390)).toBe('wide');
+    expect(sixViewFor(568, 320)).toBe('wide');
+    expect(sixViewFor(360, 640)).toBe('tall');
+    expect(sixViewFor(580, 500)).toBe('tall');
   });
 
   it("what is let go on someone is theirs, and in the middle of nowhere, nobody's", () => {

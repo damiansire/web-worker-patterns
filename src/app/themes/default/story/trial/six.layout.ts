@@ -1,6 +1,6 @@
 import type { FrameInsets } from '../scene/scene';
 import { MAIN_AT, WORKER_AT } from '../scene/scene.art';
-import type { View } from '../level/level.layout';
+import { type View, viewFor } from '../level/level.layout';
 import { frameFor } from '../story.home';
 import type { Place } from './six.deal';
 
@@ -68,6 +68,13 @@ export interface Layout extends Plan {
   small: boolean;
   /** There is nothing over their heads: what they say goes somewhere else. */
   flat: boolean;
+}
+
+/** Under this height, one thing below the other never fits. */
+const LOW_PX = 400;
+
+export function sixViewFor(width: number, height: number): View {
+  return width > height && height < LOW_PX ? 'wide' : viewFor(width, height);
 }
 
 /** What the names of the scissors and of the bin need, side by side, in px. */
