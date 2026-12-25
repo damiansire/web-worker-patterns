@@ -1,0 +1,39 @@
+import { inFlavor } from '../../../../core/domain/examples/code-flavor';
+import { LEVEL_CODE } from './level.code';
+
+/** What fits in a line of code on a phone 390 px wide, without cutting it. */
+const PHONE_LINE = 43;
+
+describe('level code', () => {
+  const all = Object.entries(LEVEL_CODE).flatMap(([scene, steps]) =>
+    steps.flatMap((step) =>
+      (['js', 'angular'] as const).map((flavor) => ({ scene, flavor, ...inFlavor(step, flavor) })),
+    ),
+  );
+
+  it('cada línea entra entera en un celular', () => {
+    const cut = all.flatMap(({ scene, flavor, code }) =>
+      code
+        .split('\n')
+        .filter((line) => line.length > PHONE_LINE)
+        .map((line) => `${scene}, ${flavor}: ${line}`),
+    );
+    expect(cut).toEqual([]);
+  });
+
+  it('cada paso se cuenta en una frase corta', () => {
+    for (const { note } of Object.values(LEVEL_CODE).flat()) {
+      expect(note.split(' ').length, note).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it('el worker que se crea se despide, también en Angular', () => {
+    for (const [scene, steps] of Object.entries(LEVEL_CODE)) {
+      for (const flavor of ['js', 'angular'] as const) {
+        const code = steps.map((step) => inFlavor(step, flavor).code).join('\n');
+        const lives = scene === 'counter' && flavor === 'js'; // his clock goes on with the page
+        if (code.includes('new Worker(') && !lives) expect(code).toContain('worker.terminate()');
+      }
+    }
+  });
+});
