@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../../../theming/theme.service';
+import { HAND } from '../../primitives/hand.art';
 import { View, viewFor } from '../level/level.layout';
 import { LevelFace } from '../level/level-face.component';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
@@ -180,9 +181,7 @@ const readSound = () => {
           @if (hinting()) {
             <span class="six-hand" aria-hidden="true">
               <svg viewBox="-16 -12 74 92">
-                <path
-                  d="M-5 4C-9 -4 3 -9 7 0L15 20C20 14 27 17 28 22C33 18 39 21 40 26C45 24 50 28 50 34L49 52C48 66 40 74 27 74C15 74 9 68 4 59L-9 40C-14 32 -5 26 1 32L7 38Z"
-                />
+                <path [attr.d]="hand" />
               </svg>
             </span>
           }
@@ -258,6 +257,7 @@ export class SixBoxesComponent {
   protected readonly words = BOX_WORDS;
   protected readonly busyNote = BUSY_NOTE;
   protected readonly places = PLACES;
+  protected readonly hand = HAND;
   protected readonly placeWords: Readonly<Record<Place, string>> = {
     main: 'Dársela a main',
     worker: 'Mandársela al worker',
