@@ -287,6 +287,11 @@ default-lesson-cast {
 .e-main[data-mood='asking'] .jh-main-arm-r {
   transform: rotate(-34deg) scale(1.15);
 }
+.e-main.is-sorry .jh-mouth {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: scale(0.8, -0.55);
+}
 .e-main[data-mood='glad'] {
   .jh-main-arm-l {
     transform: rotate(118deg) scale(1.1);

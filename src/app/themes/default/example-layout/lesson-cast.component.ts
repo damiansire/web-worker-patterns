@@ -84,6 +84,7 @@ const LETTER_MAX = 9;
         [attr.data-mood]="mood()"
         [attr.data-holds]="stage.stuck() ? stage.hands() : null"
         [class.is-keeping]="stage.keeps()"
+        [class.is-sorry]="stage.line()?.sorry"
       >
         <g ePapers [papers]="stage.keeps() ?? []" />
       </svg>

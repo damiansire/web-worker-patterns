@@ -13,6 +13,8 @@ import type { What } from './demos/transfer-things.logic';
 export interface Line {
   who: 'main' | 'worker';
   text: string;
+  /** Something went wrong, and it shows in main's face. */
+  sorry?: true;
 }
 
 /** What fits in half a bubble, in letters. */
@@ -39,6 +41,7 @@ const CLEARLY_MORE = 1.35;
 const FELT_MS = 50;
 
 const main = (text: string): Line => ({ who: 'main', text });
+const sorry = (text: string): Line => ({ who: 'main', text, sorry: true });
 const worker = (text: string): Line => ({ who: 'worker', text });
 
 /** Lesson 08: one number, kept by one worker, for every tab. */
@@ -58,7 +61,7 @@ export function sharedTabsLine(s: {
 
 /** Lesson 03: a letter goes and its answer comes back. */
 export function messageLine(s: { empty: boolean; failed: boolean; answered: boolean }): Line {
-  if (s.failed) return main('El worker no pudo contestar.');
+  if (s.failed) return sorry('El worker no pudo contestar.');
   if (s.empty) return main('Escribí algo primero.');
   return s.answered ? worker('Te lo devuelvo en mayúsculas.') : main('Mandale algo al worker.');
 }
@@ -78,18 +81,18 @@ export function errorLine(s: {
   all: boolean;
 }): Line {
   if (s.waiting && s.late) {
-    return main(`Esperé y no me dijo ${s.half ? 'más ' : ''}nada. ¿Lo despido?`);
+    return sorry(`Esperé y no me dijo ${s.half ? 'más ' : ''}nada. ¿Lo despido?`);
   }
   if (s.waiting) {
     return s.half ? worker('Voy por la mitad.') : main('Solo sé lo que él me cuenta. Espero.');
   }
-  if (s.how === 'fired' && s.heavy) return main('Estaba trabajando. Lo que hizo se perdió.');
+  if (s.how === 'fired' && s.heavy) return sorry('Estaba trabajando. Lo que hizo se perdió.');
   if (s.all) return main('Un error avisa. El silencio, no: para eso es el reloj.');
   switch (s.how) {
     case 'done':
       return main('Tardó más que mi reloj, pero me iba avisando.');
     case 'failed':
-      return main('Falló, y lo supe en el acto. Él sigue ahí.');
+      return sorry('Falló, y lo supe en el acto. Él sigue ahí.');
     case 'fired':
       return main('Se fue, y este es otro. Mandale una caja.');
     case null:
@@ -107,7 +110,7 @@ export function lifecycleLine(s: { status: LifecycleStatus; births: number }): L
         ? worker('Soy otro worker. Empiezo de cero.')
         : worker('Estoy contando. Si me cortás, se pierde.');
     case 'terminated':
-      return main('Lo corté a la mitad. Lo que hacía se perdió.');
+      return sorry('Lo corté a la mitad. Lo que hacía se perdió.');
     case 'done':
       return main('Llegó al final y se cerró solo.');
   }
@@ -137,7 +140,7 @@ export function transferLine(s: {
   switch (s.last.what) {
     case 'heap':
       return copied
-        ? main(`Copiarlas me toca a mí. Me trabé ${formatTime(s.copyMs)}.`)
+        ? sorry(`Copiarlas me toca a mí. Me trabé ${formatTime(s.copyMs)}.`)
         : main('Así, sueltas, no puedo darlas. Solo copiarlas.');
     case 'box':
       return copied
@@ -150,7 +153,7 @@ export function transferLine(s: {
     case 'portrait':
       return copied
         ? main('Le pinté bigotes a la mía. La tuya sigue igual.')
-        : main('¿Y mi foto? Te la di y la quería pintar.');
+        : sorry('¿Y mi foto? Te la di y la quería pintar.');
   }
 }
 
@@ -230,9 +233,9 @@ export function poolLine(s: {
       : main('La fila no sabe cuál pesa más, y no le hace falta.');
   }
   if (s.hand) {
-    return main(
-      `${s.hand.even ? 'Quedó parejo' : `El ${s.hand.last} quedó tapado`}. ¿Y si agarran de la fila?`,
-    );
+    return s.hand.even
+      ? main('Quedó parejo. ¿Y si agarran de la fila?')
+      : sorry(`El ${s.hand.last} quedó tapado. ¿Y si agarran de la fila?`);
   }
   if (s.line !== null) return main('Ahora se ve cuál pesa. ¿Le empatás a la fila?');
   return s.seen
@@ -257,7 +260,7 @@ export function searchLine(s: {
   if (last) return main(`La tuya tardó ${formatTime(last)}. ¿Y si pido una por letra?`);
   if (s.all) {
     return cameOld(s.all)
-      ? main('Primero llegaron las viejas. ¿Y si guardo solo la última?')
+      ? sorry('Primero llegaron las viejas. ¿Y si guardo solo la última?')
       : main('Escribiste despacio y no se juntó nada. ¿La escribo yo?');
   }
   return main('Buscá «naranja». ¿Una búsqueda por letra, o solo la última?');
@@ -288,8 +291,8 @@ export function wallLine(s: {
   if (s.turns) return main('Cada uno tuvo su número. No faltó ninguno.');
   if (!s.missing) return main('Esta vez no se pisaron. Probá de nuevo.');
   return s.slow
-    ? main('Los dos pintan el mismo, y el siguiente queda sin nadie.')
-    : main(`Pintaron doce cada uno, y quedaron ${s.missing} sin pintar.`);
+    ? sorry('Los dos pintan el mismo, y el siguiente queda sin nadie.')
+    : sorry(`Pintaron doce cada uno, y quedaron ${s.missing} sin pintar.`);
 }
 
 /**
@@ -316,7 +319,7 @@ export function offscreenLine(s: {
       : main('Le dije que cruce y me ocupaste.');
   }
   if (!s.supported) return main('Acá un worker no puede pintar. Los pinto yo a los dos.');
-  if (s.failed) return main('El worker no llegó. Sin él no hay quien cruce.');
+  if (s.failed) return sorry('El worker no llegó. Sin él no hay quien cruce.');
   if (s.finger) return main('Oigo tu dedo y se lo cuento. Ocupame.');
   if (s.sent) {
     return s.hasMap
@@ -326,12 +329,12 @@ export function offscreenLine(s: {
   if (s.ending === 'alone') return main('Cruzó sin mí. Eso sí: tu dedo lo sigo oyendo yo.');
   if (s.ending === 'mapped') return main('Fue solo, y yo estaba libre. Ocupame.');
   if (s.hasMap) return main('Ahora sabe el camino. Ocupame de nuevo.');
-  if (s.ending === 'fell') return main('Doblaba, y no le pude avisar. ¿Y si tiene el mapa?');
+  if (s.ending === 'fell') return sorry('Doblaba, y no le pude avisar. ¿Y si tiene el mapa?');
   if (s.ending === 'straight') return main('Ese tramo era derecho. Ocupame de nuevo y mirá.');
   if (s.ending === 'led') return main('Llegó, porque le avisé dónde doblar. Ocupame.');
   if (s.again) return main('Otra vez sin mapa: depende de mí.');
-  if (s.kept) return main('Mi reloj se paró. El del worker, no. Que cruce.');
-  if (s.kept === false) return main('Esta vez se frenaron los dos. Probá de nuevo.');
+  if (s.kept) return sorry('Mi reloj se paró. El del worker, no. Que cruce.');
+  if (s.kept === false) return sorry('Esta vez se frenaron los dos. Probá de nuevo.');
   return main('Un reloj lo pinto yo; el otro, el worker. Ocupame.');
 }
 
