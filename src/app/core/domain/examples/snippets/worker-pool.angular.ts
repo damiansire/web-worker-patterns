@@ -1,4 +1,5 @@
 import { InAngular } from '../code-flavor';
+import { PRIMES_WORKER_ANGULAR } from './count-primes.snippet';
 
 /** The code of `worker-pool.snippets.ts`, file by file, as it reads in Angular. */
 export const WORKER_POOL_ANGULAR: Record<string, InAngular> = {
@@ -11,16 +12,18 @@ export const WORKER_POOL_ANGULAR: Record<string, InAngular> = {
 export class EquipoDeWorkers {
   readonly hechas = signal(0);
   private cajas: number[] = [];
-  private readonly equipo = Array.from({ length: 4 }, () => new Worker(
-    new URL('./primos.worker', import.meta.url),
-    { type: 'module' },
-  ));
+  private readonly equipo = [1, 2, 3, 4].map(
+    () => new Worker(
+      new URL('./primos.worker', import.meta.url),
+      { type: 'module' },
+    ),
+  );
 
-  /** Cada número es una caja: hasta dónde contar primos. */
+  /** Cada caja dice hasta dónde contar primos. */
   repartir(cajas: number[]) {
     this.cajas = [...cajas];
     this.hechas.set(0);
-    for (const worker of this.equipo) this.darleOtra(worker);
+    this.equipo.forEach((w) => this.darleOtra(w));
   }
 
   private darleOtra(worker: Worker) {
@@ -28,14 +31,14 @@ export class EquipoDeWorkers {
     if (!caja) return; // no queda ninguna: descansa
     worker.onmessage = () => {
       this.hechas.update((n) => n + 1);
-      this.darleOtra(worker); // terminó: agarra otra
+      this.darleOtra(worker); // terminó: otra
     };
     worker.postMessage(caja);
   }
 }`,
   },
 
-  'primos.worker.js': 'same',
+  'primos.worker.js': PRIMES_WORKER_ANGULAR,
 
   'sin-pool.js': {
     file: 'sin-equipo.ts',

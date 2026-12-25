@@ -1,4 +1,5 @@
 import { InAngular } from '../code-flavor';
+import { PRIMES_FILE_ANGULAR } from './count-primes.snippet';
 
 /** The code of `degradation.snippets.ts`, file by file, as it reads in Angular. */
 export const DEGRADATION_ANGULAR: Record<string, InAngular> = {
@@ -38,7 +39,7 @@ export class ContadorDePrimos {
       try {
         return await this.contarEnWorker(hasta);
       } catch {
-        // Hay workers, pero este no arrancó o falló.
+        // Hay workers, pero este no anduvo.
       }
     }
     // Plan B: la misma cuenta, aunque ocupe a main.
@@ -67,5 +68,5 @@ export class ContadorDePrimos {
 
   'primos.worker.js': 'same',
 
-  'primos.js': 'same',
+  'primos.js': PRIMES_FILE_ANGULAR,
 };

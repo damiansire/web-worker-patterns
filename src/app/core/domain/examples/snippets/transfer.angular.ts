@@ -30,14 +30,14 @@ export class MandarFoto {
   }
 
   copiar() {
-    // Viaja una copia: la foto sigue entera en el signal.
+    // Viaja una copia: la foto sigue acá.
     this.worker.postMessage({ box: this.foto() });
   }
 
   dar() {
     const box = this.foto()!;
     this.worker.postMessage({ box }, [box]);
-    this.foto.set(null); // ya no es nuestra: quedó en 0 bytes
+    this.foto.set(null); // quedó en 0 bytes
   }
 }`,
   },

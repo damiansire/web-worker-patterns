@@ -7,7 +7,7 @@ export const DEGRADATION_SNIPPETS: Record<string, string> = {
   'main.js': `import { contar } from './plan-b.js';
 
 // Quien la usa no sabe quién hizo la cuenta.
-console.log('Hay', await contar(5_000_000), 'primos');`,
+console.log(await contar(5_000_000), 'primos');`,
 
   'plan-b.js': `import { contarPrimos } from './primos.js';
 
@@ -16,7 +16,7 @@ export async function contar(hasta) {
     try {
       return await contarEnWorker(hasta);
     } catch {
-      // Hay workers, pero este no arrancó o falló.
+      // Hay workers, pero este no anduvo.
     }
   }
   // Plan B: la misma cuenta, aunque ocupe a main.

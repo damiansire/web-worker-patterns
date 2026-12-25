@@ -4,8 +4,8 @@ import { PRIMES_FILE, PRIMES_WORKER_OF_FILE } from './count-primes.snippet';
  * Lesson 04, giving the heavy work away: the same count in a worker and in main.
  */
 export const PRIMES_SNIPPETS: Record<string, string> = {
-  'en-un-worker.js': `// Main le pasa la cuenta al worker y queda libre: la
-// página sigue contestando.
+  'en-un-worker.js': `// Main le pasa la cuenta al worker y queda libre:
+// la página sigue contestando.
 const worker = new Worker(
   new URL('./primos.worker.js', import.meta.url),
   { type: 'module' },

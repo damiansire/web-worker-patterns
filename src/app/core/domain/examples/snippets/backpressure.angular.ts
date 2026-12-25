@@ -1,4 +1,5 @@
 import { InAngular } from '../code-flavor';
+import { PRIMES_WORKER_ANGULAR } from './count-primes.snippet';
 
 /** The code of `backpressure.snippets.ts`, file by file, as it reads in Angular. */
 export const BACKPRESSURE_ANGULAR: Record<string, InAngular> = {
@@ -20,9 +21,9 @@ export class TodoJunto {
     inject(DestroyRef).onDestroy(() => this.worker.terminate());
   }
 
-  /** Cada número es un pedido: hasta dónde contar primos. */
+  /** Cada pedido dice hasta dónde contar primos. */
   pedir(pedidos: number[]) {
-    // De golpe: uno se hace y los demás esperan en la fila del worker.
+    // De golpe: hace uno y los demás esperan.
     for (const hasta of pedidos) this.worker.postMessage(hasta);
   }
 }`,
@@ -47,7 +48,7 @@ export class DeAPoco {
   constructor() {
     this.worker.onmessage = () => {
       this.sinContestar--;
-      this.mandar(); // contestó uno: sale el próximo
+      this.mandar(); // contestó uno: va otro
     };
     inject(DestroyRef).onDestroy(() => this.worker.terminate());
   }
@@ -57,7 +58,7 @@ export class DeAPoco {
     this.mandar();
   }
 
-  /** Lo que falta lo tiene main: lo urgente va primero. */
+  /** Lo que falta lo tiene main: va primero. */
   pedirUrgente(hasta: number) {
     this.faltan.update((faltan) => [hasta, ...faltan]);
     this.mandar();
@@ -74,5 +75,5 @@ export class DeAPoco {
 }`,
   },
 
-  'primos.worker.js': 'same',
+  'primos.worker.js': PRIMES_WORKER_ANGULAR,
 };

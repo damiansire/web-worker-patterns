@@ -7,18 +7,18 @@ export const TRANSFER_SNIPPETS: Record<string, string> = {
   { type: 'module' },
 );
 worker.onmessage = ({ data }) =>
-  console.log('El worker tiene ' + data.bytes + ' bytes');
+  console.log('El worker recibió', data, 'bytes');
 
-// 64 MB de datos en un ArrayBuffer (bytes en memoria).
+// 64 MB de datos: bytes en memoria.
 const box = new ArrayBuffer(64 * 1024 * 1024);
 
-// COPIAR es lo normal. La copia la hace main, acá mismo,
-// y se queda con la suya.
+// COPIAR es lo normal. La copia la hace main, acá
+// mismo, y se queda con la suya.
 worker.postMessage({ box });
 console.log(box.byteLength); // 67108864: sigue acá
 
-// DAR (transferir): la lista del final dice qué cambia de dueño.
-// No se copia nada.
+// DAR (transferir): la lista del final dice qué
+// cambia de dueño. No se copia nada.
 worker.postMessage({ box }, [box]);
 console.log(box.byteLength); // 0: ya no es de main`,
 
@@ -26,6 +26,6 @@ console.log(box.byteLength); // 0: ya no es de main`,
 
 addEventListener('message', ({ data }) => {
   box = data.box;
-  postMessage({ bytes: box.byteLength });
+  postMessage(box.byteLength);
 });`,
 };

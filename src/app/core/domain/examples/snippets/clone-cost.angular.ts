@@ -7,17 +7,21 @@ export const CLONE_COST_ANGULAR: Record<string, InAngular> = {
     note: 'Las mediciones van a un signal: el gráfico crece con cada una.',
     code: `import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 
-// El mismo texto, entero o cortado en muchos objetos.
+// El mismo texto, entero o en muchos objetos.
 function armarCaja(megas: number, pedazos: number) {
-  const texto = 'x'.repeat((megas * 1024 * 1024) / pedazos);
-  return Array.from({ length: pedazos }, (_, i) => ({ i, texto }));
+  const letras = megas * 1024 * 1024;
+  const texto = 'x'.repeat(letras / pedazos);
+  return Array.from(
+    { length: pedazos },
+    (_, i) => ({ i, texto }),
+  );
 }
 
 @Injectable()
 export class MedidorDeCopia {
   readonly curva = signal<{ megas: number; ms: number }[]>([]);
   private readonly worker = new Worker(
-    new URL('./clone-cost.worker', import.meta.url),
+    new URL('./copia.worker', import.meta.url),
     { type: 'module' },
   );
 
@@ -32,7 +36,7 @@ export class MedidorDeCopia {
     }
   }
 
-  // La copia se hace acá adentro, en postMessage: la hace main.
+  // La copia la hace main, adentro de postMessage.
   private medir(caja: object[]): number {
     const inicio = performance.now();
     this.worker.postMessage(caja);
@@ -41,5 +45,5 @@ export class MedidorDeCopia {
 }`,
   },
 
-  'clone-cost.worker.js': 'same',
+  'copia.worker.js': 'same',
 };

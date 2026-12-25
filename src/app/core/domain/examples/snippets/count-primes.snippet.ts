@@ -1,3 +1,5 @@
+import { typed } from './typed';
+
 /**
  * A heavy count, complete: the lessons that give it to a worker show these same files, so what is
  * copied from any of them runs.
@@ -32,3 +34,7 @@ export const PRIMES_WORKER_OF_FILE = `import { contarPrimos } from './primos.js'
 addEventListener('message', ({ data: hasta }) => {
   postMessage(contarPrimos(hasta));
 });`;
+
+const NUMBER = { '(hasta)': '(hasta: number)' };
+export const PRIMES_WORKER_ANGULAR = typed('primos.worker.js', PRIMES_WORKER, NUMBER);
+export const PRIMES_FILE_ANGULAR = typed('primos.js', PRIMES_FILE, NUMBER);

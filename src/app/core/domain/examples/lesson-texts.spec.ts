@@ -28,8 +28,25 @@ describe('lesson texts', () => {
     }
   });
 
+  it('its code fits in the panel of a laptop, and no comment is cut in two', () => {
+    const COLUMNS = 52;
+    const long = (code: string) =>
+      code.split('\n').filter((line) => line.length > COLUMNS && !line.includes('new URL('));
+    for (const { id, snippets } of LESSONS) {
+      const angular = Object.values(ANGULAR_CODE[id]).flatMap((v) =>
+        v === 'same' ? [] : [v.code],
+      );
+      expect(Object.values(snippets).flatMap(long), id).toEqual([]);
+      expect(
+        angular.flatMap(long).filter((line) => /\/[/*]/.test(line)),
+        id,
+      ).toEqual([]);
+    }
+  });
+
   it('nobody has to know a lesson by its old number: they go by their titles', () => {
-    const numbered = /ejemplo \d|\(\d\d\)/;
+    // In prose, "(07)"; postMessage(10) is just code.
+    const numbered = /ejemplo \d|(?<!\w)\(\d\d\)/;
     for (const example of LESSONS) {
       const angular = Object.values(ANGULAR_CODE[example.id]).map((v) =>
         v === 'same' ? '' : v.code,

@@ -3,27 +3,34 @@
  */
 export const CLONE_COST_SNIPPETS: Record<string, string> = {
   'medir.js': `const worker = new Worker(
-  new URL('./clone-cost.worker.js', import.meta.url),
+  new URL('./copia.worker.js', import.meta.url),
   { type: 'module' },
 );
 
-// El mismo texto, entero o cortado en muchos objetos.
+// El mismo texto, entero o en muchos objetos.
 function armarCaja(megas, pedazos) {
-  const texto = 'x'.repeat((megas * 1024 * 1024) / pedazos);
-  return Array.from({ length: pedazos }, (_, i) => ({ i, texto }));
+  const letras = megas * 1024 * 1024;
+  const texto = 'x'.repeat(letras / pedazos);
+  return Array.from(
+    { length: pedazos },
+    (_, i) => ({ i, texto }),
+  );
 }
 
-// La copia se hace acá adentro, en postMessage: la hace main.
+// La copia la hace main, adentro de postMessage.
 function medir(caja) {
   const inicio = performance.now();
   worker.postMessage(caja);
   return performance.now() - inicio;
 }
 
-console.log('1 pedazo:', medir(armarCaja(8, 1)), 'ms');
-console.log('200 mil:', medir(armarCaja(8, 200_000)), 'ms');`,
+// Las dos pesan lo mismo: 8 MB.
+const entera = medir(armarCaja(8, 1));
+const enPedazos = medir(armarCaja(8, 200_000));
+console.log('Entera:', entera, 'ms');
+console.log('En 200 mil pedazos:', enPedazos, 'ms');`,
 
-  'clone-cost.worker.js': `// Solo avisa que llegó: lo que se mide es la copia.
+  'copia.worker.js': `// Solo avisa que llegó: lo que se mide es la copia.
 addEventListener('message', ({ data }) => {
   postMessage(data.length);
 });`,

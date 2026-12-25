@@ -1,4 +1,6 @@
 import { InAngular } from '../code-flavor';
+import { OFFSCREEN_CANVAS_SNIPPETS } from './offscreen-canvas.snippets';
+import { typed } from './typed';
 
 /** The code of `offscreen-canvas.snippets.ts`, file by file, as it reads in Angular. */
 export const OFFSCREEN_CANVAS_ANGULAR: Record<string, InAngular> = {
@@ -37,5 +39,8 @@ export class Reloj {
 }`,
   },
 
-  'reloj.worker.js': 'same',
+  'reloj.worker.js': typed('reloj.worker.js', OFFSCREEN_CANVAS_SNIPPETS['reloj.worker.js'], {
+    'let lapiz': 'let lapiz: OffscreenCanvasRenderingContext2D',
+    'cuadro(ahora)': 'cuadro(ahora: number)',
+  }),
 };

@@ -1,4 +1,5 @@
 import { InAngular } from '../code-flavor';
+import { PRIMES_FILE_ANGULAR } from './count-primes.snippet';
 
 /** The code of `primes.snippets.ts`, file by file, as it reads in Angular. */
 export const PRIMES_ANGULAR: Record<string, InAngular> = {
@@ -66,5 +67,5 @@ export class PrimosEnMain {
 
   'primos.worker.js': 'same',
 
-  'primos.js': 'same',
+  'primos.js': PRIMES_FILE_ANGULAR,
 };

@@ -2,24 +2,27 @@
  * Lesson 14, painting from another thread: OffscreenCanvas.
  */
 export const OFFSCREEN_CANVAS_SNIPPETS: Record<string, string> = {
-  'main.js': `// El <canvas> está en la página, pero lo va a pintar el worker.
+  'main.js': `// El <canvas> está en la página, pero lo pinta el
+// worker.
 const canvas = document.querySelector('canvas');
-// Le damos el control. Es para siempre: main ya no puede pintarlo.
+// Le damos el control. Es para siempre: main ya no
+// puede pintarlo.
 const cedido = canvas.transferControlToOffscreen();
 
 const worker = new Worker(
   new URL('./reloj.worker.js', import.meta.url),
   { type: 'module' },
 );
-// Se da, no se copia: por eso va también en el segundo argumento.
+// Se da, no se copia: por eso va en la lista del
+// final.
 worker.postMessage({ canvas: cedido }, [cedido]);`,
 
-  'reloj.worker.js': `// Pinta solo, cuadro por cuadro, sin tocar la página.
+  'reloj.worker.js': `// Pinta cuadro por cuadro, sin tocar la página.
 let lapiz;
 
 addEventListener('message', ({ data }) => {
   lapiz = data.canvas.getContext('2d');
-  requestAnimationFrame(cuadro); // también existe en un worker
+  requestAnimationFrame(cuadro); // acá también hay
 });
 
 function cuadro(ahora) {
@@ -33,6 +36,7 @@ function cuadro(ahora) {
     height / 2 + Math.sin(angulo) * height * 0.4,
   );
   lapiz.stroke();
-  requestAnimationFrame(cuadro); // aunque main esté ocupado, sigue
+  // Aunque main esté ocupado, sigue.
+  requestAnimationFrame(cuadro);
 }`,
 };
