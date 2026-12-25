@@ -11,7 +11,10 @@
         padding: 32px 20px 64px;
         background: #f4ebe0;
         color: #1d1b18;
-        font: 17px/1.55 ui-monospace, Consolas, monospace;
+        font:
+          17px/1.55 ui-monospace,
+          Consolas,
+          monospace;
       }
       h1 {
         font-size: 32px;
@@ -20,6 +23,13 @@
       h2 {
         margin-top: 48px;
         font-size: 21px;
+      }
+      h3 {
+        margin: 24px 0 0;
+        font-size: 17px;
+      }
+      li {
+        margin: 8px 0;
       }
       #pista {
         margin: 24px 0;
@@ -79,31 +89,62 @@
 
     <h2>Es tuyo: cambialo</h2>
     <p>
-      Abrí este archivo con un editor de texto. Al final está el código, explicado paso a paso.
+      Abrí este archivo con un editor de texto. Al final está el código, en cinco pasos con su
+      número.
     </p>
 
-    <h2>Para usarlo en tu proyecto</h2>
-    <p>Son dos archivos. En <b>worker.js</b> va el trabajo pesado:</p>
-    <pre>
-// Llegó un mensaje de la página: hasta qué número sumar.
-onmessage = (mensaje) => {
-  let suma = 0;
-  for (let i = 1; i &lt;= mensaje.data; i++) suma += i;
-  postMessage(suma);
-};</pre>
-    <p>En el código de <b>tu página</b> creás el worker y le mandás un mensaje:</p>
-    <pre>
-const worker = new Worker('worker.js');
+    <h2>Para hacerlo en tu compu</h2>
+    <ol>
+      <li>
+        Creá dos archivos, <b>index.html</b> y <b>worker.js</b>, con lo que está acá abajo en cada
+        uno.
+      </li>
+      <li>Dejalos en la misma carpeta.</li>
+      <li>
+        Abrilos con un servidor: con doble clic, el worker no arranca. Si tenés Node, parate en la
+        carpeta, escribí <b>npx serve</b> y abrí la dirección que te muestra.
+      </li>
+    </ol>
 
-worker.onmessage = (mensaje) => {
-  console.log('El worker contestó', mensaje.data);
+    <h3>index.html</h3>
+    <pre id="index-html">
+&lt;!doctype html&gt;
+&lt;meta charset="utf-8" /&gt;
+&lt;p id="cartel"&gt;Contando…&lt;/p&gt;
+&lt;script&gt;
+  const worker = new Worker('worker.js');
+  worker.postMessage(3000000);
+  worker.onmessage = (mensaje) =&gt; {
+    mostrar(mensaje.data);
+  };
+
+  function mostrar(total) {
+    document.getElementById('cartel').textContent = total + ' primos';
+  }
+&lt;/script&gt;</pre>
+
+    <h3>worker.js</h3>
+    <pre id="worker-js">
+onmessage = (mensaje) =&gt; {
+  const total = contar(mensaje.data);
+  postMessage(total);
 };
 
-worker.postMessage(100000000);</pre>
-    <p>
-      Abrila desde un servidor, no con doble clic. Si tenés Node, parate en la carpeta y escribí
-      <b>npx serve</b>.
-    </p>
+// Cuenta cuántos números primos hay, de a uno.
+function contar(hasta) {
+  let total = 0;
+  for (let numero = 2; numero &lt;= hasta; numero++) {
+    let esPrimo = true;
+    for (let divisor = 2; divisor * divisor &lt;= numero; divisor++) {
+      if (numero % divisor === 0) {
+        esPrimo = false;
+        break;
+      }
+    }
+    if (esPrimo) total++;
+  }
+  return total;
+}</pre>
 
     <h2>El truco de este archivo</h2>
     <p>
@@ -113,7 +154,7 @@ worker.postMessage(100000000);</pre>
 
     <script>
       // El trabajo pesado: cuenta cuántos números primos hay, de a uno.
-      function contarPrimos(hasta) {
+      function contar(hasta) {
         let total = 0;
         for (let numero = 2; numero <= hasta; numero++) {
           let esPrimo = true;
@@ -128,37 +169,41 @@ worker.postMessage(100000000);</pre>
         return total;
       }
 
-      // 1. EL WORKER. En tu proyecto, esto de acá es el archivo worker.js.
+      // EL WORKER. En tu compu, este texto es el archivo worker.js.
       const codigoDelWorker = `
-        // Llegó un mensaje de la página: hasta qué número contar.
+        // 3. Cuando llega el mensaje, cuenta hasta el número que trae.
         onmessage = (mensaje) => {
-          const total = contarPrimos(mensaje.data);
-          // Le mandamos el resultado de vuelta.
+          const total = contar(mensaje.data);
+          // 4. Contesta, con otro mensaje.
           postMessage(total);
         };
-        ${contarPrimos}
+        ${contar}
       `;
 
-      // 2. TU PÁGINA lo crea. El truco: con ese texto armamos un archivo en memoria.
-      //    En tu proyecto es un solo renglón: const worker = new Worker('worker.js');
+      // TU PÁGINA.
+      // 1. Crea el worker. El truco: con ese texto armamos un archivo en memoria.
+      //    En tu compu es un solo renglón: const worker = new Worker('worker.js');
       const archivo = new Blob([codigoDelWorker], { type: 'text/javascript' });
       const worker = new Worker(URL.createObjectURL(archivo));
 
-      const HASTA = 3000000;
       const resultado = document.getElementById('resultado');
       let empezo = 0;
 
-      // 3. Botón violeta: le mandamos un mensaje al worker, y main sigue con lo suyo.
+      // 2. Botón violeta: le manda un mensaje, y main sigue con lo suyo.
       document.getElementById('con-worker').onclick = () => {
         empezo = performance.now();
-        worker.postMessage(HASTA);
+        worker.postMessage(3000000);
         resultado.textContent = 'El worker está contando. La bolita sigue.';
       };
 
-      // 4. Cuando termina, el worker contesta con otro mensaje.
+      // 5. Cuando llega la respuesta, la muestra.
       worker.onmessage = (mensaje) => {
-        resultado.textContent = frase('El worker', mensaje.data);
+        mostrar(mensaje.data);
       };
+
+      function mostrar(total) {
+        resultado.textContent = frase('El worker', total);
+      }
 
       // Botón durazno: la misma cuenta, pero la hace main. Mientras cuenta, no hace nada más.
       document.getElementById('con-main').onclick = () => {
@@ -166,7 +211,7 @@ worker.postMessage(100000000);</pre>
         // Una pausa cortita, para que ese cartel se llegue a ver antes de la traba.
         setTimeout(() => {
           empezo = performance.now();
-          resultado.textContent = frase('Main', contarPrimos(HASTA));
+          resultado.textContent = frase('Main', contar(3000000));
         }, 100);
       };
 
