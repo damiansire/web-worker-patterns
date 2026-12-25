@@ -126,11 +126,17 @@ export class SixWorks {
   /** In the worker. If he is busy, it waits there for its turn. */
   away(job: Job): Promise<Away> {
     return new Promise((done, failed) => {
+      const worker = this.start();
+      if (!worker) {
+        // A moment later, as its `error` event would come: by then the next box is on its way.
+        setTimeout(() => failed(new Error('worker')));
+        return;
+      }
       const id = ++this.lastId;
       const queued = this.busy;
       const { order, transfer, paint } = this.orderFor(id, job);
       this.waiting.set(id, { from: performance.now(), queued, paint, done, failed });
-      this.start().postMessage(order, transfer);
+      worker.postMessage(order, transfer);
     });
   }
 
@@ -174,10 +180,18 @@ export class SixWorks {
     return { order, transfer: [], paint: this.photoFor(job) };
   }
 
-  /** Before the first box, so that its trip isn't longer than the others. */
-  start(): WorkerLike {
+  /**
+   * Before the first box, so that its trip isn't longer than the others. Null in a browser without
+   * workers: it is said when a box goes to him.
+   */
+  start(): WorkerLike | null {
     if (this.worker) return this.worker;
-    const worker = this.createWorker();
+    let worker: WorkerLike;
+    try {
+      worker = this.createWorker();
+    } catch {
+      return null;
+    }
     worker.onmessage = ({ data }: MessageEvent<ChoreReport>) => this.onReport(data);
     worker.onerror = () => {
       worker.terminate();
