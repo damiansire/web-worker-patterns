@@ -263,10 +263,10 @@ default-lesson-cast {
   }
 }
 /* Which one it is, when there are several: each has its own helmet, and what it does takes that
-   color too. */
+   color too. None is green: here green means go on. */
 [data-hat='1'] {
-  --e-hat: var(--pp-green-2);
-  --e-brim: var(--pp-green-3);
+  --e-hat: #f2aecb;
+  --e-brim: color-mix(in srgb, #f2aecb, var(--ink) 18%);
 }
 [data-hat='2'] {
   --e-hat: color-mix(in srgb, var(--pp-gold), var(--pp-well) 30%);

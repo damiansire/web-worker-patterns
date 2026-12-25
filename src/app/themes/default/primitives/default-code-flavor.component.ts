@@ -71,7 +71,7 @@ const WHICH: Readonly<Record<CodeFlavor, string>> = {
       }
       .cf-btn[aria-pressed='true'] {
         border-color: var(--ink);
-        background: var(--pp-green);
+        background: var(--pp-sand);
         box-shadow: var(--pp-flat);
         color: var(--ink);
         font-weight: 800;

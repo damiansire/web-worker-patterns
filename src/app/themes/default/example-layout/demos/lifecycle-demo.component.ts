@@ -75,9 +75,6 @@ const STEPS = 10;
       border: 2px dashed var(--ink-muted);
       background: none;
     }
-    [data-status='done'] .is-done {
-      background: var(--pp-green-2);
-    }
   `,
 })
 export class LifecycleDemo {
