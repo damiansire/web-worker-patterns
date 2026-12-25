@@ -4,6 +4,7 @@ import css from 'highlight.js/lib/languages/css';
 import plaintext from 'highlight.js/lib/languages/plaintext';
 import typescript from 'highlight.js/lib/languages/typescript';
 import { CodeBlockContract } from '../../../ui-contracts/code-block.contract';
+import { codeLines } from './code-lines';
 
 hljs.registerLanguage('css', css);
 hljs.registerLanguage('plaintext', plaintext);
@@ -26,12 +27,14 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
           }
         </figcaption>
       }
-      <pre><code [innerHTML]="highlighted()"></code></pre>
+      <!-- One line of the page: inside a pre, any space or jump would be seen. -->
+      <!-- prettier-ignore -->
+      <pre><code>@for (line of lines(); track $index) {<span class="code-line" [style.--hang]="line.hang" [innerHTML]="line.html || '<br>'"></span>}</code></pre>
     </figure>
   `,
   styles: [
     `
-      /* min-width: 0 deja que el <pre> scrollee adentro en vez de estirar el contenedor. */
+      /* min-width: 0: the <pre> scrolls inside instead of stretching what holds it. */
       :host {
         display: block;
         min-width: 0;
@@ -78,6 +81,11 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
         font-variant-ligatures: none;
         white-space: pre;
       }
+      .code-line {
+        display: block;
+        padding-left: calc(var(--hang) * 1ch);
+        text-indent: calc(var(--hang) * -1ch);
+      }
       /* Side panel or phone: a long line wraps, so no code hides behind a sideways scroll. */
       @container (max-width: 78ch) {
         pre {
@@ -98,11 +106,11 @@ export class DefaultCodeBlock implements CodeBlockContract {
   /** A short remark next to the file name. */
   readonly badge = input<string | null>(null);
 
-  protected readonly highlighted = computed(() => {
+  protected readonly lines = computed(() => {
     const src = this.code();
-    if (!src) return '';
+    if (!src) return [];
     const extension = this.label()?.split('.').at(-1) ?? '';
     const language = LANGUAGE_BY_EXTENSION[extension] ?? 'typescript';
-    return hljs.highlight(src, { language }).value;
+    return codeLines(src, hljs.highlight(src, { language }).value);
   });
 }
