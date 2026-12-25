@@ -702,6 +702,35 @@ default-lesson-cast {
     }
   }
 }
+/* A low window has no room over them, and the toy is as wide as the wall: there is room beside. Next
+   to a team it is little, and on a narrow wall it is only used if there is nothing else. */
+@include low {
+  @container e-stage (min-width: 720px) {
+    .e-ledge:not(.is-crowded) {
+      @include beside;
+    }
+    /* What waits, on its free side: over the helmet there is no room either. */
+    .e-crew:has(.e-papers) {
+      margin-right: calc(136 * var(--e-u));
+    }
+    .e-worker .e-papers {
+      transform: translate(150px, 6px) scale(1.3);
+    }
+    .e-ledge.is-crowded .e-crew {
+      translate: -26px 0;
+    }
+    @media (max-height: 710px) {
+      .e-ledge.is-crowded {
+        @include beside;
+      }
+    }
+  }
+  @container e-stage (min-width: 900px) {
+    .e-ledge.is-crowded {
+      @include beside;
+    }
+  }
+}
 @container e-stage (min-width: 2200px) {
   .e-ledge.is-crowded .e-crew {
     translate: -34px 0;

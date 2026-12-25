@@ -127,7 +127,9 @@ const LETTER_MAX = 9;
             [attr.data-holds]="w.holds"
             [attr.data-n]="stage.touch() ? (w.n ?? 1) : null"
           >
-            <g ePapers [papers]="w.pile ?? []" />
+            @if (w.pile; as pile) {
+              <g ePapers [papers]="pile" />
+            }
           </svg>
         }
         @if (stage.workers().length > SHOWN) {

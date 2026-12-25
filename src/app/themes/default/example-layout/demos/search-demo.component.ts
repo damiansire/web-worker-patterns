@@ -348,7 +348,7 @@ export class SearchDemo {
       keeps: () => (running() && keep() === 'last' ? waiting() : null),
       workers: () => {
         const search = this.svc.searching();
-        if (search === null) return [{ mood: over('last') ? 'glad' : 'idle' }];
+        if (search === null) return [{ mood: over('last') ? 'glad' : 'idle', pile: [] }];
         return [{ mood: 'busy', search, pile: keep() === 'all' ? waiting() : [] }];
       },
     });

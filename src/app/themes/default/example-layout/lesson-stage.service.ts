@@ -16,7 +16,7 @@ export interface WorkerLook {
   search?: string;
   /** The carton it holds while it works: closed, or open with what it had inside. */
   holds?: 'box' | 'heavy' | 'light' | 'endless';
-  /** What was sent to it and it did not start yet. */
+  /** What was sent to it and it did not start yet. Empty: nothing yet, but its place is there. */
   pile?: readonly Paper[];
 }
 

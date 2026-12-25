@@ -197,10 +197,17 @@ const PHONES = [
   { width: 640, height: 360 },
   { width: 844, height: 390 },
 ];
+/** Laptops, with what the browser leaves of their screen. */
+const LOW_LAPTOPS = [
+  { width: 1366, height: 650 },
+  { width: 1280, height: 600 },
+  { width: 1080, height: 720 },
+];
 
 await check(
-  'lecciones · en un teléfono, parado o acostado, entran enteras sin bajar',
+  'lecciones · en un teléfono o en una laptop con la ventana baja, entran enteras sin bajar',
   async (page) => {
+    const windows = [...PHONES, ...LOW_LAPTOPS];
     const tight = [];
     let lessons = 0;
     for (const id of readExampleIds('e2e-demos')) {
@@ -209,19 +216,19 @@ await check(
       if ((await page.locator('.e-demo').count()) === 0) continue;
       await page.waitForSelector('.e-mission', { timeout: 10_000 });
       lessons += 1;
-      for (const phone of PHONES) {
-        await page.setViewportSize(phone);
+      for (const size of windows) {
+        await page.setViewportSize(size);
         await page.waitForTimeout(150);
         const over = await page.evaluate(() => {
           const card = document.querySelector('.e-demo').getBoundingClientRect();
           return Math.round(Math.max(card.bottom - innerHeight, card.right - innerWidth));
         });
-        if (over > 0) tight.push(`${id} se pasa ${over}px en ${phone.width}x${phone.height}`);
+        if (over > 0) tight.push(`${id} se pasa ${over}px en ${size.width}x${size.height}`);
       }
     }
     assert(lessons >= 13, `medí ${lessons} lecciones, y son 13`);
     assert(tight.length === 0, tight.join(' · '));
-    return `${lessons} lecciones en ${PHONES.length} tamaños`;
+    return `${lessons} lecciones en ${windows.length} tamaños`;
   },
   { viewport: PHONES[0] },
 );

@@ -15,9 +15,15 @@
     @content;
   }
 }
+/* A laptop with a low window: its screen is not tall, and the browser takes a piece of it. */
+@mixin low {
+  @media (min-width: 1000px) and (min-height: 480.02px) and (max-height: 800px) {
+    @content;
+  }
+}
 /*
  * Two photos with no room for their buttons beside them, nor for one photo over the other: a phone
- * lying down, or a laptop with the list of lessons at one side and the explanation at the other.
+ * lying down, or a laptop with the explanation at one side.
  */
 @mixin photos-low {
   @include lying {

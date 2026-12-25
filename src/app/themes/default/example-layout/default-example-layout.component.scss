@@ -594,3 +594,24 @@ default-example-layout {
     }
   }
 }
+/* A low window has width to spare: the toy takes it, and what was air is what goes. */
+@include low {
+  @media (max-height: 680px) {
+    .e-crumb {
+      display: none;
+    }
+  }
+  .e-stage {
+    padding-block: 10px 14px;
+  }
+  @container e-stage (min-width: 720px) {
+    .e-stage > * {
+      --e-u: clamp(0.5px, min(0.075cqw, 0.1vh - 0.06px), 1.4px);
+      max-width: min(96%, 160vh);
+    }
+    .e-demo {
+      gap: 12px;
+      padding-block: 10px 14px;
+    }
+  }
+}

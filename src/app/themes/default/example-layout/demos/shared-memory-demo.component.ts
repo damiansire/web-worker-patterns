@@ -129,8 +129,16 @@ const PER_ROW = 8;
         align-items: flex-start;
       }
     }
+    @mixin tight {
+      @include small {
+        @content;
+      }
+      @include low {
+        @content;
+      }
+    }
     /* Before the first round the note, and then the button in its place. */
-    @include small {
+    @include tight {
       .w-wall {
         gap: 4px;
 
@@ -151,6 +159,11 @@ const PER_ROW = 8;
       }
       .w-note.is-over {
         visibility: hidden;
+      }
+    }
+    @include low {
+      .w-wall span {
+        height: 1.7em;
       }
     }
     @include lying {
