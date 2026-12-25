@@ -391,6 +391,11 @@ await check('01 · salir a mitad de la jugada no deja nada corriendo', async (pa
   assert(errors.length === 0, `excepciones: ${errors.join(' | ')}`);
 });
 
+/** A time as the page writes it, in ms: "15 ms", "0,04 ms" or "0,2 s". */
+const msOf = (text) =>
+  Number(text.replace(/[^\d,]/g, '').replace(',', '.')) * (text.endsWith('ms') ? 1 : 1000);
+const A_TIME = /^[\d,]+\s(s|ms)$/;
+
 await check('07 · darla ocupa a main menos que copiarla', async (page) => {
   await openExample(page, '07-transferable-objects');
   /** Who has the box: main first, and then the worker. */
@@ -400,12 +405,11 @@ await check('07 · darla ocupa a main menos que copiarla', async (page) => {
       boxes,
       { timeout: 10_000 },
     );
-  /** What main took to send it that way, in ms: "15 ms", "0,04 ms" or "0,2 s". */
+  /** What main took to send it that way, in ms. */
   const send = async (row, way) => {
     await page.getByRole('button', { name: way, exact: true }).click();
     const bar = page.locator('default-lesson-bar').nth(row);
-    const text = await bar.getByText(/^[\d,]+\s(s|ms)$/).innerText({ timeout: 30_000 });
-    return Number(text.replace(/[^\d,]/g, '').replace(',', '.')) * (text.endsWith('ms') ? 1 : 1000);
+    return msOf(await bar.getByText(A_TIME).innerText({ timeout: 30_000 }));
   };
 
   // First the one that gives it, with the worker just born: it is the case that used to measure
@@ -416,6 +420,25 @@ await check('07 · darla ocupa a main menos que copiarla', async (page) => {
   await see('64 MB,64 MB');
   assert(give < copy, `darla (${give}ms) no ocupó a main menos que copiarla (${copy}ms)`);
   return `darla ${give}ms · copiarla ${copy}ms (64 MB)`;
+});
+
+await check('11 · guardando solo la última, tu búsqueda llega mucho antes', async (page) => {
+  await openExample(page, '11-backpressure-scheduling');
+  /** Whoever looks for "naranja" that way: how many searches it took, and the wait, in ms. */
+  const search = async (row, way) => {
+    await page.getByRole('button', { name: way, exact: true }).click();
+    const strip = page.locator('default-search-strip').nth(row);
+    const wait = msOf(await strip.getByText(A_TIME).innerText({ timeout: 30_000 }));
+    const found = await page.locator('.q-found').innerText();
+    assert(found.startsWith('naranja'), `al final la página muestra «${found}»`);
+    return { wait, searches: await strip.locator('.s-block').count() };
+  };
+  const all = await search(0, 'Una por letra');
+  const last = await search(1, 'Solo la última');
+  assert(all.searches === 7, `una por letra son 7 búsquedas, y el worker hizo ${all.searches}`);
+  assert(last.searches < 7, 'el worker hizo también las búsquedas que ya no importaban');
+  assert(last.wait * 2 < all.wait, `esperar ${last.wait}ms no es mucho menos que ${all.wait}ms`);
+  return `una por letra ${all.wait}ms · solo la última ${last.wait}ms (${last.searches} búsquedas)`;
 });
 
 await check('08 · lo que sumás en una pestaña se ve en la otra', async (page) => {
@@ -492,7 +515,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 15;
+const EXPECTED_CHECKS = 16;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
