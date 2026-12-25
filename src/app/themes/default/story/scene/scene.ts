@@ -2,16 +2,7 @@ import gsap from 'gsap';
 import { DOOR_X, LIGHT_Y, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
 import { Balls, createBalls } from './scene.balls';
 import { createBody } from './scene.body';
-import {
-  Answer,
-  ANSWER_W,
-  Box,
-  boxSize,
-  drawAnswer,
-  drawBox,
-  LOCK_Y,
-  PRIMES_BOX,
-} from './scene.box';
+import { Answer, ANSWER_W, Box, boxSize, drawAnswer, drawBox, LOCK_Y } from './scene.box';
 import { createScissors, cutLines, cutWidth, Strips, stripsShape } from './scene.cut';
 import {
   clamp,
@@ -300,7 +291,7 @@ export function createScene(
   /** A small one, once it is down, doesn't get much smaller. */
   let downScale = 1;
   /** What is written on the box: on the one that falls, and on the one each of them carries. */
-  const label = (load: Load = PRIMES_BOX) => {
+  const label = (load: Load = { words: [] }) => {
     const box: Box = 'words' in load ? load : { words: load };
     for (const place of [blockBox, main.heldBox, worker.heldBox]) drawBox(place, box);
     const { w, h } = boxSize(box);

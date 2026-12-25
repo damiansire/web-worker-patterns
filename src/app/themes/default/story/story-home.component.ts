@@ -14,12 +14,14 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { afterNextPaint } from '../../../core/domain/thread-demo';
-import { countPrimesFor } from '../../../core/domain/workers/primes.worker.logic';
+import { PICTURES } from '../../../core/domain/workers/photo.pictures';
+import { fixPhoto, STRIPS } from '../../../core/domain/workers/photo.worker.logic';
 import { ThemeService } from '../../../theming/theme.service';
 import { AskButton } from './ask-button.component';
+import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
 import { MAIN_AT } from './scene/scene.art';
-import { PRIMES_BOX } from './scene/scene.box';
+import { boxSize } from './scene/scene.box';
 import { StoryListComponent } from './story-list.component';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
@@ -37,6 +39,8 @@ const ROPE_X = MAIN_AT.x + 192;
 const TOUCHES_ARRIVE_MS = 60;
 /** How long the finished box stays on the floor before another one comes down. */
 const NEXT_BOX_MS = 1500;
+/** The photo in the first box: not the one the first level starts with. */
+const FIRST_PHOTO = PICTURES.indexOf('cake');
 /** Time to read that "Jugar" was heard late, before going. */
 const LATE_MS = 2200;
 
@@ -156,6 +160,10 @@ export class StoryHomeComponent {
   protected readonly phase = signal<'idle' | 'falls' | 'stuck' | 'after'>('idle');
   protected readonly says = signal('');
   protected readonly tugs = signal(0);
+  /** Each box brings another one. */
+  private readonly picture = computed(
+    () => PICTURES[(FIRST_PHOTO + this.tugs()) % PICTURES.length],
+  );
   protected readonly held = signal(false);
   /** The signs are up, and main tells about the last one that was touched. */
   protected readonly asking = signal(false);
@@ -181,6 +189,7 @@ export class StoryHomeComponent {
   private late = false;
   private left = false;
   private calm = false;
+  private upright = false;
   /** What he goes back to after answering something. */
   private resting = '';
   /** What already had its answer in words. It moves every time, but it says it once. */
@@ -206,7 +215,8 @@ export class StoryHomeComponent {
       resize.observe(page);
       page.addEventListener('click', (event) => this.touchedPage(event));
       frame();
-      scene.hang(PRIMES_BOX, { y: HANGS_AT });
+      // His photo takes a moment to make: main is seen first.
+      void painted().then(() => this.hangBox());
       scene.onTouch(({ who }) => {
         if (who === 'box' && this.phase() === 'idle') this.touchedBox();
       });
@@ -272,6 +282,7 @@ export class StoryHomeComponent {
     const stage = this.stage().nativeElement;
     const { clientWidth: w, clientHeight: h } = stage;
     if (!w || !h) return;
+    this.upright = h >= w;
     const page = this.page().nativeElement;
     const above = page.offsetTop + page.offsetHeight;
     const spot = homeSpot(w, h, above, h - this.words().nativeElement.offsetTop);
@@ -364,7 +375,7 @@ export class StoryHomeComponent {
     if (!this.tugs()) return;
     const grow = () => {
       const { size } = tugFor(performance.now() - this.heldFrom, this.tugs());
-      this.scene?.hang({ ...PRIMES_BOX, size }, { y: HANGS_AT });
+      this.hangBox(size);
       this.growing = requestAnimationFrame(grow);
     };
     grow();
@@ -380,7 +391,14 @@ export class StoryHomeComponent {
   protected loosen(): void {
     if (!this.held()) return;
     this.stopHolding();
-    this.scene?.hang(PRIMES_BOX, { y: HANGS_AT });
+    this.hangBox();
+  }
+
+  /** Upright, it grows down: over it there is the page. */
+  private hangBox(size = 1): void {
+    const box = photoBox(this.picture());
+    const more = this.upright ? boxSize({ ...box, size: size - 1 }).h : 0;
+    this.scene?.hang({ ...box, size }, { y: HANGS_AT + more });
   }
 
   private stopHolding(): void {
@@ -404,7 +422,7 @@ export class StoryHomeComponent {
 
     this.touches = 0;
     const from = performance.now();
-    countPrimesFor(tug.ms);
+    Array.from(fixPhoto({ picture: this.picture(), strips: STRIPS, ms: tug.ms }));
     this.blocked = { from, to: performance.now() };
     await this.pace.wait(TOUCHES_ARRIVE_MS);
 
@@ -415,7 +433,7 @@ export class StoryHomeComponent {
     void this.say(afterTug(this.touches, this.tugs(), tug));
     await picked;
     await this.pace.wait(NEXT_BOX_MS);
-    scene.hang(PRIMES_BOX, { y: HANGS_AT });
+    this.hangBox();
     this.phase.set('idle');
   }
 

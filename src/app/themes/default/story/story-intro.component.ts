@@ -25,15 +25,12 @@ import { tellIntro } from './intro/intro.script';
 import { firstMissing, STEP_TITLES } from './intro/intro.steps';
 import { INSETS, placeOver, View, viewFor } from './level/level.layout';
 import { Piece, pieces } from './level/level.words';
+import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
 import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId } from './story.levels';
 import { INTRO_THINGS, newIn, tells, ThingId } from './story.signs';
-
-/** A phone lying down has no height to put one thing below the other, however narrow it is. */
-const viewOf = (width: number): View =>
-  innerHeight <= 460 && width >= 600 ? 'wide' : viewFor(width, innerHeight);
 
 /** What is told in slow motion, for whoever asks. */
 const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
@@ -368,7 +365,7 @@ export class StoryIntroComponent {
   /** It stopped because the player left the tab. */
   protected readonly away = signal(false);
 
-  protected readonly view = signal<View>(viewOf(innerWidth));
+  protected readonly view = signal<View>(viewFor(innerWidth, innerHeight));
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private scene?: Scene;
   private props?: IntroProps;
@@ -448,6 +445,7 @@ export class StoryIntroComponent {
     const play = new IntroPlay({
       scene,
       props,
+      box: () => photoBox('snow'),
       desk: this.desk,
       page: () => this.page(),
       finished: (id) => this.progress.completePath(INTRO_ID, id),
@@ -554,7 +552,7 @@ export class StoryIntroComponent {
 
   /** Everything where it fits, for the room there is. */
   private arrange(first = false): void {
-    const view = viewOf(this.setEl().nativeElement.clientWidth);
+    const view = viewFor(this.setEl().nativeElement.clientWidth, innerHeight);
     if (view === this.view() && !first) return;
     this.view.set(view);
     this.scene?.frame(INSETS[view], { set: view });

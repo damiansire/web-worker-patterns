@@ -1,6 +1,6 @@
 import { signal, WritableSignal } from '@angular/core';
 import type { Scene, SceneCue, SceneTouch } from '../scene/scene';
-import { PRIMES_BOX } from '../scene/scene.box';
+import type { Box } from '../scene/scene.box';
 import { IntroStepId } from '../story.levels';
 import { createPace } from '../story.pace';
 import { arrive, clear, Desk, finish, NewCard, paceFor, take, waitingLine } from './intro.desk';
@@ -39,6 +39,8 @@ export interface Chance {
 export interface IntroHost {
   scene: Scene;
   props: IntroProps;
+  /** The heavy one. */
+  box: () => Box;
   /** It outlives each go at the talk: your hearts and your letters stay. */
   desk: WritableSignal<Desk>;
   page: () => PageParts | undefined;
@@ -304,6 +306,10 @@ export class IntroPlay {
   }
 
   // ── Something heavy ──
+  hang(): void {
+    this.scene.hang(this.host.box());
+  }
+
   /**
    * Main ends what he is doing and takes the box. Resolves with it in his arms: from then on,
    * whatever falls waits.
@@ -312,7 +318,7 @@ export class IntroPlay {
     this.loaded = this.late = true;
     while (this.working) await this.news();
     const held = new Promise<void>((resolve) => (this.held = resolve));
-    void this.scene.dropOnMain(PRIMES_BOX);
+    void this.scene.dropOnMain();
     await held;
     this.props.hands(false);
     this.iced.set(true);

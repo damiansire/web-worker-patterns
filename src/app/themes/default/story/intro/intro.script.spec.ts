@@ -45,6 +45,7 @@ function rehearse({ from = 0, missing = null as string | null, desk = signal(EMP
   const host: IntroHost = {
     scene: scene as unknown as Scene,
     props: props as unknown as IntroProps,
+    box: () => ({ words: [] }),
     desk,
     page: () => page,
     finished: (step) => finished.push(step),

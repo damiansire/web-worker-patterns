@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { homeSpot } from '../story.home';
 import { MAIN_AT } from './scene.art';
-import { boxSize, PRIMES_BOX } from './scene.box';
+import { boxSize } from './scene.box';
 import { labelScale, SetName, SETS } from './scene.sets';
 
 describe('labelScale', () => {
@@ -41,7 +41,7 @@ describe('where a finished box is left', () => {
   /** What it takes on the floor, leaning a little, in units of the drawing. */
   const left = (name: SetName) => {
     const { x, y, scale } = SETS[name].done;
-    const { w, h } = boxSize(PRIMES_BOX);
+    const { w, h } = boxSize({ words: [] });
     const half = (w * scale) / 2 + Math.sin((7 * Math.PI) / 180) * h * scale;
     return { from: MAIN_AT.x + x - half, to: MAIN_AT.x + x + half, foot: MAIN_AT.y + y };
   };

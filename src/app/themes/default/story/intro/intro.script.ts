@@ -1,4 +1,3 @@
-import { PRIMES_BOX } from '../scene/scene.box';
 import { INTRO_STEP_IDS, IntroStepId } from '../story.levels';
 import { burst } from './intro.desk';
 import type { IntroPlay } from './intro.play';
@@ -72,7 +71,7 @@ const busy: Step = async (play) => {
   play.props.put('desk');
   play.page.set(true);
   play.slow.set(true);
-  play.scene.hang(PRIMES_BOX);
+  play.hang();
   const given = play.offer({ id: 'box', label: 'Tomá esta caja' });
   await play.say('Lo malo: con algo pesado en las manos, no puedo parar.', given);
   await play.wait(PATIENCE_MS, given);
