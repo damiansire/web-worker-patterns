@@ -13,10 +13,13 @@ export interface CodeStep extends Snippet {
 
 const prologue: readonly CodeStep[] = [
   {
+    // The line that scares the most is explained here, the first time it shows up, and only here.
     note: 'Abro la puerta: arranca otro hilo.',
     file: 'main.js',
     code: `const worker = new Worker(
+  // worker.js, el archivo de al lado
   new URL('./worker.js', import.meta.url),
+  // así adentro se puede usar import
   { type: 'module' },
 );`,
     angular: {
@@ -35,7 +38,9 @@ export class Primos {
 
   contar(hasta: number) {
     const worker = new Worker(
+      // worker.ts, el archivo de al lado
       new URL('./worker', import.meta.url),
+      // así adentro se puede usar import
       { type: 'module' },
     );`,
     },

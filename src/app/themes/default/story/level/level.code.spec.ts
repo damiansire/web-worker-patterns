@@ -27,6 +27,17 @@ describe('level code', () => {
     }
   });
 
+  it('la línea que crea un worker se explica una sola vez, la primera', () => {
+    for (const flavor of ['js', 'angular'] as const) {
+      const explained = Object.entries(LEVEL_CODE)
+        .filter(([, steps]) =>
+          steps.some((step) => inFlavor(step, flavor).code.includes('el archivo de al lado')),
+        )
+        .map(([scene]) => scene);
+      expect(explained).toEqual(['prologue']);
+    }
+  });
+
   it('el worker que se crea se despide, también en Angular', () => {
     for (const [scene, steps] of Object.entries(LEVEL_CODE)) {
       for (const flavor of ['js', 'angular'] as const) {
