@@ -8,6 +8,7 @@
 //   04  corriendo el worker y después main, el resultado de main no se veía nunca
 //   --  la lección siguiente se abría con el scroll de la anterior
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
+//   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   13  con el worker caído no había fallback: la demo quedaba sin resultado
 //   --  con localStorage bloqueado la app no arrancaba
@@ -134,35 +135,154 @@ await check('intro · la charla con main sigue sola con cada respuesta', async (
   assert(await page.getByRole('link', { name: /^Seguir:/ }).isVisible(), 'falta la salida');
 });
 
-await check('niveles · la charla va de la pregunta a la explicación de main', async (page) => {
-  await openExample(page, 'prologo');
-  const reply = (name) => page.getByRole('button', { name });
-  await reply('Hacelo vos, main').click();
-  await page.waitForSelector('.pp-bubble--ice', { timeout: 20_000 });
-  // The worst path doesn't clear the level: main asks for the other one.
-  await page.waitForSelector('text=Probá con un worker', { timeout: 60_000 });
-  await reply('Que lo haga un worker').click();
-  await reply('¿Y por qué con el worker no te congelaste?').click({ timeout: 60_000 });
-  // The new replies are drawn right after the click, not during it: wait for them.
-  await page.getByRole('link', { name: /^Siguiente:/ }).waitFor({ timeout: 10_000 });
-  await reply(/^Otra vez/).waitFor({ timeout: 10_000 });
+/**
+ * Whoever plays a level with a scene: presses its buttons and writes down all that is said. The
+ * talk goes on by itself; this only saves the time it takes to read it.
+ */
+async function playerOf(page) {
+  await page.evaluate(() => {
+    const talk = document.querySelector('.lv-talk [aria-live]');
+    window.__said = [talk.textContent];
+    new MutationObserver(() => window.__said.push(talk.textContent)).observe(talk, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const until = async (what, happened) => {
+    const end = Date.now() + 60_000;
+    for (;;) {
+      const found = await happened();
+      if (found) return found;
+      assert(Date.now() < end, `nunca llegó: ${what}`);
+      const read = button('Ya lo leí, seguir');
+      if (await read.isVisible()) await read.click({ timeout: 500 }).catch(() => undefined);
+      await page.waitForTimeout(60);
+    }
+  };
+  return {
+    says: (text) =>
+      until(text, async () =>
+        (await page.evaluate(() => window.__said)).find((l) => l.includes(text)),
+      ),
+    press: async (name) => {
+      await until(name, () => button(name).isVisible());
+      await button(name).click();
+    },
+  };
+}
+
+await check(
+  'niveles · el hielo se ve antes de la traba, y main cuenta tus toques',
+  async (page) => {
+    await openExample(page, 'prologo');
+    const level = await playerOf(page);
+    await page.evaluate(() => {
+      const probe = { icedAt: null, renderedAt: null, longTasks: [] };
+      window.__probe = probe;
+      new MutationObserver(() => {
+        const ice = document.querySelector('.pp-iced');
+        if (!ice || probe.icedAt !== null) return;
+        probe.icedAt = performance.now();
+        // Like in 04: it tells when the browser got to draw with the ice on.
+        new ResizeObserver(() => (probe.renderedAt ??= performance.now())).observe(ice);
+      }).observe(document.body, { subtree: true, attributeFilter: ['class'] });
+      new PerformanceObserver((list) => {
+        for (const { startTime, duration } of list.getEntries()) {
+          probe.longTasks.push({ start: startTime, duration });
+        }
+      }).observe({ entryTypes: ['longtask'] });
+    });
+
+    // Asked now: with main busy, the page wouldn't answer where he is.
+    const box = await page.locator('.jh-main-pose').boundingBox();
+    const main = { x: box.x + box.width / 2, y: box.y + box.height * 0.6 };
+    await level.press('Soltar la caja');
+    const cdp = await page.context().newCDPSession(page);
+    for (let i = 0; i < 14; i++) {
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        // Not awaited: with the page blocked, the answer comes when main is back.
+        void cdp.send('Input.dispatchMouseEvent', { type, ...main, button: 'left', clickCount: 1 });
+      }
+      await page.waitForTimeout(300);
+    }
+
+    const told = await level.says('Volví.');
+    await page.waitForFunction(() => window.__probe.longTasks.some((t) => t.duration > 1500));
+    const probe = await page.evaluate(() => window.__probe);
+    const freeze = probe.longTasks.reduce((a, b) => (b.duration > a.duration ? b : a));
+    assert(
+      probe.renderedAt !== null && probe.renderedAt <= freeze.start,
+      'la página se trabó antes de que se viera el hielo',
+    );
+    assert(freeze.duration < 3000, `la traba duró ${freeze.duration.toFixed(0)}ms`);
+    // One every 300 ms: what he says has to be what was made in that time, give or take one.
+    const counted = Number(told.match(/Me tocaste (\d+) veces/)?.[1]);
+    const made = freeze.duration / 300;
+    assert(Math.abs(counted - made) < 2, `hice ${made.toFixed(1)} toques y main dijo «${told}»`);
+
+    // The way out: the same box for a worker, and then another one that you give.
+    await level.press('Golpear la puerta');
+    await level.says('Tardé');
+    await level.press('Un worker');
+    const goOn = page.getByRole('link', { name: /^Seguir:/ });
+    await goOn.first().waitFor({ timeout: 30_000 });
+    const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
+    assert(await stars.isVisible(), 'faltan estrellas al final');
+    return `traba de ${freeze.duration.toFixed(0)}ms · ${told}`;
+  },
+);
+
+await check('01 · con main ocupado, los tics del worker no paran', async (page) => {
+  await openExample(page, '01-setinterval-counter');
+  const level = await playerOf(page);
+  await level.press('Soltar la caja');
+  await level.says('Las mías las prendí yo'); // he painted them: the canvas is his
+  // The longest time between two ticks of each one, on the bars (in percent, same scale).
+  const [main, worker] = await page.evaluate(() =>
+    ['main', 'worker'].map((lane) => {
+      const ticks = [...document.querySelectorAll(`[data-lane="${lane}"] .tick`)];
+      const at = ticks.map((tick) => parseFloat(tick.style.left));
+      return { ticks: at.length, gap: Math.max(...at.slice(1).map((x, i) => x - at[i])) };
+    }),
+  );
+  assert(
+    main.ticks === 8 && worker.ticks === 8,
+    `${main.ticks} y ${worker.ticks} tics, y no 8 y 8`,
+  );
+  assert(main.gap > worker.gap * 2.5, 'el reloj de main no se frenó, o el del worker también');
 });
 
-await check('01 · salir a mitad de corrida no deja el nivel trabado', async (page) => {
+await check('01 · salir a mitad de la jugada no deja nada corriendo', async (page) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await openExample(page, '01-setinterval-counter');
-  const run = page.getByRole('button', { name: 'Que los marque un worker' });
-  await run.click();
-  await page.waitForTimeout(700); // la corrida dura 2,5s: salimos en el medio
-  assert(await run.isDisabled(), 'precondición: el botón debería estar deshabilitado en vuelo');
+  await (await playerOf(page)).press('Soltar la caja');
+  await page.waitForTimeout(700); // los relojes ya andan y la caja está por caer
 
   // Se sale por el logo de la barra de arriba, que lleva a la portada.
   await page.getByRole('link', { name: 'Web Worker Patterns', exact: true }).click();
   await page.waitForURL((url) => !url.pathname.includes('/example/'));
+  // Con el nivel cerrado, la caja no le cae a nadie: la portada no se traba.
+  const longest = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        let last = performance.now();
+        let gap = 0;
+        const timer = setInterval(() => {
+          gap = Math.max(gap, performance.now() - last);
+          last = performance.now();
+        }, 50);
+        setTimeout(() => (clearInterval(timer), done(gap)), 3500);
+      }),
+  );
+  assert(longest < 1000, `la portada se trabó ${longest.toFixed(0)}ms`);
+
   await page.goBack();
   await page.waitForSelector('article h1');
-
-  const again = page.getByRole('button', { name: 'Que los marque un worker' });
-  assert(await again.isEnabled(), 'al volver, la respuesta sigue deshabilitada');
+  await (await playerOf(page)).press('Soltar la caja'); // arranca de nuevo, entero
+  assert(errors.length === 0, `excepciones: ${errors.join(' | ')}`);
 });
 
 await check('07 · transferir mide menos que clonar (ida y vuelta real)', async (page) => {
@@ -231,7 +351,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 9;
+const EXPECTED_CHECKS = 10;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
