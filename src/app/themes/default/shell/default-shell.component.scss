@@ -241,7 +241,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sh-side {
+  .sh-side,
+  .is-side-open .sh-side {
     transition: none;
   }
 }

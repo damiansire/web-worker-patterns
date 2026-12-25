@@ -64,6 +64,12 @@
     .sh:not(.is-side-open):has(.pp-bar h1) .sh-logo {
       display: none;
     }
+    // It waits for the list to be under it: before, it would be written over the title.
+    @media (prefers-reduced-motion: no-preference) {
+      .sh.is-side-open:has(.pp-bar h1) .sh-logo {
+        animation: pp-appear 0.1s 0.18s backwards;
+      }
+    }
     .sh:not(:has(.pp-bar)) .sh-main {
       padding-top: calc(var(--bar-h) + 18px);
     }
@@ -404,5 +410,11 @@
   }
   .hljs-deletion {
     color: #8f2a22;
+  }
+}
+
+@keyframes pp-appear {
+  from {
+    opacity: 0;
   }
 }
