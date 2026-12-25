@@ -2,27 +2,37 @@
  * Lesson 14, painting from another thread: OffscreenCanvas.
  */
 export const OFFSCREEN_CANVAS_SNIPPETS: Record<string, string> = {
-  'main.js': `// El <canvas> está en la página, pero lo va a dibujar el worker.
+  'main.js': `// El <canvas> está en la página, pero lo va a pintar el worker.
 const canvas = document.querySelector('canvas');
-// Le cedemos el control. Es para siempre: main ya no puede dibujarlo.
-const offscreen = canvas.transferControlToOffscreen();
+// Le damos el control. Es para siempre: main ya no puede pintarlo.
+const cedido = canvas.transferControlToOffscreen();
 
 const worker = new Worker(
-  new URL('./clock.worker.js', import.meta.url),
+  new URL('./reloj.worker.js', import.meta.url),
   { type: 'module' },
 );
-// Se transfiere (segundo argumento): no se puede copiar.
-worker.postMessage({ canvas: offscreen }, [offscreen]);`,
+// Se da, no se copia: por eso va también en el segundo argumento.
+worker.postMessage({ canvas: cedido }, [cedido]);`,
 
-  'clock.worker.js': `// El worker dibuja solo, cuadro por cuadro, sin tocar la página.
-let ctx;
+  'reloj.worker.js': `// Pinta solo, cuadro por cuadro, sin tocar la página.
+let lapiz;
+
 addEventListener('message', ({ data }) => {
-  ctx = data.canvas.getContext('2d');
+  lapiz = data.canvas.getContext('2d');
   requestAnimationFrame(cuadro); // también existe en un worker
 });
 
 function cuadro(ahora) {
-  dibujarReloj(ctx, ahora); // aunque main se congele, esto sigue
-  requestAnimationFrame(cuadro);
+  const { width, height } = lapiz.canvas;
+  const angulo = ahora / 1000;
+  lapiz.clearRect(0, 0, width, height);
+  lapiz.beginPath();
+  lapiz.moveTo(width / 2, height / 2);
+  lapiz.lineTo(
+    width / 2 + Math.cos(angulo) * height * 0.4,
+    height / 2 + Math.sin(angulo) * height * 0.4,
+  );
+  lapiz.stroke();
+  requestAnimationFrame(cuadro); // aunque main esté ocupado, sigue
 }`,
 };

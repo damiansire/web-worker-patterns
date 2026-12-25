@@ -151,6 +151,21 @@ export function poolLine(s: { team: number; one: number | null; four: number | n
   return main('Hay 24 cajas. ¿Uno solo o cuatro?');
 }
 
+/** Lesson 14: two clocks. `kept`: the one of the worker went on painting while main was busy. */
+export function offscreenLine(s: {
+  supported: boolean;
+  running: boolean;
+  blocked: boolean;
+  kept: boolean | null;
+}): Line {
+  if (s.blocked) return main('Estoy ocupado. No puedo pintar el mío.');
+  if (!s.running) return main('Los relojes están frenados. ¿Los hacés andar?');
+  if (!s.supported) return main('Acá un worker no puede pintar. Los pinto yo a los dos.');
+  if (s.kept) return worker('El mío siguió: lo pinto yo, no main.');
+  if (s.kept === false) return main('Esta vez se frenaron los dos. Probá de nuevo.');
+  return main('Uno lo pinto yo y otro el worker. ¿Y si me ocupás?');
+}
+
 /** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */
 export function offloadLine(s: {
   phase: 'idle' | 'main' | 'worker';

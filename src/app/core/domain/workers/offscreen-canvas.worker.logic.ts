@@ -1,169 +1,183 @@
 /**
- * Lógica pura de dibujo del ejemplo 14 (OffscreenCanvas). Se separa del worker para
- * poder testearla sin un Worker ni un canvas real (jsdom no los soporta): el worker y el
- * fallback en el main importan ESTA misma función, así el reloj se ve idéntico en los dos
- * lados (la regla de oro: el dibujo se escribe una vez).
+ * The clock of example 14, painted frame by frame in the thread where it is created. Main and
+ * the worker run this very same class: the only difference is who has to find the time.
  */
 
-/** Paleta resuelta (el worker no tiene CSS: el main le pasa los tokens ya computados). */
+/** The colors, already resolved: a worker has no CSS. */
 export interface ClockPalette {
-  surface: string;
+  face: string;
   ink: string;
-  accent: string;
-  /** Color de la manecilla / arco activo (token --thread-worker o --thread-main según lado). */
   hand: string;
-  /** Etiqueta corta del lado ('worker' | 'main'), se imprime tenue en el canvas. */
-  label: string;
 }
 
-export interface ClockState {
-  /** Tiempo transcurrido desde el arranque, en ms. Avanza suave si el hilo está vivo. */
-  elapsedMs: number;
-  /** Frames realmente pintados de este lado (deja de subir si el hilo se congela). */
-  frames: number;
-  /** Lado del canvas (cuadrado), en px de dibujo. */
-  size: number;
+/** The piece of the 2D context that is used: a canvas has it, an OffscreenCanvas and a fake too. */
+export type Ctx2D = Pick<
+  CanvasRenderingContext2D,
+  | 'clearRect'
+  | 'beginPath'
+  | 'arc'
+  | 'moveTo'
+  | 'lineTo'
+  | 'closePath'
+  | 'stroke'
+  | 'fill'
+  | 'fillText'
+  | 'fillRect'
+  | 'strokeRect'
+  | 'fillStyle'
+  | 'strokeStyle'
+  | 'lineWidth'
+  | 'lineCap'
+  | 'lineJoin'
+  | 'globalAlpha'
+  | 'font'
+  | 'textAlign'
+>;
+
+const FULL = Math.PI * 2;
+/** A turn takes this long: fast enough to see at a glance that a hand stopped. */
+const TURN_MS = 6000;
+
+/** Where the hand points, from 0 (up) to a full turn. */
+export function handTurn(elapsedMs: number): number {
+  return ((elapsedMs % TURN_MS) / TURN_MS) * FULL;
 }
 
-/** Subconjunto del contexto 2D que usamos (sirve para Canvas y OffscreenCanvas, y para un fake en tests). */
-export interface Ctx2D {
-  clearRect(x: number, y: number, w: number, h: number): void;
-  beginPath(): void;
-  arc(x: number, y: number, r: number, a0: number, a1: number, ccw?: boolean): void;
-  moveTo(x: number, y: number): void;
-  lineTo(x: number, y: number): void;
-  stroke(): void;
-  fill(): void;
-  fillRect(x: number, y: number, w: number, h: number): void;
-  fillText(text: string, x: number, y: number): void;
-  save(): void;
-  restore(): void;
-  translate(x: number, y: number): void;
-  rotate(angle: number): void;
-  fillStyle: string | CanvasGradient | CanvasPattern;
-  strokeStyle: string | CanvasGradient | CanvasPattern;
-  lineWidth: number;
-  lineCap: CanvasLineCap;
-  font: string;
-  textAlign: CanvasTextAlign;
+/** The time as it is painted: '12,34 s'. */
+export function clockText(elapsedMs: number): string {
+  return `${(elapsedMs / 1000).toFixed(2).replace('.', ',')} s`;
 }
 
-const TAU = Math.PI * 2;
-
-/** Ángulo de la manecilla de segundos (barrido continuo), 0 = arriba (12 en punto). */
-export function handAngle(elapsedMs: number): number {
-  const seconds = elapsedMs / 1000;
-  const fraction = (((seconds % 60) + 60) % 60) / 60; // robusto a negativos
-  return fraction * TAU - Math.PI / 2;
-}
-
-/** Elapsed time as monotonic text (no time zone), the way Spanish writes it: '12,34 s'. */
-export function formatElapsed(elapsedMs: number): string {
-  return `${(Math.max(0, elapsedMs) / 1000).toFixed(2).replace('.', ',')} s`;
-}
-
-/** Presupuesto por frame (ms) por defecto: 60Hz. */
-const DEFAULT_FRAME_BUDGET_MS = 1000 / 60;
-
-/**
- * Presupuesto por frame (ms) derivado de la cadencia REAL observada, no de 60Hz fijo:
- * `elapsedMs / frames`. En 120Hz da ~8.3ms, en 60Hz ~16.7ms. Si todavía no hay muestra
- * (frames o tiempo no positivos), cae a 60Hz.
- */
-export function observedFrameBudgetMs(elapsedMs: number, frames: number): number {
-  return frames > 0 && elapsedMs > 0 ? elapsedMs / frames : DEFAULT_FRAME_BUDGET_MS;
-}
-
-/**
- * Frames que el main "saltó" durante un bloqueo: los que habría pintado a la cadencia
- * observada (`blockedMs / frameBudgetMs`) menos los que realmente pintó. Nunca negativo.
- */
-export function skippedFrames(
-  blockedMs: number,
-  frameBudgetMs: number,
-  framesPainted: number,
-): number {
-  if (frameBudgetMs <= 0) {
-    return 0;
-  }
-  const expected = Math.round(blockedMs / frameBudgetMs);
-  return Math.max(0, expected - framesPainted);
-}
-
-/**
- * Dibuja un cuadro del reloj: cara, ticks, manecilla de segundos en barrido, y (la prueba
- * forense) el tiempo transcurrido y el contador de frames impresos EN el píxel. Si el hilo
- * se congela, este frame deja de redibujarse y el tiempo/los frames quedan clavados.
- */
-export function drawClock(ctx: Ctx2D, state: ClockState, palette: ClockPalette): void {
-  const { size, elapsedMs, frames } = state;
-  const c = size / 2;
-  // The clock sits above the middle: the time and the frame count go below it, inside the canvas.
-  const cy = size * 0.44;
-  const r = size * 0.32;
+export function drawClock(
+  ctx: Ctx2D,
+  elapsedMs: number,
+  size: number,
+  { face, ink, hand }: ClockPalette,
+): void {
+  const middle = size / 2;
+  const radius = size * 0.47;
+  const up = -Math.PI / 2;
+  const to = up + handTurn(elapsedMs);
+  const at = (angle: number, far: number) =>
+    [middle + Math.cos(angle) * radius * far, middle + Math.sin(angle) * radius * far] as const;
 
   ctx.clearRect(0, 0, size, size);
-  ctx.fillStyle = palette.surface;
-  ctx.fillRect(0, 0, size, size);
-
-  // Cara
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(c, cy, r, 0, TAU);
-  ctx.strokeStyle = palette.ink;
-  ctx.lineWidth = Math.max(2, size * 0.012);
-  ctx.stroke();
+  ctx.arc(middle, middle, radius, 0, FULL);
+  ctx.fillStyle = face;
+  ctx.fill();
 
-  // Ticks de las 12 horas
-  ctx.strokeStyle = palette.ink;
+  // What has gone by of this turn.
+  ctx.beginPath();
+  ctx.moveTo(middle, middle);
+  ctx.arc(middle, middle, radius, up, to);
+  ctx.closePath();
+  ctx.fillStyle = hand;
+  ctx.globalAlpha = 0.35;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = size * 0.014;
+  ctx.beginPath();
+  ctx.arc(middle, middle, radius, 0, FULL);
+  ctx.stroke();
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
-    const inner = r * 0.86;
     ctx.beginPath();
-    ctx.lineWidth = Math.max(1, size * 0.008);
-    ctx.moveTo(c + Math.cos(a) * inner, cy + Math.sin(a) * inner);
-    ctx.lineTo(c + Math.cos(a) * r * 0.97, cy + Math.sin(a) * r * 0.97);
+    ctx.moveTo(...at((i / 12) * FULL, 0.88));
+    ctx.lineTo(...at((i / 12) * FULL, 0.95));
     ctx.stroke();
   }
 
-  // Arco de progreso del minuto en curso (acento)
-  const prog = handAngle(elapsedMs);
+  ctx.lineWidth = size * 0.036;
   ctx.beginPath();
-  ctx.arc(c, cy, r * 1.06, -Math.PI / 2, prog);
-  ctx.strokeStyle = palette.accent;
-  ctx.lineWidth = Math.max(2, size * 0.02);
-  ctx.lineCap = 'round';
+  ctx.moveTo(middle, middle);
+  ctx.lineTo(...at(to, 0.8));
   ctx.stroke();
-
-  // Manecilla de segundos
-  ctx.save();
-  ctx.translate(c, cy);
-  ctx.rotate(prog + Math.PI / 2); // rotate usa 0 = arriba tras sumar PI/2
   ctx.beginPath();
-  ctx.moveTo(0, r * 0.1);
-  ctx.lineTo(0, -r * 0.82);
-  ctx.strokeStyle = palette.hand;
-  ctx.lineWidth = Math.max(2, size * 0.016);
-  ctx.lineCap = 'round';
-  ctx.stroke();
-  ctx.restore();
-
-  // Centro
-  ctx.beginPath();
-  ctx.arc(c, cy, Math.max(2, size * 0.02), 0, TAU);
-  ctx.fillStyle = palette.hand;
+  ctx.arc(middle, middle, size * 0.036, 0, FULL);
+  ctx.fillStyle = ink;
   ctx.fill();
 
-  // Evidencia forense: tiempo + frames impresos en el píxel
-  ctx.fillStyle = palette.ink;
+  // The time goes in a window over the hand: it can be read wherever the hand is.
+  const window = [middle - size * 0.24, middle + size * 0.13, size * 0.48, size * 0.18] as const;
+  ctx.lineWidth = size * 0.014;
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = face;
+  ctx.fillRect(...window);
+  ctx.strokeRect(...window);
+  ctx.fillStyle = ink;
   ctx.textAlign = 'center';
-  ctx.font = `600 ${Math.round(size * 0.11)}px ui-monospace, monospace`;
-  ctx.fillText(formatElapsed(elapsedMs), c, size * 0.9);
-  ctx.fillStyle = palette.accent;
-  ctx.font = `${Math.round(size * 0.06)}px ui-monospace, monospace`;
-  ctx.fillText(`cuadro ${frames}`, c, size * 0.975);
+  ctx.font = `700 ${Math.round(size * 0.125)}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.fillText(clockText(elapsedMs), middle, middle + size * 0.265);
+}
 
-  // Etiqueta del lado, tenue arriba
-  ctx.fillStyle = palette.ink;
-  ctx.font = `${Math.round(size * 0.055)}px ui-monospace, monospace`;
-  ctx.fillText(palette.label, c, size * 0.07);
+/**
+ * The time and the frames of a thread. The time counts from the same instant in all of them, so
+ * two clocks that started together say the same. Injectable: the tests do not wait.
+ */
+export interface ThreadTime {
+  now(): number;
+  onNextFrame(run: () => void): number;
+  cancelFrame(id: number): void;
+}
+
+const realTime: ThreadTime = {
+  now: () => performance.timeOrigin + performance.now(),
+  onNextFrame: (run) => requestAnimationFrame(run),
+  cancelFrame: (id) => cancelAnimationFrame(id),
+};
+
+export class ClockPainter {
+  private startedAt = 0;
+  private lastFrameAt = 0;
+  private frameId = 0;
+  private longestGap = 0;
+  /** What it shows. */
+  elapsedMs = 0;
+
+  constructor(
+    private readonly ctx: Ctx2D,
+    private readonly size: number,
+    private readonly palette: ClockPalette,
+    private readonly time: ThreadTime = realTime,
+  ) {
+    this.paint();
+  }
+
+  /** Goes on from where it was, or as if it had started at `startedAt`. Returns when that is. */
+  run(startedAt = this.time.now() - this.elapsedMs): number {
+    this.stop();
+    this.lastFrameAt = this.time.now();
+    this.startedAt = startedAt;
+    const frame = () => {
+      const now = this.time.now();
+      this.longestGap = Math.max(this.longestGap, now - this.lastFrameAt);
+      this.lastFrameAt = now;
+      this.elapsedMs = now - this.startedAt;
+      this.paint();
+      this.frameId = this.time.onNextFrame(frame);
+    };
+    this.frameId = this.time.onNextFrame(frame);
+    return startedAt;
+  }
+
+  stop(): void {
+    this.time.cancelFrame(this.frameId);
+  }
+
+  /** From now on, it looks for the longest it goes without painting. */
+  watch(): void {
+    this.longestGap = 0;
+  }
+
+  /** The longest it went without painting since `watch`, in ms. */
+  gap(): number {
+    return this.longestGap;
+  }
+
+  private paint(): void {
+    drawClock(this.ctx, this.elapsedMs, this.size, this.palette);
+  }
 }

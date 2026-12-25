@@ -1,90 +1,129 @@
 import {
-  handAngle,
-  formatElapsed,
-  drawClock,
-  observedFrameBudgetMs,
-  skippedFrames,
-  Ctx2D,
+  ClockPainter,
   ClockPalette,
+  clockText,
+  Ctx2D,
+  drawClock,
+  handTurn,
+  ThreadTime,
 } from './offscreen-canvas.worker.logic';
 
-describe('offscreen-canvas worker logic', () => {
-  it('handAngle: 0 = arriba (12 en punto), 15s = un cuarto de vuelta', () => {
-    expect(handAngle(0)).toBeCloseTo(-Math.PI / 2);
-    expect(handAngle(15000)).toBeCloseTo(0); // 15/60 de vuelta desde arriba
-    expect(handAngle(30000)).toBeCloseTo(Math.PI / 2);
-    // robusto a la vuelta completa
-    expect(handAngle(60000)).toBeCloseTo(handAngle(0));
+const palette: ClockPalette = { face: '#fff', ink: '#111', hand: '#e8a' };
+
+/** Writes down what is painted and where. */
+function fakeCtx() {
+  const texts: string[] = [];
+  const points: number[] = [];
+  const nothing = () => undefined;
+  const ctx = {
+    clearRect: nothing,
+    beginPath: nothing,
+    closePath: nothing,
+    stroke: nothing,
+    fill: nothing,
+    arc: nothing,
+    strokeRect: nothing,
+    fillRect: (x: number, y: number, width: number, height: number) =>
+      void points.push(x, y, x + width, y + height),
+    moveTo: (x: number, y: number) => void points.push(x, y),
+    lineTo: (x: number, y: number) => void points.push(x, y),
+    fillText: (text: string, x: number, y: number) => {
+      texts.push(text);
+      points.push(x, y);
+    },
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 0,
+    lineCap: 'round',
+    lineJoin: 'round',
+    globalAlpha: 1,
+    font: '',
+    textAlign: 'center',
+  } satisfies Record<keyof Ctx2D, unknown> as unknown as Ctx2D;
+  return { ctx, texts, points };
+}
+
+describe('the clock of example 14', () => {
+  it('the hand goes round and starts over', () => {
+    expect(handTurn(0)).toBe(0);
+    expect(handTurn(3000)).toBeCloseTo(Math.PI);
+    expect(handTurn(7500)).toBeCloseTo(handTurn(1500));
   });
 
-  it('formatElapsed: tiempo monotónico con 2 decimales, sin negativos', () => {
-    expect(formatElapsed(0)).toBe('0,00 s');
-    expect(formatElapsed(12340)).toBe('12,34 s');
-    expect(formatElapsed(-50)).toBe('0,00 s');
+  it('the time is written the way it is read in Spanish', () => {
+    expect(clockText(0)).toBe('0,00 s');
+    expect(clockText(12_340)).toBe('12,34 s');
   });
 
-  it('observedFrameBudgetMs: deriva el presupuesto por frame de la cadencia real (no 60Hz fijo)', () => {
-    // 60 frames en 1s → ~16.7ms/frame; 120 frames en 1s → ~8.3ms/frame.
-    expect(observedFrameBudgetMs(1000, 60)).toBeCloseTo(16.67, 1);
-    expect(observedFrameBudgetMs(1000, 120)).toBeCloseTo(8.33, 1);
-    // sin muestra todavía → cae a 60Hz.
-    expect(observedFrameBudgetMs(0, 0)).toBeCloseTo(1000 / 60, 5);
-    expect(observedFrameBudgetMs(500, 0)).toBeCloseTo(1000 / 60, 5);
+  it('everything it paints is inside the canvas', () => {
+    const { ctx, texts, points } = fakeCtx();
+    drawClock(ctx, 12_340, 200, palette);
+    expect(texts).toEqual(['12,34 s']);
+    expect(points.every((n) => n > 0 && n < 200)).toBe(true);
+  });
+});
+
+describe('ClockPainter', () => {
+  let now: number;
+  let frame: (() => void) | undefined;
+  const time: ThreadTime = {
+    now: () => now,
+    onNextFrame: (run) => {
+      frame = run;
+      return 1;
+    },
+    cancelFrame: () => (frame = undefined),
+  };
+  const passes = (ms: number) => {
+    now += ms;
+    frame?.();
+  };
+
+  beforeEach(() => {
+    now = 1000;
+    frame = undefined;
   });
 
-  it('skippedFrames: cuenta los frames saltados a la cadencia observada, no a 60Hz', () => {
-    // Bloqueo de 1s a 60Hz, 0 pintados → ~60 saltados.
-    expect(skippedFrames(1000, 1000 / 60, 0)).toBe(60);
-    // El MISMO bloqueo en 120Hz salta el DOBLE (lo que el hardcode de 60Hz subcontaba).
-    expect(skippedFrames(1000, 1000 / 120, 0)).toBe(120);
-    // descuenta los que sí se pintaron y nunca da negativo.
-    expect(skippedFrames(1000, 1000 / 60, 10)).toBe(50);
-    expect(skippedFrames(100, 1000 / 60, 999)).toBe(0);
+  it('paints itself still, and it does not move until it is told to', () => {
+    const { ctx, texts } = fakeCtx();
+    const clock = new ClockPainter(ctx, 200, palette, time);
+    expect(texts).toEqual(['0,00 s']);
+    expect(frame).toBeUndefined();
+    clock.run();
+    passes(500);
+    expect(texts.at(-1)).toBe('0,50 s');
   });
 
-  it('drawClock: limpia el frame e imprime el tiempo y el contador de frames en el píxel', () => {
-    const texts: string[] = [];
-    const heights: number[] = [];
-    let cleared = false;
-    const ctx = {
-      clearRect: () => (cleared = true),
-      beginPath: () => {},
-      arc: () => {},
-      moveTo: () => {},
-      lineTo: () => {},
-      stroke: () => {},
-      fill: () => {},
-      fillRect: () => {},
-      fillText: (t: string, _x: number, y: number) => {
-        texts.push(t);
-        heights.push(y);
-      },
-      save: () => {},
-      restore: () => {},
-      translate: () => {},
-      rotate: () => {},
-      fillStyle: '',
-      strokeStyle: '',
-      lineWidth: 0,
-      lineCap: 'round' as CanvasLineCap,
-      font: '',
-      textAlign: 'center' as CanvasTextAlign,
-    } satisfies Ctx2D;
-    const palette: ClockPalette = {
-      surface: '#fff',
-      ink: '#111',
-      accent: '#e23',
-      hand: '#2a7',
-      label: 'worker',
-    };
+  it('stopped it stays where it was, and goes on from there', () => {
+    const { ctx, texts } = fakeCtx();
+    const clock = new ClockPainter(ctx, 200, palette, time);
+    clock.run();
+    passes(500);
+    clock.stop();
+    passes(9000);
+    expect(clock.elapsedMs).toBe(500);
+    clock.run();
+    passes(100);
+    expect(texts.at(-1)).toBe('0,60 s');
+  });
 
-    drawClock(ctx, { elapsedMs: 12340, frames: 99, size: 200 }, palette);
+  it('told when the other one started, it says the same as that one', () => {
+    const [one, other] = [fakeCtx(), fakeCtx()];
+    const startedAt = new ClockPainter(one.ctx, 200, palette, time).run();
+    passes(1500);
+    new ClockPainter(other.ctx, 200, palette, time).run(startedAt); // it was born later
+    passes(500);
+    expect(other.texts.at(-1)).toBe('2,00 s');
+  });
 
-    expect(cleared).toBe(true);
-    expect(texts).toContain('12,34 s'); // the elapsed time, printed
-    expect(texts).toContain('cuadro 99'); // the frame count, printed
-    expect(texts).toContain('worker'); // la etiqueta del lado
-    // Every text lands inside the canvas: the frame count used to be drawn below its edge.
-    expect(heights.every((y) => y > 0 && y < 200)).toBe(true);
+  it('says the longest it went without painting, only since it was asked to watch', () => {
+    const clock = new ClockPainter(fakeCtx().ctx, 200, palette, time);
+    clock.run();
+    passes(3000);
+    clock.watch();
+    passes(16);
+    passes(2000); // its thread was busy
+    passes(16);
+    expect(clock.gap()).toBe(2000);
   });
 });

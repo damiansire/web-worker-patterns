@@ -22,20 +22,20 @@ export class Reloj {
   private readonly lienzo =
     viewChild.required<ElementRef<HTMLCanvasElement>>('lienzo');
   private readonly worker = new Worker(
-    new URL('./clock.worker', import.meta.url),
+    new URL('./reloj.worker', import.meta.url),
     { type: 'module' },
   );
 
   constructor() {
     afterNextRender(() => {
       const canvas = this.lienzo().nativeElement;
-      const offscreen = canvas.transferControlToOffscreen();
-      this.worker.postMessage({ canvas: offscreen }, [offscreen]);
+      const cedido = canvas.transferControlToOffscreen();
+      this.worker.postMessage({ canvas: cedido }, [cedido]);
     });
     inject(DestroyRef).onDestroy(() => this.worker.terminate());
   }
 }`,
   },
 
-  'clock.worker.js': 'same',
+  'reloj.worker.js': 'same',
 };

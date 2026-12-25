@@ -55,6 +55,12 @@ const SAID: Record<string, lines.Line[]> = {
     one: [null, 1400, 5200],
     four: [null, 1300],
   }).map(lines.poolLine),
+  '14': every<Parameters<typeof lines.offscreenLine>[0]>({
+    supported: either,
+    running: either,
+    blocked: either,
+    kept: [null, ...either],
+  }).map(lines.offscreenLine),
   '04': every<Parameters<typeof lines.offloadLine>[0]>({
     phase: ['idle', 'main', 'worker'],
     main: [null, 0.4, 60, 1712],

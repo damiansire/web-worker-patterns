@@ -1,121 +1,162 @@
-import { ChangeDetectionStrategy, Component, inject, ElementRef, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
+import {
+  ClockFace,
+  OffscreenCanvasDemoService,
+} from '../../../../core/services/offscreen-canvas-demo.service';
+import { formatTime } from '../../../../core/utils/format-time';
 import { DefaultButton } from '../../primitives/default-button.component';
+import { offscreenLine } from '../lesson-lines';
+import { LessonStage } from '../lesson-stage.service';
 
-/** Lesson 14: two clocks, one painted by a worker and one by main. */
+/** A clock that goes less than this without being painted did not stop for anybody. */
+const FELT_MS = 100;
+
+/** Lesson 14: two clocks that are the same one, painted by main and by a worker. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-offscreen-demo',
   host: { class: 'e-demo-body' },
   imports: [DefaultButton],
   template: `
-    @if (!ctl.ocSupported()) {
-      <p class="pp-callout e-foot e-danger">
-        Demo simulada: este navegador no tiene OffscreenCanvas, así que los dos relojes los dibuja
-        main.
-      </p>
+    @if (svc.error(); as error) {
+      <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
     }
-    <div class="e-oc-ctl">
-      <default-button variant="solid" [disabled]="ctl.ocRunning()" (pressed)="start()"
-        >Iniciar los relojes</default-button
-      >
-      <default-button
-        [disabled]="!ctl.ocRunning() || ctl.ocBlocked()"
-        (pressed)="ctl.blockOffscreen()"
-        >Congelar a main 2,5 s</default-button
-      >
+    <div class="k-clocks">
+      <figure>
+        <canvas #main width="480" height="480" role="img" aria-label="Reloj de main"></canvas>
+        <figcaption>
+          <b>Lo pinta main</b>
+          <span>{{ said(svc.gaps()?.main) }}</span>
+        </figcaption>
+      </figure>
+      <figure [class.k-alive]="svc.supported()">
+        <canvas #worker width="480" height="480" role="img" aria-label="Reloj del worker"></canvas>
+        <figcaption>
+          <b>{{ svc.supported() ? 'Lo pinta el worker' : 'También lo pinta main' }}</b>
+          <span>{{ said(svc.gaps()?.worker) }}</span>
+        </figcaption>
+      </figure>
     </div>
-    <div class="e-cmp">
-      <section class="e-col e-col--worker">
-        <h3>En un worker</h3>
-        <p class="e-sub">lo dibuja otro hilo</p>
-        <div class="e-oc-frame">
-          <canvas
-            #ocWorker
-            class="e-oc-canvas"
-            width="240"
-            height="240"
-            role="img"
-            [attr.aria-label]="
-              ctl.ocRunning() ? 'Reloj animado por un worker, fluido' : 'Reloj del worker, detenido'
-            "
-          ></canvas>
-        </div>
-        <p class="pp-callout e-foot">
-          {{
-            ctl.ocRunning()
-              ? ctl.ocWorkerFps() + ' cuadros por segundo'
-              : 'Tocá «Iniciar los relojes».'
-          }}
-        </p>
-      </section>
-      <section class="e-col e-col--main">
-        <h3>En main</h3>
-        <p class="e-sub">lo dibuja el hilo de la página</p>
-        <div class="e-oc-frame" [class.e-oc-dead]="ctl.ocBlocked()">
-          <canvas
-            #ocMain
-            class="e-oc-canvas"
-            width="240"
-            height="240"
-            role="img"
-            [attr.aria-label]="
-              ctl.ocBlocked() ? 'Reloj del main, congelado' : 'Reloj animado por main'
-            "
-          ></canvas>
-        </div>
-        @if (ctl.ocBlocked()) {
-          <p class="pp-callout e-foot e-danger" aria-live="polite">
-            Main congelado: no dibuja nada.
-          </p>
-        } @else if (ctl.ocSkipped()) {
-          <p class="pp-callout e-foot e-danger">
-            Al volver se había perdido {{ ctl.fmtNum(ctl.ocSkipped()) }} cuadros.
-          </p>
-        } @else {
-          <p class="pp-callout e-foot">
-            {{
-              ctl.ocRunning()
-                ? ctl.ocMainFps() + ' cuadros por segundo'
-                : 'Tocá «Iniciar los relojes».'
-            }}
-          </p>
-        }
-      </section>
+    <div class="e-two">
+      <default-button
+        variant="main"
+        [disabled]="svc.blocked() || !svc.running()"
+        (pressed)="svc.block()"
+      >
+        Ocupar a main
+      </default-button>
+      <default-button (pressed)="svc.running() ? svc.pause() : svc.run()">
+        {{ svc.running() ? 'Frenar los relojes' : 'Que anden los relojes' }}
+      </default-button>
     </div>
   `,
   styles: `
-    /* El borde va por fuera, como sombra sin desenfoque: el canvas que dibuja
-       el worker se compone aparte y a medio píxel tapaba un borde común. */
-    .e-oc-frame {
-      margin: 1.5px;
-      border-radius: 10px;
-      background: var(--pp-well);
-      box-shadow: 0 0 0 1.5px var(--ink);
-      line-height: 0;
-      overflow: hidden;
+    .k-clocks {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
     }
-    .e-oc-canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      aspect-ratio: 1 / 1;
+    figure {
+      display: flex;
+      align-items: center;
+      gap: 0.4em 1.2em;
+      margin: 0;
     }
-    .e-oc-dead {
-      box-shadow: 0 0 0 1.5px var(--thread-blocked);
-      opacity: 0.55;
-      filter: grayscale(0.7);
+    /* This one is not under the ice: whoever paints it is not busy. */
+    .k-alive {
+      position: relative;
+      z-index: 6;
+    }
+    canvas {
+      flex: 0 1 11.5em;
+      min-width: 0;
+      width: 0;
+      aspect-ratio: 1;
+    }
+    figcaption {
+      display: grid;
+      gap: 0.2em;
+      line-height: 1.3;
+    }
+    b {
+      font-weight: 800;
+    }
+    /* Room for what is said after: nothing moves when it arrives. */
+    span {
+      min-height: 1.3em;
+    }
+    @container e-demo (max-width: 760px) {
+      figure {
+        flex-direction: column;
+        text-align: center;
+      }
+      canvas {
+        flex: none;
+        width: min(100%, 11.5em);
+      }
+      span {
+        min-height: 2.6em;
+      }
     }
   `,
 })
 export class OffscreenDemo {
-  protected readonly ctl = inject(ExampleLayoutController);
-  private readonly workerCanvas = viewChild<ElementRef<HTMLCanvasElement>>('ocWorker');
-  private readonly mainCanvas = viewChild<ElementRef<HTMLCanvasElement>>('ocMain');
+  protected readonly svc = inject(OffscreenCanvasDemoService);
+  private readonly example = inject(ExampleLayoutController).example;
+  private readonly main = viewChild.required<ElementRef<HTMLCanvasElement>>('main');
+  private readonly worker = viewChild.required<ElementRef<HTMLCanvasElement>>('worker');
+  /** Whether the clock of the worker went on while main was busy. Null until it is tried. */
+  private readonly kept = computed(() => {
+    const gaps = this.svc.gaps();
+    return gaps && gaps.worker < FELT_MS;
+  });
 
-  protected start(): void {
-    const wc = this.workerCanvas()?.nativeElement;
-    const mc = this.mainCanvas()?.nativeElement;
-    if (wc && mc) this.ctl.startOffscreen(wc, mc);
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.svc.close());
+    afterNextRender(() => {
+      const example = this.example();
+      if (!example) return;
+      this.svc.open(
+        example,
+        face(this.main().nativeElement, '--pp-peach-2'),
+        face(this.worker().nativeElement, '--pp-violet-2'),
+      );
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.svc.run();
+    });
+    inject(LessonStage).play({
+      line: () =>
+        offscreenLine({
+          supported: this.svc.supported(),
+          running: this.svc.running(),
+          blocked: this.svc.blocked(),
+          kept: this.kept(),
+        }),
+      // Where a worker cannot paint there is no clock that goes on: having tried is enough.
+      done: () => this.kept() === true || (!this.svc.supported() && this.svc.gaps() !== null),
+      stuck: () => this.svc.blocked(),
+    });
   }
+
+  /** What is said of a clock once main was busy. */
+  protected said(gapMs: number | undefined): string {
+    if (gapMs === undefined) return '';
+    return gapMs < FELT_MS ? 'No dejó de pintar.' : `Estuvo ${formatTime(gapMs)} sin pintar.`;
+  }
+}
+
+/** A worker cannot read the CSS of the page: the colors go already resolved. */
+function face(canvas: HTMLCanvasElement, hand: string): ClockFace {
+  const css = getComputedStyle(canvas);
+  const color = (name: string) => css.getPropertyValue(name).trim();
+  return { canvas, palette: { face: '#fffdf9', ink: color('--ink'), hand: color(hand) } };
 }

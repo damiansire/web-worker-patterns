@@ -12,7 +12,6 @@ import { ExampleContentService } from '../services/example-content.service';
 import { BackpressureDemoService } from '../services/backpressure-demo.service';
 import { SharedMemoryDemoService } from '../services/shared-memory-demo.service';
 import { DegradationDemoService } from '../services/degradation-demo.service';
-import { OffscreenCanvasDemoService } from '../services/offscreen-canvas-demo.service';
 import { CompositorDemoService } from '../services/compositor-demo.service';
 import { ThreadLane } from '../domain/thread-lane';
 
@@ -44,7 +43,6 @@ export class ExampleLayoutController {
   private readonly compositor = inject(CompositorDemoService);
   private readonly contentSvc = inject(ExampleContentService);
   private readonly codeFlavor = inject(CodeFlavorService);
-  private readonly oc = inject(OffscreenCanvasDemoService);
 
   /** Trabajo por mensaje del ejemplo 11 (consumidor algo lento). */
   private readonly BP_WORK = 150_000;
@@ -117,16 +115,6 @@ export class ExampleLayoutController {
   readonly degResult = this.degradation.result;
   readonly degRunning = this.degradation.running;
 
-  // offscreen-canvas (14)
-  readonly ocSupported = this.oc.supported;
-  readonly ocRunning = this.oc.running;
-  readonly ocBlocked = this.oc.mainBlocked;
-  readonly ocWorkerFps = this.oc.workerFps;
-  readonly ocMainFps = this.oc.mainFps;
-  readonly ocWorkerFrames = this.oc.workerFrames;
-  readonly ocMainFrames = this.oc.mainFrames;
-  readonly ocSkipped = this.oc.skippedFrames;
-
   readonly fmtNum = formatNumber;
 
   // compositor-jank (16)
@@ -141,21 +129,8 @@ export class ExampleLayoutController {
       this.sharedMem.reset();
       this.degradation.reset();
       this.compositor.reset();
-      this.oc.reset();
     });
 
-    // OffscreenCanvas (14): al entrar al ejemplo arrancamos limpio. El canvas se recrea y
-    // transferControlToOffscreen() es de una sola vez, así que el estado no sobrevive al
-    // re-montaje (inherente a un demo atado a un elemento del DOM, no a datos).
-    // El cleanup importa cuando se cambia de ejemplo SIN destruir el componente (misma
-    // ruta, otro :id): sin él, el rAF del main y el worker seguían dibujando sobre
-    // canvas ya desmontados.
-    effect((onCleanup) => {
-      if (this.example()?.demo === 'offscreen-canvas') {
-        this.oc.reset();
-        onCleanup(() => this.oc.reset());
-      }
-    });
     // compositor-jank (16): arranca el medidor al entrar y lo frena al salir.
     // `untracked` es CLAVE: startMeter() lee el signal `metering` en su guarda, y
     // sin untracked el effect quedaría suscripto a un signal que él mismo escribe
@@ -166,18 +141,6 @@ export class ExampleLayoutController {
         onCleanup(() => this.compositor.reset());
       }
     });
-  }
-
-  // ── offscreen-canvas (14): el componente posee los canvas (viewChild) y los pasa acá ──
-  startOffscreen(workerCanvas: HTMLCanvasElement, mainCanvas: HTMLCanvasElement): void {
-    const ex = this.example();
-    if (ex) {
-      this.oc.start(ex, workerCanvas, mainCanvas);
-    }
-  }
-
-  blockOffscreen(): void {
-    this.oc.blockMain();
   }
 
   /** compositor-jank (16): el componente registra la caja JS (viewChild) acá. */
