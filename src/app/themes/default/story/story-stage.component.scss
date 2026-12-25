@@ -59,9 +59,13 @@
   }
 }
 .lv-flying {
-  position: fixed;
+  position: absolute;
   z-index: 40;
   pointer-events: none;
+}
+/* The talk is on its way: it goes behind, never over what is being read. */
+.lv[data-view='tall'] .lv-flying {
+  z-index: 1;
 }
 .lv-tools {
   display: flex;

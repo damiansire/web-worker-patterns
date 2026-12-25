@@ -613,10 +613,12 @@ export class StoryStageComponent {
     const ghost = target.cloneNode(true) as HTMLElement;
     ghost.classList.add('lv-flying');
     ghost.querySelector('path')?.classList.add('is-on');
-    ghost.style.left = `${to.left}px`;
-    ghost.style.top = `${to.top}px`;
+    const set = this.setEl().nativeElement;
+    const { left, top } = set.getBoundingClientRect();
+    ghost.style.left = `${to.left - left}px`;
+    ghost.style.top = `${to.top - top}px`;
     ghost.style.width = `${to.width}px`;
-    this.rootEl().nativeElement.append(ghost);
+    set.append(ghost);
     const x = stage.left + from.x - to.left - to.width / 2;
     const y = stage.top + from.y - to.top - to.height / 2;
     ghost
