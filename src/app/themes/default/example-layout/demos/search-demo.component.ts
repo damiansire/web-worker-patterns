@@ -343,7 +343,8 @@ export class SearchDemo {
           all: over('all'),
           last: over('last'),
         }),
-      done: () => over('last') !== null,
+      // One without the other shows nothing: what matters is the difference.
+      done: () => over('all') !== null && over('last') !== null,
       keeps: () => (running() && keep() === 'last' ? waiting() : null),
       workers: () => {
         const search = this.svc.searching();
