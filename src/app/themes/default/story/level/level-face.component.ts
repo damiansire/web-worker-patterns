@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MAIN_BODY, WORKER_BODY } from '../scene/scene.art';
-import type { Who } from '../scene/scene';
+import { COMPOSITOR_BODY, COMPOSITOR_CAP, COMPOSITOR_VISOR } from './compositor.art';
+import type { Cast } from './level.play';
 
 /**
- * The face of main or of the worker, small: on a button, a bar or a row it says whose it is.
+ * The face of main, the worker or the compositor, small: on a button, a bar or a row it says whose it is.
  * It is the same drawing of the scene, seen from the chest up. As wide as two letters.
  */
 @Component({
@@ -21,6 +22,16 @@ import type { Who } from '../scene/scene';
           <circle class="ink" cx="32" cy="3" r="11" />
           <path class="line" d="M-8 32Q6 46 20 32" />
         </g>
+      </svg>
+    } @else if (who() === 'compositor') {
+      <svg viewBox="-66 -128 160 121" aria-hidden="true">
+        <path class="compositor" [attr.d]="compositorBody" />
+        <ellipse class="eye" cx="-13" cy="-50" rx="13" ry="14" />
+        <ellipse class="eye" cx="22" cy="-51" rx="16" ry="17" />
+        <circle class="ink" cx="-11" cy="-49" r="7" />
+        <circle class="ink" cx="24" cy="-49" r="8" />
+        <path class="cap" [attr.d]="compositorCap" />
+        <path class="visor" [attr.d]="compositorVisor" />
       </svg>
     } @else {
       <svg viewBox="-76 -196 158 120" aria-hidden="true">
@@ -58,6 +69,18 @@ import type { Who } from '../scene/scene';
         fill: #d9cbf4;
         stroke-width: 6;
       }
+      .compositor {
+        fill: #8fd3cd;
+        stroke-width: 6;
+      }
+      .cap {
+        fill: #57aea6;
+        stroke-width: 6;
+      }
+      .visor {
+        fill: var(--pp-sand);
+        stroke-width: 6;
+      }
       .gold {
         fill: #f3c24f;
       }
@@ -84,7 +107,10 @@ import type { Who } from '../scene/scene';
   ],
 })
 export class LevelFace {
-  readonly who = input.required<Who>();
+  readonly who = input.required<Cast>();
   protected readonly mainBody = MAIN_BODY;
   protected readonly workerBody = WORKER_BODY;
+  protected readonly compositorBody = COMPOSITOR_BODY;
+  protected readonly compositorCap = COMPOSITOR_CAP;
+  protected readonly compositorVisor = COMPOSITOR_VISOR;
 }

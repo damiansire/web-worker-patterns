@@ -24,6 +24,8 @@ const WRONG: Record<ScriptedScene, string> = {
   fan: 'main',
 };
 const SCENES = Object.keys(RIGHT) as ScriptedScene[];
+/** Who moves each thing of the page in "Lo que no se congela". */
+const WHOSE = ['clock: main', 'fan: compositor', 'strip: compositor'];
 
 interface Player {
   /** Touches each time main has the box; the last one repeats. */
@@ -44,6 +46,10 @@ interface Player {
   workerBreaks: boolean;
   /** Another touch comes when main has just finished. */
   late: boolean;
+  /** What is going to stop in "Lo que no se congela", or `drop` for "No sé". */
+  bet: string;
+  /** Slides the strip while main is busy. */
+  slides: boolean;
 }
 
 /** Plays a level until its goodbye, with everything around it made of paper. */
@@ -60,6 +66,10 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const limits: number[] = [];
   let breaks = workerBreaks;
   let restarted = false;
+  /** Each time the page got stuck: the ring of the corner, and whether the crank was turning. */
+  const stuck: { ms: number; ring: number | null; cranks: boolean }[] = [];
+  /** What had just been said when the compositor came out. */
+  let cameOut: string | undefined;
 
   const page: PageParts = {
     workerReady: () => {
@@ -87,6 +97,9 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       return Promise.resolve('ReferenceError: document is not defined');
     },
     spin: (by) => events.push(`spin ${by}`),
+    credit: (thing, by) => events.push(`${thing}: ${by}`),
+    forgetBet: () => undefined,
+    slid: () => player.slides ?? false,
   };
 
   const tray = new Proxy({}, { get: () => () => Promise.resolve() });
@@ -143,6 +156,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
         if (inPieces-- > 0) setTimeout(() => play.touch(at));
         return { limit: from + 100, count: 10 };
       }
+      if (play.iced()) stuck.push({ ms, ring: play.ring(), cranks: play.cranks() });
       const n = ms ? (taps.length > 1 ? taps.shift()! : taps[0]) : 0;
       // The clock of the test doesn't move meanwhile: the touches come from a little before.
       const now = performance.now();
@@ -166,6 +180,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   for (let i = 0; i < 3000 && !over; i++) {
     const line = play.line();
     if (line && lines.at(-1) !== line) lines.push(line);
+    if (play.compositor() === 'out') cameOut ??= line?.text ?? '';
     const ids = play.choices().map((c) => c.id);
     if (ids.length && (knocks || ids[0] !== 'knock')) {
       asked.push(ids);
@@ -173,6 +188,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       if (ids.length === 1) play.choose(ids[0]);
       else if (ids.includes('skip')) play.choose(player.gaveUp ? 'skip' : 'again');
       else if (ids.includes('100')) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
+      else if (ids.includes('strip')) play.choose(player.bet ?? 'clock');
       else play.choose(mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
     }
     await vi.advanceTimersByTimeAsync(100);
@@ -185,6 +201,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     events,
     limits,
     restarted,
+    stuck,
+    cameOut,
     goodbye: level.goodbye,
     missing: level.missing,
   };
@@ -217,8 +235,9 @@ describe('los guiones de los niveles', () => {
     async (id) => {
       const { asked } = await playThrough(id);
       const waits = asked.map((ids) => ids.length > 1 || ids[0]);
-      // In the queue the scissors are yours, too.
+      // In the queue the scissors are yours, too; and with the fan, a bet lets the box go.
       if (id === 'queue') expect(waits).toEqual(['drop', true, true, 'again']);
+      else if (id === 'fan') expect(waits).toEqual([true, true, 'again']);
       else expect(waits).toEqual(['drop', true, 'again']);
     },
   );
@@ -235,6 +254,9 @@ describe('los guiones de los niveles', () => {
       await playThrough(id, { taps: [1], mistakes: 1 }),
       await playThrough(id, { taps: [0, 4], knocks: true, tapsInPieces: 0, cuts: ['4', '100'] }),
       await playThrough(id, { taps: [4], cuts: ['4', '25'] }),
+      await playThrough(id, { bet: 'fan', slides: true }),
+      await playThrough(id, { bet: 'strip' }),
+      await playThrough(id, { bet: 'drop' }),
     ];
     for (const line of new Set(goes.flatMap((go) => go.texts))) {
       expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
@@ -258,7 +280,9 @@ describe('los guiones de los niveles', () => {
     async (id) => {
       const back = await playThrough(id, { stars: ['saw', 'fixed', 'knows'] });
       expect(back.texts).toEqual([back.goodbye]);
-      expect(back.events).toEqual(['code', 'ask again']);
+      expect(back.events.slice(-2)).toEqual(['code', 'ask again']);
+      // Nothing happens again: at most, who moves each thing is already there.
+      expect(back.events.slice(0, -2)).toEqual(id === 'fan' ? WHOSE : []);
       expect(back.won).toEqual([]);
     },
   );
@@ -376,6 +400,50 @@ describe('los guiones de los niveles', () => {
     expect(texts).toContain('Uy, no pude arrancar. Probemos de nuevo.');
     expect(asked.slice(0, 2)).toEqual([['again'], ['drop']]);
     expect(won).toEqual(['saw', 'fixed', 'knows']);
+  });
+
+  it('la primera vez que la página se traba no se mueve nada; desde la segunda, un aro', async () => {
+    const [first, ...later] = (await playThrough('prologue', { mistakes: 1 })).stuck;
+    expect(first.ring).toBeNull();
+    expect(later).toHaveLength(1);
+    for (const id of SCENES.slice(1)) later.push(...(await playThrough(id)).stuck);
+    for (const { ms, ring } of later) expect(ring).toBe(ms);
+  });
+
+  it.each([
+    ['clock', '¡Le diste! Se frenó mi reloj: lo muevo con JavaScript.'],
+    ['fan', 'El ventilador siguió. Se frenó mi reloj: lo muevo con JavaScript.'],
+    ['strip', 'La tira siguió. Se frenó mi reloj: lo muevo con JavaScript.'],
+    ['drop', 'Volví. Se frenó mi reloj: lo muevo con JavaScript.'],
+  ])('se apuesta antes de verlo, y errar no saca nada: %s', async (bet, told) => {
+    const { texts, asked, won } = await playThrough('fan', { bet });
+    expect(asked[0]).toEqual(['clock', 'fan', 'strip', 'drop']);
+    expect(texts).toContain(told);
+    expect(won).toEqual(['saw', 'fixed', 'knows']);
+  });
+
+  it('el compositor sale recién cuando main pregunta quién movía lo que no se frenó', async () => {
+    const still = await playThrough('fan');
+    expect(still.cameOut).toBe('¿Y quién movía el ventilador, si yo estaba ocupado?');
+    expect(still.events.filter((event) => event.includes(': '))).toEqual(WHOSE);
+    // Only to whoever slid it with main busy: it followed them.
+    const slid = await playThrough('fan', { slides: true });
+    expect(slid.cameOut).toBe('La tira te siguió. ¿Quién la movía, si yo estaba ocupado?');
+    for (const id of SCENES.slice(0, -1)) {
+      expect((await playThrough(id)).cameOut, id).toBeUndefined();
+    }
+  });
+
+  it('su manivela gira mientras algo suyo se mueve, y nada más', async () => {
+    const { stuck } = await playThrough('fan', { mistakes: 1 });
+    expect(stuck.map(({ cranks }) => cranks)).toEqual([true, false, true]);
+  });
+
+  it('a quien vuelve por la última estrella, el compositor ya lo espera afuera', async () => {
+    const { cameOut, events, asked } = await playThrough('fan', { stars: ['saw', 'fixed'] });
+    expect(cameOut).toBeDefined();
+    expect(events.slice(0, 3)).toEqual(WHOSE);
+    expect(asked[0]).toEqual(['main', 'css']);
   });
 
   it('si golpeás la puerta entra enseguida; si no, golpea main', async () => {

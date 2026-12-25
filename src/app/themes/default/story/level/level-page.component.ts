@@ -5,12 +5,14 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { createLampsWorker } from '../../../../core/domain/workers/lamps.factory';
@@ -25,8 +27,9 @@ import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import { ScriptedScene } from '../story.levels';
 import { Lane, longestMs, Round, secs, tapRows } from '../story.taps';
 import { LevelFace } from './level-face.component';
-import type { PageParts } from './level.page';
-import { LAMPS } from './level.play';
+import { LevelStrip, SLID_PX } from './level-strip.component';
+import type { PageParts, Thing } from './level.page';
+import { Choice, LAMPS } from './level.play';
 
 const TICK_MS = 500;
 /** The longest wait a bar has to show, if nothing took longer. */
@@ -35,20 +38,32 @@ const FULL_BAR_MS = 2000;
 const LINES_IN_A_BAR = 3;
 /** One turn of the clock that main moves. */
 const TURN_MS = 4000;
+/** What the ring takes besides the job: the two frames before it, and what comes right after. */
+const AROUND_MS = 90;
+/** A finger that points, for the hint. */
+const FINGER =
+  'M9 17V4.6a2.6 2.6 0 0 1 5.2 0V13l5.6 1.5c1.6.4 2.5 1.7 2.3 3.3l-.9 6.2c-.3 1.9-1.5 3-3.4 3h-5.6c-1.3 0-2.3-.5-3.1-1.5L4 19.2c-.8-1-.6-2.2.3-3 .9-.7 2-.6 2.9.2Z';
 
 /**
  * "Tu página": what the player's page would look like, in a window next to main. When main has
  * the box it gets iced and stops for real. What goes on being moved by another thread (the row
- * of the worker, the fan of the compositor) and the place for the finger stay above the ice.
+ * of the worker; the fan, the strip and the ring of the compositor) and the place for the finger
+ * stay above the ice.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-level-page',
-  imports: [LevelFace, NgTemplateOutlet],
+  host: { '(click)': 'pick($event)' },
+  imports: [LevelFace, LevelStrip, NgTemplateOutlet],
   template: `
     <section class="pg" aria-label="Tu página">
       <p class="top">
         <i></i><i></i><i></i> <b>{{ title() ?? 'tu página' }}</b>
+        @if (ring(); as ms) {
+          <span class="ring" aria-hidden="true" [style.--back]="ms + aroundMs + 'ms'">
+            <span></span><span></span>
+          </span>
+        }
       </p>
       <div class="body" [class.pp-iced]="iced()" [attr.data-scene]="scene()">
         @switch (scene()) {
@@ -72,22 +87,50 @@ const TURN_MS = 4000;
                 <span>cargando</span>
               </div>
             } @else {
-              <figure>
-                <div class="clock"><i #hand></i></div>
-                <figcaption>
-                  <span [class.is-out]="named()">reloj</span>
-                  <span [class.is-out]="!named()">lo mueve main</span>
-                </figcaption>
-              </figure>
-              <figure class="alive">
-                <div class="fan">
-                  <div class="blades"><i></i><i></i><i></i></div>
-                </div>
-                <figcaption>
-                  <span [class.is-out]="named()">ventilador</span>
-                  <span [class.is-out]="!named()">lo mueve el compositor</span>
-                </figcaption>
-              </figure>
+              @for (thing of things; track thing.id) {
+                <figure
+                  class="thing"
+                  [class.alive]="thing.id !== 'clock'"
+                  [class.is-pick]="pickOf(thing.id)"
+                  [class.is-bet]="bet() === thing.id"
+                  [attr.data-thing]="thing.id"
+                >
+                  <div class="shows">
+                    @switch (thing.id) {
+                      @case ('clock') {
+                        <div class="clock"><i #hand></i></div>
+                      }
+                      @case ('fan') {
+                        <div class="fan">
+                          <div class="blades"><i></i><i></i><i></i></div>
+                        </div>
+                      }
+                      @case ('strip') {
+                        <default-level-strip />
+                        @if (showsHow()) {
+                          <span class="how" aria-hidden="true">
+                            <i></i>
+                            <svg viewBox="0 0 26 30"><path [attr.d]="finger" /></svg>
+                          </span>
+                        }
+                      }
+                    }
+                  </div>
+                  <figcaption>
+                    @if (pickOf(thing.id)) {
+                      <button type="button" class="says">{{ thing.name }}</button>
+                    } @else if (credits()[thing.id]; as who) {
+                      <default-level-face [who]="who" />
+                      <span class="lv-sr">
+                        {{ thing.name }}: de eso se ocupa
+                        {{ who === 'main' ? 'main' : 'el compositor' }}
+                      </span>
+                    } @else {
+                      <span class="says">{{ bet() === thing.id ? 'tu apuesta' : thing.name }}</span>
+                    }
+                  </figcaption>
+                </figure>
+              }
             }
           }
           @case ('queue') {
@@ -141,10 +184,14 @@ export class LevelPage implements PageParts {
   readonly round = input<Round | null>(null);
   /** The line that no touch should pass, in ms. */
   readonly goal = input<number | null>(null);
-  /** Who moves each thing is written under it: not before finding it out. Until then, its name. */
-  readonly named = input(false);
+  /** Meanwhile, how long main is going to be away, in ms. */
+  readonly ring = input<number | null>(null);
+  /** The answers that are things of the page: touching one is choosing it. */
+  readonly picks = input<readonly Choice[]>([]);
   /** Reduced motion: what turns, turns slowly. */
   readonly calm = input(false);
+  /** One of the `picks` was touched. */
+  readonly picked = output<{ choice: Choice; event: MouseEvent }>();
   /** The button of the page was pressed. */
   readonly touched = output<MouseEvent>();
   /** One of the two clocks lit a lamp, at that hour. */
@@ -155,6 +202,7 @@ export class LevelPage implements PageParts {
   private readonly hand = viewChild<ElementRef<HTMLElement>>('hand');
   private readonly spinner = viewChild<ElementRef<HTMLElement>>('spinner');
   private readonly touchMe = viewChild<ElementRef<HTMLButtonElement>>('touchMe');
+  private readonly strip = viewChild(LevelStrip);
 
   protected readonly title = signal<string | null>(null);
   /** The "cargando" sign: who moves it (null: nobody yet), or undefined if it isn't there. */
@@ -173,6 +221,26 @@ export class LevelPage implements PageParts {
     return goal ? secs(goal) : null;
   });
   protected readonly goalShare = 1 / LINES_IN_A_BAR;
+  protected readonly aroundMs = AROUND_MS;
+
+  // ── What moves in "Lo que no se congela" ──
+  protected readonly things: readonly { id: Thing; name: string }[] = [
+    { id: 'clock', name: 'reloj' },
+    { id: 'fan', name: 'ventilador' },
+    { id: 'strip', name: 'tira' },
+  ];
+  /** The one you said was going to stop. */
+  protected readonly bet = signal<Thing | null>(null);
+  /** Who moves each one. Until it is found out, all there is under it is its name. */
+  protected readonly credits = signal<Partial<Record<Thing, 'main' | 'compositor'>>>({});
+  /** With the wheel or with the finger: it is shown until it is slid, or it is all over. */
+  protected readonly showsHow = computed(
+    () => !this.picks().length && !this.credits().clock && !this.strip()?.moved(),
+  );
+  protected readonly finger = FINGER;
+  /** Where the strip was when the page got iced, and how far from there when it answered again. */
+  private icedAt = 0;
+  private slidPx = 0;
 
   /** How many workers came: more than one only if the first couldn't start. */
   protected readonly workers = signal(1);
@@ -196,6 +264,12 @@ export class LevelPage implements PageParts {
       if (this.scene() === 'counter') this.callWorker();
       if (this.scene() === 'fan') this.turn();
     });
+    effect(() => {
+      const iced = this.iced();
+      const at = untracked(this.strip)?.at() ?? 0;
+      if (iced) this.icedAt = at;
+      else this.slidPx = Math.abs(at - this.icedAt);
+    });
     inject(DestroyRef).onDestroy(() => {
       clearInterval(this.timer);
       cancelAnimationFrame(this.frame);
@@ -212,6 +286,9 @@ export class LevelPage implements PageParts {
   reset(): void {
     this.title.set(null);
     this.sign.set(undefined);
+    this.bet.set(null);
+    this.credits.set({});
+    this.strip()?.rewind();
     this.pause(false);
     this.everyMs = 0;
     clearInterval(this.timer);
@@ -339,7 +416,32 @@ export class LevelPage implements PageParts {
     });
   }
 
-  // ── What turns ──
+  // ── What moves ──
+  protected pickOf(thing: Thing): Choice | undefined {
+    return this.picks().find((choice) => choice.thing === thing);
+  }
+
+  /** Wherever a thing is touched, and not only on its button: that is a small target for a finger. */
+  protected pick(event: MouseEvent): void {
+    const touched = (event.target as Element).closest<HTMLElement>('.thing.is-pick');
+    const choice = touched && this.pickOf(touched.dataset['thing'] as Thing);
+    if (!choice?.thing) return;
+    this.bet.set(choice.thing);
+    this.picked.emit({ choice, event });
+  }
+
+  credit(thing: Thing, by: 'main' | 'compositor'): void {
+    this.credits.update((credits) => ({ ...credits, [thing]: by }));
+  }
+
+  forgetBet(): void {
+    this.bet.set(null);
+  }
+
+  slid(): boolean {
+    return this.slidPx > SLID_PX;
+  }
+
   spin(by: 'main' | 'css' | null): void {
     this.sign.set(by);
   }

@@ -31,6 +31,7 @@ export function prologue(): LevelScript {
       const work = await theBoxFalls(play, {
         ask: 'Esa caja es un trabajo pesado. Soltala y tocame.',
         note: 'Main está ocupado y la página no contesta. ¡Tocalo!',
+        silent: !again,
         again,
       });
       limit = work.limit;

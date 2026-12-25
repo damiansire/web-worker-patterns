@@ -2,8 +2,8 @@ import { Snippet } from '../../../../core/domain/examples/code-flavor';
 import { ScriptedScene } from '../story.levels';
 
 /**
- * The code of each level: what has just happened in the scene, in the order it happened, told by
- * main in one line per piece. It comes in whole and still, when the play is over.
+ * The code of each level: what has just happened in the scene, in the order it happened, told in
+ * one line per piece by whoever does it. It comes in whole and still, when the play is over.
  */
 export interface CodeStep extends Snippet {
   note: string;
@@ -320,17 +320,20 @@ export class Reloj {
     },
   },
   {
-    note: 'El ventilador, con CSS: el compositor no me pregunta nada.',
-    file: 'ventilador.css',
+    note: 'El ventilador y la tira los muevo yo, con CSS.',
+    file: 'pagina.css',
     code: `.ventilador {
   animation: girar 0.9s linear infinite;
 }
-
-/* transform: lo mueve el compositor */
 @keyframes girar {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* más alta que su caja: se desliza */
+.tira {
+  overflow-y: auto;
 }`,
     angular: 'same',
   },

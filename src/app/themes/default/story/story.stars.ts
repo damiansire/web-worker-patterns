@@ -70,7 +70,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     saw: ['main'],
     fixed: ['worker'],
     asks: {
-      saw: 'Mirá qué sigue girando con main ocupado.',
+      saw: 'Mirá qué se frena con main ocupado.',
       fixed: 'Mirá la misma caja en manos de un worker.',
       knows: 'Elegí quién mueve el cartel.',
     },

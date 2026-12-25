@@ -1,5 +1,5 @@
 import { Box, PRIMES_BOX } from '../scene/scene.box';
-import { AGAIN, LevelPlay, MainWork, WorkerWork } from './level.play';
+import { AGAIN, Choice, LevelPlay, MainWork, WorkerWork } from './level.play';
 
 /**
  * What the levels have in common: it happens to you, you see the way out, and then another box
@@ -19,6 +19,8 @@ export interface LevelScript {
   missing: string;
   /** What is left of the level. */
   goodbye: string;
+  /** How everything is for whoever comes back once it was all found out. */
+  known?(play: LevelPlay): void;
 }
 
 /** How long main has the box. Long enough to notice, and never more than 2.5 s. */
@@ -27,6 +29,8 @@ export const LONG_MS = 2200;
 export const SHORT_MS = 1200;
 /** If nobody knocks on the door by then, main does. */
 const KNOCK_MS = 7000;
+/** Lets the box go. Touching the box itself does the same. */
+const DROP: Choice = { id: 'drop', label: 'Soltar la caja', icon: 'box', who: 'main' };
 
 /** Plays a level. Whoever had already fixed it goes straight to what is missing. */
 export async function playLevel(
@@ -36,6 +40,7 @@ export async function playLevel(
 ): Promise<void> {
   const known = !fromTheTop && play.has('fixed');
   let chose = known && play.has('knows');
+  if (known && play.has('saw')) level.known?.(play);
   if (!known) {
     await level.opening?.(play);
     await level.happens(play, false);
@@ -58,33 +63,41 @@ export async function playLevel(
 
 /**
  * The box hangs over main until you let it go, and then it is his. This is the only wait of the
- * level: `again` skips it, because the button that brought you here was already it.
+ * level: `again` skips it, because the button that brought you here was already it. Resolves with
+ * what was answered, too.
  */
 export async function theBoxFalls(
   play: LevelPlay,
   {
     ask,
+    choices = [DROP],
     ready = '¡Ahí va! Prepará el dedo.',
     note,
     before,
     again,
+    silent,
   }: {
     ask: string;
+    /** Any of them lets the box go. */
+    choices?: readonly Choice[];
     ready?: string;
     note: string;
     /** What has to be going when it falls. */
     before?: () => Promise<void>;
     again: boolean;
+    /** Nothing at all moves meanwhile. */
+    silent?: boolean;
   },
-): Promise<MainWork> {
+): Promise<MainWork & { answer: string }> {
   play.hang(PRIMES_BOX);
+  let answer = DROP.id;
   if (!again) {
     play.show('main', ask);
-    await play.ask({ id: 'drop', label: 'Soltar la caja', icon: 'box', who: 'main' });
+    answer = await play.ask(...choices);
   }
   play.show('main', ready);
   await (before?.() ?? play.wait(again ? 1400 : 1000));
-  return play.mainWorks({ ms: LONG_MS, note });
+  return { ...(await play.mainWorks({ ms: LONG_MS, note, silent })), answer };
 }
 
 /** The worker is called. You can knock on the door; if you don't, main does. */

@@ -66,6 +66,7 @@
 /* What was said before, for whoever was still reading it. */
 .lv-before {
   overflow: hidden;
+  text-wrap: balance;
   color: var(--ink-muted);
   font-size: 0.72em;
   font-weight: 600;
@@ -115,6 +116,14 @@
   }
 }
 
+.lv-talk[data-who='compositor'] .lv-bubble {
+  --bubble: #d5efec;
+}
+/* Only where the bubble can't be next to him. */
+.lv-bubble .lv-who {
+  display: none;
+}
+
 /* ─── What you can do ─── */
 .lv .lv-act {
   gap: 0.6em;
@@ -131,6 +140,12 @@
 }
 .lv .lv-act.is-plain:hover {
   background: #fff;
+}
+.lv .lv-act.is-compositor {
+  background: #c3e7e3;
+}
+.lv .lv-act.is-compositor:hover {
+  background: #a9dcd6;
 }
 .lv-act default-level-face {
   width: 1.9em;
@@ -292,6 +307,31 @@
       display: none;
     }
   }
+  /* Under the hatch, in front of "tu página". */
+  .lv-compositor {
+    --cx: 764;
+    --cy: 520;
+    --size: 0.94;
+  }
+  /* The compositor's: at his side, on the floor, past the crank. */
+  .lv-talk[data-who='compositor'] {
+    right: auto;
+    left: calc(var(--x0) + var(--u) * 916);
+    top: calc(var(--y0) + var(--u) * 442);
+    bottom: auto;
+    width: min(var(--u) * 400, 100% - var(--x0) - var(--u) * 916 - 12px);
+
+    .lv-tail {
+      top: max(1em, var(--u) * 28);
+      bottom: auto;
+      left: auto;
+      right: calc(100% - 0.02em);
+      transform: scaleX(-1);
+    }
+    .lv-before {
+      display: none;
+    }
+  }
 }
 
 /* ═══ Tall ═══ */
@@ -309,6 +349,14 @@
   }
   .lv-talk[data-who='worker'] {
     --who-x: 762;
+  }
+  .lv-talk[data-who='compositor'] {
+    --who-x: 632;
+  }
+  .lv-compositor {
+    --cx: 632;
+    --cy: 530;
+    --size: 0.86;
   }
   .lv-bubble {
     /* Room for the longest line: nothing below moves with each one. */

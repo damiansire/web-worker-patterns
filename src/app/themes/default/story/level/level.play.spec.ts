@@ -183,6 +183,21 @@ describe('LevelPlay', () => {
     });
   });
 
+  it('el aro dice cuánto va a faltar main, y se va con el hielo', async () => {
+    const seen: (number | null)[] = [];
+    const { play, go } = playWith((p) => seen.push(p.ring()));
+    const stuck = async (job: { ms: number; note?: string; silent?: boolean }) => {
+      void play.mainWorks(job);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(play.ring()).toBeNull();
+    };
+    await go();
+    await stuck({ ms: 1600, note: 'Main está ocupado.' });
+    await stuck({ ms: 2200, note: 'Main está ocupado.', silent: true });
+    await stuck({ ms: 90 }); // a light one doesn't stop the page
+    expect(seen).toEqual([0, 1600, null, null]);
+  });
+
   it('una estrella que quedó atrás no encierra a nadie: se puede seguir sin ella', () => {
     const { play } = playWith();
     void play.ask({ ...AGAIN, star: true });

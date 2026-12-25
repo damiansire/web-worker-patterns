@@ -22,6 +22,7 @@ import { readStored, writeStored } from '../../../core/utils/safe-storage';
 import { ThemeService } from '../../../theming/theme.service';
 import { LevelBars } from './level/level-bars.component';
 import { LevelCode } from './level/level-code.component';
+import { LevelCompositor } from './level/level-compositor.component';
 import { LevelFace } from './level/level-face.component';
 import { LevelHelp } from './level/level-help.component';
 import { whoActs } from './level/level.light';
@@ -39,6 +40,9 @@ import { StoryProgress } from './story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, ScriptedScene } from './story.levels';
 import { GOALS, countStars, StarId } from './story.stars';
+
+/** Where main looks when the compositor talks: about there, in both views. */
+const COMPOSITOR_AT = { x: 720, y: 480 };
 
 /** The job of the box: the same worker the lessons use to count primes. */
 const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
@@ -59,7 +63,16 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-stage',
-  imports: [RouterLink, LevelBars, LevelCode, LevelFace, LevelHelp, LevelPage, LevelStar],
+  imports: [
+    RouterLink,
+    LevelBars,
+    LevelCode,
+    LevelCompositor,
+    LevelFace,
+    LevelHelp,
+    LevelPage,
+    LevelStar,
+  ],
   host: { '(document:keydown.escape)': 'escape()' },
   template: `
     <article
@@ -158,6 +171,9 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
             <svg class="pp-bubble-tail lv-tail" viewBox="0 0 80 40" aria-hidden="true">
               <path d="M0 4L76 24L0 34" />
             </svg>
+            @if (line()?.who === 'compositor') {
+              <default-level-face class="lv-who" who="compositor" />
+            }
             @for (said of shown(); track said.line) {
               <p class="lv-line">
                 @for (piece of said.pieces; track $index) {
@@ -192,6 +208,15 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
               <div #drawing class="jh-scene" aria-hidden="true"></div>
             </div>
           </div>
+          @if (scene() === 'fan') {
+            <default-level-compositor
+              class="lv-compositor"
+              [out]="compositorIsOut()"
+              [cranks]="play()?.cranks() ?? false"
+              [talking]="talking() === 'compositor'"
+              [class.is-paused]="play()?.paused()"
+            />
+          }
           <!-- With a finger or a mouse, main himself is touched. This is for the keyboard. -->
           <button #mainKey type="button" class="lv-main-key" (click)="touchMain($event)">
             Tocar a main
@@ -203,10 +228,12 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
           [scene]="scene()"
           [iced]="play()?.iced() ?? false"
           [round]="rounds().at(-1) ?? null"
+          [ring]="play()?.ring() ?? null"
           [goal]="play()?.goal() ?? null"
-          [named]="stars()[0].earned"
+          [picks]="picks()"
           [calm]="calm"
           [attr.inert]="behind()"
+          (picked)="choose($event.choice, $event.event)"
           (touched)="touchPage($event)"
           (tick)="play()?.tick($event.lane, $event.at)"
         />
@@ -214,13 +241,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
         <default-level-bars class="lv-bars" [rounds]="rounds()" [worker]="workerIsIn()" />
 
         <!-- What you can do now: always in the same place. -->
-        <div
-          #actions
-          class="lv-actions"
-          role="group"
-          aria-label="Qué podés hacer"
-          [attr.inert]="behind()"
-        >
+        <div class="lv-actions" role="group" aria-label="Qué podés hacer" [attr.inert]="behind()">
           @if (word(); as w) {
             <div class="pp-card lv-meaning">
               <p>
@@ -232,12 +253,13 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
             @if (play()?.told()) {
               <a class="pp-btn pp-btn--pop lv-act" [routerLink]="nextLink()">{{ next().label }}</a>
             }
-            @for (c of play()?.choices(); track c.id) {
+            @for (c of buttons(); track c.id) {
               <button
                 type="button"
                 class="pp-btn pp-btn--pop lv-act"
                 [class.pp-btn--main]="c.who === 'main'"
                 [class.pp-btn--worker]="c.who === 'worker'"
+                [class.is-compositor]="c.who === 'compositor'"
                 [class.is-plain]="!c.who"
                 (click)="choose(c, $event)"
               >
@@ -340,7 +362,6 @@ export class StoryStageComponent {
   private readonly rootEl = viewChild.required<ElementRef<HTMLElement>>('root');
   private readonly setEl = viewChild.required<ElementRef<HTMLElement>>('set');
   private readonly sceneEl = viewChild.required<ElementRef<HTMLElement>>('drawing');
-  private readonly actionsEl = viewChild.required<ElementRef<HTMLElement>>('actions');
   private readonly mainKeyEl = viewChild.required<ElementRef<HTMLElement>>('mainKey');
   private readonly sideEl = viewChild<ElementRef<HTMLElement>>('side');
   private readonly page = viewChild.required(LevelPage);
@@ -367,6 +388,12 @@ export class StoryStageComponent {
   /** Who the light is on. */
   protected readonly lit = computed(() => whoActs(this.line(), this.play()?.rounds().at(-1)));
   protected readonly workerIsIn = computed(() => this.scene() === 'counter');
+  protected readonly compositorIsOut = computed(() => this.play()?.compositor() === 'out');
+
+  /** What can be answered: with a button, or by touching a thing of the page. */
+  private readonly choices = computed(() => this.play()?.choices() ?? []);
+  protected readonly buttons = computed(() => this.choices().filter((c) => !c.thing));
+  protected readonly picks = computed(() => this.choices().filter((c) => c.thing));
 
   /** The word being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
@@ -466,6 +493,11 @@ export class StoryStageComponent {
       if (!this.play()?.paused()) untracked(() => this.away.set(false));
     });
     effect(() => this.hush());
+    // Main looks at whoever is under the page: he is at his feet.
+    effect(() => this.stage?.look(this.line()?.who === 'compositor' ? COMPOSITOR_AT : null));
+    effect(() => {
+      if (this.compositorIsOut()) this.audio?.cue({ kind: 'hatch' });
+    });
     // With the keyboard, the focus goes to the new buttons: the one it was on is gone.
     effect(() => {
       if (this.play()?.choices().length || this.play()?.told()) {
@@ -682,8 +714,8 @@ export class StoryStageComponent {
         const here = document.activeElement;
         const set = this.setEl().nativeElement;
         if (here && !here.contains(set) && !set.contains(here)) return;
-        this.actionsEl()
-          .nativeElement.querySelector<HTMLElement>('.lv-act')
+        set
+          .querySelector<HTMLElement>('.thing.is-pick button, .lv-act')
           ?.focus({ preventScroll: true });
       },
       { injector: this.injector },

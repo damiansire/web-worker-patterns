@@ -1,35 +1,80 @@
 import { comparedToMain } from '../story.taps';
 import { callTheWorker, LevelScript, theBoxFalls, theWorkerDoesIt } from './level.beats';
-import { LevelPlay } from './level.play';
+import type { Thing } from './level.page';
+import { Choice, LevelPlay } from './level.play';
 
 /** Long enough to see whether the sign goes on or stops. */
 const SIGN_MS = 1600;
+/** The ring, while it is being told whose it is. */
+const RING_MS = 2400;
 
-/** "Lo que no se congela": what CSS moves goes on turning with main busy. */
+/** What you say is going to stop, by touching it. Not knowing also lets the box go. */
+type Bet = Thing | 'drop';
+const BETS: readonly (Choice & { id: Bet })[] = [
+  { id: 'clock', label: 'El reloj', thing: 'clock' },
+  { id: 'fan', label: 'El ventilador', thing: 'fan' },
+  { id: 'strip', label: 'La tira', thing: 'strip' },
+  { id: 'drop', label: 'No sé' },
+];
+
+/** Main is back. Being wrong takes nothing away: it is just what you came to see. */
+const BACK: Readonly<Record<Bet, string>> = {
+  clock: '¡Le diste! Se frenó mi reloj: lo muevo con JavaScript.',
+  fan: 'El ventilador siguió. Se frenó mi reloj: lo muevo con JavaScript.',
+  strip: 'La tira siguió. Se frenó mi reloj: lo muevo con JavaScript.',
+  drop: 'Volví. Se frenó mi reloj: lo muevo con JavaScript.',
+};
+
+/**
+ * "Lo que no se congela": you bet on what is going to stop, and you see it. The rest goes on with
+ * main busy, so there is somebody else behind it.
+ */
 export function fan(): LevelScript {
   let limit = 0;
   let mainMs = 0;
 
   return {
     missing: 'Te falta la primera estrella: mirá qué se frena.',
-    goodbye: 'Listo. Lo que no puede frenarse, con CSS.',
+    goodbye: 'Listo. Lo que no puede frenarse, lo mueve el compositor.',
 
-    opening: (play) => play.say('main', 'Ese reloj lo muevo yo, con JavaScript.'),
+    known: everythingIsKnown,
+
+    opening: (play) => play.say('main', 'En tu página se mueven tres cosas. Deslizá la tira.'),
 
     async happens(play, again) {
       const work = await theBoxFalls(play, {
-        ask: 'Soltá la caja y mirá qué se frena.',
-        ready: '¡Ahí va! Mirá tu página.',
-        note: 'Main está ocupado. ¿Qué sigue girando?',
+        ask: '¿Qué se va a frenar cuando caiga la caja? Tocalo.',
+        choices: BETS,
+        ready: '¡Ahí va! Andá deslizando la tira.',
+        note: 'Main está ocupado. ¡Deslizá la tira!',
+        before: () => play.wait(1400),
         again,
       });
       limit = work.limit;
       mainMs = work.ms;
-      const told = play.say('main', 'Volví. El reloj se frenó: lo movía yo.');
+      const told = play.say('main', BACK[work.answer as Bet]);
+      play.page.credit('clock', 'main');
       await play.scene.thaw();
       play.win('saw');
       await told;
-      await play.say('main', 'El ventilador no: lo mueve el compositor, otro hilo.');
+      await play.say(
+        'main',
+        play.page.slid()
+          ? 'La tira te siguió. ¿Quién la movía, si yo estaba ocupado?'
+          : '¿Y quién movía el ventilador, si yo estaba ocupado?',
+      );
+      play.compositor.set('out');
+      await play.wait(1000);
+      const his = play.say('compositor', 'Yo, el compositor: otro hilo del navegador.');
+      play.page.credit('fan', 'compositor');
+      play.page.credit('strip', 'compositor');
+      await his;
+      await play.say('compositor', 'Muevo lo que ya está pintado. Pintar, no sé.');
+      // That one, look: it goes round again while he says it.
+      play.ring.set(RING_MS);
+      await play.say('compositor', 'El aro de la esquina también lo muevo yo.');
+      play.ring.set(null);
+      play.page.forgetBet();
     },
 
     async solved(play) {
@@ -45,16 +90,29 @@ export function fan(): LevelScript {
   };
 }
 
-/** Who has to move something that can't stop: main with JavaScript, or the browser with CSS. */
+function everythingIsKnown(play: LevelPlay): void {
+  play.compositor.set('out');
+  play.page.credit('clock', 'main');
+  play.page.credit('fan', 'compositor');
+  play.page.credit('strip', 'compositor');
+}
+
+/** The "cargando" sign, and the crank with it: it only turns for what is his. */
+function moves(play: LevelPlay, by: 'main' | 'css' | null): void {
+  play.page.spin(by);
+  play.cranks.set(by === 'css');
+}
+
+/** Who has to move something that can't stop: main with JavaScript, or the compositor with CSS. */
 async function sign(play: LevelPlay): Promise<void> {
   for (;;) {
-    play.page.spin(null);
+    moves(play, null);
     play.show('main', 'Este «cargando» no puede frenarse. ¿Quién lo mueve?');
     const by = await play.ask(
       { id: 'main', label: 'Main, con JavaScript', who: 'main' },
-      { id: 'css', label: 'El navegador, con CSS', icon: 'page' },
+      { id: 'css', label: 'El compositor, con CSS', who: 'compositor' },
     );
-    play.page.spin(by === 'css' ? 'css' : 'main');
+    moves(play, by === 'css' ? 'css' : 'main');
     play.show('main', 'A ver: me cae otra caja…');
     await play.wait(1300);
     await play.mainWorks({ ms: SIGN_MS, note: 'Main está ocupado. ¿Sigue girando?' });

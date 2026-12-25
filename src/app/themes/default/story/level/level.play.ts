@@ -7,11 +7,14 @@ import type { Mood } from '../story.music.logic';
 import { createPace } from '../story.pace';
 import type { StarId } from '../story.stars';
 import { Lane, longestMs, Round, Tap, tappedAt, waitOf } from '../story.taps';
-import type { PageParts } from './level.page';
+import type { PageParts, Thing } from './level.page';
 import type { Sliced } from './level.slices';
 
+/** The compositor isn't in the scene with the other two: he is under the page. */
+export type Cast = Who | 'compositor';
+
 /** Who says a line. A note is said by nobody: main is busy, he can't talk. */
-export type Speaker = Who | 'note';
+export type Speaker = Cast | 'note';
 
 export interface Line {
   who: Speaker;
@@ -23,7 +26,9 @@ export interface Choice {
   id: string;
   label: string;
   /** Whose job it would be: the button wears their face and their color. */
-  who?: Who;
+  who?: Cast;
+  /** It has no button of its own: it is answered by touching that thing of the page. */
+  thing?: Thing;
   icon?: 'box' | 'door' | 'page' | 'again';
   /** The box, cut into this many pieces. The button shows it. */
   pieces?: number;
@@ -92,6 +97,12 @@ export class LevelPlay {
   readonly choices = signal<readonly Choice[]>([]);
   /** The page doesn't answer: main has the box. */
   readonly iced = signal(false);
+  /** Meanwhile, how long he is going to be away, in ms: a ring in the corner empties in that time. */
+  readonly ring = signal<number | null>(null);
+  /** Until somebody asks for him, all that is seen of the compositor is his hand. */
+  readonly compositor = signal<'hidden' | 'out'>('hidden');
+  /** Something of his is moving: he turns the crank. */
+  readonly cranks = signal(true);
   readonly rounds = signal<readonly Round[]>([]);
   /** The line that no touch should pass, in ms, once there is one. */
   readonly goal = signal<number | null>(null);
@@ -249,15 +260,18 @@ export class LevelPlay {
    * real, for about `ms`. Everything that has to be seen meanwhile is on the screen before that,
    * because nobody draws until it ends. When this resolves the ice is off, and whatever is said
    * right after changes together with it. A light one doesn't take the bars from the two clocks.
+   * A `silent` one leaves nothing at all moving, not even the ring.
    */
   async mainWorks({
     ms,
     note,
     load,
+    silent = false,
   }: {
     ms: number;
     note?: string;
     load?: Load;
+    silent?: boolean;
   }): Promise<MainWork> {
     await this.scene.dropOnMain(load);
     this.alive();
@@ -271,6 +285,7 @@ export class LevelPlay {
     if (counts && (!last?.ticks || last.jobs.length)) this.open();
     if (note) {
       this.iced.set(true);
+      if (!silent) this.ring.set(ms);
       this.show('note', note);
     }
     await painted();
@@ -288,6 +303,7 @@ export class LevelPlay {
       .map((tap) => ({ ...tap, handled: Math.max(tap.handled, to) }));
     this.taken = false;
     this.iced.set(false);
+    this.ring.set(null);
     if (note) this.host.iceBreaks();
     if (counts) {
       this.add({ jobs: [{ lane: 'main', from, to }], taps });

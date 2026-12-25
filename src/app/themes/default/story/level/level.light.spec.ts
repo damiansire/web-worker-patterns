@@ -13,6 +13,7 @@ describe('la luz de la sala', () => {
   it('va a quien habla, y con main ocupado es suya', () => {
     expect(whoActs({ who: 'main', text: 'Volví.' })).toBe('main');
     expect(whoActs({ who: 'worker', text: 'Listo.' })).toBe('worker');
+    expect(whoActs({ who: 'compositor', text: 'Yo.' })).toBe('compositor');
     expect(whoActs({ who: 'note', text: 'Main está ocupado.' })).toBe('main');
     expect(whoActs(null)).toBe('main');
   });

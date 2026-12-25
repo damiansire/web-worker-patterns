@@ -147,7 +147,8 @@
   --wall-lit: #b3bfd6;
 }
 .lv[data-lit='main'] .jh-svg:not(.jh-worker-acts) .jh-light-worker,
-.lv[data-lit='worker'] .jh-light-main {
+.lv[data-lit='worker'] .jh-light-main,
+.lv[data-lit='compositor'] .jh-light {
   opacity: 0;
 }
 
@@ -397,6 +398,25 @@
         left: calc(var(--u) * 378);
       }
     }
+    /* Next to him there is no room for words: they go where main talks, with his face on them. */
+    .lv-talk[data-who='compositor'] {
+      right: calc(100% - var(--x0) - var(--u) * 336);
+      left: auto;
+      top: auto;
+      bottom: calc(100% - var(--y0) - var(--u) * 424);
+      width: min(max(var(--u) * 428, 250px), var(--x0) + var(--u) * 336 - 12px);
+
+      .lv-tail {
+        display: none;
+      }
+      .lv-who {
+        position: absolute;
+        bottom: calc(100% - 4px);
+        left: 0.9em;
+        display: block;
+        width: 2em;
+      }
+    }
     .lv-page {
       left: calc(var(--x0) + var(--u) * 596);
       top: calc(var(--y0) + var(--u) * 114);
@@ -440,6 +460,14 @@
 @media (max-width: 760px) and (max-height: 460px) {
   .lv[data-view='wide'] .lv-set {
     --talk: 16px;
+  }
+  .lv[data-view='wide'] .lv-act {
+    padding-inline: 0.7em;
+  }
+}
+@media (max-width: 700px) and (max-height: 460px) {
+  .lv[data-view='wide'] .lv-set {
+    --talk: 15px;
   }
 }
 
