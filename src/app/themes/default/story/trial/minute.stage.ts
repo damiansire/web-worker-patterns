@@ -294,7 +294,8 @@ export class MinuteStage implements MinuteScene {
     this.cues?.({ kind: 'hit', force: 1 });
     this.rest(0.12);
     this.squash(el, 0.82);
-    this.pop('¡PUM!', { x: 0, y: -108 }, 'min-pum');
+    // On a phone there is the note over the card, or the edge of the table: it jumps out of the photo.
+    this.pop('¡PUM!', { x: 0, y: this.at.shape === 'wide' ? -108 : 14 }, 'min-pum');
     if (this.calm) return;
     const { k } = this.at;
     const jump = [`0 ${7 * k}px`, `0 ${-3 * k}px`, '0 0'].map((translate) => ({ translate }));
