@@ -195,6 +195,7 @@
 .in[data-view='tall'] .in-slow {
   top: 0;
   right: 8px;
+  font-size: clamp(13px, 2.9vw, 22px);
 }
 
 /* Talking: the mouth opens and closes in place. */
@@ -331,8 +332,9 @@
 .in-code-line.is-read {
   opacity: 0.5;
 }
+/* The line main is on, in his color. */
 .in-code-mark {
-  fill: var(--pp-green);
+  fill: var(--pp-peach);
   stroke: var(--ink);
   stroke-width: 1.8;
 }

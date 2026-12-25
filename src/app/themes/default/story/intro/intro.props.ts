@@ -269,15 +269,15 @@ export function createProps(
   let yarnBall: SVGGElement | null = null;
   const layYarn = (enter: boolean) => {
     yarn?.remove();
-    yarn = svgEl(back, 'g');
+    yarn = svgEl(back, 'g', { class: 'in-yarn' });
     const { yarn: at, plate: sign } = spots;
     svgEl(yarn, 'path', { class: 'in-leader', d: `M${at.x} ${at.y}L${sign.x} ${sign.y}` });
     thread(yarn, `M567 432C617 452 ${at.x - 70} ${at.y + 14} ${at.x - 26} ${at.y + 8}`);
     const place = svgEl(yarn, 'g', { transform: `translate(${at.x} ${at.y})` });
-    yarnBall = svgEl(place, 'g', { class: 'in-yarn' });
+    yarnBall = svgEl(place, 'g');
     svgEl(yarnBall, 'circle', { class: 'in-hit', r: 42 });
     drawYarn(yarnBall, 1);
-    yarnBall.addEventListener('pointerdown', (event) => {
+    yarn.addEventListener('pointerdown', (event) => {
       event.stopPropagation();
       tug();
       answer('greet');
