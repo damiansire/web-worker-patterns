@@ -307,14 +307,14 @@ default-lesson-cast {
   display: grid;
   align-content: end;
   /* Two lines always fit: the characters do not go up and down with each phrase. */
-  min-height: calc(2 * 1.35 * var(--fs-talk) + 2em);
+  min-height: calc(2 * 1.35em + 1.25em + 4px);
   margin-bottom: 0.9em;
   font-size: var(--fs-talk);
 }
 .e-ledge.is-flying .e-says {
   visibility: hidden;
 }
-.e-bubble {
+.pp-bubble.e-bubble {
   justify-self: start;
   /* As wide as its words need: every letter measures the same. */
   max-width: min(100%, (var(--letters) + 1) * 1ch + 2.5em);
@@ -386,8 +386,8 @@ default-lesson-cast {
     min-height: 0;
     margin: 0 1.3em calc(74 * var(--u));
   }
-  .e-bubble {
-    padding: 0.8em 1.1em 0.85em;
+  .pp-bubble.e-bubble {
+    padding: 1em 1.2em 1.05em;
   }
   .e-tail {
     top: auto;

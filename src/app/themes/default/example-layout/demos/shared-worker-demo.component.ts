@@ -71,6 +71,16 @@ import { LessonStage } from '../lesson-stage.service';
       background: var(--pp-card);
       overflow: hidden;
     }
+    /* Narrow, the link takes two lines: its place stays when there is another tab. */
+    @container e-demo (max-width: 560px) {
+      .s-tab {
+        grid-template-rows: auto auto minmax(3.8em, auto);
+
+        .pp-btn {
+          margin-inline: 10px;
+        }
+      }
+    }
     h3 {
       justify-self: stretch;
       padding: 0.45em 0.9em;
