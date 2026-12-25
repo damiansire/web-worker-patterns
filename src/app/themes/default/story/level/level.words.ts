@@ -3,7 +3,7 @@
  * wants to know taps them, and the rest just reads on.
  */
 const WORDS: Readonly<Record<string, string>> = {
-  hilo: 'Alguien que hace una cosa por vez. Tu página tiene uno: yo.',
+  hilo: 'Como un ovillo de trabajo: un hilo hace una cosa por vez.',
   worker: 'Otro hilo: trabaja aparte y no puede tocar la página.',
   compositor: 'El hilo que mueve lo que ya está dibujado.',
   primos: 'Los que solo se dividen por uno y por sí mismos.',
