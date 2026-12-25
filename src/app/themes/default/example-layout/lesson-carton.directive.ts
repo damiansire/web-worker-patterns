@@ -1,0 +1,28 @@
+import { Directive, ElementRef, inject, input } from '@angular/core';
+import { CARTON } from './lesson-cast.art';
+
+/**
+ * A job in its carton: `<svg eCarton>`. Closed, nobody knows how heavy it is; done, it has the
+ * color (`data-hat`) of the worker that did it. The drawing and its colors are the ones of the
+ * cast, whose workers hold it too.
+ */
+@Directive({
+  selector: 'svg[eCarton]',
+  host: {
+    class: 'e-carton',
+    viewBox: '0 0 64 64',
+    'aria-hidden': 'true',
+    '[class.is-open]': 'open()',
+    '[class.is-heavy]': 'heavy()',
+    '[class.is-done]': 'done()',
+  },
+})
+export class LessonCarton {
+  readonly open = input(false);
+  readonly heavy = input(false);
+  readonly done = input(false);
+
+  constructor() {
+    inject<ElementRef<SVGSVGElement>>(ElementRef).nativeElement.innerHTML = CARTON;
+  }
+}

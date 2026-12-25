@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 /**
  * How much one way of doing it took, next to the others: the bars of a demo share their scale,
- * so they can be compared. The color is `--bar`, and the room for the text `--bar-text`. What
- * goes inside is drawn over the bar.
+ * so they can be compared. The color is `--bar`, how tall it is `--bar-tall` and the room for the
+ * text `--bar-text`. What goes inside is drawn over the bar.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,7 +28,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       position: relative;
       flex: 1;
       min-width: 0;
-      height: 2.2em;
+      height: var(--bar-tall, 2.2em);
       border: 1.5px solid var(--pp-ink-2);
       border-radius: 0.4em;
       background: #fffdf9;

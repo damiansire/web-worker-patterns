@@ -44,6 +44,12 @@ describe('actorDrawing: the characters of the levels, on the edge of a lesson', 
     expect(drawn('worker').querySelector('.jh-worker-arm-l .e-brush')).not.toBeNull();
   });
 
+  it('a worker can cross its arms, sweat, and have a box of cardboard in its hands', () => {
+    for (const cls of ['e-crossed', 'e-sweat', 'e-box .e-carton', 'e-box .e-box-job']) {
+      expect(drawn('worker').querySelector('.' + cls), cls).not.toBeNull();
+    }
+  });
+
   it('a worker can look hurt', () => {
     expect(drawn('worker').querySelector('.jh-worker-head .e-ouch')).not.toBeNull();
   });

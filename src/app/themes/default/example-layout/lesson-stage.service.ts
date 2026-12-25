@@ -6,13 +6,15 @@ import { Paper } from './lesson-papers.component';
 
 /** How a worker of the lesson is right now. `gone`: there is only the place where it was. */
 export interface WorkerLook {
-  mood: 'idle' | 'busy' | 'painting' | 'glad' | 'hurt' | 'gone';
+  mood: 'idle' | 'busy' | 'waiting' | 'spent' | 'painting' | 'glad' | 'hurt' | 'gone';
   /** It is a painter: it holds a brush with the color of its helmet. */
   brush?: boolean;
   /** Which one it is, when there are several: a number on its badge and a color on its helmet. */
   n?: number;
   /** What it is looking for, written on the box it holds while it works. */
   search?: string;
+  /** The carton it holds while it works: closed, or open with what it had inside. */
+  holds?: 'box' | 'heavy' | 'light';
   /** What was sent to it and it did not start yet. */
   pile?: readonly Paper[];
 }
@@ -33,6 +35,8 @@ export interface LessonScript {
   keeps?: () => readonly Paper[] | null;
   /** At some point it is a whole team: small from the start, so nobody moves when they arrive. */
   crowd?: boolean;
+  /** What to do when a worker is touched, by its number. The demo has a button that does it too. */
+  touch?: () => ((n: number) => void) | null;
 }
 
 /** Something that crosses from one to the other. */
@@ -66,6 +70,7 @@ export class LessonStage {
   readonly workers = computed(() => this.script()?.workers?.() ?? ONE_WORKER);
   readonly crowded = computed(() => this.script()?.crowd ?? false);
   readonly keeps = computed(() => this.script()?.keeps?.() ?? null);
+  readonly touch = computed(() => this.script()?.touch?.() ?? null);
 
   /** While something is in the air nobody talks: the eyes follow one thing at a time. */
   readonly flying = signal(false);

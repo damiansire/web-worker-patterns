@@ -65,6 +65,12 @@ default-lesson-cast {
   min-width: 0;
   aspect-ratio: 168 / 200;
   margin-bottom: calc(-6 * var(--e-u));
+
+  &[data-n] {
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
 }
 
 /* The poses. Each arm turns from its shoulder. */
@@ -73,11 +79,15 @@ default-lesson-cast {
 }
 .e-box,
 .e-brush,
+.e-crossed,
+.e-flat,
 .e-mouth-open,
 .e-ouch,
-.e-sweat {
+.e-sweat,
+.e-actor .e-carton {
   display: none;
 }
+.e-flat,
 .e-ouch {
   fill: none;
   stroke: var(--jh-ink);
@@ -122,6 +132,124 @@ default-lesson-cast {
 }
 .e-box-what {
   fill: var(--pp-sand);
+}
+/* A carton: closed it says nothing; open, a feather is a moment and an iron weight, a long job. */
+.e-carton {
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.e-ct-face {
+  fill: var(--pp-sand);
+}
+.e-ct-lid,
+.e-ct-flap {
+  fill: color-mix(in srgb, var(--pp-sand), #fff 45%);
+}
+.e-ct-tape {
+  fill: color-mix(in srgb, var(--pp-sand), var(--ink) 16%);
+  stroke-width: 1.6;
+}
+.e-ct-ask {
+  stroke: none;
+  fill: var(--ink);
+  font: 800 25px var(--font-display);
+}
+.e-ct-in {
+  fill: color-mix(in srgb, var(--pp-sand), var(--ink) 55%);
+}
+.e-ct-weight {
+  fill: var(--pp-ink-2);
+}
+.e-ct-ring,
+.e-ct-quill,
+.e-ct-check {
+  fill: none;
+}
+.e-ct-ring {
+  stroke-width: 4.4;
+}
+.e-ct-glint {
+  stroke: #fffdf9;
+  stroke-opacity: 0.55;
+}
+.e-ct-vane {
+  fill: #fffdf9;
+}
+.e-ct-quill {
+  stroke-width: 1.8;
+}
+.e-ct-check {
+  stroke-width: 4.6;
+}
+.e-carton {
+  &:not(.is-open) .e-ct-open,
+  &.is-open .e-ct-shut,
+  &.is-heavy .e-ct-feather,
+  &:not(.is-heavy) .e-ct-iron,
+  &:not(.is-done) .e-ct-check {
+    display: none;
+  }
+  &.is-done .e-ct-face {
+    fill: var(--e-hat);
+  }
+}
+/* In the hands of a worker, one at each side, and in front of its number. */
+.e-worker[data-holds] {
+  :is(.e-box-job, .jh-badge, .jh-badge-text) {
+    display: none;
+  }
+  .e-carton {
+    display: inline;
+    animation: e-shake 0.17s ease-in-out infinite alternate;
+  }
+  &[data-mood] .jh-worker-arm-l {
+    animation-name: e-hold-l;
+  }
+  &[data-mood] .jh-worker-arm-r {
+    animation-name: e-hold-r;
+  }
+}
+@keyframes e-shake {
+  from {
+    translate: -1.5px 0;
+  }
+  to {
+    translate: 1.5px 0;
+  }
+}
+@keyframes e-hold-l {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(-28deg);
+  }
+}
+@keyframes e-hold-r {
+  from {
+    transform: rotate(28deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+.e-worker[data-holds='heavy'] .e-carton {
+  .e-ct-iron {
+    display: inline;
+  }
+  .e-ct-feather {
+    display: none;
+  }
+}
+.e-worker[data-holds='box'] .e-carton {
+  .e-ct-shut {
+    display: inline;
+  }
+  :is(.e-ct-ask, .e-ct-open) {
+    display: none;
+  }
 }
 .e-main .jh-pupil {
   transform: translate(3px, 3px);
@@ -210,6 +338,66 @@ default-lesson-cast {
   }
   to {
     transform: rotate(8deg);
+  }
+}
+/* Only a heavy one makes it sweat. */
+.e-worker[data-mood='busy']:not([data-holds='heavy']) .e-sweat {
+  display: none;
+}
+/* Nothing left to do, and the others are still at it: arms crossed, tapping its foot. */
+.e-worker[data-mood='waiting'] {
+  :is(.e-crossed, .e-flat) {
+    display: inline;
+  }
+  :is(.jh-worker-arm-l, .jh-worker-arm-r) {
+    display: none;
+  }
+  .jh-pupil {
+    transform: translate(-6px, -2px);
+  }
+  .jh-eye-lid {
+    transform: scaleY(0.62);
+  }
+  :is(.jh-brow-l, .jh-brow-r) {
+    transform: translateY(5px);
+  }
+  .jh-mouth {
+    display: none;
+  }
+  > ellipse:nth-of-type(2) {
+    transform-origin: 14px 0;
+    animation: e-foot 0.22s ease-in-out infinite alternate;
+  }
+}
+@keyframes e-foot {
+  to {
+    transform: rotate(-16deg);
+  }
+}
+/* It had too much: out of breath, with its tongue out and its helmet askew. */
+.e-worker[data-mood='spent'] {
+  transform-origin: 50% 100%;
+  animation: e-pant 0.42s ease-in-out infinite alternate;
+
+  :is(.e-mouth-open, .e-sweat) {
+    display: inline;
+  }
+  .jh-mouth {
+    display: none;
+  }
+  .jh-eye-lid {
+    transform: scaleY(0.55);
+  }
+  :is(.jh-brow-l, .jh-brow-r) {
+    transform: translateY(4px);
+  }
+  .jh-hat {
+    transform: translate(-3px, 5px) rotate(-10deg);
+  }
+}
+@keyframes e-pant {
+  to {
+    transform: scale(1.02, 0.95);
   }
 }
 /* What waits. Main has it in its hands, and can still change it. */
@@ -442,10 +630,20 @@ default-lesson-cast {
     transform: translate(8px, -183px);
   }
 }
-/* With a team there is less wall left for the bubble: it has to fit some twenty letters. */
+/* With a team there is less wall left for the bubble: it has to fit some twenty letters. The team
+   ends where what is inside the card does, so what each one has can go right under it. */
 @container e-stage (min-width: 58em) {
   .e-ledge.is-crowded {
     @include beside;
+
+    .e-crew {
+      translate: -26px 0;
+    }
+  }
+}
+@container e-stage (min-width: 2200px) {
+  .e-ledge.is-crowded .e-crew {
+    translate: -34px 0;
   }
 }
 

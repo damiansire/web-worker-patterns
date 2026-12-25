@@ -63,6 +63,7 @@ const LETTER_MAX = 9;
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-lesson-cast',
+  host: { '(click)': 'touched($event)' },
   imports: [LessonActor, LessonPapers],
   template: `
     <div
@@ -111,6 +112,8 @@ const LETTER_MAX = 9;
             [attr.data-mood]="w.mood"
             [attr.data-hat]="hatOf(w.n)"
             [class.has-brush]="w.brush"
+            [attr.data-holds]="w.holds"
+            [attr.data-n]="stage.touch() ? w.n : null"
           >
             <g ePapers [papers]="w.pile ?? []" />
           </svg>
@@ -151,6 +154,11 @@ export class LessonCast {
 
   constructor() {
     this.stage.useFlier((flight) => this.fly(flight));
+  }
+
+  protected touched({ target }: Event): void {
+    const n = (target as Element).closest('[data-n]')?.getAttribute('data-n');
+    if (n) this.stage.touch()?.(Number(n));
   }
 
   /** The letter goes in an arc, from one hand to the other. */
