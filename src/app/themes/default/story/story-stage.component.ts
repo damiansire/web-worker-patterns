@@ -494,7 +494,10 @@ export class StoryStageComponent {
     });
     effect(() => this.hush());
     // Main looks at whoever is under the page: he is at his feet.
-    effect(() => this.stage?.look(this.line()?.who === 'compositor' ? COMPOSITOR_AT : null));
+    effect(() => {
+      const at = this.line()?.who === 'compositor' ? COMPOSITOR_AT : null;
+      this.stage?.look(at);
+    });
     effect(() => {
       if (this.compositorIsOut()) this.audio?.cue({ kind: 'hatch' });
     });
@@ -632,7 +635,9 @@ export class StoryStageComponent {
   // ── What the level does ──
   /** The sound stops with the level, and when nobody is watching. */
   private hush(): void {
-    this.audio?.hold(!!this.play()?.paused() || this.hidden());
+    // Read first: the effect has to depend on them although there is no audio yet.
+    const quiet = !!this.play()?.paused() || this.hidden();
+    this.audio?.hold(quiet);
   }
 
   private showCode(): void {
