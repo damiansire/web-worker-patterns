@@ -1,0 +1,221 @@
+/* A little browser window. Everything in it is in `em`: whoever places it decides its size. */
+:host {
+  display: block;
+}
+.pg {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: max(2px, 0.17em) solid var(--ink);
+  border-radius: 0.9em;
+  overflow: hidden;
+  background: var(--pp-well);
+}
+.top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.36em 0.8em;
+  border-bottom: max(2px, 0.14em) solid var(--ink);
+  background: var(--pp-sand);
+  font-weight: 700;
+  line-height: 1.3;
+
+  i {
+    width: 0.72em;
+    height: 0.72em;
+    border: max(1.5px, 0.1em) solid var(--ink);
+    border-radius: 50%;
+    background: var(--thread-blocked);
+  }
+  i:nth-child(2) {
+    background: #f3c24f;
+  }
+  i:nth-child(3) {
+    background: var(--pp-green-3);
+  }
+  b {
+    margin-left: 0.5em;
+    font-weight: inherit;
+  }
+}
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: space-evenly;
+  justify-items: center;
+  gap: 0.6em;
+  padding: 0.7em 1.1em;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ─── The heart ─── */
+.target {
+  position: relative;
+}
+.heart {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 5.4em;
+  min-height: max(44px, 3.2em);
+  padding: 0.2em 0.9em;
+  border: max(2px, 0.16em) solid var(--ink);
+  border-radius: 0.8em;
+  background: #fff;
+  box-shadow: 0.14em 0.24em 0 var(--ink);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  /* Quick taps are taps, not a zoom. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  svg {
+    width: 2.6em;
+    fill: #f08d7c;
+    stroke: var(--ink);
+    stroke-width: 3.4;
+    stroke-linejoin: round;
+    animation: beat 0.4s cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+  b {
+    min-width: 1.2ch;
+    font-size: 1.9em;
+    font-weight: 800;
+    line-height: 1;
+  }
+  &:focus-visible {
+    outline: 3px dashed var(--ink);
+    outline-offset: 3px;
+  }
+}
+@keyframes beat {
+  from {
+    transform: scale(1.5);
+  }
+}
+.body:not(.pp-iced) .heart:active {
+  box-shadow: 0.02em 0.04em 0 var(--ink);
+  transform: translate(0.12em, 0.2em);
+}
+
+/* ─── The field: its own letters don't show, only the ones main has done ─── */
+.field {
+  position: relative;
+  display: block;
+  width: 100%;
+  cursor: text;
+}
+.shown,
+.field input {
+  width: 100%;
+  min-height: max(44px, 2.5em);
+  padding: 0 0.9em;
+  border: max(2px, 0.14em) solid var(--ink);
+  border-radius: 0.7em;
+  font: 600 max(16px, 1em) / 1.2 var(--font-mono);
+}
+.shown {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: #fff;
+  white-space: pre;
+
+  &.is-empty {
+    color: var(--ink-muted);
+  }
+}
+.field input {
+  position: absolute;
+  inset: 0;
+  border-color: transparent;
+  background: none;
+  color: transparent;
+  caret-color: var(--ink);
+
+  &::selection {
+    background: rgba(127, 194, 120, 0.4);
+    color: transparent;
+  }
+  &:focus {
+    outline: none;
+  }
+}
+.field:focus-within .shown {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 max(2px, 0.14em) var(--pp-green);
+
+  &.is-empty {
+    color: transparent;
+  }
+}
+/* A page that doesn't answer doesn't move the cursor either. */
+.pp-iced input {
+  caret-color: transparent;
+}
+
+/* ─── The hand that shows where to touch: over the ice, and without covering the number ─── */
+.hand {
+  position: absolute;
+  z-index: 7;
+  right: calc(100% - 0.7em);
+  top: 0.7em;
+  width: 3.1em;
+  overflow: visible;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  pointer-events: none;
+  animation: tap 1.15s ease-in-out infinite;
+
+  .skin {
+    fill: #fffdf8;
+  }
+  .cuff {
+    fill: var(--pp-green-2);
+  }
+}
+@keyframes tap {
+  0%,
+  100% {
+    transform: translate(-0.6em, 0.3em) scaleX(-1) rotate(-52deg);
+  }
+  45%,
+  55% {
+    transform: scale(-0.94, 0.94) rotate(-56deg);
+  }
+}
+
+/* A short phone: side by side, so that the button of the talk doesn't cover them. */
+@media (max-width: 700px) and (max-height: 700px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .target {
+    order: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heart svg {
+    animation: none;
+  }
+  .hand {
+    animation: none;
+    transform: scaleX(-1) rotate(-54deg);
+  }
+}

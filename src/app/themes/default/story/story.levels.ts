@@ -192,16 +192,9 @@ export const LEVELS: readonly Level[] = [
   },
 ];
 
-/** The steps of the entry level, in order. Its screen (`story.intro.logic.ts`) has the same ones. */
-export const INTRO_STEP_IDS = [
-  'hello',
-  'code',
-  'loop',
-  'paint',
-  'input',
-  'freeze',
-  'recap',
-] as const;
+/** The steps of the entry level, in order. What happens in them: `intro/intro.script.ts`. */
+export const INTRO_STEP_IDS = ['hello', 'code', 'tray', 'busy', 'recap'] as const;
+export type IntroStepId = (typeof INTRO_STEP_IDS)[number];
 
 export function findLevel(id: string): Level | undefined {
   return LEVELS.find((l) => l.id === id);
