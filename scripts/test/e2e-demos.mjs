@@ -496,20 +496,37 @@ await check(
     await openExample(page, '02-main-thread');
     const level = await playerOf(page);
     await level.says('Soltá la caja');
+    // While the box comes down from the ceiling, it has no sign yet.
+    await page.waitForFunction(
+      () => {
+        const edges = (it) => document.querySelector(it)?.getBoundingClientRect();
+        return edges('.jh-print')?.top > edges('.lv-bubble').bottom;
+      },
+      null,
+      { timeout: 5_000 },
+    );
     await page.getByRole('button', { name: 'Qué es cada cosa', exact: true }).tap();
     const signs = page.locator('default-story-signs').getByRole('button');
     await signs.first().waitFor();
-    const told = new Set();
+    const bubble = page.locator('.lv-bubble');
+    const told = [await bubble.innerText()];
     for (const sign of await signs.all()) {
       await sign.tap({ timeout: 3_000 }); // it doesn't, if there is something over it
-      told.add(await page.locator('.lv-bubble').innerText());
+      // Main tells about that one, and not something he had already told.
+      await page.waitForFunction(
+        (before) => !before.includes(document.querySelector('.lv-bubble').innerText),
+        told,
+        { timeout: 3_000 },
+      );
+      told.push(await bubble.innerText());
     }
-    assert(told.size >= 4, `main contó ${told.size} cosas`);
+    const count = told.length - 1;
+    assert(count >= 4, `había ${count} carteles`);
     await level.press('Listo');
     await signs.first().waitFor({ state: 'detached', timeout: 3_000 });
     await level.press('Soltar la caja');
     await level.says('Main está ocupado');
-    return `${told.size} carteles`;
+    return `${count} carteles`;
   },
   // A phone, once its browser took its share: where they have the least room.
   { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true },
