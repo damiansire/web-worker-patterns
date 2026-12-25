@@ -707,15 +707,18 @@ await check('11 · guardando solo la última, tu búsqueda llega mucho antes', a
     assert(found.startsWith('naranja'), `al final la página muestra «${found}»`);
     return { wait, searches: await strip.locator('.s-block').count() };
   };
-  const all = await search(0, 'Una por letra');
+  const onward = page.getByRole('link', { name: /^Seguir:/ });
   const last = await search(1, 'Solo la última');
+  assert(!(await onward.isVisible()), 'la misión se cumplió sin nada con qué comparar');
+  const all = await search(0, 'Una por letra');
+  await onward.waitFor({ timeout: 10_000 });
   assert(all.searches === 7, `una por letra son 7 búsquedas, y el worker hizo ${all.searches}`);
   assert(last.searches < 7, 'el worker hizo también las búsquedas que ya no importaban');
   assert(last.wait * 2 < all.wait, `esperar ${last.wait}ms no es mucho menos que ${all.wait}ms`);
   return `una por letra ${all.wait}ms · solo la última ${last.wait}ms (${last.searches} búsquedas)`;
 });
 
-await check('14 · con main ocupado, sin el mapa se cae y con el mapa cruza solo', async (page) => {
+await check('14 · con el mapa cruza sin main, pero tu dedo espera a main', async (page) => {
   await openExample(page, '14-offscreen-canvas');
   const busy = page.getByRole('button', { name: 'Ocupar a main' });
   await busy.click();
@@ -728,6 +731,12 @@ await check('14 · con main ocupado, sin el mapa se cae y con el mapa cruza solo
   await busy.click();
   await mainSays(page, 'Cruzó sin mí');
   await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 10_000 });
+  assert(await page.locator('.o-hint').isVisible(), 'nada muestra que el puente se toca');
+  const bridge = await page.locator('default-bridge-scene').boundingBox();
+  await busy.click();
+  await page.waitForTimeout(200); // main is already at it
+  await page.mouse.click(bridge.x + bridge.width * 0.7, bridge.y + bridge.height * 0.37);
+  await mainSays(page, 'recién ahora te oigo');
   return `el reloj de main: ${clocks[0]}`;
 });
 
