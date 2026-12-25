@@ -107,6 +107,11 @@ default-example-layout {
 .e-side default-code-block {
   --fs-label: clamp(13px, calc((100cqi - 24px) / 31.3), var(--e-label));
 }
+.e-side-sub {
+  margin-top: 6px;
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
 .e-snip {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

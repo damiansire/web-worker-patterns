@@ -1,0 +1,271 @@
+/* The pictures are still: whatever moves on the edge of the demo is caught in a pose here. */
+default-lesson-comic {
+  display: block;
+
+  ol {
+    display: grid;
+    gap: 14px;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+}
+.cm-draw {
+  /* One unit of the drawing of the levels. */
+  --e-u: 0.0158em;
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: 9.6em;
+  height: 6.3em;
+  padding: 0 0.55em 1em;
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+  background: var(--pp-well);
+  font-size: var(--fs-label);
+  overflow: hidden;
+
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+  /* The floor. Whoever arrives comes up from behind it. */
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 0;
+    height: 1em;
+    border-top: 1.5px solid var(--ink);
+    background: var(--pp-card-2);
+  }
+  .e-main {
+    position: relative;
+    z-index: 2;
+    margin-left: -0.4em;
+  }
+  .e-worker {
+    flex: none;
+    width: calc(168 * var(--e-u));
+  }
+  &.is-crowded .e-worker {
+    width: calc(130 * var(--e-u));
+  }
+  :is(.e-main, .cm-tabs) ~ .e-worker {
+    margin-left: auto;
+  }
+  .e-worker + .e-worker {
+    margin-left: -0.25em;
+  }
+  &.is-arriving .e-worker {
+    translate: 0 46%;
+  }
+  svg:not(.e-actor, .e-carton) {
+    display: block;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 0.09em;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+
+    * {
+      vector-effect: non-scaling-stroke;
+    }
+  }
+}
+.cm-tabs {
+  position: relative;
+  z-index: 2;
+  width: 3.9em;
+  margin-bottom: 0.1em;
+}
+.cm-letter {
+  width: 1.9em;
+}
+.cm-draw .cm-letter,
+.cm-draw .cm-photo {
+  fill: #fffdf9;
+}
+.cm-photo {
+  width: 1.7em;
+}
+.cm-canvas {
+  width: 2.6em;
+}
+.cm-wall {
+  width: 3em;
+}
+.cm-box {
+  width: 2.1em;
+
+  &.is-small {
+    width: 1.5em;
+  }
+}
+.cm-clock {
+  width: 2.4em;
+}
+.cm-draw .cm-white {
+  fill: #fffdf9;
+}
+.cm-draw .cm-sand {
+  fill: var(--pp-sand);
+}
+.cm-draw .cm-sky {
+  fill: var(--pp-sky);
+}
+.cm-draw .cm-peach {
+  fill: var(--pp-peach-2);
+}
+.cm-draw .cm-gold {
+  fill: var(--pp-gold);
+}
+.cm-draw .cm-pink {
+  fill: #f3a6c4;
+}
+.cm-draw .cm-violet {
+  stroke: #8a70c9;
+  stroke-width: 0.15em;
+}
+.cm-draw .cm-pie {
+  fill: color-mix(in srgb, var(--pp-peach-2), #fff 35%);
+  stroke: none;
+}
+.cm-draw .cm-hand {
+  stroke-width: 0.17em;
+}
+.cm-draw svg.cm-pieces {
+  width: 4em;
+  stroke-width: 0.05em;
+}
+/* Between the two: in the air, over the way it goes, or on the floor. */
+.cm-flies {
+  position: absolute;
+  z-index: 3;
+  top: 0.5em;
+  left: 55%;
+  display: grid;
+  justify-items: center;
+  translate: -50% 0;
+}
+.cm-way {
+  width: 3.4em;
+}
+.cm-flies[data-to='main'] .cm-way {
+  scale: -1 1;
+}
+.cm-draw .cm-way path:not(.cm-head) {
+  stroke-dasharray: 0.01em 0.26em;
+}
+.cm-has {
+  position: relative;
+  z-index: 3;
+  margin-left: -0.7em;
+}
+.cm-stands {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  gap: 0.15em;
+  min-width: 0;
+
+  svg {
+    flex: none;
+  }
+}
+
+.cm-text {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+
+  p {
+    font-size: var(--fs-body);
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+  b {
+    display: inline-grid;
+    place-items: center;
+    width: 1.55em;
+    height: 1.55em;
+    margin-right: 0.25em;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--pp-well);
+    font-size: 0.85em;
+  }
+  button {
+    display: grid;
+    grid-template-columns: minmax(0, auto) auto;
+    align-items: center;
+    gap: 0 0.7em;
+    max-width: 100%;
+    min-height: 2.4em;
+    padding: 0.3em 0.7em;
+    border: 1px solid var(--pp-ink-2);
+    border-radius: 7px;
+    background: var(--pp-well);
+    color: var(--ink);
+    font: 500 var(--fs-label) / 1.4 var(--font-body);
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &:hover {
+      background: var(--pp-sand);
+    }
+  }
+  code {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  small {
+    grid-row: 2;
+    color: var(--ink-muted);
+    font-size: 0.92em;
+  }
+}
+.cm-down {
+  color: var(--ink-muted);
+  font-weight: 800;
+}
+@media (pointer: coarse) {
+  .cm-text button {
+    min-height: 44px;
+  }
+}
+/* A big window has room for bigger pictures. */
+@container e-ex (min-width: 2200px) {
+  .cm-draw {
+    font-size: calc(var(--fs-label) * 1.3);
+  }
+}
+/* Phone: the line of code goes below, as wide as the page. */
+@container e-ex (max-width: 560px) {
+  default-lesson-comic {
+    ol {
+      gap: 20px;
+    }
+    li {
+      gap: 8px 12px;
+    }
+  }
+  .cm-text {
+    display: contents;
+
+    button {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+}

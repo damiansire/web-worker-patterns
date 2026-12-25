@@ -15,6 +15,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
+import { CodeFlavorService } from '../../../core/services/code-flavor.service';
 import { ThemeService } from '../../../theming/theme.service';
 import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
@@ -34,6 +35,8 @@ import { SharedMemoryDemo } from './demos/shared-memory-demo.component';
 import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
 import { TransferDemo } from './demos/transfer-demo.component';
 import { LessonCast } from './lesson-cast.component';
+import { LessonComic } from './lesson-comic.component';
+import { COMICS } from './lesson-comics';
 import { LessonNotes } from './lesson-notes.component';
 import { LessonStage } from './lesson-stage.service';
 import { LessonWords } from './lesson-words.component';
@@ -60,6 +63,7 @@ type Side = 'notes' | 'code';
     DefaultCodeBlock,
     DefaultCodeFlavor,
     LessonCast,
+    LessonComic,
     LessonNotes,
     LessonWords,
     CloneCostDemo,
@@ -217,6 +221,10 @@ type Side = 'notes' | 'code';
                 }
               } @else {
                 <default-code-flavor />
+                @if (comic(); as moments) {
+                  <default-lesson-comic [comic]="moments" (find)="findInCode($event)" />
+                  <h3 class="e-side-sub">El código entero</h3>
+                }
                 @for (snip of snippets(); track $index) {
                   <div class="e-snip">
                     @if (snip.note) {
@@ -226,6 +234,7 @@ type Side = 'notes' | 'code';
                       [label]="snip.file"
                       [code]="snip.code"
                       [badge]="snip.same ? 'igual en Angular' : null"
+                      [mark]="$index === lookedIn() ? looked() : null"
                     />
                   </div>
                 }
@@ -297,6 +306,21 @@ export class DefaultExampleLayoutComponent {
   });
   private opener?: HTMLElement;
 
+  private readonly flavor = inject(CodeFlavorService).flavor;
+  /** What just happened, drawn, with the lines of the plain code: in Angular they are others. */
+  protected readonly comic = computed(() =>
+    this.flavor() === 'js' ? COMICS[this.stage.id()] : null,
+  );
+  /** What was touched in the comic, and the first file that has it. */
+  protected readonly looked = linkedSignal<unknown, string | null>({
+    source: this.comic,
+    computation: () => null,
+  });
+  protected readonly lookedIn = computed(() => {
+    const line = this.looked();
+    return line ? this.snippets().findIndex(({ code }) => code.includes(line)) : -1;
+  });
+
   /** La demo volvió de un reintento: anima su entrada (la carga inicial no). */
   protected readonly demoBack = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -327,6 +351,15 @@ export class DefaultExampleLayoutComponent {
   protected close(): void {
     this.side.set(null);
     this.opener?.focus();
+  }
+
+  protected findInCode(text: string): void {
+    this.looked.set(text);
+    this.afterDrawing(() => {
+      const line = this.find('.is-marked');
+      line?.scrollIntoView({ block: 'center' });
+      line?.focus({ preventScroll: true });
+    });
   }
 
   /**
