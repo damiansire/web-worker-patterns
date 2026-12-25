@@ -362,8 +362,9 @@
   .lv-talk[data-who='worker'] {
     --who-x: 762;
   }
+  /* Nothing hangs over him: straight down on his cap, and clear of the "?". */
   .lv-talk[data-who='compositor'] {
-    --who-x: 628;
+    --who-x: 520;
   }
   .lv-compositor {
     --cx: 628;
