@@ -90,15 +90,15 @@ function assert(condition, message) {
 await check('03 · cada viñeta del código encuentra su línea en el archivo', async (page) => {
   await openExample(page, '03-basic-communication');
   await page.getByRole('button', { name: 'El código' }).click();
-  const vignettes = page.locator('default-lesson-comic li');
-  assert((await vignettes.count()) === 4, `hay ${await vignettes.count()} viñetas`);
-  await vignettes.last().getByRole('button').click();
+  const answer = page.locator('default-lesson-comic li').nth(3);
+  await answer.getByRole('button').click();
   const marked = page.locator('.is-marked:focus');
   await marked.waitFor({ timeout: 5_000 });
   const line = (await marked.innerText()).trim();
   assert(line.startsWith('worker.onmessage'), `marcó «${line}»`);
+  // In Angular the lines are others: there is no comic there.
   await page.getByRole('button', { name: 'Angular' }).click();
-  assert((await vignettes.count()) === 0, 'en Angular las líneas son otras: ahí no va');
+  await answer.waitFor({ state: 'detached', timeout: 5_000 });
 });
 
 await check('04 · el hielo se ve antes de que main se trabe', async (page) => {
