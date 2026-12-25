@@ -119,6 +119,8 @@ export interface Scene {
   listen(on: boolean): void;
   /** Something of the page was pressed, at `from`: main sees to it, if he can. */
   attend(from: Point): void;
+  /** Somebody who isn't in the drawing is talking from there: main looks at them. */
+  look(at: Point | null): void;
   /** Something was touched. It also comes for the touches main can't answer yet. */
   onTouch(listener: (touch: SceneTouch) => void): void;
   /** The touches that waited for main, as balls. */
@@ -353,6 +355,7 @@ export function createScene(
   let faceLocked = 0;
   let pointer: { x: number; y: number; at: number } | null = null;
   let lookAt: { x: number; y: number } | null = null;
+  let listensTo: Point | null = null;
   let workerLookAt: { x: number; y: number } | null = null;
   let reaction: gsap.core.Timeline | null = null;
   let workerTl: gsap.core.Timeline | null = null;
@@ -996,7 +999,7 @@ export function createScene(
     gaze(
       main.pupils,
       mainEyes,
-      lookAt ?? recent ?? (workerBusy ? { x: set.worker, y: 300 } : null),
+      lookAt ?? listensTo ?? recent ?? (workerBusy ? { x: set.worker, y: 300 } : null),
       7,
     );
     gaze(worker.pupils, { x: set.worker + 10, y: FLOOR_Y - 96 }, workerLookAt ?? recent, 5);
@@ -1740,6 +1743,9 @@ export function createScene(
     touch,
     listen: (on) => (listening = on),
     attend,
+    look(at) {
+      listensTo = at;
+    },
     onTouch: (listener) => touchListeners.push(listener),
     balls,
     tray,

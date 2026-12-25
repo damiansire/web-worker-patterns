@@ -21,7 +21,7 @@ export interface LevelAudio {
 }
 
 /** Los efectos: los de la escena, más los de la pantalla. */
-export type AudioCue = SceneCue | { kind: 'choose' } | { kind: 'win' } | { kind: 'ice' };
+export type AudioCue = SceneCue | { kind: 'choose' | 'win' | 'ice' | 'hatch' };
 
 const LOOKAHEAD_S = 0.12;
 const TICK_MS = 25;
@@ -269,6 +269,12 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
         break;
       case 'cheer':
         hiss(t, 0.15, 0.4, 'highpass', 5000);
+        break;
+      case 'hatch':
+        // The lid creaks and falls back, and somebody pops out.
+        tone('sawtooth', 130, t, 0.08, 0.26, sfxBus, 0.15, 210);
+        tone('triangle', 190, t + 0.24, 0.4, 0.09, sfxBus, 0.15, 110);
+        tone('sine', 330, t + 0.3, 0.26, 0.2, sfxBus, 0.15, 740);
         break;
       case 'choose':
         tone('sine', 520, t, 0.2, 0.09, sfxBus, 0, 900);
