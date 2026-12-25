@@ -12,7 +12,7 @@ export interface ClockPalette {
 
 /** The piece of the 2D context that is used: a canvas has it, an OffscreenCanvas and a fake too. */
 export type Ctx2D = Pick<
-  CanvasRenderingContext2D,
+  OffscreenCanvasRenderingContext2D,
   | 'clearRect'
   | 'beginPath'
   | 'arc'
@@ -101,7 +101,9 @@ export function drawClock(
   ctx.fill();
 
   // The time goes in a window over the hand: it can be read wherever the hand is.
-  const window = [middle - size * 0.24, middle + size * 0.13, size * 0.48, size * 0.18] as const;
+  const text = clockText(elapsedMs);
+  const wide = size * (0.03 + 0.075 * text.length);
+  const window = [middle - wide / 2, middle + size * 0.13, wide, size * 0.18] as const;
   ctx.lineWidth = size * 0.014;
   ctx.lineJoin = 'round';
   ctx.fillStyle = face;
@@ -110,7 +112,7 @@ export function drawClock(
   ctx.fillStyle = ink;
   ctx.textAlign = 'center';
   ctx.font = `700 ${Math.round(size * 0.125)}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillText(clockText(elapsedMs), middle, middle + size * 0.265);
+  ctx.fillText(text, middle, middle + size * 0.265);
 }
 
 /**
@@ -123,7 +125,7 @@ export interface ThreadTime {
   cancelFrame(id: number): void;
 }
 
-const realTime: ThreadTime = {
+export const realTime: ThreadTime = {
   now: () => performance.timeOrigin + performance.now(),
   onNextFrame: (run) => requestAnimationFrame(run),
   cancelFrame: (id) => cancelAnimationFrame(id),

@@ -1,7 +1,15 @@
 import { Injectable, signal } from '@angular/core';
+import { Point } from '../domain/bridge';
+import { cross, Crossing, hear, lead, orderFor, START } from '../domain/bridge-crossing';
 import { WorkerExample } from '../domain/examples/example.model';
 import { afterNextPaint } from '../domain/thread-demo';
-import { ClockPainter, ClockPalette } from '../domain/workers/offscreen-canvas.worker.logic';
+import { News } from '../domain/workers/bridge.worker.logic';
+import { WalkerLook } from '../domain/workers/bridge.worker.paint';
+import {
+  ClockPainter,
+  ClockPalette,
+  realTime,
+} from '../domain/workers/offscreen-canvas.worker.logic';
 import { countPrimesFor } from '../domain/workers/primes.worker.logic';
 import { WorkerHost } from '../domain/workers/worker-host';
 
@@ -11,13 +19,22 @@ export interface ClockFace {
   palette: ClockPalette;
 }
 
-/** How long main counts primes: enough for its clock to be missed. */
-const BUSY_MS = 2000;
+/** Where the worker paints itself crossing the bridge, and what it looks like. */
+export interface BridgeScene {
+  canvas: HTMLCanvasElement;
+  look: WalkerLook;
+}
+
+type Told = { type: 'gap'; ms: number } | { type: 'walker'; news: News };
+
+/** How long main counts primes: enough to miss its clock, and to cross the whole bridge. */
+const BUSY_MS = 2400;
 
 /**
- * Two clocks that are the same one (example 14): main paints the first and a worker the second,
- * whose canvas it was given for good. When main gets a heavy job the difference is seen, and it
- * is measured too: how long each clock went without being painted.
+ * Lesson 14, the two halves of the truth about a worker that paints. Two clocks that are the same
+ * one: main paints the first and a worker the second, and with main busy only the second goes on
+ * (how long each one went without being painted is measured). And a bridge that the worker
+ * crosses: there it goes on too, but where to is something that main has to tell it.
  */
 @Injectable({ providedIn: 'root' })
 export class OffscreenCanvasDemoService {
@@ -38,9 +55,13 @@ export class OffscreenCanvasDemoService {
   /** The longest each one went without being painted while main was busy, in ms. */
   readonly gaps = signal<{ main: number; worker: number } | null>(null);
   readonly error = signal<string | null>(null);
+  /** What main knows about the bridge. */
+  readonly crossing = signal<Crossing>(START);
+  /** When main was busy for the last time: what the worker said then is heard afterwards. */
+  private busy = { from: 0, to: 0 };
 
-  /** The canvas of the worker is given away: each one can be opened only once. */
-  open(example: WorkerExample, main: ClockFace, worker: ClockFace): void {
+  /** The canvases of the worker are given away: each one can be opened only once. */
+  open(example: WorkerExample, main: ClockFace, worker: ClockFace, bridge?: BridgeScene): void {
     this.close();
     this.mainClock = painter(main);
     if (!this.supported()) {
@@ -48,7 +69,11 @@ export class OffscreenCanvasDemoService {
       return;
     }
     this.host.open(example, {
-      onMessage: (ms) => this.toldGap?.(ms as number),
+      onMessage: (data) => {
+        const told = data as Told;
+        if (told.type === 'gap') this.toldGap?.(told.ms);
+        else this.tell(hear(this.crossing(), told.news, this.wasBusy(told.news.time)));
+      },
       onError: (message) => {
         this.error.set(message);
         this.host.close();
@@ -57,6 +82,9 @@ export class OffscreenCanvasDemoService {
     });
     const canvas = worker.canvas.transferControlToOffscreen();
     this.host.post({ type: 'init', canvas, palette: worker.palette }, [canvas]);
+    if (!bridge) return;
+    const river = bridge.canvas.transferControlToOffscreen();
+    this.host.post({ type: 'bridge', canvas: river, look: bridge.look }, [river]);
   }
 
   run(): void {
@@ -74,15 +102,41 @@ export class OffscreenCanvasDemoService {
     this.host.post({ type: 'stop' });
   }
 
-  /** Main counts primes. What says that it is busy has to be on screen by then: next paint. */
+  /** The worker goes to the other side of the bridge, and main tells it where to turn. */
+  cross(): void {
+    this.tell(cross(this.crossing()));
+  }
+
+  /** The worker goes to where the finger is. */
+  lead(finger: Point): void {
+    this.tell(lead(this.crossing(), finger));
+  }
+
+  /** With the map it does not need main to know where to turn. */
+  giveMap(has: boolean): void {
+    this.host.post({ type: 'map', has });
+    this.crossing.update((c) => ({ ...c, hasMap: has, ending: has ? c.ending : null }));
+  }
+
+  /**
+   * Main counts primes. What says that it is busy has to be on screen by then: next paint. The
+   * first time there are only the clocks to look at; after that, it also sends the worker to the
+   * other side right before, so nobody has to be quick to catch it on the bridge.
+   */
   async block(): Promise<void> {
-    if (this.blocked() || !this.running()) return;
+    if (this.blocked() || !this.mainClock) return;
     this.blocked.set(true);
+    if (!this.running()) this.run();
+    const { doing, ending } = this.crossing();
+    if (doing !== 'walk' && (ending || this.gaps())) this.cross();
+    else this.crossing.update((c) => ({ ...c, byFinger: false }));
     await new Promise<void>((painted) => this.defer(painted));
     this.mainClock?.watch();
     this.spareClock?.watch();
     this.host.post({ type: 'watch' });
+    const from = realTime.now();
     this.work(); // <- here the whole page stops
+    this.busy = { from, to: realTime.now() };
     // Its clock only finds out how long it was gone when it paints again.
     await new Promise<void>((painted) => this.defer(painted));
     const main = this.mainClock?.gap() ?? 0;
@@ -100,6 +154,18 @@ export class OffscreenCanvasDemoService {
     this.blocked.set(false);
     this.gaps.set(null);
     this.error.set(null);
+    this.crossing.set(START);
+  }
+
+  /** If there is something to tell the walker now, main tells it. */
+  private tell(next: Crossing): void {
+    const order = orderFor(next);
+    if (order) this.host.post({ type: 'go', order });
+    this.crossing.set(order ? { ...next, told: order.toward } : next);
+  }
+
+  private wasBusy(time: number): boolean {
+    return time >= this.busy.from && time <= this.busy.to;
   }
 
   private async askGap(): Promise<number> {

@@ -1,24 +1,41 @@
 import { TestBed } from '@angular/core/testing';
-import { ClockFace, OffscreenCanvasDemoService } from './offscreen-canvas-demo.service';
+import {
+  BridgeScene,
+  ClockFace,
+  OffscreenCanvasDemoService,
+} from './offscreen-canvas-demo.service';
+import { WAY } from '../domain/bridge';
 import { WorkerExample } from '../domain/examples/example.model';
+import { News, Order } from '../domain/workers/bridge.worker.logic';
+import { realTime } from '../domain/workers/offscreen-canvas.worker.logic';
+
+const [LEFT, FIRST_TURN, , RIGHT] = WAY;
 
 /** Answers the gap it is told to, and writes down everything it is asked. */
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: unknown) => void) | null = null;
   asked: string[] = [];
+  orders: Order[] = [];
   terminated = false;
 
-  postMessage(message: { type: string }): void {
+  postMessage(message: { type: string; order?: Order }): void {
     this.asked.push(message.type);
+    if (message.order) this.orders.push(message.order);
     if (message.type === 'gap') {
-      queueMicrotask(() => this.onmessage?.({ data: 17 } as MessageEvent));
+      queueMicrotask(() => this.onmessage?.({ data: { type: 'gap', ms: 17 } } as MessageEvent));
     }
+  }
+  walks(news: Partial<News>): void {
+    const all: News = { doing: 'walk', at: LEFT, trip: 0, turns: 0, time: realTime.now(), ...news };
+    this.onmessage?.({ data: { type: 'walker', news: all } } as MessageEvent);
   }
   terminate(): void {
     this.terminated = true;
   }
 }
+
+const bridge = (): BridgeScene => ({ canvas: face().canvas, look: {} as BridgeScene['look'] });
 
 /** A canvas that can be painted, given away or not: there is none in the test environment. */
 function face(): ClockFace & { given: boolean } {
@@ -89,10 +106,55 @@ describe('OffscreenCanvasDemoService', () => {
     expect(svc.gaps()?.worker).toBe(17);
   });
 
-  it('with the clocks stopped there is nothing to compare', async () => {
+  it('with the clocks stopped it starts them: if not, there would be nothing to compare', async () => {
     svc.open(example, face(), face());
     await svc.block();
-    expect(worked).toBe(0);
+    expect(svc.running()).toBe(true);
+    expect(worked).toBe(1);
+  });
+
+  it('it tells the walker where to turn, once in each turn', () => {
+    svc.open(example, face(), face(), bridge());
+    svc.cross();
+    fake.walks({ at: { x: 120, y: 214 } });
+    fake.walks({ at: { x: 180, y: 214 } });
+    expect(fake.orders.map(({ toward }) => toward)).toEqual([FIRST_TURN]);
+    fake.walks({ at: FIRST_TURN });
+    expect(fake.orders).toHaveLength(2);
+  });
+
+  it('the first time that main is busy nobody crosses; after that, it sends him right before', async () => {
+    svc.open(example, face(), face(), bridge());
+    await svc.block();
+    expect(fake.orders).toEqual([]);
+    const blocking = svc.block();
+    expect(fake.orders).toMatchObject([{ toward: FIRST_TURN, goal: RIGHT }]);
+    await blocking;
+  });
+
+  it('with the map it only tells him where to, and he did it alone if main was busy', async () => {
+    svc.open(example, face(), face(), bridge());
+    await svc.block();
+    svc.giveMap(true);
+    expect(fake.asked).toContain('map');
+    let during = 0;
+    svc.work = () => void (during = realTime.now());
+    await svc.block();
+    fake.walks({ at: FIRST_TURN, turns: 1, time: during });
+    fake.walks({ doing: 'stand', at: RIGHT, turns: 2 });
+    expect(fake.orders).toHaveLength(1);
+    expect(svc.crossing()).toMatchObject({ ending: 'alone', goal: null });
+  });
+
+  it('taking the map back is starting over: who told him matters again', async () => {
+    svc.open(example, face(), face(), bridge());
+    svc.giveMap(true);
+    svc.cross();
+    fake.walks({ at: FIRST_TURN, turns: 1 });
+    fake.walks({ doing: 'stand', at: RIGHT, turns: 2 });
+    expect(svc.crossing().ending).toBe('mapped');
+    svc.giveMap(false);
+    expect(svc.crossing()).toMatchObject({ ending: null, hasMap: false });
   });
 
   it('where a worker cannot paint, main paints both and no canvas is given away', async () => {
