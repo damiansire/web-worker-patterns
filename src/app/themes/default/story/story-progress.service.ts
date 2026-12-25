@@ -18,6 +18,7 @@ import {
   EMPTY_SAVE,
   hasPath,
   isEmpty,
+  Mark,
   Milestone,
   parseSave,
   SaveShape,
@@ -27,6 +28,7 @@ import {
   withFreeze,
   withLearned,
   withLesson,
+  withMark,
   withPath,
   withTold,
   withTouch,
@@ -222,6 +224,16 @@ export class StoryProgress {
     if (!SHAPE.challenges.includes(levelId) || this.isChallengeDone(levelId)) return false;
     this.store(withChallenge(this.save(), levelId));
     return true;
+  }
+
+  /** How a level went the last time it was played to the end, or null if nobody wrote it down. */
+  markOf(levelId: string): Mark | null {
+    return this.save().marks[levelId] ?? null;
+  }
+
+  /** A level was played to the end. `again`: by somebody who already had all of it. */
+  leaveMark(levelId: string, last: number, again: boolean): void {
+    this.store(withMark(this.save(), levelId, last, again ? 1 : 0));
   }
 
   isLessonDone(lessonId: string): boolean {
