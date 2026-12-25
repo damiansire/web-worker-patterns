@@ -27,8 +27,7 @@ import { ExampleTerm } from '../../../core/domain/examples/example-content.model
     <!-- The line is always there: a word that explains itself does not push the toy. -->
     <p class="w-means" aria-live="polite">
       @if (shown(); as t) {
-        <b>{{ t.term }}</b
-        >: {{ t.meaning }}
+        <b>{{ t.term }}</b>: {{ t.meaning }}
       } @else {
         <span class="w-hint">Tocá una y te cuento qué es.</span>
       }
