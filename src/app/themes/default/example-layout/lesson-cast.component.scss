@@ -250,14 +250,17 @@ default-lesson-cast {
   --e-hat: var(--pp-violet-2);
   --e-brim: color-mix(in srgb, var(--pp-violet-2), var(--ink) 18%);
 }
+/* A number instead of a word: narrower and taller, whatever the badge of the levels measures. */
 .e-worker[data-hat] .jh-badge {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-  transform: scale(0.75, 1.55);
+  x: -18px;
+  y: -61.5px;
+  width: 50px;
+  height: 31px;
+  rx: 15px;
 }
 .e-worker[data-hat] .jh-badge-text {
   font-size: 25px;
-  transform: translateY(3.5px);
+  transform: translateY(3px);
 }
 .e-worker[data-hat] .jh-hat-dome {
   fill: var(--e-hat);
