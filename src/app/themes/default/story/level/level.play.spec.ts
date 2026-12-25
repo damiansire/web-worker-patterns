@@ -1,6 +1,6 @@
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
-import { LevelPlay, PlayHost } from './level.play';
+import { AGAIN, LevelPlay, PlayHost } from './level.play';
 
 const BOX = { words: ['contar'] };
 
@@ -113,6 +113,16 @@ describe('LevelPlay', () => {
     const { start, taps } = play.rounds().at(-1)!;
     expect(play.rounds()).toHaveLength(2);
     expect(start).toBeLessThan(taps[0].at); // it fits in the bars
+  });
+
+  it('una estrella que quedó atrás no encierra a nadie: se puede seguir sin ella', () => {
+    const { play } = playWith();
+    void play.ask({ ...AGAIN, star: true });
+    expect(play.optional()).toBe(true);
+    void play.ask(AGAIN); // here there is no star: the level still needs this
+    expect(play.optional()).toBe(false);
+    void play.goodbye('Listo.');
+    expect(play.optional()).toBe(false); // the way on is already there
   });
 
   it('los dos relojes y la caja que cae en el medio son la misma ronda', async () => {

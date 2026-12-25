@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { afterNextPaint } from '../../../../core/domain/thread-demo';
 import { TimedCount } from '../../../../core/domain/workers/primes.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
@@ -93,6 +93,8 @@ export class LevelPlay {
   readonly paused = signal(false);
   /** The script said all it had to say: what is left is going on, or playing again. */
   readonly told = signal(false);
+  /** What is asked is only for a star that was left behind: you can also go on without it. */
+  readonly optional = computed(() => !this.told() && this.choices().some((c) => c.star));
 
   private readonly pace = createPace();
   private readonly owned = new Set<WorkerLike>();

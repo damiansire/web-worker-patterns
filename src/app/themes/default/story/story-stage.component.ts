@@ -264,6 +264,11 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
                 }
               </button>
             }
+            @if (play()?.optional()) {
+              <a class="pp-btn pp-btn--pop lv-act is-plain" [routerLink]="nextLink()">{{
+                next().label
+              }}</a>
+            }
           }
         </div>
 
