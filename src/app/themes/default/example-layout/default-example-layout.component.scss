@@ -81,7 +81,7 @@ default-example-layout {
   gap: 12px;
 }
 .e-side-head .pp-btn {
-  min-height: 40px;
+  min-height: 44px;
   font-size: var(--fs-label);
 }
 .e-side-title {
@@ -131,13 +131,15 @@ default-example-layout {
   border-radius: 16px;
   background: var(--pp-well);
   box-shadow: 3px 5px 0 var(--ink);
+  /* What can be pressed is never shorter than a finger. */
+  --e-tall: max(44px, 2.9em);
   font-size: var(--fs-body);
   line-height: 1.45;
   /* The pieces of a demo follow the width of its card. */
   container: e-demo / inline-size;
 
   .pp-btn {
-    min-height: 2.9em;
+    min-height: var(--e-tall);
     padding: 0.45em 1.1em;
     border-radius: 0.6em;
     font-size: 1em;
@@ -166,10 +168,10 @@ default-example-layout {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 2.9em;
+  min-height: var(--e-tall);
 }
 .e-next-back {
-  width: 2.9em;
+  width: var(--e-tall);
   flex: none;
 }
 /* A long name takes two lines, and the row does not get taller. */
@@ -180,7 +182,7 @@ default-example-layout {
 }
 .e-next-skip {
   margin-left: auto;
-  padding: 0.7em 0.4em;
+  padding: max(13px, 0.7em) 0.4em;
   color: var(--ink-muted);
   font-size: var(--fs-label);
   font-weight: 600;
@@ -321,7 +323,7 @@ default-example-layout {
 .e-input {
   flex: 1 1 180px;
   min-width: 0;
-  min-height: 2.9em;
+  min-height: var(--e-tall);
   padding: 0.4em 0.9em;
   border: 1.5px solid var(--pp-ink-2);
   border-radius: 0.6em;

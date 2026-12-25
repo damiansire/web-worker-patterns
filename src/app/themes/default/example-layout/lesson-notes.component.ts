@@ -38,10 +38,12 @@ import { ExampleContent } from '../../../core/domain/examples/example-content.mo
   styles: `
     :host {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 14px;
       min-width: 0;
       font-size: var(--fs-body);
       line-height: 1.55;
+      overflow-wrap: anywhere; /* navigator.hardwareConcurrency, in a small phone */
     }
     h3,
     summary {
@@ -81,11 +83,10 @@ import { ExampleContent } from '../../../core/domain/examples/example-content.mo
       stroke-linejoin: round;
     }
     summary {
-      padding-block: 6px;
+      padding-block: 11px;
       cursor: pointer;
     }
     details p {
-      padding-top: 4px;
       color: var(--pp-ink-2);
     }
   `,
