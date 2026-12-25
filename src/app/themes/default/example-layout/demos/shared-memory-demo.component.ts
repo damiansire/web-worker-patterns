@@ -1,97 +1,193 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
+import { SharedMemoryDemoService } from '../../../../core/services/shared-memory-demo.service';
 import { DefaultButton } from '../../primitives/default-button.component';
+import { LessonBar } from '../lesson-bar.component';
+import { wallLine } from '../lesson-lines';
+import { LessonStage } from '../lesson-stage.service';
 
-/** Lesson 12: the worker writes a memory that main reads, without messages. */
+/** About how long each brick takes. The slow one is to see both choosing the same. */
+const PACE_MS = 70;
+const SLOW_MS = 400;
+const PER_ROW = 8;
+
+/** Lesson 12: two workers paint the same wall, and the wall is a memory they share. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-shared-memory-demo',
   host: { class: 'e-demo-body' },
-  imports: [DefaultButton],
+  imports: [DefaultButton, LessonBar],
   template: `
-    @if (!ctl.smSupported()) {
-      <p class="pp-callout e-foot e-danger">
-        Demo simulada: para compartir memoria de verdad, el servidor tiene que mandar las cabeceras
-        COOP y COEP.
-      </p>
+    @if (svc.error(); as error) {
+      <p class="pp-callout e-foot e-danger" role="alert">Un worker falló: {{ error }}</p>
     }
-    <div class="e-sm">
-      <div class="e-sm-side">
-        <span class="pp-tag pp-tag--peach e-sm-who">Main</span>
-        <span class="e-sub">lee →</span>
-      </div>
-      <div class="e-sm-cell">{{ ctl.smValue() }}</div>
-      <div class="e-sm-side e-sm-r">
-        <span class="pp-tag pp-tag--violet e-sm-who">Worker</span>
-        <span class="e-sub">← escribe</span>
-      </div>
-    </div>
-    <div class="e-meter">
-      <div class="e-bar">
-        <div class="e-bar-fill" [style.width.%]="ctl.smPct()"></div>
-      </div>
-      <p class="e-bar-label">
-        Mensajes entre los dos: 0. Es la misma memoria: el worker la escribe y main la lee.
-      </p>
-    </div>
-    <div class="e-send">
-      <default-button variant="solid" [disabled]="ctl.smRunning()" (pressed)="ctl.startSm()">
-        {{ ctl.smRunning() ? 'Contando… ' + ctl.smValue() + ' de ' + ctl.smTarget : 'Arrancar' }}
-      </default-button>
-      @if (ctl.smValue() && !ctl.smRunning()) {
-        <default-button (pressed)="ctl.resetSm()">Reiniciar</default-button>
+    <div class="w-wall" role="img" [attr.aria-label]="summary()">
+      @for (hands of svc.wall(); track $index) {
+        <span
+          [style.grid-column]="place($index)"
+          [class.is-left-out]="!hands.length && svc.last() && !busy()"
+        >
+          @for (hand of hands; track hand.painter) {
+            <b [attr.data-hat]="hand.painter" [class.is-wet]="!hand.done">{{ hand.painter }}</b>
+          }
+        </span>
       }
+    </div>
+    <div class="e-runs e-runs--short">
+      <default-button variant="worker" [disabled]="busy()" (pressed)="paint(false)">
+        Sin turnos
+      </default-button>
+      <default-lesson-bar
+        [value]="svc.painted().free ?? null"
+        [full]="svc.wall().length"
+        [text]="outOf(svc.painted().free)"
+      />
+      <default-button variant="worker" [disabled]="busy()" (pressed)="paint(true)">
+        Con turnos
+      </default-button>
+      <default-lesson-bar
+        [value]="svc.painted().turns ?? null"
+        [full]="svc.wall().length"
+        [text]="outOf(svc.painted().turns)"
+      />
+    </div>
+    <div class="w-foot">
+      <div class="w-why">
+        @if (svc.last()?.turns === false) {
+          <default-button [disabled]="busy()" (pressed)="paint(false, SLOW_MS)">
+            ¿Por qué? Verlo lento
+          </default-button>
+        }
+      </div>
+      <p class="e-sub">
+        @if (svc.supported()) {
+          Esto necesita un permiso del servidor. Si recién empezás, salteátelo.
+        } @else {
+          Acá falta un permiso del servidor: los dos pintores son de mentira, pero se pisan igual.
+        }
+      </p>
     </div>
   `,
   styles: `
-    .e-sm {
+    .w-wall {
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 14px;
-      padding: 4px 0 6px;
-    }
-    .e-sm-side {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
+      grid-template-columns: repeat(${2 * PER_ROW + 1}, minmax(0, 1fr));
       gap: 5px;
-    }
-    .e-sm-r {
-      align-items: flex-end;
-    }
-    .e-sm-cell {
-      min-width: 116px;
-      padding: 10px 18px;
-      border: 1.5px solid var(--ink);
-      border-radius: 12px;
-      background: var(--pp-well);
-      box-shadow: var(--pp-pop);
-      font-size: 56px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-      text-align: center;
-    }
 
-    /* A narrow demo card (a phone, or half a sheet): the panels are stacked. */
-    @container e-demo (max-width: 420px) {
-      .e-cmp {
-        grid-template-columns: minmax(0, 1fr);
+      span {
+        display: flex;
+        height: 2.2em;
+        border: 1.5px solid var(--ink);
+        border-radius: 0.3em;
+        background: var(--pp-sand);
+        overflow: hidden;
+      }
+      .is-left-out {
+        border: 2px dashed var(--pp-red-ink);
+        background: var(--pp-red);
+      }
+      b {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        background: var(--e-hat);
+        font-weight: 800;
+      }
+      b + b {
+        border-left: 1.5px solid var(--ink);
+      }
+      /* It is still at it. */
+      .is-wet {
+        background: color-mix(in srgb, var(--e-hat) 45%, var(--pp-well));
+        animation: w-wet 0.2s ease-in-out infinite alternate;
       }
     }
-    @container e-demo (max-width: 420px) {
-      .e-sm {
-        gap: 10px;
+    @keyframes w-wet {
+      to {
+        background: color-mix(in srgb, var(--e-hat) 85%, var(--pp-well));
       }
-      .e-sm-cell {
-        min-width: 96px;
-        padding: 10px 12px;
-        font-size: 44px;
+    }
+    default-lesson-bar {
+      --bar-text: 5em;
+    }
+    .w-foot {
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 1.6em;
+    }
+    .w-why {
+      flex: none;
+      min-height: 2.9em;
+    }
+    @container e-demo (max-width: 760px) {
+      .w-foot {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .w-wall .is-wet {
+        animation: none;
       }
     }
   `,
 })
 export class SharedMemoryDemo {
-  protected readonly ctl = inject(ExampleLayoutController);
+  protected readonly svc = inject(SharedMemoryDemoService);
+  private readonly example = inject(ExampleLayoutController).example;
+  protected readonly SLOW_MS = SLOW_MS;
+
+  protected readonly busy = computed(() => this.svc.painting() !== null);
+  private readonly leftOut = computed(
+    () => this.svc.wall().filter((hands) => !hands.length).length,
+  );
+  private readonly twice = computed(
+    () => this.svc.wall().filter((hands) => hands.length > 1).length,
+  );
+  protected readonly summary = computed(
+    () =>
+      `Una pared de ${this.svc.wall().length} ladrillos: ${this.leftOut()} sin pintar y ${this.twice()} pintados dos veces`,
+  );
+
+  constructor() {
+    const example = this.example();
+    if (example) this.svc.open(example);
+    inject(DestroyRef).onDestroy(() => this.svc.reset());
+    inject(LessonStage).play({
+      line: () => {
+        const paint = this.svc.painting() ?? this.svc.last();
+        return wallLine({
+          painting: this.busy(),
+          turns: !!paint?.turns,
+          slow: paint?.paceMs === SLOW_MS,
+          clash: this.twice() > 0,
+          missing: this.svc.last() ? this.leftOut() : null,
+        });
+      },
+      done: () => !!this.svc.last()?.turns,
+      workers: () => [1, 2].map((n) => ({ n, brush: true, mood: this.mood() })),
+    });
+  }
+
+  protected paint(turns: boolean, paceMs = PACE_MS): void {
+    const example = this.example();
+    if (example) void this.svc.paint(example, { turns, paceMs });
+  }
+
+  /** Every other row is half a brick to the side, like in any wall. */
+  protected place(brick: number): string {
+    const row = Math.floor(brick / PER_ROW);
+    return `${(brick % PER_ROW) * 2 + 1 + (row % 2)} / span 2`;
+  }
+
+  protected outOf(painted: number | undefined): string {
+    return painted === undefined ? '' : `${painted} de ${this.svc.wall().length}`;
+  }
+
+  private mood() {
+    if (this.busy()) return 'painting';
+    return this.svc.last()?.turns ? 'glad' : 'idle';
+  }
 }

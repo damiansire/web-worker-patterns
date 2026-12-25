@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
+import { incrementShared } from '@worker-patterns/core';
 import { countPrimesUpTo } from './primes.worker.logic';
-import { incrementShared } from './shared-counter.worker.logic';
 
 /**
  * Tests con un Worker REAL, no un mock (gap detectado en la auditoría: los

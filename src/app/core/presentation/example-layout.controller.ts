@@ -9,7 +9,6 @@ import { formatNumber } from '../utils/format-number';
 import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
-import { SharedMemoryDemoService } from '../services/shared-memory-demo.service';
 import { DegradationDemoService } from '../services/degradation-demo.service';
 import { CompositorDemoService } from '../services/compositor-demo.service';
 import { ThreadLane } from '../domain/thread-lane';
@@ -36,7 +35,6 @@ import { ThreadLane } from '../domain/thread-lane';
 export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
-  private readonly sharedMem = inject(SharedMemoryDemoService);
   private readonly degradation = inject(DegradationDemoService);
   private readonly compositor = inject(CompositorDemoService);
   private readonly contentSvc = inject(ExampleContentService);
@@ -88,12 +86,6 @@ export class ExampleLayoutController {
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
 
-  // shared-memory (12)
-  readonly smValue = this.sharedMem.value;
-  readonly smRunning = this.sharedMem.running;
-  readonly smSupported = this.sharedMem.supported;
-  readonly smTarget = this.sharedMem.target;
-
   // degradation (13)
   readonly degSupported = this.degradation.supported;
   readonly degForce = this.degradation.forceFallback;
@@ -110,7 +102,6 @@ export class ExampleLayoutController {
     inject(DestroyRef).onDestroy(() => {
       // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
-      this.sharedMem.reset();
       this.degradation.reset();
       this.compositor.reset();
     });
@@ -141,21 +132,6 @@ export class ExampleLayoutController {
 
   runMain(): void {
     this.runner.runMainBlockingDemo();
-  }
-
-  startSm(): void {
-    const ex = this.example();
-    if (ex) {
-      this.sharedMem.start(ex);
-    }
-  }
-
-  resetSm(): void {
-    this.sharedMem.reset();
-  }
-
-  smPct(): number {
-    return Math.round((this.smValue() / this.smTarget) * 100);
   }
 
   toggleFallback(): void {

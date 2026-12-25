@@ -72,6 +72,7 @@ default-lesson-cast {
   transition: transform 0.25s ease-out;
 }
 .e-box,
+.e-brush,
 .e-mouth-open,
 .e-ouch,
 .e-sweat {
@@ -201,6 +202,34 @@ default-lesson-cast {
   }
   to {
     transform: rotate(8deg);
+  }
+}
+/* The brush goes up, and it swings while it paints. */
+.e-worker.has-brush {
+  .e-brush {
+    display: inline;
+    stroke: var(--jh-ink);
+    stroke-width: 3.2;
+  }
+  .e-handle {
+    fill: var(--pp-sand);
+  }
+  .e-bristles {
+    fill: var(--e-hat);
+  }
+  .jh-worker-arm-l {
+    transform: rotate(140deg);
+  }
+}
+.e-worker[data-mood='painting'] .jh-worker-arm-l {
+  animation: e-paint 0.3s ease-in-out infinite alternate;
+}
+@keyframes e-paint {
+  from {
+    transform: rotate(118deg);
+  }
+  to {
+    transform: rotate(152deg);
   }
 }
 /* Which one it is, when there are several: each has its own helmet, and what it does takes that

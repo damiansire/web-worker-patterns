@@ -5,7 +5,9 @@ import { Line } from './lesson-lines';
 
 /** How a worker of the lesson is right now. `gone`: there is only the place where it was. */
 export interface WorkerLook {
-  mood: 'idle' | 'busy' | 'glad' | 'hurt' | 'gone';
+  mood: 'idle' | 'busy' | 'painting' | 'glad' | 'hurt' | 'gone';
+  /** It is a painter: it holds a brush with the color of its helmet. */
+  brush?: boolean;
   /** Which one it is, when there are several: a number on its badge and a color on its helmet. */
   n?: number;
 }

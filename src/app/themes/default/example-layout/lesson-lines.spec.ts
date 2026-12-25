@@ -66,6 +66,13 @@ const SAID: Record<string, lines.Line[]> = {
       { totalMs: 3700, urgentFrom: 1260, urgentTo: 3700 },
     ],
   }).map(lines.backpressureLine),
+  '12': every<Parameters<typeof lines.wallLine>[0]>({
+    painting: either,
+    turns: either,
+    slow: either,
+    clash: either,
+    missing: [null, 0, 1, 7],
+  }).map(lines.wallLine),
   '14': every<Parameters<typeof lines.offscreenLine>[0]>({
     supported: either,
     running: either,

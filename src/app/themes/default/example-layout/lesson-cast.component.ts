@@ -96,6 +96,7 @@ const LETTER_MAX = 9;
             [badge]="w.n ? '' + w.n : null"
             [attr.data-mood]="w.mood"
             [attr.data-hat]="hatOf(w.n)"
+            [class.has-brush]="w.brush"
           ></svg>
         }
         @if (stage.workers().length > SHOWN) {

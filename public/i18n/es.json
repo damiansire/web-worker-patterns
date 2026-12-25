@@ -321,30 +321,34 @@
       }
     },
     "12-shared-array-buffer": {
-      "title": "SharedArrayBuffer",
+      "title": "Memoria compartida",
       "mission": "Que quede toda pintada",
-      "summary": "Hasta acá, main y los workers se pasaban los datos en mensajes. También pueden compartir un pedazo de memoria: el worker escribe un número ahí y main lo lee directamente, sin que nadie mande nada.",
+      "summary": "Hasta acá, main y los workers se pasaban los datos en mensajes. También pueden compartir un pedazo de memoria: lo que escribe uno lo ven los demás, sin que nadie mande nada. La pared es esa memoria. El problema es que dos hilos la usan al mismo tiempo de verdad, y se pueden pisar.",
       "terms": [
         {
           "term": "SharedArrayBuffer",
-          "meaning": "un bloque de memoria que los dos hilos ven al mismo tiempo."
+          "meaning": "un bloque de memoria que varios hilos ven a la vez. No es una copia: es el mismo."
+        },
+        {
+          "term": "Condición de carrera",
+          "meaning": "cuando el resultado depende de quién llega primero. Por eso cada vez faltan otros ladrillos."
         },
         {
           "term": "Atomics",
-          "meaning": "funciones para leer y escribir ahí sin que los hilos se pisen."
+          "meaning": "funciones para usar esa memoria sin pisarse. Atomics.add mira un número y le suma de una sola vez, sin que otro se meta en el medio."
         },
         {
           "term": "COOP y COEP",
-          "meaning": "dos cabeceras que manda el servidor con la página. Sin ellas, el navegador no deja compartir memoria."
+          "meaning": "el permiso: dos líneas que agrega quien configura el servidor. Sin ellas, el navegador no deja compartir memoria. Si recién empezás, no te hacen falta."
         }
       ],
-      "note": "Las cabeceras son Cross-Origin-Opener-Policy: same-origin y Cross-Origin-Embedder-Policy: require-corp (o credentialless). Para saber si están, mirá que crossOriginIsolated valga true. Si faltan, esta demo lo simula y lo avisa. Un worker puede dormirse hasta que haya algo nuevo con Atomics.wait; main no puede, y usa Atomics.waitAsync.",
+      "note": "Sin turnos, mirar cuál sigue y anotarlo son dos pasos. Si el otro pintor mira justo en el medio, ve el mismo número. A veces no pasa, y por eso es un error difícil de encontrar. El permiso son dos cabeceras: Cross-Origin-Opener-Policy: same-origin y Cross-Origin-Embedder-Policy: require-corp. Para saber si están, mirá en la consola que crossOriginIsolated valga true.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Es la misma memoria para los dos hilos, no una copia.",
-          "Como los dos pueden escribir a la vez, hay que usar Atomics para no pisarse.",
-          "Solo funciona si el servidor manda las cabeceras COOP y COEP.",
+          "Es la misma memoria para todos los hilos, no una copia.",
+          "Si dos hilos miran y después escriben, se pueden pisar, y cada vez sale distinto.",
+          "Atomics.add mira y anota de una sola vez: ese es el turno.",
           "Solo guarda números en crudo: no se pueden compartir objetos de JavaScript."
         ],
         "tip": "Empezá siempre con mensajes. La memoria compartida es para cuando los mensajes ya no alcanzan, porque es más difícil de hacer bien."

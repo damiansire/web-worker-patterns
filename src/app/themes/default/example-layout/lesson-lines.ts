@@ -182,6 +182,31 @@ export function backpressureLine(
   return main('Tengo un montón de pedidos. ¿Se los mando todos juntos?');
 }
 
+/**
+ * Lesson 12: two painters and one wall. `missing`: the bricks that were left out of the last one.
+ * `clash`: in this one, both already chose the same brick.
+ */
+export function wallLine(s: {
+  painting: boolean;
+  turns: boolean;
+  slow: boolean;
+  clash: boolean;
+  missing: number | null;
+}): Line {
+  if (s.painting) {
+    if (s.turns) return main('Ahora cada uno saca número, como en la panadería.');
+    return s.slow && s.clash
+      ? main('Mirá: los dos eligieron el mismo ladrillo.')
+      : main('Cada uno mira cuál sigue y lo pinta.');
+  }
+  if (s.missing === null) return main('Son dos pintores y una sola pared. ¿Qué puede salir mal?');
+  if (s.turns) return main('Cada uno tuvo su número. No faltó ninguno.');
+  if (!s.missing) return main('Esta vez no se pisaron. Probá de nuevo.');
+  return s.slow
+    ? main('Los dos pintan el mismo, y el siguiente queda sin nadie.')
+    : main(`Pintaron doce cada uno, y quedaron ${s.missing} sin pintar.`);
+}
+
 /** Lesson 14: two clocks. `kept`: the one of the worker went on painting while main was busy. */
 export function offscreenLine(s: {
   supported: boolean;

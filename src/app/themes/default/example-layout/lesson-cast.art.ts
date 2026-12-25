@@ -6,7 +6,8 @@ export type Actor = 'main' | 'worker';
  * Main and the worker of the levels, for the edge of a lesson: the very same drawing
  * (`scene.art.ts`), taken apart instead of drawn again, so what changes there changes here.
  * What a lesson adds: main's legs, hanging from the edge; the box each one holds while it
- * works; a drop of sweat, an open mouth and the face of a worker that failed. The poses are CSS (`lesson-cast.component.scss`).
+ * works; the brush of a painter; a drop of sweat, an open mouth and the face of a worker that
+ * failed. The poses are CSS (`lesson-cast.component.scss`).
  */
 const LEGS = `
   <g class="e-legs">
@@ -14,6 +15,12 @@ const LEGS = `
     <path class="jh-arm jh-arm-main" d="M-38 0V26M44 0V26"/>
     <ellipse class="jh-main-dark" cx="-40" cy="32" rx="28" ry="12"/>
     <ellipse class="jh-main-dark" cx="46" cy="32" rx="28" ry="12"/>
+  </g>`;
+/** In the left hand of a worker, which hangs: that is why it points down. */
+const BRUSH = `
+  <g class="e-brush" transform="translate(-16 48) rotate(8)">
+    <rect class="e-handle" x="-5" y="-15" width="10" height="42" rx="5"/>
+    <path class="e-bristles" d="M-11 27H11L14 47Q0 63 -14 47Z"/>
   </g>`;
 const EXTRAS: Record<Actor, { face: string; box: string }> = {
   main: {
@@ -84,6 +91,10 @@ function takeActor(actor: Actor): string {
   // In front of the body and between the arms.
   piece(`.jh-${actor}-body`).after(box, arm('l'), arm('r'));
 
+  if (actor === 'worker') {
+    const brush = parse(`<svg xmlns="${SVG}">${BRUSH}</svg>`).firstElementChild!;
+    all.querySelector('.jh-worker-arm-l circle')!.before(brush);
+  }
   if (actor === 'main') {
     // Sitting, not standing: instead of his feet on the floor, his legs hang.
     all.querySelectorAll(':scope > .jh-main-dark').forEach((el) => el.remove());

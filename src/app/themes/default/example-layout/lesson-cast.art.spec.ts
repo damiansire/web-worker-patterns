@@ -40,6 +40,10 @@ describe('actorDrawing: the characters of the levels, on the edge of a lesson', 
     }
   });
 
+  it('a worker can be a painter: the brush is in its hand and moves with it', () => {
+    expect(drawn('worker').querySelector('.jh-worker-arm-l .e-brush')).not.toBeNull();
+  });
+
   it('a worker can look hurt', () => {
     expect(drawn('worker').querySelector('.jh-worker-head .e-ouch')).not.toBeNull();
   });
