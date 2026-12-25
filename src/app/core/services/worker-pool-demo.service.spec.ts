@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { stackOf, tookOf } from '../domain/box-round';
+import { WorkerExample } from '../domain/examples/example.model';
 import { JobSize } from './job-size.service';
 import { WorkerPoolDemoService } from './worker-pool-demo.service';
-import { WorkerExample } from '../domain/examples/example.model';
 
-/** Answers on its own turn, like a real one, or fails if it is told to. */
+/** Answers one job after the other, like a real one, or fails if it is told to. */
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: unknown) => void) | null = null;
@@ -25,13 +26,18 @@ class FakeWorker {
   }
 }
 
+const WEIGHTS = [1, 3, 1, 2, 1, 2, 1, 3];
+
 describe('WorkerPoolDemoService', () => {
   let svc: WorkerPoolDemoService;
   let created: FakeWorker[];
   let example: WorkerExample;
   let now: number;
   let fails: boolean;
-  const finished = () => vi.waitUntil(() => svc.team() === 0);
+  const finished = () => vi.waitUntil(() => svc.running() === null);
+  const pile = (round: string | number) => svc.rounds().get(round)!;
+  /** The eight boxes, two for each of the four. */
+  const giveAll = () => [1, 2, 3, 4, 1, 2, 3, 4].forEach((worker) => svc.give('hand', worker));
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -55,68 +61,112 @@ describe('WorkerPoolDemoService', () => {
       },
       snippets: {},
     };
-    svc.pile([1, 3, 1, 2, 1, 2, 1, 3]);
+    svc.lay('line', WEIGHTS);
+    svc.lay('hand', WEIGHTS);
   });
 
-  it('a few workers do the whole pile, and each box says who did it', async () => {
-    svc.run(example, 3, 10);
-    expect(svc.team()).toBe(3);
+  it('from the line, a few workers do the whole pile, and each box says who did it', async () => {
+    svc.workFromLine(example, 'line', 3, 10);
+    expect(svc.running()).toBe('line');
     await finished();
     expect(created).toHaveLength(3);
-    expect(svc.boxes().every((box) => box.done)).toBe(true);
-    const who = new Set(svc.boxes().map((box) => box.worker));
+    expect(tookOf(pile('line'))).toBeGreaterThan(0);
+    const who = new Set(pile('line').map((box) => box.worker));
     expect([...who].sort()).toEqual([1, 2, 3]);
     expect(created.every((worker) => worker.terminated)).toBe(true);
   });
 
-  it('a heavier box is more work, the same for one worker and for a team', async () => {
-    svc.run(example, 1, 10);
+  it('by hand, each worker does its own and only its own', async () => {
+    giveAll();
+    svc.workByHand(example, 'hand', 10);
+    expect(svc.running()).toBe('hand');
+    await finished();
+    expect(created.map((worker) => worker.jobs)).toEqual([
+      [10, 10],
+      [30, 20],
+      [10, 10],
+      [20, 30],
+    ]);
+    expect(stackOf(pile('hand'), 2).map((box) => box.id)).toEqual([2, 6]);
+    expect(tookOf(pile('hand'))).toBeGreaterThan(0);
+    expect(created.every((worker) => worker.terminated)).toBe(true);
+  });
+
+  it('by hand, whoever got no box is not even born', async () => {
+    WEIGHTS.forEach(() => svc.give('hand', 4));
+    svc.workByHand(example, 'hand', 10);
+    await finished();
+    expect(created).toHaveLength(1);
+    expect(stackOf(pile('hand'), 4)).toHaveLength(8);
+  });
+
+  it('a heavier box is more work, and it is the same work in every round', async () => {
+    svc.lay(1, WEIGHTS);
+    svc.workFromLine(example, 1, 1, 10);
     await finished();
     expect(created[0].jobs).toEqual([10, 30, 10, 20, 10, 20, 10, 30]);
-    svc.run(example, 2, 10);
+    svc.workFromLine(example, 'line', 2, 10);
     await finished();
     const team = [...created[1].jobs, ...created[2].jobs];
     expect(team.sort()).toEqual([...created[0].jobs].sort());
   });
 
-  it('keeps the time of each team, and the last one measured goes last', async () => {
-    for (const workers of [1, 4, 1]) {
-      svc.run(example, workers, 10);
-      await finished();
-    }
-    expect([...svc.times()]).toEqual([
-      [4, 100],
-      [1, 100],
-    ]);
+  it('a round keeps what it took while another one is played', async () => {
+    svc.workFromLine(example, 'line', 2, 10);
+    await finished();
+    const took = tookOf(pile('line'));
+    giveAll();
+    svc.workByHand(example, 'hand', 10);
+    await finished();
+    expect(tookOf(pile('line'))).toBe(took);
+    svc.lay('line', WEIGHTS);
+    expect(tookOf(pile('line'))).toBeNull();
+    expect(tookOf(pile('hand'))).not.toBeNull();
   });
 
-  it('while a team is at it, another one cannot start', () => {
-    svc.run(example, 2, 10);
-    svc.run(example, 4, 10);
+  it('while one is going on nothing else can start, and its boxes are not touched', async () => {
+    svc.workFromLine(example, 'line', 2, 10);
+    svc.workFromLine(example, 'line', 4, 10);
+    svc.lay('line', [1]);
+    svc.give('line', 4);
     expect(created).toHaveLength(2);
-    svc.reset();
+    expect(stackOf(pile('line'), 4)).toEqual([]);
+    await finished();
+    expect(pile('line')).toHaveLength(8);
   });
 
   it('if a worker fails it says so, counts no time and can be tried again', async () => {
-    fails = true;
-    svc.run(example, 2, 10);
-    await finished();
-    expect(svc.error()).toBe('boom');
-    expect(svc.times().size).toBe(0);
-    expect(svc.boxes().some((box) => box.worker || box.done)).toBe(false);
+    for (const round of ['line', 'hand']) {
+      const play = () => {
+        giveAll();
+        if (round === 'hand') svc.workByHand(example, round, 10);
+        else svc.workFromLine(example, round, 2, 10);
+      };
+      fails = true;
+      play();
+      await finished();
+      expect(svc.error()).toBe('boom');
+      expect(pile(round).some((box) => box.worker || box.to !== null)).toBe(false);
 
-    fails = false;
-    svc.run(example, 2, 10);
-    await finished();
-    expect(svc.error()).toBeNull();
-    expect(svc.times().size).toBe(1);
+      fails = false;
+      play();
+      await finished();
+      expect(svc.error()).toBeNull();
+      expect(tookOf(pile(round))).not.toBeNull();
+    }
   });
 
   it('leaving halfway ends the workers', () => {
-    svc.run(example, 4, 10);
+    svc.workFromLine(example, 'line', 4, 10);
     svc.reset();
+    giveAll();
+    svc.lay('hand', WEIGHTS);
+    giveAll();
+    svc.workByHand(example, 'hand', 10);
+    svc.reset();
+    expect(created).toHaveLength(8);
     expect(created.every((worker) => worker.terminated)).toBe(true);
-    expect(svc.team()).toBe(0);
-    expect(svc.boxes()).toEqual([]);
+    expect(svc.running()).toBeNull();
+    expect(svc.rounds().size).toBe(0);
   });
 });

@@ -112,21 +112,26 @@ export function cloneCostLine(s: {
     : main('Pesan lo mismo, y me costaron parecido.');
 }
 
-/** Lesson 09: the same pile for one worker, for as many as `fit` and for `twice` that. */
+/** Lesson 09: the same truck for one worker, for a team of `fit` and for `twice` that. */
 export function limitsLine(s: {
+  /** How many are unloading right now; 0 if nobody is. */
   team: number;
-  boxes: number;
+  /** How many go at once in this device, which may be fewer than the team, or many more. */
+  spots: number;
   fit: number;
   one: number | null;
   all: number | null;
   twice: number | null;
 }): Line {
   if (s.team === 1) return main('Va de a una. Las demás esperan.');
+  if (s.team > s.spots) {
+    return main(`Son ${s.team}, pero ${s.spots === 1 ? 'entra' : 'entran'} ${s.spots} a la vez.`);
+  }
   if (s.team) return main(`Van ${s.team} a la vez.`);
   if (s.one !== null && s.all !== null && s.twice !== null) {
     return s.all > s.twice * CLEARLY_MORE
       ? main('El doble terminó antes. Acá había más lugar.')
-      : main('El doble no terminó antes. Ya no había lugar.');
+      : main('El doble no ayudó. Ya no había lugar.');
   }
   if (s.all !== null && s.twice === null) {
     return s.one !== null && s.one > s.all * CLEARLY_MORE
@@ -135,21 +140,43 @@ export function limitsLine(s: {
   }
   if (s.twice !== null) return main('¿Y con menos? Probá los otros.');
   if (s.one !== null) return main(`Uno tardó ${formatTime(s.one)}. ¿Y entre ${s.fit}?`);
-  return main(`Son ${s.boxes} cajas. ¿Cuántos workers hacen falta?`);
+  return main('Tres camiones iguales. ¿Cuántos workers hacen falta?');
 }
 
-/** Lesson 10: the same pile of boxes, for one worker or for four. */
-export function poolLine(s: { team: number; one: number | null; four: number | null }): Line {
-  if (s.team === 1) return main('Va de a una. Las demás esperan.');
-  if (s.team) return main('El que termina, agarra otra.');
-  if (s.one !== null && s.four !== null) {
-    return s.one > s.four * CLEARLY_MORE
-      ? main('Las mismas cajas, y cuatro terminaron antes.')
-      : main('Las mismas cajas, y tardaron parecido.');
+/**
+ * Lesson 10: the same boxes, given out by hand or taken from the line. `seen`: they were opened
+ * once, so now it is known which ones are heavy.
+ */
+export function poolLine(s: {
+  running: 'hand' | 'line' | null;
+  seen: boolean;
+  /** By hand, the first who has nothing left to do while the others go on, and if it had any. */
+  free: { worker: number; none: boolean } | null;
+  /** By hand: who ended last, and if everybody got the same amount of work. */
+  hand: { last: number; even: boolean } | null;
+  /** From the line: how long it took. */
+  line: number | null;
+}): Line {
+  if (s.running === 'line') return main('El que termina, agarra la que sigue.');
+  if (s.running === 'hand') {
+    return s.free === null
+      ? main('Cada uno hace las suyas.')
+      : main(`El ${s.free.worker} no tiene ${s.free.none ? 'ninguna' : 'más'}, y no puede ayudar.`);
   }
-  if (s.four !== null) return main(`Cuatro tardaron ${formatTime(s.four)}. ¿Y uno solo?`);
-  if (s.one !== null) return main(`Uno tardó ${formatTime(s.one)}. ¿Y entre cuatro?`);
-  return main('Hay 24 cajas. ¿Uno solo o cuatro?');
+  if (s.hand && s.line !== null) {
+    return s.hand.even
+      ? main('¡Empataste! Una pesada y una liviana cada uno.')
+      : main('La fila no sabe cuál pesa más, y no le hace falta.');
+  }
+  if (s.hand) {
+    return main(
+      `${s.hand.even ? 'Quedó parejo' : `El ${s.hand.last} quedó tapado`}. ¿Y si agarran de la fila?`,
+    );
+  }
+  if (s.line !== null) return main('Ahora se ve cuál pesa. ¿Le empatás a la fila?');
+  return s.seen
+    ? main('Ahora se ve cuál pesa. Repartilas otra vez.')
+    : main('Son ocho cajas cerradas. ¿A quién le doy cada una?');
 }
 
 /** Lesson 11: a search for every letter, or only for the last one. Each round, when it is over. */

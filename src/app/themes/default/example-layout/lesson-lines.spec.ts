@@ -60,17 +60,19 @@ const SAID: Record<string, lines.Line[]> = {
     before: [null, { pieces: 1, ms: 2 }, { pieces: 200_000, ms: 1200 }],
   }).map(lines.cloneCostLine),
   '09': every<Parameters<typeof lines.limitsLine>[0]>({
-    team: [0, 1, 64],
-    boxes: [128],
+    team: [0, 1, 32, 64],
+    spots: [32],
     fit: [32],
     one: [null, 4200],
     all: [null, 300, 4100],
     twice: [null, 200, 4300],
   }).map(lines.limitsLine),
   '10': every<Parameters<typeof lines.poolLine>[0]>({
-    team: [0, 1, 4],
-    one: [null, 1400, 5200],
-    four: [null, 1300],
+    running: [null, 'hand', 'line'],
+    seen: either,
+    free: [null, { worker: 3, none: false }, { worker: 1, none: true }],
+    hand: [null, { last: 1, even: false }, { last: 4, even: true }],
+    line: [null, 1900],
   }).map(lines.poolLine),
   '11': every<Parameters<typeof lines.searchLine>[0]>({
     running: [null, 'all', 'last'],
@@ -145,10 +147,37 @@ describe('lesson lines', () => {
 
   it('09: twice as many is only praised if it was really faster', () => {
     const said = (all: number, twice: number) =>
-      lines.limitsLine({ team: 0, boxes: 32, fit: 8, one: 4000, all, twice }).text;
-    expect(said(500, 520)).toContain('no terminó antes');
-    expect(said(500, 450)).toContain('no terminó antes');
+      lines.limitsLine({ team: 0, spots: 8, fit: 8, one: 4000, all, twice }).text;
+    expect(said(500, 520)).toContain('no ayudó');
+    expect(said(500, 450)).toContain('no ayudó');
     expect(said(500, 300)).toContain('había más lugar');
+  });
+
+  it('09: it never says that more go at once than the ones that fit', () => {
+    const said = (team: number, spots: number) =>
+      lines.limitsLine({ team, spots, fit: 8, one: null, all: null, twice: null }).text;
+    expect(said(8, 8)).toBe('Van 8 a la vez.');
+    expect(said(16, 8)).toBe('Son 16, pero entran 8 a la vez.');
+    expect(said(2, 1)).toBe('Son 2, pero entra 1 a la vez.');
+    expect(said(64, 64)).toBe('Van 64 a la vez.');
+  });
+
+  it('10: by hand, it says who got too much only if somebody did', () => {
+    const quiet = { running: null, seen: true, free: null, line: null };
+    const said = (even: boolean, line: number | null) =>
+      lines.poolLine({ ...quiet, hand: { last: 2, even }, line }).text;
+    expect(said(false, null)).toContain('El 2 quedó tapado');
+    expect(said(true, null)).toContain('Quedó parejo');
+    expect(said(false, 1900)).toContain('no sabe cuál pesa más');
+    expect(said(true, 1900)).toContain('Empataste');
+  });
+
+  it('10: the boxes are closed only until somebody opened them, by hand or from the line', () => {
+    const said = (seen: boolean, line: number | null) =>
+      lines.poolLine({ running: null, seen, free: null, hand: null, line }).text;
+    expect(said(false, null)).toContain('cajas cerradas');
+    expect(said(true, null)).toContain('Repartilas otra vez');
+    expect(said(false, 1900)).toContain('¿Le empatás a la fila?');
   });
 
   it('15: it blames the pieces only if they were really slower, whichever went first', () => {
