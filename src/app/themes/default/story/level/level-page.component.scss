@@ -1,6 +1,7 @@
 /* A little browser window. Everything in it is in `em`: whoever places it decides its size. */
 :host {
   display: block;
+  container: page / size;
 }
 .pg {
   display: flex;
@@ -115,6 +116,70 @@
 .alive {
   position: relative;
   z-index: 6;
+}
+
+/* ─── The jobs of the boxes ─── */
+.body:has(> .album) {
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+}
+.album {
+  container-type: size;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.8em;
+  height: 100%;
+  min-height: 0;
+}
+/* As big as they fit, side by side: a photo is 8 by 5. */
+.sheet {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: min((100cqw - (var(--n) - 1) * 0.8em) / var(--n), 160cqh);
+  margin: 0;
+  border: max(2px, 0.14em) solid var(--ink);
+  border-radius: 0.35em;
+  background: #fff;
+
+  default-photo {
+    border-radius: 0.2em;
+  }
+  /* Whoever has it, as a sticker on its corner. */
+  default-level-face {
+    position: absolute;
+    top: -0.35em;
+    left: -0.5em;
+    display: grid;
+    align-items: end;
+    justify-items: center;
+    box-sizing: border-box;
+    width: 2.5em;
+    height: 2.5em;
+    padding-inline: 0.2em;
+    border: max(2px, 0.14em) solid var(--ink);
+    border-radius: 50%;
+    overflow: hidden;
+    background: #fff;
+  }
+}
+.names {
+  container-type: inline-size;
+  display: grid;
+  align-content: center;
+  aspect-ratio: 8 / 5;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-inline: 8cqw;
+    font-size: 13cqw;
+    font-weight: 800;
+    line-height: 1.32;
+    text-align: right;
+  }
 }
 
 /* ─── The touches ─── */
@@ -250,15 +315,62 @@
   }
 }
 
-/* ─── "La fila de main": the button of the page ─── */
+/* ─── "La fila de main": the job, the button of the page and what each touch waited ─── */
 .body[data-scene='queue'] {
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template:
+    'job button' minmax(0, 1fr)
+    'taps taps' 8.2em / minmax(0, 5fr) minmax(0, 4fr);
+  gap: 0.6em 1em;
   align-items: center;
-  gap: 0.9em;
+
+  .album {
+    grid-area: job;
+  }
+  .touch {
+    grid-area: button;
+  }
+  .taps {
+    grid-area: taps;
+  }
+}
+/* A low window: the touches beside the rest. The photo is small there, and no sticker is needed to
+   tell who has it: he is right over it, with the box on his head. */
+@container page (max-height: 17em) {
+  .body[data-scene='queue'] {
+    grid-template:
+      'job taps' minmax(0, 1fr)
+      'button taps' auto / minmax(0, 5fr) minmax(0, 6fr);
+    gap: 0.4em 0.9em;
+
+    .sheet default-level-face {
+      display: none;
+    }
+  }
+  .taps.has-goal {
+    min-height: 0;
+  }
+}
+/* And a narrow one: there is no room for the bar and the number. The number says it, unless there is
+   a line not to pass. */
+@container page (max-width: 20em) {
+  .body[data-scene='queue'] .taps:not(.has-goal) .wait,
+  .taps.has-goal .wait + span {
+    display: none;
+  }
+  .taps.has-goal {
+    --beside: 2.6em;
+
+    .goal {
+      bottom: 0;
+    }
+    .more {
+      position: relative; // over the line, that ends there
+      background: var(--pp-well);
+    }
+  }
 }
 .touch {
-  min-width: 5.4em;
-  min-height: 3.6em;
+  min-height: max(44px, 3em);
   padding: 0.5em 0.8em;
   border: max(2px, 0.16em) solid var(--ink);
   border-radius: 0.7em;
@@ -537,9 +649,6 @@ figcaption {
   .taps li {
     font-size: 0.92em;
   }
-  .taps.has-goal {
-    min-height: 7em;
-  }
   .n {
     width: 1.35em;
     height: 1.35em;
@@ -590,28 +699,9 @@ figcaption {
     .body {
       padding-inline: 0.6em;
     }
-    .body[data-scene='queue'] {
-      gap: 0.6em;
-    }
     .touch {
       min-width: 0;
       padding-inline: 0.5em;
-    }
-    /* There is no room for both. The number says it, unless there is a line not to pass. */
-    .body[data-scene='queue'] .taps:not(.has-goal) .wait,
-    .taps.has-goal .wait + span {
-      display: none;
-    }
-    .taps.has-goal {
-      --beside: 2.6em;
-
-      .goal {
-        bottom: 0;
-      }
-      .more {
-        position: relative; // over the line, that ends there
-        background: var(--pp-well);
-      }
     }
     .body[data-scene='fan']:not(:has(.sign)) {
       gap: 0.35em;

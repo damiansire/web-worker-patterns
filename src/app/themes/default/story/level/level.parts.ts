@@ -33,7 +33,7 @@ const COMPOSITOR: ScreenPart = {
 const BOX: ScreenPart = {
   id: 'box',
   name: 'La caja',
-  what: 'Un trabajo pesado: contar números primos.',
+  what: 'Un trabajo pesado: una foto para arreglar.',
 };
 const PAGE: ScreenPart = {
   id: 'page',

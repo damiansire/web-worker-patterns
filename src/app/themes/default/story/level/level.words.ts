@@ -6,7 +6,6 @@ const WORDS: Readonly<Record<string, string>> = {
   hilo: 'Como un ovillo de trabajo: un hilo hace una cosa por vez.',
   worker: 'Otro hilo: trabaja aparte y no puede tocar la página.',
   compositor: 'El hilo que mueve lo que ya está pintado.',
-  primos: 'Los que solo se dividen por uno y por sí mismos.',
   JavaScript: 'El código de tu página. Lo corro yo.',
   CSS: 'El estilo de tu página. El navegador lo aplica solo.',
   'event loop': 'Tomo lo primero de la bandeja, lo hago, y vuelvo a mirar.',

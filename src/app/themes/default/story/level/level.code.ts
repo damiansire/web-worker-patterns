@@ -23,20 +23,24 @@ const prologue: readonly CodeStep[] = [
   { type: 'module' },
 );`,
     angular: {
-      file: 'primos.ts',
+      file: 'foto.ts',
       code: `@Component({
-  selector: 'app-primos',
+  selector: 'app-foto',
+  imports: [UnaFranja],
   template: \`
-    <button (click)="contar(5_000_000)">
-      Contar
+    <button (click)="arreglar()">
+      Arreglar
     </button>
-    <p>{{ total() }} primos</p>
+    @for (f of franjas(); track f.fila) {
+      <app-franja [franja]="f" />
+    }
   \`,
 })
-export class Primos {
-  readonly total = signal(0);
+export class Foto {
+  readonly foto = input.required<Blob>();
+  readonly franjas = signal<Franja[]>([]);
 
-  contar(hasta: number) {
+  arreglar() {
     const worker = new Worker(
       // worker.ts, el archivo de al lado
       new URL('./worker', import.meta.url),
@@ -46,36 +50,39 @@ export class Primos {
     },
   },
   {
-    note: 'Le doy la caja: es un mensaje. Y sigo con lo mío.',
+    note: 'Le doy la foto: es un mensaje. Y sigo con lo mío.',
     file: 'main.js',
-    code: `worker.postMessage({ hasta: 5_000_000 });`,
+    code: `worker.postMessage(foto);`,
     angular: {
-      file: 'primos.ts',
-      code: `    worker.postMessage({ hasta });`,
+      file: 'foto.ts',
+      code: `    worker.postMessage(this.foto());`,
     },
   },
   {
-    note: 'Él cuenta en su hilo y contesta con otro mensaje.',
+    note: 'Él la arregla en su hilo, y manda franja por franja.',
     file: 'worker.js',
     code: `addEventListener('message', ({ data }) => {
-  const total = contarPrimos(data.hasta);
-  postMessage(total);
+  for (const franja of cortar(data)) {
+    postMessage(arreglar(franja));
+  }
 });`,
     angular: 'same',
   },
   {
-    note: 'Llega la respuesta, la muestro y el worker se va.',
+    note: 'Cada franja que llega la pinto. Con la última, se va.',
     waits: true,
     file: 'main.js',
     code: `worker.onmessage = ({ data }) => {
-  mostrar(data);
-  worker.terminate();
+  pintar(data);
+  if (data.ultima) worker.terminate();
 };`,
     angular: {
-      file: 'primos.ts',
+      file: 'foto.ts',
       code: `    worker.onmessage = ({ data }) => {
-      this.total.set(data);
-      worker.terminate();
+      this.franjas.update(
+        (otras) => [...otras, data],
+      );
+      if (data.ultima) worker.terminate();
     };
   }
 }`,
@@ -209,7 +216,7 @@ export class LaFila {
   {
     note: 'Mientras esto corre, no miro la bandeja.',
     file: 'la-fila.js',
-    code: `const total = contarPrimos(5_000_000);`,
+    code: `const lista = arreglar(foto);`,
     angular: 'same',
   },
   {
@@ -218,27 +225,27 @@ export class LaFila {
     code: `const pausa = () =>
   new Promise((r) => setTimeout(r));
 
-async function contarTodo(pedazos) {
-  let total = 0;
-  for (const pedazo of pedazos) {
-    total += contarPrimos(pedazo);
+async function arreglarDeAPoco(foto) {
+  for (const pedazo of cortar(foto)) {
+    pintar(arreglar(pedazo));
     await pausa(); // acá miro la bandeja
   }
-  return total;
 }`,
     angular: {
-      file: 'primos.ts',
+      file: 'fotos.ts',
       code: `const pausa = () =>
   new Promise((r) => setTimeout(r));
 
 @Injectable({ providedIn: 'root' })
-export class Primos {
-  readonly total = signal(0);
+export class Fotos {
+  readonly listos = signal<Pedazo[]>([]);
 
-  async contarTodo(pedazos: Pedazo[]) {
-    for (const pedazo of pedazos) {
-      const mas = contarPrimos(pedazo);
-      this.total.update((t) => t + mas);
+  async arreglarDeAPoco(foto: Blob) {
+    for (const pedazo of cortar(foto)) {
+      const listo = arreglar(pedazo);
+      this.listos.update(
+        (otros) => [...otros, listo],
+      );
       await pausa(); // acá miro la bandeja
     }
   }
@@ -252,25 +259,27 @@ export class Primos {
   new URL('./worker.js', import.meta.url),
   { type: 'module' },
 );
-worker.postMessage({ hasta: 5_000_000 });
+// él hace nombres.sort(), de un tirón
+worker.postMessage(nombres);
 worker.onmessage = ({ data }) => {
   mostrar(data);
   worker.terminate();
 };`,
     angular: {
-      file: 'primos.ts',
+      file: 'lista.ts',
       code: `@Injectable({ providedIn: 'root' })
-export class Primos {
-  readonly total = signal(0);
+export class Lista {
+  readonly nombres = signal<string[]>([]);
 
-  contar(hasta: number) {
+  ordenar(nombres: string[]) {
     const worker = new Worker(
       new URL('./worker', import.meta.url),
       { type: 'module' },
     );
-    worker.postMessage({ hasta });
+    // él hace nombres.sort(), de un tirón
+    worker.postMessage(nombres);
     worker.onmessage = ({ data }) => {
-      this.total.set(data);
+      this.nombres.set(data);
       worker.terminate();
     };
   }
@@ -344,25 +353,26 @@ export class Reloj {
   new URL('./worker.js', import.meta.url),
   { type: 'module' },
 );
-worker.postMessage({ hasta: 5_000_000 });
+worker.postMessage(foto);
 worker.onmessage = ({ data }) => {
   mostrar(data);
   worker.terminate();
 };`,
     angular: {
-      file: 'primos.ts',
+      file: 'fotos.ts',
       code: `@Injectable({ providedIn: 'root' })
-export class Primos {
-  readonly total = signal(0);
+export class Fotos {
+  readonly lista =
+    signal<Blob | null>(null);
 
-  contar(hasta: number) {
+  arreglar(foto: Blob) {
     const worker = new Worker(
       new URL('./worker', import.meta.url),
       { type: 'module' },
     );
-    worker.postMessage({ hasta });
+    worker.postMessage(foto);
     worker.onmessage = ({ data }) => {
-      this.total.set(data);
+      this.lista.set(data);
       worker.terminate();
     };
   }

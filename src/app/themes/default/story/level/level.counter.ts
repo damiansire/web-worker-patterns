@@ -1,4 +1,4 @@
-import { LevelScript, theBoxFalls, tryAnother } from './level.beats';
+import { album, LevelScript, theBoxFalls, tryAnother } from './level.beats';
 import { LevelPlay } from './level.play';
 
 /** Both rows light together for a while, so that what stops had been seen going. */
@@ -6,6 +6,8 @@ const TOGETHER_MS = 1200;
 
 /** "Tic, tac": two clocks at the same time, one on each thread, and a box for main. */
 export function counter(): LevelScript {
+  const photo = album(1);
+
   return {
     missing: 'Te falta la primera estrella: mirá qué luces se frenan.',
     goodbye: 'Listo. Un reloj parejo, en un worker.',
@@ -16,6 +18,7 @@ export function counter(): LevelScript {
       // One clock alone has nothing to be compared with.
       while (!(await play.page.workerReady())) await tryAnother(play);
       const work = await theBoxFalls(play, {
+        job: photo(0),
         ask: 'Soltame la caja y mirá mis luces.',
         ready: 'Arrancamos los dos… ¡y ahí va!',
         note: 'Main está ocupado. ¿Qué luces siguen?',
@@ -68,9 +71,7 @@ async function retitle(play: LevelPlay): Promise<void> {
       { id: 'worker', label: 'El worker', who: 'worker' },
     );
     if (who === 'main') {
-      await play.mainWorks({ ms: 0, load: { words: ['título'], small: true } });
-      play.page.retitle(title);
-      await play.scene.thaw();
+      await play.mainDoes({ words: ['título'], small: true }, () => play.page.retitle(title));
       play.win('knows');
       play.scene.celebrate('main');
       await play.say('main', 'Hecho. La página la toco solo yo.');

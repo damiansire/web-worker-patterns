@@ -42,7 +42,7 @@ export const THINGS: Readonly<Record<ThingId, Thing>> = {
   },
   box: {
     sign: 'lo pesado',
-    tells: 'Contar números primos. Hasta que termino, no puedo atenderte.',
+    tells: 'Una foto para arreglar. Hasta que termino, no puedo atenderte.',
   },
   rope: {
     sign: 'suelta la caja',

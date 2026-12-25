@@ -14,6 +14,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { createLampsWorker } from '../../../../core/domain/workers/lamps.factory';
 import {
@@ -23,13 +24,15 @@ import {
   LampSize,
   LampsReport,
 } from '../../../../core/domain/workers/lamps.worker.logic';
+import { Strip } from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
+import { Photo } from '../photo/photo.component';
 import { ScriptedScene } from '../story.levels';
 import { Lane, longestMs, Round, secs, tapRows } from '../story.taps';
 import { LevelFace } from './level-face.component';
 import { LevelStrip, SLID_PX } from './level-strip.component';
 import type { PageParts, Thing } from './level.page';
-import { Choice, LAMPS } from './level.play';
+import { Choice, LAMPS, Sheet } from './level.play';
 
 const TICK_MS = 500;
 /** The longest wait a bar has to show, if nothing took longer. */
@@ -54,7 +57,7 @@ const FINGER =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-level-page',
   host: { '(click)': 'pick($event)' },
-  imports: [LevelFace, LevelStrip, NgTemplateOutlet],
+  imports: [LevelFace, LevelStrip, NgTemplateOutlet, Photo],
   template: `
     <section class="pg" aria-label="Tu página">
       <p class="top">
@@ -134,17 +137,40 @@ const FINGER =
             }
           }
           @case ('queue') {
+            <ng-container [ngTemplateOutlet]="album" />
             <button #touchMe type="button" class="touch alive" (click)="touched.emit($event)">
               Tocame
             </button>
             <ng-container [ngTemplateOutlet]="taps" />
           }
           @default {
-            <ng-container [ngTemplateOutlet]="taps" />
+            <ng-container [ngTemplateOutlet]="album" />
           }
         }
       </div>
     </section>
+
+    <!-- What comes in the boxes: as it came, and as it is being left. -->
+    <ng-template #album>
+      <div class="album" [style.--n]="sheets().length">
+        @for (sheet of sheets(); track sheet.id) {
+          <figure class="sheet" [class.alive]="sheet.by === 'worker'">
+            @if (sheet.job === 'list') {
+              <ol class="names" aria-label="Una lista de nombres">
+                @for (name of sheet.list ?? jumbled; track $index) {
+                  <li>{{ name }}</li>
+                }
+              </ol>
+            } @else {
+              <default-photo [picture]="sheet.job" />
+            }
+            @if (sheet.by; as who) {
+              <default-level-face [who]="who" />
+            }
+          </figure>
+        }
+      </div>
+    </ng-template>
 
     <!-- One bar per touch, as long as it waited. -->
     <ng-template #taps>
@@ -182,6 +208,8 @@ export class LevelPage implements PageParts {
   readonly iced = input(false);
   /** The round whose touches are shown. */
   readonly round = input<Round | null>(null);
+  /** The jobs that are on it. */
+  readonly sheets = input<readonly Sheet[]>([]);
   /** The line that no touch should pass, in ms. */
   readonly goal = input<number | null>(null);
   /** Meanwhile, how long main is going to be away, in ms. */
@@ -203,7 +231,10 @@ export class LevelPage implements PageParts {
   private readonly spinner = viewChild<ElementRef<HTMLElement>>('spinner');
   private readonly touchMe = viewChild<ElementRef<HTMLButtonElement>>('touchMe');
   private readonly strip = viewChild(LevelStrip);
+  private readonly photos = viewChildren(Photo);
 
+  /** The list, before anybody sorts it. */
+  protected readonly jumbled = ['Zárate', 'Gómez', 'Acosta'];
   protected readonly title = signal<string | null>(null);
   /** The "cargando" sign: who moves it (null: nobody yet), or undefined if it isn't there. */
   protected readonly sign = signal<'main' | 'css' | null | undefined>(undefined);
@@ -297,6 +328,15 @@ export class LevelPage implements PageParts {
     this.order({ type: 'reset' });
   }
 
+  // ── The photos ──
+  paint(strip: Strip): void {
+    this.photos().at(-1)?.paint(strip);
+  }
+
+  lend(): OffscreenCanvas | null {
+    return this.photos().at(-1)?.lend() ?? null;
+  }
+
   /** For the keyboard: with main busy, the focus is already where it has to be. */
   focusButton(): void {
     this.touchMe()?.nativeElement.focus({ preventScroll: true });
@@ -352,7 +392,7 @@ export class LevelPage implements PageParts {
       worker.onmessage = ({ data }: MessageEvent<LampsReport>) => {
         if (data.type === 'ready') return resolve(true);
         if (data.type === 'no-page') return this.denied?.(data.reason);
-        if (!this.paints) this.paint(canvas, data.n, 'worker');
+        if (!this.paints) this.light(canvas, data.n, 'worker');
         this.tick.emit({ lane: 'worker', at: data.at - performance.timeOrigin });
       };
     });
@@ -364,7 +404,7 @@ export class LevelPage implements PageParts {
     this.resized = new ResizeObserver(() => {
       this.paintMain();
       if (this.paints) this.order({ type: 'resize', size: this.sizeOf(canvas) });
-      else this.paint(canvas, 0, 'worker');
+      else this.light(canvas, 0, 'worker');
     });
     this.resized.observe(canvas);
   }
@@ -384,10 +424,10 @@ export class LevelPage implements PageParts {
 
   private paintMain(): void {
     const canvas = this.mainLamps()?.nativeElement;
-    if (canvas) this.paint(canvas, this.lit, 'main');
+    if (canvas) this.light(canvas, this.lit, 'main');
   }
 
-  private paint(canvas: HTMLCanvasElement, lit: number, lane: Lane): void {
+  private light(canvas: HTMLCanvasElement, lit: number, lane: Lane): void {
     const size = this.sizeOf(canvas);
     canvas.width = size.width;
     canvas.height = size.height;

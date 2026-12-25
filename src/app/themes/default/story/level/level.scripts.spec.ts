@@ -1,4 +1,4 @@
-import { TimedCount } from '../../../../core/domain/workers/primes.worker.logic';
+import { PhotoJob, PhotoOrder, STRIPS } from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
 import { ScriptedScene } from '../story.levels';
@@ -7,8 +7,11 @@ import type { PageParts } from './level.page';
 import { LAMPS, LevelPlay, Line } from './level.play';
 import { LEVEL_SCRIPTS, playLevel } from './level.scripts';
 
-/** The limit main reaches in the tests, whatever the time he is given. */
-const REACHED: TimedCount = { limit: 90_001, count: 8713 };
+/** How much main works on a photo in the tests, whatever the time he is given. */
+const PASSES = 7;
+/** How the list of the locked box starts, once it is sorted. */
+const SORTED = ['Acosta', 'Álvarez', 'Benítez'];
+const ROWS = new Uint8ClampedArray();
 
 /** Who each of the last boxes is for, and who it isn't. */
 const RIGHT: Record<ScriptedScene, string> = {
@@ -69,7 +72,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const asked: string[][] = [];
   const won: StarId[] = [];
   const events: string[] = [];
-  const limits: number[] = [];
+  /** What the workers were asked to do. */
+  const orders: unknown[] = [];
   let breaks = workerBreaks;
   let restarted = false;
   /** Each time the page got stuck: the ring of the corner, and whether the crank was turning. */
@@ -106,6 +110,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     credit: (thing, by) => events.push(`${thing}: ${by}`),
     forgetBet: () => undefined,
     slid: () => player.slides ?? false,
+    paint: () => undefined,
+    lend: () => null,
   };
 
   const tray = new Proxy({}, { get: () => () => Promise.resolve() });
@@ -133,13 +139,13 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       onerror: null,
       onmessageerror: null,
       postMessage: (order: unknown) => {
-        limits.push((order as { limit: number }).limit);
+        orders.push(order);
         setTimeout(() => {
           if (breaks) {
             breaks = false;
             worker.onerror?.({ message: 'x', preventDefault: () => undefined } as ErrorEvent);
           } else {
-            worker.onmessage?.({ data: { type: 'result', count: 4 } } as MessageEvent);
+            worker.onmessage?.({ data: { type: 'done', first: SORTED } } as MessageEvent);
           }
         }, 400);
       },
@@ -148,29 +154,48 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     return worker;
   };
 
+  /** Main is busy for `ms`, and nobody else does anything. */
+  const busy = (ms: number) => {
+    expect(ms).toBeLessThanOrEqual(2500);
+    if (ms > MUSIC_AHEAD_MS) musicCuts++;
+    stuck.push({ ms, ring: play.ring(), cranks: play.cranks() });
+    const n = taps.length > 1 ? taps.shift()! : taps[0];
+    // The clock of the test doesn't move meanwhile: the touches come from a little before.
+    const now = performance.now();
+    for (let i = n; i > 0; i--) play.touch(now - i * 200, { x: 470, y: 300 });
+    // And one right after he finished, before he gets to say anything.
+    if (late) setTimeout(() => play.touch(performance.now(), { x: 470, y: 300 }), 20);
+  };
+  /** One piece: the clock moves and nothing else does. The touch comes in when it ends. */
+  const piece = (ms: number) => {
+    if (ms > MUSIC_AHEAD_MS) musicCuts++;
+    const at = performance.now();
+    blocked += ms;
+    if (inPieces-- > 0) setTimeout(() => play.touch(at));
+  };
+  function* fix(job: PhotoJob) {
+    if (!('strips' in job)) throw new Error('main is the first one with each photo');
+    if (play.iced()) {
+      busy(job.ms);
+      yield { from: 0, rows: ROWS, passes: PASSES };
+      return;
+    }
+    inPieces = player.tapsInPieces ?? 3;
+    for (let from = 0; from < job.strips; from++) {
+      piece(job.ms / job.strips);
+      yield { from, rows: ROWS, passes: PASSES };
+    }
+  }
+
   const play: LevelPlay = new LevelPlay({
     scene,
     page,
     newWorker,
-    work: (ms, from) => {
-      expect(ms).toBeLessThanOrEqual(2500);
-      if (ms > MUSIC_AHEAD_MS) musicCuts++;
-      if (from !== undefined) {
-        // One piece: the clock moves and nothing else does. The touch comes in when it ends.
-        const at = performance.now();
-        blocked += ms;
-        if (from === 1) inPieces = player.tapsInPieces ?? 3;
-        if (inPieces-- > 0) setTimeout(() => play.touch(at));
-        return { limit: from + 100, count: 10 };
-      }
-      if (play.iced()) stuck.push({ ms, ring: play.ring(), cranks: play.cranks() });
-      const n = ms ? (taps.length > 1 ? taps.shift()! : taps[0]) : 0;
-      // The clock of the test doesn't move meanwhile: the touches come from a little before.
-      const now = performance.now();
-      for (let i = n; i > 0; i--) play.touch(now - i * 200, { x: 470, y: 300 });
-      // And one right after he finished, before he gets to say anything.
-      if (late) setTimeout(() => play.touch(performance.now(), { x: 470, y: 300 }), 20);
-      return REACHED;
+    box: () => ({ words: ['foto'], print: { old: 'old', fixed: 'fixed' } }),
+    fix,
+    sort: (ms) => {
+      busy(ms);
+      return SORTED;
     },
     has: (star) => stars.includes(star) || won.includes(star),
     win: (star) => won.push(star),
@@ -208,7 +233,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     asked,
     won,
     events,
-    limits,
+    orders,
     restarted,
     stuck,
     cameOut,
@@ -366,18 +391,31 @@ describe('los guiones de los niveles', () => {
     expect(events.slice(last)).not.toContain('cut');
   });
 
-  it.each(['prologue', 'queue', 'fan'] as const)(
-    '%s: el worker cuenta hasta el mismo número al que llegó main',
+  it.each(['prologue', 'fan'] as const)(
+    '%s: el worker arregla la misma foto que main, y le da las mismas pasadas',
     async (id) => {
-      const { limits } = await playThrough(id);
-      expect(limits[0]).toBe(REACHED.limit);
+      const { orders } = await playThrough(id);
+      expect((orders[0] as PhotoOrder).job).toMatchObject({ passes: [PASSES] });
     },
   );
 
-  it('si la última caja ya la hizo main, al worker le toca hacer lo mismo que hizo él', async () => {
-    const { limits, texts } = await playThrough('prologue', { mistakes: 1 });
-    expect(limits).toEqual([REACHED.limit, REACHED.limit]);
-    expect(texts.join(' ')).not.toMatch(/igual de pesada/); // it is a lighter one
+  it('la última foto es otra, y si la hizo main, la que sigue también: esa ya está arreglada', async () => {
+    const pictures = async (mistakes: number) =>
+      (await playThrough('prologue', { mistakes })).orders.map(
+        (order) => (order as PhotoOrder).job.picture,
+      );
+    const [first, last] = await pictures(0);
+    const [again, other] = await pictures(1);
+    expect(last).not.toBe(first);
+    expect(again).toBe(first);
+    expect([first, last]).not.toContain(other);
+    const { orders } = await playThrough('prologue');
+    expect((orders[1] as PhotoOrder).job).toMatchObject({ strips: STRIPS }); // nobody did it yet
+  });
+
+  it('la caja cerrada de la fila es una lista: el worker la ordena de una sola vez', async () => {
+    const { orders } = await playThrough('queue');
+    expect(orders).toMatchObject([{ type: 'sort' }]);
   });
 
   it('un toque de cuando main ya terminó no se cuenta como si lo hubiera hecho esperar', async () => {

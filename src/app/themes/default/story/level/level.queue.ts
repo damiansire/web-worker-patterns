@@ -1,13 +1,15 @@
-import { Box, PRIMES_BOX } from '../scene/scene.box';
 import { tookText, waitOf } from '../story.taps';
-import { heDoesIt, LevelScript, LONG_MS, SHORT_MS, theBoxFalls, whoDoesIt } from './level.beats';
+import {
+  album,
+  heDoesIt,
+  LevelScript,
+  LONG_MS,
+  SHORT_MS,
+  theBoxFalls,
+  whoDoesIt,
+} from './level.beats';
 import { AGAIN, Choice, LevelPlay } from './level.play';
 import { CUTS, finerThan, holdsTheLine, LINE_MS, price, verdict } from './level.slices';
-
-/** A job that is one single call: there is nowhere to stop in the middle of it. */
-const CLOSED_BOX: Box = { words: ['contar', 'primos'], locked: true };
-/** Without a first round in this visit, any number that is heavy enough will do. */
-const HEAVY = 4_500_000;
 
 const cutInto = (pieces: number): Choice => ({
   id: String(pieces),
@@ -20,7 +22,9 @@ const cutInto = (pieces: number): Choice => ({
  * more often if you cut the box for him; and if it can't be cut, there is the worker.
  */
 export function queue(): LevelScript {
-  let limit = HEAVY;
+  const photo = album(2);
+  /** Each box brings another one. */
+  let box = 0;
 
   return {
     missing: 'Te falta la primera estrella: tocá mientras tengo la caja.',
@@ -31,12 +35,12 @@ export function queue(): LevelScript {
       for (;;) {
         play.scene.tray.show(true);
         const work = await theBoxFalls(play, {
+          job: photo(box++),
           ask: 'Soltá la caja y tocá «Tocame» varias veces.',
           ready: '¡Ahí viene! Prepará el dedo…',
           note: 'Main está ocupado. ¡Tocá el botón de tu página!',
           again: retry,
         });
-        limit = work.limit;
         const { taps } = work;
         play.scene.tray.fill(taps.length);
         if (taps.length) {
@@ -73,7 +77,7 @@ export function queue(): LevelScript {
     async solved(play) {
       let ask = 'Cortala vos. Que ningún toque pase la raya.';
       let cuts = CUTS;
-      play.scene.hang(PRIMES_BOX); // the touches that waited stay there, to be compared
+      play.hang(photo(box++), { keeps: true }); // the touches that waited stay there
       await play.say('main', '¿Y si me la das en pedazos?');
       for (;;) {
         play.goal.set(LINE_MS);
@@ -103,34 +107,29 @@ export function queue(): LevelScript {
         }
         ask = 'En más pedazos, miro más seguido. ¿En cuántos?';
         cuts = finer;
-        play.scene.hang(PRIMES_BOX);
+        play.hang(photo(box++), { keeps: true });
       }
     },
 
     async chooses(play) {
       play.goal.set(LINE_MS);
       play.scene.tray.show(true);
-      play.hang(CLOSED_BOX);
+      play.hang('list');
       play.scene.scissors(true);
-      const told = play.say('main', 'Esta viene cerrada: se hace de un tirón.');
+      const told = play.say('main', 'Ordenar una lista va cerrado: se hace de un tirón.');
       await play.wait(1100);
       await play.scene.cut(2);
       await told;
       while ((await whoDoesIt(play, 'No se puede cortar. ¿Quién la hace?')) !== 'worker') {
         const work = await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
-        limit = work.limit;
         play.scene.tray.fill(work.taps.length);
         const sorry = play.say('main', 'Uf. Otra vez te dejé esperando.');
         await play.scene.thaw();
         await takeThem(play, work.taps.length);
         await sorry;
-        play.hang(CLOSED_BOX);
+        play.hang('list');
       }
-      const work = await heDoesIt(play, {
-        box: CLOSED_BOX,
-        limit,
-        bravo: '¡Eso! Seguí tocando: ahora nadie espera.',
-      });
+      const work = await heDoesIt(play, '¡Eso! Seguí tocando: ahora nadie espera.');
       if ('ms' in work) {
         const n = work.taps.length;
         await play.say(

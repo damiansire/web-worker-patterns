@@ -286,6 +286,14 @@
     height: calc(var(--u) * 262);
     font-size: clamp(13px, var(--u) * 16.5, 40px);
   }
+  /* The job and every touch, in the same window: it grows up the wall. Not on a phone lying down:
+     the stars are there. */
+  @media (min-height: 461px) {
+    .lv-page:has([data-scene='queue']) {
+      top: calc(var(--y0) + var(--u) * 84);
+      height: calc(var(--u) * 316);
+    }
+  }
   /* The worker's: above him, with the tail down. */
   .lv-talk[data-who='worker'] {
     right: auto;
@@ -381,7 +389,8 @@
   }
   .lv-page {
     flex: none;
-    height: 9.4em;
+    /* Taller if there is room left, once the scene is whole and the rest (375px) has its own. */
+    height: clamp(9.4em, 100dvh - 375px - 100cqw * 482 / 564, 12.5em);
     font-size: clamp(14px, 4.1cqw, 21px);
   }
   .lv-bars {

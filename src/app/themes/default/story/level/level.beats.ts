@@ -1,5 +1,5 @@
-import { Box, PRIMES_BOX } from '../scene/scene.box';
-import { AGAIN, Choice, LevelPlay, MainWork, WorkerWork } from './level.play';
+import { Picture, PICTURES } from '../../../../core/domain/workers/photo.pictures';
+import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.play';
 
 /**
  * What the levels have in common: it happens to you, you see the way out, and then another box
@@ -22,6 +22,12 @@ export interface LevelScript {
   /** How everything is for whoever comes back once it was all found out. */
   known?(play: LevelPlay): void;
 }
+
+/** The photos of a level, one per box. No two levels start with the same one. */
+export const album =
+  (first: number) =>
+  (box: number): Picture =>
+    PICTURES[(first + box) % PICTURES.length];
 
 /** How long main has the box. Long enough to notice, and never more than 2.5 s. */
 export const LONG_MS = 2200;
@@ -69,6 +75,7 @@ export async function playLevel(
 export async function theBoxFalls(
   play: LevelPlay,
   {
+    job,
     ask,
     choices = [DROP],
     ready = '¡Ahí va! Prepará el dedo.',
@@ -77,6 +84,7 @@ export async function theBoxFalls(
     again,
     silent,
   }: {
+    job: Job;
     ask: string;
     /** Any of them lets the box go. */
     choices?: readonly Choice[];
@@ -89,7 +97,7 @@ export async function theBoxFalls(
     silent?: boolean;
   },
 ): Promise<MainWork & { answer: string }> {
-  play.hang(PRIMES_BOX);
+  play.hang(job);
   let answer = DROP.id;
   if (!again) {
     play.show('main', ask);
@@ -118,15 +126,14 @@ export async function callTheWorker(play: LevelPlay, ask: string): Promise<void>
 /** The worker takes the same box main had and does it, on his own thread. */
 export async function theWorkerDoesIt(
   play: LevelPlay,
-  limit: number,
   meanwhile: string,
 ): Promise<Extract<WorkerWork, { ms: number }>> {
   for (;;) {
     play.show('main', meanwhile);
-    await play.hand(PRIMES_BOX);
-    const work = await play.workerWorks(limit);
+    await play.hand();
+    const work = await play.workerWorks(LONG_MS);
     if ('ms' in work) {
-      await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);
+      await play.scene.deliver(work.answer);
       play.mood('main');
       return work;
     }
@@ -145,18 +152,15 @@ export function whoDoesIt(play: LevelPlay, ask: string): Promise<string> {
 }
 
 /** You gave it to the worker, and that was the right answer: the star comes before the work. */
-export async function heDoesIt(
-  play: LevelPlay,
-  { box, limit, bravo }: { box?: Box; limit: number; bravo: string },
-): Promise<WorkerWork> {
+export async function heDoesIt(play: LevelPlay, bravo: string): Promise<WorkerWork> {
   await play.scene.workerEnter();
-  await play.hand(box);
+  await play.hand();
   play.win('knows');
   // Main says it: over the worker's head there is a box, and no room for words.
   const told = play.say('main', bravo);
-  const work = await play.workerWorks(limit);
+  const work = await play.workerWorks(SHORT_MS);
   if ('ms' in work) {
-    await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);
+    await play.scene.deliver(work.answer);
     play.scene.celebrate('worker');
   } else await play.scene.fumble();
   await told;

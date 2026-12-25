@@ -16,8 +16,10 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { EXAMPLES } from '../../../core/domain/examples/examples.registry';
-import { countPrimesFor } from '../../../core/domain/workers/primes.worker.logic';
+import { createChoresWorker } from '../../../core/domain/workers/chores.factory';
+import { firstOnes, sortFor } from '../../../core/domain/workers/chores.worker.logic';
+import { createPhotoWorker } from '../../../core/domain/workers/photo.factory';
+import { fixPhoto } from '../../../core/domain/workers/photo.worker.logic';
 import { readStored, writeStored } from '../../../core/utils/safe-storage';
 import { ThemeService } from '../../../theming/theme.service';
 import { LevelBars } from './level/level-bars.component';
@@ -32,8 +34,10 @@ import { INSETS, placeOver, SidePlace, sidePlaceFor, View, viewFor } from './lev
 import { Choice, LevelPlay, Speaker } from './level/level.play';
 import { LEVEL_SCRIPTS, playLevel } from './level/level.scripts';
 import { Piece, pieces } from './level/level.words';
+import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
 import { MAIN_AT } from './scene/scene.art';
+import { Box } from './scene/scene.box';
 import { cutLines, cutWidth } from './scene/scene.cut';
 import { SETS } from './scene/scene.sets';
 import { StoryProgress } from './story-progress.service';
@@ -44,8 +48,10 @@ import { GOALS, countStars, StarId } from './story.stars';
 /** Where main looks when the compositor talks: about there, in both views. */
 const COMPOSITOR_AT = { x: 720, y: 480 };
 
-/** The job of the box: the same worker the lessons use to count primes. */
-const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
+/** Sorting is one single call: there is nowhere to stop in the middle of it. */
+const LIST_BOX: Box = { words: ['ordenar', 'la lista'], locked: true };
+/** How many names are shown of it, once it is sorted. */
+const NAMES = 3;
 
 /**
  * The screen of a level with a scene. What happens is written in its script
@@ -228,6 +234,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
           [scene]="scene()"
           [iced]="play()?.iced() ?? false"
           [round]="rounds().at(-1) ?? null"
+          [sheets]="play()?.sheets() ?? []"
           [ring]="play()?.ring() ?? null"
           [goal]="play()?.goal() ?? null"
           [picks]="picks()"
@@ -531,8 +538,10 @@ export class StoryStageComponent {
     const play = new LevelPlay({
       scene,
       page,
-      work: (ms, from) => countPrimesFor(ms, undefined, from),
-      newWorker: PRIMES.workerFactory!,
+      box: (job) => (job === 'list' ? LIST_BOX : photoBox(job)),
+      fix: (job) => fixPhoto(job),
+      sort: (ms) => firstOnes(sortFor(ms), NAMES),
+      newWorker: (job) => (job === 'list' ? createChoresWorker() : createPhotoWorker()),
       has: (star) => this.stars().some((s) => s.id === star && s.earned),
       win: (star) => this.win(star),
       mood: (mood) => this.audio?.mood(mood),

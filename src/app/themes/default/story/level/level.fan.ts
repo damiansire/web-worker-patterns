@@ -1,5 +1,6 @@
+import { Picture } from '../../../../core/domain/workers/photo.pictures';
 import { comparedToMain } from '../story.taps';
-import { callTheWorker, LevelScript, theBoxFalls, theWorkerDoesIt } from './level.beats';
+import { album, callTheWorker, LevelScript, theBoxFalls, theWorkerDoesIt } from './level.beats';
 import type { Thing } from './level.page';
 import { Choice, LevelPlay } from './level.play';
 
@@ -30,7 +31,7 @@ const BACK: Readonly<Record<Bet, string>> = {
  * main busy, so there is somebody else behind it.
  */
 export function fan(): LevelScript {
-  let limit = 0;
+  const photo = album(3);
   let mainMs = 0;
 
   return {
@@ -43,6 +44,7 @@ export function fan(): LevelScript {
 
     async happens(play, again) {
       const work = await theBoxFalls(play, {
+        job: photo(0),
         ask: '¿Qué se va a frenar cuando caiga la caja? Tocalo.',
         choices: BETS,
         ready: '¡Ahí va! Andá deslizando la tira.',
@@ -50,7 +52,6 @@ export function fan(): LevelScript {
         before: () => play.wait(1400),
         again,
       });
-      limit = work.limit;
       mainMs = work.ms;
       const told = play.say('main', BACK[work.answer as Bet]);
       play.page.credit('clock', 'main');
@@ -76,14 +77,14 @@ export function fan(): LevelScript {
 
     async solved(play) {
       await callTheWorker(play, 'Ahora la misma caja, con un worker.');
-      const work = await theWorkerDoesIt(play, limit, 'Mirá tu página: no se frena nada.');
+      const work = await theWorkerDoesIt(play, 'Mirá tu página: no se frena nada.');
       play.win('fixed');
       await play.say('worker', `Listo. ${comparedToMain(work.ms, mainMs)}`);
       await play.say('main', 'Y yo libre: el reloj no se frenó nunca.');
       await play.scene.workerLeave();
     },
 
-    chooses: sign,
+    chooses: (play) => sign(play, photo),
   };
 }
 
@@ -113,8 +114,8 @@ function moves(play: LevelPlay, by: 'main' | 'css' | null): void {
 }
 
 /** Who has to move something that can't stop: main with JavaScript, or the compositor with CSS. */
-async function sign(play: LevelPlay): Promise<void> {
-  for (;;) {
+async function sign(play: LevelPlay, photo: (box: number) => Picture): Promise<void> {
+  for (let box = 1; ; box++) {
     moves(play, null);
     play.show('main', 'Este «cargando» no puede frenarse. ¿Quién lo mueve?');
     const by = await play.ask(
@@ -124,7 +125,11 @@ async function sign(play: LevelPlay): Promise<void> {
     moves(play, by === 'css' ? 'css' : 'main');
     play.show('main', 'A ver: me cae otra caja…');
     await play.wait(1300);
-    await play.mainWorks({ ms: SIGN_MS, note: 'Main está ocupado. ¿Sigue girando?' });
+    await play.mainWorks({
+      job: photo(box),
+      ms: SIGN_MS,
+      note: 'Main está ocupado. ¿Sigue girando?',
+    });
     if (by === 'css') {
       const told = play.say('main', 'Siguió girando sin mí: esa era.');
       await play.scene.thaw();

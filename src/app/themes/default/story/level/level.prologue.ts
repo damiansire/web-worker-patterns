@@ -1,6 +1,6 @@
-import { PRIMES_BOX } from '../scene/scene.box';
 import { comparedToMain, secs, times } from '../story.taps';
 import {
+  album,
   callTheWorker,
   heDoesIt,
   LevelScript,
@@ -9,12 +9,10 @@ import {
   theWorkerDoesIt,
   whoDoesIt,
 } from './level.beats';
-import { LevelPlay } from './level.play';
 
-/** "Main y su malabar": the same box, on main and on a worker. */
+/** "Main y su malabar": the same photo, fixed by main and by a worker. */
 export function prologue(): LevelScript {
-  /** How far main got: the worker is asked for exactly that. */
-  let limit = 0;
+  const photo = album(0);
   let mainMs = 0;
 
   return {
@@ -23,18 +21,19 @@ export function prologue(): LevelScript {
 
     // Every touch on him is a ball he catches: that says more than any explanation.
     opening(play) {
+      play.lay(photo(0));
       play.scene.listen(true);
       return play.say('main', 'Atiendo tus clics, corro el código y dibujo. ¡Tocame!');
     },
 
     async happens(play, again) {
       const work = await theBoxFalls(play, {
-        ask: 'Esa caja es un trabajo pesado. Soltala y tocame.',
+        job: photo(0),
+        ask: 'Arreglar esta foto es pesado. Soltame la caja y tocame.',
         note: 'Main está ocupado y la página no contesta. ¡Tocalo!',
         silent: !again,
         again,
       });
-      limit = work.limit;
       mainMs = work.ms;
       const n = work.taps.length;
       play.scene.balls.fill(work.taps.flatMap((tap) => tap.spot ?? []));
@@ -62,42 +61,34 @@ export function prologue(): LevelScript {
 
     async solved(play) {
       await callTheWorker(play, 'Golpeá la puerta: ahí atrás hay un worker.');
-      await play.say('worker', 'Soy otro hilo. Dame la misma caja.');
-      const work = await theWorkerDoesIt(play, limit, 'Tocame ahora, mientras él cuenta.');
+      await play.say('worker', 'Soy otro hilo. Dame la misma foto.');
+      const work = await theWorkerDoesIt(play, 'Tocame ahora, mientras él la arregla.');
       await play.say('worker', `Listo. ${comparedToMain(work.ms, mainMs)}`);
       const n = work.taps.length;
       play.win('fixed');
       await play.say(
         'main',
-        n ? `Y yo te contesté ${times(n)}, al toque.` : 'Y yo seguí libre: tu página no se trabó.',
+        n
+          ? `Esta la viste aparecer, y yo te contesté ${times(n)}.`
+          : 'Esta la viste aparecer: tu página no se trabó.',
       );
       await play.scene.workerLeave();
     },
 
-    chooses: (play) => heavyAgain(play, limit),
+    // On main it hurts again, for real; on a worker it doesn't.
+    async chooses(play) {
+      for (let box = 1; ; box++) {
+        play.hang(photo(box));
+        if ((await whoDoesIt(play, 'Viene otra foto pesada. ¿Quién la arregla?')) === 'worker') {
+          await heDoesIt(play, '¡Bien! Él la arregla y yo sigo libre.');
+          await play.scene.workerLeave();
+          return;
+        }
+        await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
+        const told = play.say('main', 'Uf. Otra vez te dejé esperando.');
+        await play.scene.thaw();
+        await told;
+      }
+    },
   };
-}
-
-/** How far main gets in `SHORT_MS`, out of what he does in `LONG_MS`: each number costs more. */
-const LIGHTER = 0.65;
-
-/**
- * Another heavy box, a bit lighter than the first one. On main it hurts again, for real; on a
- * worker it doesn't. Whoever gets it second is asked for what the first one did.
- */
-async function heavyAgain(play: LevelPlay, known: number): Promise<void> {
-  // Without a first round in this visit, any number that is heavy enough will do.
-  let limit = Math.round((known || 4_500_000) * LIGHTER);
-  for (;;) {
-    play.hang(PRIMES_BOX);
-    if ((await whoDoesIt(play, 'Viene otra caja pesada. ¿Quién la hace?')) === 'worker') {
-      await heDoesIt(play, { limit, bravo: '¡Bien! Él cuenta y yo sigo libre.' });
-      await play.scene.workerLeave();
-      return;
-    }
-    ({ limit } = await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' }));
-    const told = play.say('main', 'Uf. Otra vez te dejé esperando.');
-    await play.scene.thaw();
-    await told;
-  }
 }

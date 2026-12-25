@@ -1,3 +1,5 @@
+import type { Strip } from '../../../../core/domain/workers/photo.worker.logic';
+
 /** What moves in the page of "Lo que no se congela". One of them is main's. */
 export type Thing = 'clock' | 'fan' | 'strip';
 
@@ -7,6 +9,13 @@ export type Thing = 'clock' | 'fan' | 'strip';
  * every tick to the level (`LevelPlay.tick`).
  */
 export interface PageParts {
+  /** Main puts a strip in the last photo, if there are photos in it. */
+  paint(strip: Strip): void;
+  /**
+   * The last photo, for a worker to paint on it. Null if there is none, or if the browser can't
+   * lend it: then he has to send the strips.
+   */
+  lend(): OffscreenCanvas | null;
   /**
    * Whether the worker is there with his clock. If he couldn't start, asking again tries with
    * another one.
