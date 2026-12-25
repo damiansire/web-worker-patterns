@@ -144,23 +144,6 @@
     background: var(--pp-sand);
   }
 }
-/* The "?", next to the pause. */
-.in .in-ask {
-  font-size: var(--fs-body);
-}
-/* The signs, over everything but what main tells and the way out. */
-.in-signs {
-  z-index: 8;
-  font-size: calc(var(--talk) * 0.92);
-}
-.lv.is-asking :is(.lv-talk, .lv-actions) {
-  z-index: 9;
-}
-/* The room goes quiet: what is read now are the signs, and what he tells. */
-.lv.is-asking :is(.jh-scene, .lv-page, .lv-stage > .in-slow) {
-  filter: brightness(0.87);
-}
-
 .in-stopped {
   position: absolute;
   z-index: 8;
@@ -561,32 +544,6 @@
   .lv-page {
     height: auto;
   }
-  /* On the wall between main and the door, that is always free: the title has no room for it. */
-  .in-ask {
-    position: absolute;
-    top: 8px;
-    left: calc(var(--x0) + var(--u) * 610);
-    font-size: clamp(14px, 3.7vw, 24px);
-    transform: translateX(-50%);
-
-    button {
-      width: 3.1em;
-      height: 3.1em;
-      padding: 0;
-    }
-    /* What is new hangs from it. */
-    span {
-      position: absolute;
-      top: calc(100% + 0.3em);
-      left: 50%;
-      width: min-content;
-      font-size: 0.9em;
-      line-height: 1.2;
-      text-align: center;
-      white-space: normal;
-      transform: translateX(-50%);
-    }
-  }
 }
 
 /* A phone lying down: the title goes over the scene, which needs all the height. */
@@ -621,7 +578,7 @@
       margin-left: 0;
     }
     /* On the floor under the door, where there is never anything. */
-    .in-ask {
+    .lv-ask {
       position: absolute;
       right: 0;
       bottom: 0;
@@ -685,7 +642,7 @@
     .in-count {
       padding-inline: 0.5em;
     }
-    .in-ask {
+    .lv-ask {
       font-size: 13px;
     }
     .lv-set {

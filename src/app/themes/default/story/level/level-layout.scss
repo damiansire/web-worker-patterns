@@ -124,6 +124,11 @@
   display: none;
 }
 
+/* ─── The "?" ─── */
+.lv .lv-ask {
+  font-size: var(--fs-body);
+}
+
 /* ─── What you can do ─── */
 .lv .lv-act {
   gap: 0.6em;
@@ -387,6 +392,32 @@
     /* All the drawing if there is room for it, once the rest (590px) has had its own. */
     height: clamp(220px, min(100cqw * 482 / 564, max(38dvh, 100dvh - 590px)), 900px);
   }
+  /* On the wall between main and the door, that is always free: the title has no room for it. */
+  .lv-ask {
+    position: absolute;
+    top: 8px;
+    left: calc(var(--x0) + var(--u) * 610);
+    font-size: clamp(14px, 3.7vw, 24px);
+    transform: translateX(-50%);
+
+    button {
+      width: 3.1em;
+      height: 3.1em;
+      padding: 0;
+    }
+    /* What is new hangs from it. */
+    span {
+      position: absolute;
+      top: calc(100% + 0.3em);
+      left: 50%;
+      width: min-content;
+      font-size: 0.9em;
+      line-height: 1.2;
+      text-align: center;
+      white-space: normal;
+      transform: translateX(-50%);
+    }
+  }
   .lv-page {
     flex: none;
     /* Taller if there is room left, once the scene is whole and the rest (375px) has its own. */
@@ -452,6 +483,20 @@
     box-shadow: none;
     pointer-events: none;
   }
+}
+
+/* ═══ What the "?" opens, in both ═══ */
+/* The signs go over everything but what main tells and the way out. */
+.lv-signs {
+  z-index: 8;
+  font-size: calc(var(--talk) * 0.92);
+}
+.lv.is-asking :is(.lv-talk, .lv-actions, .lv-ask) {
+  z-index: 9;
+}
+/* The room goes quiet: what is read now are the signs, and what he tells. */
+.lv.is-asking :is(.jh-scene, .lv-page, .lv-compositor, .lv-bars, .lv-stage > .in-slow) {
+  filter: brightness(0.87);
 }
 
 /* A phone, once its browser took its share: the two bars still have to be in sight. */

@@ -116,7 +116,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
       </header>
       <ng-template #ask>
         <default-ask-button
-          class="in-ask"
+          class="lv-ask"
           [open]="asking()"
           [news]="fresh()?.name ?? null"
           [off]="play()?.iced() ?? false"
@@ -266,9 +266,12 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
 
         @if (asking()) {
           <default-story-signs
-            class="in-signs"
-            clear=".lv-bubble, .lv-actions, .in-ask, .in-count, .in-pause"
-            rather=".lv-page, .in-paper, .jh-block-box, .jh-tray-front, .jh-main-head, .jh-card"
+            class="lv-signs"
+            clear=".lv-bubble, .lv-actions, .lv-ask, .in-count, .in-pause"
+            rather="
+              .lv-page, .in-paper, .jh-block-box, .jh-tray-front, .jh-card,
+              .jh-crown, .jh-main-head, .jh-badge, .jh-plaque
+            "
             [things]="things()"
             [told]="asked()"
             [fresh]="marked()"
@@ -522,7 +525,7 @@ export class StoryIntroComponent {
   }
 
   protected closeAsk(): void {
-    this.askButton()?.takeBack('.in-signs, .lv-act');
+    this.askButton()?.takeBack('.lv-signs, .lv-act');
     this.asking.set(false);
     this.play()?.resume(true);
   }

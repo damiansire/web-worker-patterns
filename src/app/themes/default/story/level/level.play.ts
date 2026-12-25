@@ -756,13 +756,14 @@ export class LevelPlay {
     this.host.page.pause(true);
   }
 
-  resume(): void {
+  /** With `again`, the line that was being read gets all its time back. */
+  resume(again = false): void {
     if (!this.paused() || this.over) return;
     this.paused.set(false);
     if (this.slicing) this.rested += performance.now() - this.restedAt;
     this.host.scene.pause(false);
     this.host.page.pause(false);
-    this.pace.resume();
+    this.pace.resume(again);
   }
 
   private alive(): void {
