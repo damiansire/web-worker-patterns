@@ -60,6 +60,7 @@ export class PoolDemo {
       line: () => poolLine({ team: this.svc.team(), one: this.time(1), four: this.time(TEAM) }),
       done: () => this.time(TEAM) !== null,
       workers: () => Array.from({ length: TEAM }, (_, i) => ({ n: i + 1, mood: this.mood(i + 1) })),
+      crowd: true,
     });
   }
 

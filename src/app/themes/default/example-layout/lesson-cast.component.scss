@@ -1,5 +1,5 @@
 /*
- * The edge of a lesson. `--u` (set by the page, on the stage) is how much one unit of the
+ * The edge of a lesson. `--e-u` (set by the page, on the stage) is how much one unit of the
  * drawing of the levels measures. Everything hangs from `.e-ledge` (the drawing, from `.jh`).
  */
 default-lesson-cast {
@@ -34,14 +34,14 @@ default-lesson-cast {
 }
 .e-main {
   grid-area: main;
-  width: calc(264 * var(--u));
-  height: calc(302 * var(--u));
+  width: calc(264 * var(--e-u));
+  height: calc(302 * var(--e-u));
   /* What is under zero in the drawing, his legs, hangs over the demo. */
-  margin-bottom: calc(-48 * var(--u));
+  margin-bottom: calc(-48 * var(--e-u));
 }
-/* Several workers get smaller before covering main or squeezing the bubble. */
+/* A team: smaller before covering main or squeezing the bubble. */
 .e-crew {
-  --worker: calc(168 * var(--u));
+  --worker: calc(168 * var(--e-u));
   position: relative;
   grid-area: crew;
   justify-self: end;
@@ -58,13 +58,13 @@ default-lesson-cast {
   font-weight: 800;
 }
 .e-ledge.is-crowded .e-crew {
-  --worker: calc(126 * var(--u));
+  --worker: calc(126 * var(--e-u));
 }
 .e-worker {
   flex: 1 1 0;
   min-width: 0;
   aspect-ratio: 168 / 200;
-  margin-bottom: calc(-6 * var(--u));
+  margin-bottom: calc(-6 * var(--e-u));
 }
 
 /* The poses. Each arm turns from its shoulder. */
@@ -328,7 +328,7 @@ default-lesson-cast {
 }
 .e-tail {
   top: 100%;
-  left: calc(110 * var(--u));
+  left: calc(110 * var(--e-u));
   width: 1.5em;
   height: 1em;
   transform: rotate(90deg) translate(-1px, 0);
@@ -340,7 +340,7 @@ default-lesson-cast {
   }
   .e-tail {
     left: auto;
-    right: calc(64 * var(--u));
+    right: calc(64 * var(--e-u));
   }
 }
 
@@ -351,7 +351,7 @@ default-lesson-cast {
   top: 0;
   z-index: 1;
   display: grid;
-  width: calc(132 * var(--u) + 24px);
+  width: calc(132 * var(--e-u) + 24px);
   opacity: 0;
   font-weight: 800;
 
@@ -372,19 +372,17 @@ default-lesson-cast {
     align-self: end;
     justify-self: center;
     padding-bottom: 0.5em;
-    font-size: calc(11 * var(--u) + 8px);
+    font-size: calc(11 * var(--e-u) + 8px);
   }
 }
 
-/* ─── Wide: the one who talks has the bubble next to it, in the middle of the two. With several
-   workers there is only room for that from here on ─── */
-@container e-stage (min-width: 1000px) {
-  .e-ledge {
-    grid-template: 'main says crew' auto / auto minmax(0, 1fr) auto;
-  }
+/* ─── Wide: the one who talks has the bubble next to it, in the middle of the two ─── */
+@mixin beside {
+  grid-template: 'main says crew' auto / auto minmax(0, 1fr) auto;
+
   .e-says {
     min-height: 0;
-    margin: 0 1.3em calc(74 * var(--u));
+    margin: 0 1.3em calc(74 * var(--e-u));
   }
   .pp-bubble.e-bubble {
     padding: 1em 1.2em 1.05em;
@@ -400,10 +398,21 @@ default-lesson-cast {
     transform: scaleX(-1);
     transform-origin: 50% 50%;
   }
-  .e-ledge[data-who='worker'] .e-tail {
+  &[data-who='worker'] .e-tail {
     right: auto;
     left: 100%;
     transform: none;
+  }
+}
+@container e-stage (min-width: 1000px) {
+  .e-ledge:not(.is-crowded) {
+    @include beside;
+  }
+}
+/* With a team there is less wall left for the bubble: it has to fit some twenty letters. */
+@container e-stage (min-width: 58em) {
+  .e-ledge.is-crowded {
+    @include beside;
   }
 }
 

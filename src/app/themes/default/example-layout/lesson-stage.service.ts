@@ -24,6 +24,8 @@ export interface LessonScript {
    */
   stuck?: () => boolean;
   workers?: () => readonly WorkerLook[];
+  /** At some point it is a whole team: small from the start, so nobody moves when they arrive. */
+  crowd?: boolean;
 }
 
 /** Something that crosses from one to the other. */
@@ -55,6 +57,7 @@ export class LessonStage {
   readonly line = computed(() => this.script()?.line() ?? null);
   readonly stuck = computed(() => this.script()?.stuck?.() ?? false);
   readonly workers = computed(() => this.script()?.workers?.() ?? ONE_WORKER);
+  readonly crowded = computed(() => this.script()?.crowd ?? false);
 
   /** While something is in the air nobody talks: the eyes follow one thing at a time. */
   readonly flying = signal(false);

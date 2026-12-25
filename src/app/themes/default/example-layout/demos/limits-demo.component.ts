@@ -70,6 +70,7 @@ export class LimitsDemo {
         const team = this.svc.team() || [...this.svc.times().keys()].at(-1) || 1;
         return Array.from({ length: team }, (_, i) => ({ n: i + 1, mood: this.mood(i + 1) }));
       },
+      crowd: true,
     });
   }
 

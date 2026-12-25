@@ -59,7 +59,7 @@ const LETTER_MAX = 9;
       class="jh e-ledge"
       [attr.data-who]="stage.line()?.who"
       [class.is-flying]="stage.flying()"
-      [class.is-crowded]="stage.workers().length > 2"
+      [class.is-crowded]="stage.crowded()"
     >
       <svg
         #mainSvg
