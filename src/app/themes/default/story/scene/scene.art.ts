@@ -90,8 +90,8 @@ export const SCENE_SVG = `
         <rect class="jh-door-inset" x="1030" y="314" width="90" height="98" rx="4"/>
         <circle class="jh-gold" cx="1120" cy="318" r="6"/>
       </g>
-      <rect class="jh-plaque" x="1014" y="138" width="122" height="36" rx="9"/>
-      <text class="jh-plaque-text jh-door-text" x="1075" y="163" text-anchor="middle">workers</text>
+      <g class="jh-label"><rect class="jh-plaque" x="1014" y="138" width="122" height="36" rx="9"/>
+      <text class="jh-plaque-text jh-door-text" x="1075" y="163" text-anchor="middle">workers</text></g>
     </g></g>
 
     <path class="jh-floor" d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z"/>
@@ -129,8 +129,8 @@ export const SCENE_SVG = `
             <path class="jh-worker-skin" d="${WORKER_BODY}"/>
             <path class="jh-shine" d="M-46 -60C-50 -96 -34 -124 -6 -134C-30 -118 -40 -92 -38 -62Z"/>
             <ellipse class="jh-worker-belly" cx="8" cy="-42" rx="34" ry="28"/>
-            <rect class="jh-badge" x="-34" y="-60" width="82" height="28" rx="14"/>
-            <text class="jh-badge-text" x="7" y="-39.5" text-anchor="middle">worker</text>
+            <g class="jh-label"><rect class="jh-badge" x="-34" y="-60" width="82" height="28" rx="14"/>
+            <text class="jh-badge-text" x="7" y="-39.5" text-anchor="middle">worker</text></g>
           </g>
           <g transform="translate(58 -72)"><g class="jh-worker-arm-r"><path class="jh-arm-ink jh-arm-ink-worker" d="M0 0C14 10 20 28 16 46"/><path class="jh-arm jh-arm-worker" d="M0 0C14 10 20 28 16 46"/><circle class="jh-worker-dark" cx="16" cy="48" r="11"/></g></g>
           <g transform="translate(10 -96)"><g class="jh-worker-headspring"><g class="jh-worker-head">
@@ -164,8 +164,8 @@ export const SCENE_SVG = `
             <path class="jh-main-skin" d="${MAIN_BODY}"/>
             <path class="jh-shine" d="M-70 -80C-76 -132 -52 -178 -14 -194C-48 -168 -62 -128 -58 -84Z"/>
             <ellipse class="jh-main-belly" cx="10" cy="-58" rx="50" ry="40"/>
-            <rect class="jh-badge" x="-27" y="-75" width="74" height="30" rx="15"/>
-            <text class="jh-badge-text" x="10" y="-53" text-anchor="middle">main</text>
+            <g class="jh-label"><rect class="jh-badge" x="-27" y="-75" width="74" height="30" rx="15"/>
+            <text class="jh-badge-text" x="10" y="-53" text-anchor="middle">main</text></g>
           </g>
           <g transform="translate(-80 -96)"><g class="jh-main-arm-l"><path class="jh-arm-ink jh-arm-ink-main" d="M0 0C-16 10 -22 22 -14 34"/><path class="jh-arm jh-arm-main" d="M0 0C-16 10 -22 22 -14 34"/><circle class="jh-main-dark" cx="-13" cy="36" r="13"/></g></g>
           <g transform="translate(84 -96)"><g class="jh-main-arm-r"><path class="jh-arm-ink jh-arm-ink-main" d="M0 0C16 10 22 22 14 34"/><path class="jh-arm jh-arm-main" d="M0 0C16 10 22 22 14 34"/><circle class="jh-main-dark" cx="13" cy="36" r="13"/></g></g>

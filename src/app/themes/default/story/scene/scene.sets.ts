@@ -24,6 +24,14 @@ export interface SceneSet {
 
 export type SetName = 'home' | 'wide' | 'tall';
 
+/** Units of the drawing that the letters of the labels measure (`scene.scss`). */
+const LABEL_LETTERS = 20;
+/** Under this many px they are a guess, not a word. */
+const LABEL_PX = 12.5;
+
+/** How much the labels grow when a unit of the drawing measures `k` px, up to what fits on them. */
+export const labelScale = (k: number) => Math.min(1.3, Math.max(1, LABEL_PX / (LABEL_LETTERS * k)));
+
 export const SETS: Readonly<Record<SetName, SceneSet>> = {
   home: {
     worker: WORKER_AT.x,
@@ -46,7 +54,7 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
     door: 818,
     done: { x: -82, y: 58, scale: 0.5, stays: true },
     says: 358,
-    tray: { x: 612, y: 556, scale: 0.82 },
+    tray: { x: 616, y: 558, scale: 0.95 },
     content: { x: 338, y: 86, w: 564, h: 482 },
   },
 };

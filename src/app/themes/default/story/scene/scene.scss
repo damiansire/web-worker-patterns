@@ -132,10 +132,15 @@
   fill: var(--jh-ink);
 }
 /* Who is who, and which door to knock on: they have to be read on a phone, where the drawing is
-   two thirds of this size. */
+   half this size, so there they grow in their place (`labelScale`). */
 .jh-badge-text,
 .jh-door-text {
   font-size: 20px;
+}
+.jh-label {
+  transform: scale(var(--jh-label, 1));
+  transform-box: fill-box;
+  transform-origin: center;
 }
 .jh-clock .jh-white {
   stroke: var(--jh-ink);
@@ -444,18 +449,11 @@
 .jh-mark-text {
   font-size: 20px;
 }
+/* His, so in his color: the drawing says which one is which. */
 .jh-ball-fill {
+  fill: var(--jh-main-dark);
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line-thin);
-}
-.jh-ball-0 .jh-ball-fill {
-  fill: var(--pp-green-2);
-}
-.jh-ball-1 .jh-ball-fill {
-  fill: var(--pp-violet-2);
-}
-.jh-ball-2 .jh-ball-fill {
-  fill: var(--jh-gold);
 }
 .jh-ball-glyph {
   fill: var(--jh-ink);

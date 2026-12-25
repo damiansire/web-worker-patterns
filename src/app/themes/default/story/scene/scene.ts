@@ -11,7 +11,7 @@ import {
   Spring,
   stepSprings,
 } from './scene.physics';
-import { SetName, SETS } from './scene.sets';
+import { labelScale, SetName, SETS } from './scene.sets';
 import { svgEl as el } from './scene.svg';
 import { createTray, Tray } from './scene.tray';
 
@@ -1783,6 +1783,7 @@ export function createScene(
     const wide = content.w + (insets.wallLeft ?? 0) + (insets.wallRight ?? 0);
     const room = Math.max(h - insets.top - insets.bottom, h * 0.2);
     const k = Math.min(w / wide, room / content.h);
+    svg.style.setProperty('--jh-label', labelScale(k).toFixed(3));
     // Centrado en el hueco libre: si sobra alto (un escenario alto y angosto), la
     // pared y el piso se reparten lo que sobra.
     const left = (w - wide * k) / 2;
