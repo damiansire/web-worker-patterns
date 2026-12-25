@@ -19,7 +19,13 @@ import { LessonStage } from '../lesson-stage.service';
         <default-button variant="worker" (pressed)="tabs.add()">+1</default-button>
       </section>
       <section class="s-tab" [class.is-empty]="!tabs.others()">
-        <h3>{{ tabs.others() > 1 ? 'Las otras ' + tabs.others() : 'La otra pestaña' }}</h3>
+        <h3>
+          @if (tabs.drawn()) {
+            Otra, dibujada
+          } @else {
+            {{ tabs.others() > 1 ? 'Las otras ' + tabs.others() : 'La otra pestaña' }}
+          }
+        </h3>
         @if (tabs.others()) {
           <span class="s-n" [class.is-odd]="tabs.count() % 2">{{ tabs.count() }}</span>
         } @else {

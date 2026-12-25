@@ -47,7 +47,7 @@ export function sharedTabsLine(s: {
   together: boolean;
 }): Line {
   if (s.together) return worker('El número lo guardo yo: es uno solo para todas.');
-  if (s.drawn) return main('Este navegador no tiene SharedWorker. Te lo dibujo.');
+  if (s.drawn) return main('Acá no anda SharedWorker. Te lo dibujo.');
   if (s.others) return main('Ya hay otra pestaña. Sumá en cualquiera.');
   return s.count
     ? worker('Anotado. Ahora abrí otra pestaña.')
