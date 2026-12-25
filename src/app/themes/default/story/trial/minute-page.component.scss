@@ -187,6 +187,13 @@ default-minute-page.pp-iced {
     width: min(43cqw, 45cqh);
   }
 }
+/* As low as main leaves it on the smallest ones, the photos are as wide as the word on them. */
+@container (max-height: 134px) {
+  .min-content .min-fix {
+    padding-inline: 0.2em;
+    font-size: 12px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .min-field i {
     animation: none;
