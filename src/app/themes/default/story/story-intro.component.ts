@@ -203,7 +203,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
               class="in-slow"
               (click)="explain({ text: 'En cámara lenta.', meaning })"
             >
-              <span>en cámara lenta</span>
+              <span>en&nbsp;cámara lenta</span>
             </button>
           }
         </ng-template>

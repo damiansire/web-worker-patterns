@@ -419,17 +419,16 @@
       height: 3.1em;
       padding: 0;
     }
-    /* What is new hangs from it. */
+    /* What is new hangs from it, to the side where there is no door. */
     span {
       position: absolute;
       top: calc(100% + 0.3em);
-      left: 50%;
+      right: 0;
       width: min-content;
       font-size: 0.9em;
       line-height: 1.2;
-      text-align: center;
+      text-align: right;
       white-space: normal;
-      transform: translateX(-50%);
     }
   }
   .lv-page {

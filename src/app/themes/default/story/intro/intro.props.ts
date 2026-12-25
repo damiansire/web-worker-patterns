@@ -124,7 +124,7 @@ const SPOTS: Readonly<Record<View, Spots>> = {
     pile: { x: 462, y: 554 },
     ring: { x: 520, y: 506, rx: 150, ry: 56 },
     name: { x: 766, y: 476 },
-    seal: { x: 656, y: 236, r: 80 },
+    seal: { x: 656, y: 276, r: 80 },
   },
 };
 

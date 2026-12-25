@@ -220,10 +220,19 @@
     }
   }
 }
+/* With no title bar, on the wall: the stamp takes its place once it is told. */
 .in[data-view='tall'] .lv-stage > .in-slow {
-  top: 0;
-  right: 8px;
+  top: calc(var(--y0) + var(--u) * 276);
+  left: calc(var(--x0) + var(--u) * 656);
   font-size: clamp(13px, 2.9vw, 22px);
+  line-height: 1.25;
+  transform: translate(-50%, -50%);
+
+  span {
+    width: min-content;
+    border-radius: 1.4em;
+    white-space: normal;
+  }
 }
 
 /* Talking: the mouth opens and closes in place. */
