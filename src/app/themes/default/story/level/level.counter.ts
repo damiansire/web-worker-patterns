@@ -81,7 +81,7 @@ export function counter(): LevelScript {
 }
 
 /** A box, and two clocks that can't stop. Resolves with how long one of them did. */
-async function withoutStopping(play: LevelPlay, photo: Picture): Promise<number> {
+async function withoutStopping(play: LevelPlay, photo: Picture): Promise<number | null> {
   for (;;) {
     while (!(await play.page.workerReady())) await tryAnother(play);
     play.hang(photo);

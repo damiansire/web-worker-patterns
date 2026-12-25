@@ -87,6 +87,13 @@ export interface Round {
   taps: readonly Tap[];
   /** When the clock of each thread ticked, if they had one. */
   ticks?: Readonly<Record<Lane, readonly number[]>>;
+  /** How long it was on pause, in ms: in its times, that doesn't exist. */
+  rested?: number;
+  /**
+   * It was on pause with a worker at the box. The two clocks stop, but nobody can stop him halfway:
+   * how long a clock was silent says nothing about who had the box.
+   */
+  spoiled?: boolean;
 }
 
 /**
@@ -183,6 +190,7 @@ export function silentMs({ jobs, ticks }: Round): number {
 
 /** What a round comes down to. */
 export function roundText(round: Round): string {
+  if (round.spoiled) return 'Hubo una pausa';
   if (round.ticks) {
     const silent = silentMs(round);
     return silent ? `${secs(silent)} sin un tic` : 'Los dos a la par';
@@ -196,6 +204,7 @@ export function roundText(round: Round): string {
 
 /** Where that doesn't fit: just how long you waited, or a clock did, if it was so. */
 export function waitText(round: Round): string {
+  if (round.spoiled) return '';
   const ms = round.ticks ? silentMs(round) : longestMs(round);
   return ms >= AT_ONCE_MS ? secs(ms) : '';
 }

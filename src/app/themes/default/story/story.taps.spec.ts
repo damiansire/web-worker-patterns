@@ -199,6 +199,13 @@ describe('story taps', () => {
       };
       expect(silentMs(late)).toBe(0);
     });
+
+    it('con una pausa mientras un worker la tenía, no se dice cuánto paró ninguno', () => {
+      const round = { ...go('other', beats(0.5, 1, 1.5, 6), beats(0.5, 1, 1.5, 6)), spoiled: true };
+      expect(silentMs(round)).toBeGreaterThan(1000);
+      expect(roundText(round)).toBe('Hubo una pausa');
+      expect(waitText(round)).toBe('');
+    });
   });
 
   it('cada vuelta se resume en una frase que sale de lo medido', () => {

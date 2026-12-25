@@ -174,9 +174,7 @@ export class LevelPlay {
   private waiting: Tap[] = [];
   /** He has it in pieces: he gets to them in between. */
   private slicing = false;
-  /** How long a job in pieces was on pause: in its round, that time doesn't exist. */
-  private rested = 0;
-  private restedAt = 0;
+  private pausedAt = 0;
 
   constructor(private readonly host: PlayHost) {}
 
@@ -350,6 +348,11 @@ export class LevelPlay {
     ]);
   }
 
+  /** The time of this round: what it was on pause doesn't exist in it. */
+  private clock(at = performance.now()): number {
+    return at - (this.rounds().at(-1)?.rested ?? 0);
+  }
+
   // ── The work ──
   /** From here on, what does the music do? Whether it was cut is counted by whoever plays it. */
   private listenToMusic(): () => Music {
@@ -399,9 +402,9 @@ export class LevelPlay {
     this.alive();
     const music = this.listenToMusic();
     along?.();
-    const from = performance.now();
+    const from = this.clock();
     this.stopsFor(ms); // <- the page stops here
-    const to = performance.now();
+    const to = this.clock();
     await new Promise((flushed) => setTimeout(flushed, FLUSH_MS));
     this.alive();
     // Only the ones made while he was busy waited: he was already back for the last ones. And the
@@ -469,31 +472,28 @@ export class LevelPlay {
     this.open({ pieces });
     this.takes('main');
     this.slicing = true;
-    this.rested = 0;
     this.show('main', meanwhile);
     await painted();
     await painted();
     this.alive();
 
     const music = this.listenToMusic();
-    const clock = () => performance.now() - this.rested;
     const jobs: { lane: Lane; from: number; to: number }[] = [];
     const { id, job } = this.sheets()[this.sheets().length - 1];
-    let from = clock();
+    let from = this.clock();
     for (const strip of this.host.fix({ picture: job as Picture, strips: pieces, ms })) {
-      jobs.push({ lane: 'main', from, to: clock() });
+      jobs.push({ lane: 'main', from, to: this.clock() });
       this.page.paint(strip, id);
       this.add({ jobs: [...jobs], start: jobs[0].from - LEAD_MS });
       this.scene.piece(jobs.length);
       // <- And here he looks at his tray. With 0, the timers that are due would wait for the next one.
       await this.wait(1);
-      from = clock();
+      from = this.clock();
     }
     // The ones of the last piece come right after it.
     await new Promise((flushed) => setTimeout(flushed, FLUSH_MS));
     this.alive();
     this.slicing = false;
-    this.rested = 0;
     const end = jobs[jobs.length - 1].to;
     const round = this.rounds()[this.rounds().length - 1];
     const taps = round.taps.filter((tap) => tap.at < end);
@@ -532,7 +532,7 @@ export class LevelPlay {
     this.alive();
     const his = this.sheetsOf('worker');
     const { ticks, taps: early } = this.rounds()[this.rounds().length - 1];
-    const from = performance.now();
+    const from = this.clock();
     this.add({ jobs: [{ lane: who, from, to: null }] });
     // With the two clocks, it had started with them.
     if (!ticks) this.add({ start: Math.min(from, ...early.map((tap) => tap.at)) - LEAD_MS });
@@ -543,7 +543,7 @@ export class LevelPlay {
       ticks && who === 'worker'
         ? await this.page.workerWorks({ picture: his[0].job as Picture, strips: STRIPS, ms })
         : await this.newWorkerDoes(his, ms);
-    const to = performance.now();
+    const to = this.clock();
     this.scene.listen(false);
     this.add({ jobs: [{ lane: who, from, to }] });
     await this.wait(0); // with the level paused, the answer waits too
@@ -580,7 +580,7 @@ export class LevelPlay {
     let from = 0;
     let doing: Promise<number | null> | undefined;
     const along = () => {
-      from = performance.now();
+      from = this.clock();
       doing = this.asks(worker, { ...order, canvas: order.canvas && 'same' }, his);
     };
     const main = await this.mainWorks({ job: last.job, ms, note, along });
@@ -678,13 +678,16 @@ export class LevelPlay {
   /** One of them ticked, at `at`. */
   tick(lane: Lane, at: number): void {
     const ticks = this.rounds().at(-1)?.ticks;
-    if (ticks) this.add({ ticks: { ...ticks, [lane]: [...ticks[lane], at] } });
+    if (ticks) this.add({ ticks: { ...ticks, [lane]: [...ticks[lane], this.clock(at)] } });
   }
 
-  /** The longest that one of them went without a tick, with somebody at a box. */
-  silence(): number {
+  /**
+   * The longest that one of them went without a tick, with somebody at a box. Null if a pause is
+   * what stopped them.
+   */
+  silence(): number | null {
     const round = this.rounds().at(-1);
-    return round ? silentMs(round) : 0;
+    return !round || round.spoiled ? null : silentMs(round);
   }
 
   /** How many times each one ticked between two moments. */
@@ -704,15 +707,15 @@ export class LevelPlay {
     if (this.over) return;
     const handled = performance.now();
     const at = tappedAt(timeStamp, handled);
+    const tap = { at: this.clock(at), handled: this.clock(handled), spot };
     if (this.taken) {
-      this.waiting.push({ at, handled, spot });
+      this.waiting.push(tap);
       return;
     }
     if (!this.rounds().length) this.open();
     const { jobs, taps, ticks } = this.rounds()[this.rounds().length - 1];
     // Once the box is done the round is over, and what it left on the screen is being told.
     if (ticks || (!this.slicing && jobs.some((job) => job.to !== null))) return;
-    const tap = { at: at - this.rested, handled: handled - this.rested, spot };
     this.add({ taps: [...taps, tap] });
     if (this.slicing) this.host.scene.tray.pass(taps.length + 1);
   }
@@ -756,7 +759,9 @@ export class LevelPlay {
   pause(): void {
     if (this.paused() || this.over) return;
     this.paused.set(true);
-    this.restedAt = performance.now();
+    this.pausedAt = performance.now();
+    const round = this.rounds().at(-1);
+    if (round?.ticks && round.jobs.some((job) => job.to === null)) this.add({ spoiled: true });
     this.pace.pause();
     this.host.scene.pause(true);
     this.host.page.pause(true);
@@ -766,7 +771,11 @@ export class LevelPlay {
   resume(again = false): void {
     if (!this.paused() || this.over) return;
     this.paused.set(false);
-    if (this.slicing) this.rested += performance.now() - this.restedAt;
+    const round = this.rounds().at(-1);
+    // Whatever stopped with the level didn't notice. A worker did not stop.
+    if (this.slicing || (round?.ticks && !round.spoiled)) {
+      this.add({ rested: (round?.rested ?? 0) + performance.now() - this.pausedAt });
+    }
     this.host.scene.pause(false);
     this.host.page.pause(false);
     this.pace.resume(again);

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { lanesOf, LaneView, Round, roundText, spanOf, waitText } from '../story.taps';
 import { LevelFace } from './level-face.component';
 
@@ -111,9 +119,10 @@ export class LevelBars {
   constructor() {
     effect((onCleanup) => {
       if (!this.going()) return;
+      const rested = untracked(this.round)?.rested ?? 0;
       let frame = 0;
       const step = () => {
-        this.now.set(performance.now());
+        this.now.set(performance.now() - rested);
         frame = requestAnimationFrame(step);
       };
       step();

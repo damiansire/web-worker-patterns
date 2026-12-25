@@ -6,6 +6,7 @@ import {
 } from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
+import { roundText } from '../story.taps';
 import { AGAIN, LevelPlay, PlayHost } from './level.play';
 
 const BOX = { words: ['foto'] };
@@ -359,5 +360,49 @@ describe('LevelPlay', () => {
     expect(play.rounds()).toHaveLength(1);
     expect(play.rounds()[0].jobs).toHaveLength(1);
     expect(play.rounds()[0].ticks?.worker).toHaveLength(1);
+  });
+
+  describe('una pausa con los dos relojes andando', () => {
+    const pauseFor = async (play: LevelPlay, ms: number) => {
+      play.pause();
+      await vi.advanceTimersByTimeAsync(ms);
+      play.resume();
+    };
+
+    it('no existe para la ronda: ni entre los tics, ni en la caja que cae después', async () => {
+      const { play, go } = playWith();
+      const start = performance.now();
+      play.startClocks();
+      play.tick('main', start + 500);
+      await vi.advanceTimersByTimeAsync(700);
+      await pauseFor(play, 30_000);
+      play.tick('main', performance.now() + 500);
+      const { from, to } = await go();
+      const [round] = play.rounds();
+      expect(round.ticks?.main.map((at) => Math.round(at - start))).toEqual([500, 1200]);
+      expect(from - start).toBeLessThan(2000);
+      expect(round.jobs).toEqual([{ lane: 'main', from, to }]);
+      expect(roundText(round)).toBe('Los dos a la par');
+    });
+
+    it('si un worker está a mitad de la caja, a él no lo para: no se dice cuánto paró un reloj', async () => {
+      const { play } = playWith();
+      play.hang('beach');
+      play.startClocks();
+      const start = performance.now();
+      await play.hand('other');
+      const working = play.workerWorks(400, 'other');
+      await vi.advanceTimersByTimeAsync(100);
+      await pauseFor(play, 5000);
+      play.tick('main', performance.now() + 500);
+      await vi.advanceTimersByTimeAsync(10);
+      await working;
+      const [round] = play.rounds();
+      // What he took is still what he took, and the hole in the clocks is there, with its reason.
+      expect(round.jobs.map(({ from, to }) => Math.round(to! - from))).toEqual([400]);
+      expect(Math.round(round.ticks!.main[0] - start)).toBe(5600);
+      expect(play.silence()).toBeNull();
+      expect(roundText(round)).toBe('Hubo una pausa');
+    });
   });
 });
