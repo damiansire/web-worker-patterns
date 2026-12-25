@@ -377,15 +377,21 @@ default-example-layout {
   gap: 12px 16px;
   align-items: center;
 }
-/* Unless their names are short, narrow each bar goes under its button. */
-@container e-demo (max-width: 560px) {
-  .e-runs:not(.e-runs--short) {
+/* The same photo twice: one for main and the other for a worker. */
+.e-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9em 1.8em;
+}
+@container e-demo (max-width: 640px) {
+  .e-photos {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-
-    > :nth-child(even):not(:last-child) {
-      margin-bottom: 6px;
-    }
+  }
+}
+@include photos-low {
+  .e-photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
   }
 }
 
@@ -508,8 +514,11 @@ default-example-layout {
     --e-u: clamp(0.34px, 0.38px + (100vh - 640px) * 0.001, 0.5px);
     padding: 7px 6px 10px;
   }
-  .e-runs--short {
+  .e-runs {
     gap: 8px 14px;
+  }
+  .e-photos {
+    gap: 8px;
   }
 }
 /* The cast to the left, with the title over it, and the toy to the right, as tall as the window. */
@@ -558,7 +567,7 @@ default-example-layout {
     margin-block: 26px 10px;
   }
   /* The toy, and to its right the ways of doing it, each one with its bar under the button. */
-  .e-demo-body:has(> .e-runs--short) {
+  .e-demo-body:has(> .e-runs) {
     --e-side: var(--side, clamp(146px, 34cqw, 210px));
     --e-toy: calc(100cqw - var(--e-side) - 14px);
     grid-template-columns: var(--e-toy) var(--e-side);
@@ -569,7 +578,7 @@ default-example-layout {
       grid-column: 1 / -1;
     }
   }
-  .e-runs--short {
+  .e-runs {
     --bar-tall: 28px;
     --bar-text: 3.2em;
     grid-template-columns: minmax(0, 1fr);

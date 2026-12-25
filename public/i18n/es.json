@@ -75,7 +75,7 @@
     "04-offloading-computation": {
       "title": "Descargar cómputo pesado",
       "mission": "Que la página no se trabe",
-      "summary": "Para esto sirve un worker: hacer lo pesado aparte, así la página no se traba. El trabajo es contar números primos, y es el mismo para los dos. Que lo haga uno, que lo haga el otro, y mirá qué le pasó a la página.",
+      "summary": "Para esto sirve un worker: hacer lo pesado aparte, así la página no se traba. El trabajo es sacarle el grano a una foto vieja, y es el mismo para los dos. Que la arregle uno, que la arregle el otro, y mirá qué le pasó a la página.",
       "terms": [
         {
           "term": "trabarse",
@@ -86,8 +86,8 @@
           "meaning": "cada dibujo de la pantalla. Suelen ser 60 por segundo: uno cada 16 ms."
         },
         {
-          "term": "número primo",
-          "meaning": "el que solo se divide por 1 y por sí mismo: 2, 3, 5, 7… Buscarlos lleva mucha cuenta."
+          "term": "grano",
+          "meaning": "los puntitos que ensucian una foto vieja. Para sacarlos hacen falta millones de cuentas."
         }
       ],
       "note": "La medida que usan los navegadores para esto se llama INP: cuánto tarda la página en reaccionar a lo que hacés. Pasarle trabajo a un worker puede no bajar el tiempo total, pero sí mejora el INP. Si el resultado es grande, conviene darlo sin copiar: está en «¿Copiar o dar?».",
@@ -359,7 +359,7 @@
     "13-graceful-degradation": {
       "title": "Plan B",
       "mission": "El mismo resultado, sin workers",
-      "summary": "Casi todos los navegadores tienen workers, pero igual puede pasar que el tuyo no arranque: su archivo no cargó, o una regla de seguridad del sitio lo frenó. Para que la página funcione igual hace falta un plan B: que la misma cuenta la haga main.",
+      "summary": "Casi todos los navegadores tienen workers, pero igual puede pasar que el tuyo no arranque: su archivo no cargó, o una regla de seguridad del sitio lo frenó. Para que la página funcione igual hace falta un plan B: que el mismo trabajo lo haga main.",
       "terms": [
         {
           "term": "Plan B (fallback)",
@@ -378,13 +378,13 @@
           "meaning": "el aviso de que el worker falló o no pudo arrancar. Ahí también entra el plan B."
         }
       ],
-      "note": "La clave es que la cuenta no sepa quién la llama: recibe un número y devuelve otro. El worker es solo una forma de hacerla en otro hilo, así que el plan B no repite código. Lo mismo sirve cuando la página se arma en el servidor, donde Worker puede no existir.",
+      "note": "La clave es que la función no sepa quién la llama: recibe una foto y devuelve otra. El worker es solo una forma de correrla en otro hilo, así que el plan B no repite código. Lo mismo sirve cuando la página se arma en el servidor, donde Worker puede no existir.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
           "Preguntá si hay workers antes de usarlos, en vez de darlo por hecho.",
           "Que el navegador tenga workers no asegura que el tuyo cargue: usá el plan B también en onerror.",
-          "Escribí la cuenta una sola vez, en una función que puedan usar el worker y main."
+          "Escribí el trabajo una sola vez, en una función que puedan usar el worker y main."
         ],
         "tip": "La misma idea sirve para cualquier cosa que un navegador pueda no tener, como OffscreenCanvas o SharedWorker."
       }
@@ -706,22 +706,22 @@
       },
       "04-offloading-computation": {
         "npc": "Molinero",
-        "hello": "Hay que contar primos. Millones.",
-        "ask": "¿Quién los cuenta?",
+        "hello": "Hay que arreglar una foto vieja.",
+        "ask": "¿Quién la arregla?",
         "done": "{El buzón|onmessage} avisó. Main nunca frenó.",
         "paths": {
           "main": {
-            "label": "Que cuente Main",
-            "during": "Main cuenta. Nada se mueve.",
-            "after": ["Contó [count]. Tardó [seg].", "El pueblo entero esperó."]
+            "label": "Que la arregle Main",
+            "during": "Main la arregla. Nada se mueve.",
+            "after": ["Quedó como nueva. Tardó [seg].", "El pueblo entero esperó."]
           },
           "worker": {
-            "label": "Que cuente un {ayudante|worker}",
-            "during": "El {ayudante|worker} cuenta. Vos caminá.",
+            "label": "Dásela a un {ayudante|worker}",
+            "during": "El {ayudante|worker} la arregla. Vos caminá.",
             "after": [
-              "Contó [count] en [seg].",
+              "Quedó como nueva en [seg].",
               "Diste [steps] pasos mientras tanto.",
-              "La respuesta cayó en {el buzón|onmessage}."
+              "La foto cayó en {el buzón|onmessage}."
             ]
           }
         }

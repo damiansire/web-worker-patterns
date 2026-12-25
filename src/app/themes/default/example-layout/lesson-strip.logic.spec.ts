@@ -1,12 +1,21 @@
 import { STRIP_MS, stripPaths } from './lesson-strip.logic';
 
 describe('stripPaths', () => {
-  it('a page that never stopped has a mark per frame and nothing else', () => {
-    expect(stripPaths({ ms: 50, frames: [16, 33.4] })).toEqual({
-      job: 'M0 0H50V100H0Z',
-      frames: 'M16 0V100M33 0V100',
+  it('a page that never stopped has marks where its frames were, and nothing else', () => {
+    expect(stripPaths({ ms: 90, frames: [16, 66.4] })).toEqual({
+      job: 'M0 0H90V100H0Z',
+      frames: 'M16 0V100M66 0V100',
       stuck: '',
     });
+  });
+
+  it.each([60, 144])('at %i frames per second there is air between the marks', (rate) => {
+    const frames = Array.from({ length: rate }, (_, i) => ((i + 1) * 1000) / rate);
+    const marks = stripPaths({ ms: 1000, frames }).frames.match(/M\d+/g)!;
+    const at = marks.map((mark) => Number(mark.slice(1)));
+    const apart = at.slice(1).map((t, i) => t - at[i]);
+    expect(Math.min(...apart)).toBeGreaterThanOrEqual(45);
+    expect(Math.max(...apart)).toBeLessThan(65);
   });
 
   it('a page that drew nothing is a single block, as long as the job', () => {

@@ -126,7 +126,7 @@ const SAID: Record<string, lines.Line[]> = {
     phase: ['idle', 'main', 'worker'],
     main: [null, 0.4, 60, 1712],
     worker: [null, 0.3, 9.4, 61, 1698, 3000],
-    size: [null, 'muchísimo'],
+    size: [null, 'chiquita'],
   }).map(lines.offloadLine),
 };
 
@@ -144,7 +144,7 @@ describe('lesson lines', () => {
     expect(lines.inLines('Estoy ocupado. La página no contesta.')).toBe(
       'Estoy ocupado.\nLa página no contesta.',
     );
-    expect(lines.inLines('Me ocupó 1,5 s. ¿Y si la hace el worker?')).toContain('s.\n¿Y');
+    expect(lines.inLines('Me ocupó 1,5 s. ¿Y si la arregla el worker?')).toContain('s.\n¿Y');
     const long = 'Tardé parecido. La diferencia es que tu página siguió viva.';
     expect(lines.inLines(long)).toBe(long);
     expect(lines.inLines('Mandale algo al worker.')).toBe('Mandale algo al worker.');

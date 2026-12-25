@@ -1,6 +1,6 @@
 import { InAngular } from './code-flavor';
 import { ECHO_ANGULAR } from './snippets/echo.angular';
-import { PRIMES_ANGULAR } from './snippets/primes.angular';
+import { PHOTO_ANGULAR } from './snippets/photo.angular';
 import { RISKY_ANGULAR } from './snippets/risky.angular';
 import { LIFECYCLE_ANGULAR } from './snippets/lifecycle.angular';
 import { TRANSFER_ANGULAR } from './snippets/transfer.angular';
@@ -20,7 +20,7 @@ import { CLONE_COST_ANGULAR } from './snippets/clone-cost.angular';
  */
 export const ANGULAR_CODE: Readonly<Record<string, Readonly<Record<string, InAngular>>>> = {
   '03-basic-communication': ECHO_ANGULAR,
-  '04-offloading-computation': PRIMES_ANGULAR,
+  '04-offloading-computation': PHOTO_ANGULAR,
   '05-error-handling': RISKY_ANGULAR,
   '06-lifecycle-termination': LIFECYCLE_ANGULAR,
   '07-transferable-objects': TRANSFER_ANGULAR,

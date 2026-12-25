@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Run } from '../../../core/services/compute-demo.service';
+import { Run } from '../../../core/services/photo-demo.service';
 import { formatTime } from '../../../core/utils/format-time';
 import { STRIP_MS, stripPaths } from './lesson-strip.logic';
 
 /**
- * What the page did while somebody worked: a mark per frame it got to draw, a red block where
+ * What the page did while somebody worked: marks for the frames it got to draw, a red block where
  * it drew none. It is measured, not drawn by decree, and it stays there to be compared.
  */
 @Component({
@@ -19,6 +19,8 @@ import { STRIP_MS, stripPaths } from './lesson-strip.logic';
     <span class="t-ms">{{ time() }}</span>
   `,
   styles: `
+    @use './small' as *;
+
     :host {
       display: flex;
       align-items: center;
@@ -48,6 +50,27 @@ import { STRIP_MS, stripPaths } from './lesson-strip.logic';
       min-width: 3.6em;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
+    }
+    @include small {
+      .t-frames {
+        stroke-width: 1;
+      }
+    }
+    @include photos-low {
+      :host {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+        align-content: center;
+        font-size: var(--fs-label);
+      }
+      svg {
+        width: 100%;
+      }
+      .t-ms {
+        min-height: 1.4em;
+        line-height: 1.4;
+      }
     }
   `,
 })

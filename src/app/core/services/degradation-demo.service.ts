@@ -1,30 +1,31 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { WorkerExample } from '../domain/examples/example.model';
-import { ComputeDemoService } from './compute-demo.service';
+import { PhotoJob } from '../domain/workers/photo.worker.logic';
+import { NewSheet, PhotoDemoService } from './photo-demo.service';
 
 /**
- * Lesson 13, plan B: a worker does the count and, if it cannot, main does the same one. Whoever
+ * Lesson 13, plan B: a worker fixes the photo and, if it cannot, main fixes the same one. Whoever
  * asks for it does not need to know which of the two it was.
  */
 @Injectable({ providedIn: 'root' })
 export class DegradationDemoService {
-  private readonly job = inject(ComputeDemoService);
+  private readonly photo = inject(PhotoDemoService);
 
   readonly supported = signal(typeof Worker !== 'undefined');
   /** To see plan B without breaking anything: as if the worker did not start. */
   readonly off = signal(false);
 
-  async count(example: WorkerExample, limit: number): Promise<void> {
+  /** `sheets`: where each one leaves it, if it is the one that does it. */
+  async fix(job: PhotoJob, sheets: Record<'main' | 'worker', NewSheet>): Promise<void> {
     if (this.supported() && !this.off()) {
-      await this.job.runWorker(example, limit);
+      await this.photo.runWorker(job, sheets.worker);
       // That there are workers does not mean that this one works: its file may not load.
-      if (!this.job.error()) return;
+      if (!this.photo.error()) return;
     }
-    await this.job.runMain(limit);
+    await this.photo.runMain(job, sheets.main);
   }
 
   reset(): void {
-    this.job.reset();
+    this.photo.reset();
     this.off.set(false);
   }
 }

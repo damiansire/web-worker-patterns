@@ -351,7 +351,7 @@ export function offscreenLine(s: {
 }
 
 /**
- * Lesson 13: a worker does the count and, if it does not start, main does. `off`: we do as if it
+ * Lesson 13: a worker fixes the photo and, if it does not start, main does. `off`: we do as if it
  * did not. `failed`: it really did not. The rest, who already did it.
  */
 export function fallbackLine(s: {
@@ -361,25 +361,25 @@ export function fallbackLine(s: {
   worker: boolean;
   main: boolean;
 }): Line {
-  if (s.phase === 'worker') return main('La hace el worker, y la página sigue.');
+  if (s.phase === 'worker') return main('La arregla el worker, y la página sigue.');
   if (s.phase === 'main') {
     return s.failed
-      ? main('El worker no arrancó, así que la hago yo.')
-      : main('La hago yo. La página no contesta, pero la cuenta sale.');
+      ? main('El worker no arrancó, así que la arreglo yo.')
+      : main('La arreglo yo. La página no contesta, pero la foto sale.');
   }
-  if (s.main && s.failed) return main('El worker no arrancó, y la cuenta salió igual.');
-  if (s.main && s.worker) return main('Dio lo mismo. Solo que la página se trabó.');
+  if (s.main && s.failed) return main('El worker no arrancó, y la foto salió igual.');
+  if (s.main && s.worker) return main('Quedaron iguales. Solo que la página se trabó.');
   if (s.off) {
     return s.main
-      ? main('La cuenta salió igual. Ahora sacá la tilde y compará.')
-      : main('Sin worker, la cuenta me toca a mí. Probá.');
+      ? main('La foto salió igual. Ahora sacá la tilde y compará.')
+      : main('Sin worker, la foto me toca a mí. Probá.');
   }
   if (s.worker) return main('Listo. ¿Y si un día el worker no arranca?');
-  if (s.main) return main('Ahora que la haga el worker, y compará.');
-  return main('¿Cuántos primos hay? Que los cuente el worker.');
+  if (s.main) return main('Ahora que la arregle el worker, y compará.');
+  return main('Esta foto está vieja. Que la arregle el worker.');
 }
 
-/** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */
+/** Lesson 04: the same photo, fixed by each one. `size` is its name, if it is not the first. */
 export function offloadLine(s: {
   phase: 'idle' | 'main' | 'worker';
   main: number | null;
@@ -387,18 +387,19 @@ export function offloadLine(s: {
   size: string | null;
 }): Line {
   if (s.phase === 'main') return main('Estoy ocupado. La página no contesta.');
-  if (s.phase === 'worker') return worker('La hago yo. Mirá: la página sigue.');
+  if (s.phase === 'worker') return worker('La arreglo yo. Mirá: la página sigue.');
   if (s.main !== null && s.worker !== null) return offloadVerdict(s.main, s.worker);
-  if (s.main !== null) return main(`Me ocupó ${formatTime(s.main)}. ¿Y si la hace el worker?`);
-  if (s.worker !== null) return main('Yo seguí atendiendo. ¿Y si la hago yo?');
-  return main(`${s.size ? `Ahora es ${s.size}` : 'Esta cuenta es pesada'}. ¿Quién la hace?`);
+  if (s.main !== null) return main(`Me ocupó ${formatTime(s.main)}. ¿Y si la arregla el worker?`);
+  if (s.worker !== null) return main('Yo seguí atendiendo. ¿Y si la arreglo yo?');
+  if (s.size) return main(`Ahora es ${s.size}. ¿Quién la arregla?`);
+  return main('Arreglar esta foto es pesado. ¿Quién lo hace?');
 }
 
 function offloadVerdict(mainMs: number, workerMs: number): Line {
   if (mainMs < FELT_MS) {
     return mainMs < workerMs
       ? main('Para algo tan chico, conviene que lo haga yo.')
-      : main('Es tan poco que da igual quién la haga.');
+      : main('Es tan poco que da igual quién la arregle.');
   }
   const ratio = workerMs / mainMs;
   if (ratio > CLEARLY_MORE) return worker('Tardé más, pero tu página siguió viva.');

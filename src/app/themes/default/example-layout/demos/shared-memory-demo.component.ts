@@ -33,7 +33,7 @@ const PER_ROW = 8;
         </span>
       }
     </div>
-    <div class="e-runs e-runs--short">
+    <div class="e-runs">
       <default-button variant="worker" [disabled]="busy()" (pressed)="paint(false)">
         Sin turnos
       </default-button>

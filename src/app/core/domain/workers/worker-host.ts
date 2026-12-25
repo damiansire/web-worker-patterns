@@ -1,5 +1,10 @@
-import { WorkerExample } from '../examples/example.model';
 import { WorkerLike } from './worker-like';
+
+/** Lo que hace falta de un ejemplo para abrir su worker. */
+interface Openable {
+  id: string;
+  workerFactory?: () => WorkerLike;
+}
 
 export interface WorkerHostHandlers {
   /** Datos de un `onmessage` del worker (event.data). */
@@ -39,7 +44,7 @@ export class WorkerHost {
    * reinicia al re-montar el layout / cambiar de theme). Si el ejemplo no trae
    * `workerFactory`, cierra lo que hubiera y no abre nada.
    */
-  open(example: WorkerExample, handlers: WorkerHostHandlers): void {
+  open(example: Openable, handlers: WorkerHostHandlers): void {
     if (this.openId === example.id && this.worker) {
       return;
     }

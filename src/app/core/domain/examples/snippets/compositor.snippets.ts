@@ -21,10 +21,10 @@ function bloquearMain(ms) {
 }
 
 // (b) en un WORKER: el main queda libre → todo sigue fluido.
-const worker = new Worker(new URL('./primes.worker', import.meta.url), {
+const worker = new Worker(new URL('./pesado.worker.js', import.meta.url), {
   type: 'module',
 });
-worker.postMessage({ command: 'compute', limit: 5_000_000 });`,
+worker.postMessage(ms);`,
 
   'fps-main.ts': `// Medimos los FPS del MAIN contando frames de requestAnimationFrame.
 // Si el main se bloquea, rAF no corre y el número se desploma.

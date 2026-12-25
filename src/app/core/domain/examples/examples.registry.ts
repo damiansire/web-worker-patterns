@@ -1,7 +1,7 @@
 import { WorkerExample } from './example.model';
 import { COUNTER_SNIPPETS } from './snippets/counter.snippets';
 import { ECHO_SNIPPETS } from './snippets/echo.snippets';
-import { PRIMES_SNIPPETS } from './snippets/primes.snippets';
+import { PHOTO_SNIPPETS } from './snippets/photo.snippets';
 import { RISKY_SNIPPETS } from './snippets/risky.snippets';
 import { LIFECYCLE_SNIPPETS } from './snippets/lifecycle.snippets';
 import { TRANSFER_SNIPPETS } from './snippets/transfer.snippets';
@@ -63,7 +63,7 @@ export const EXAMPLES: WorkerExample[] = [
     demo: 'offload',
     workerFactory: () =>
       new Worker(new URL('../workers/primes.worker', import.meta.url), { type: 'module' }),
-    snippets: PRIMES_SNIPPETS,
+    snippets: PHOTO_SNIPPETS,
   },
   {
     id: '05-error-handling',
@@ -154,7 +154,7 @@ export const EXAMPLES: WorkerExample[] = [
     i18nKey: 'examples.13-graceful-degradation',
     demo: 'degradation',
     workerFactory: () =>
-      new Worker(new URL('../workers/primes.worker', import.meta.url), { type: 'module' }),
+      new Worker(new URL('../workers/photo.worker', import.meta.url), { type: 'module' }),
     snippets: DEGRADATION_SNIPPETS,
   },
   {
@@ -185,9 +185,8 @@ export const EXAMPLES: WorkerExample[] = [
     category: 'understanding',
     i18nKey: 'examples.16-compositor-vs-main',
     demo: 'compositor-jank',
-    // Reusa el worker de primos (ej. 04): el mismo cómputo pesado, pero en otro hilo.
     workerFactory: () =>
-      new Worker(new URL('../workers/primes.worker', import.meta.url), { type: 'module' }),
+      new Worker(new URL('../workers/photo.worker', import.meta.url), { type: 'module' }),
     snippets: COMPOSITOR_SNIPPETS,
   },
 ];

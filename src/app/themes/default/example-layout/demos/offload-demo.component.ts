@@ -10,55 +10,60 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
-import { ComputeDemoService } from '../../../../core/services/compute-demo.service';
 import { JobSize } from '../../../../core/services/job-size.service';
+import { PhotoDemoService } from '../../../../core/services/photo-demo.service';
 import { formatTime } from '../../../../core/utils/format-time';
 import { DefaultButton } from '../../primitives/default-button.component';
 import { offloadLine } from '../lesson-lines';
+import { LessonPhoto } from '../lesson-photo.component';
 import { LessonStage } from '../lesson-stage.service';
-import { LessonStrip } from '../lesson-strip.component';
 
-/** From something nobody notices to something everybody does: about how long it takes, in ms. */
+/**
+ * From a photo that nobody notices to one that everybody does: about how long it takes, in ms, one
+ * point worked out of how many, and how much of its frame it fills.
+ */
 const SIZES = [
-  { name: 'poquito', ms: 0.2 },
-  { name: 'poco', ms: 60 },
-  { name: 'bastante', ms: 300 },
-  { name: 'mucho', ms: 900 },
-  { name: 'muchísimo', ms: 1700 },
+  { name: 'chiquita', ms: 1, step: 10, shown: 22 },
+  { name: 'chica', ms: 60, step: 5, shown: 36 },
+  { name: 'mediana', ms: 200, step: 3, shown: 52 },
+  { name: 'grande', ms: 600, step: 2, shown: 74 },
+  { name: 'enorme', ms: 1700, step: 1, shown: 100 },
 ];
 /** Shorter than this, the page stops and nobody notices: no ice, and no mission either. */
 const FELT_MS = 100;
 
-/** Lesson 04: the same count done by main and by a worker, and what the page did meanwhile. */
+/** Lesson 04: the same photo fixed by main and by a worker, and what the page did meanwhile. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-offload-demo',
   host: { class: 'e-demo-body' },
-  imports: [DefaultButton, LessonStrip],
+  imports: [DefaultButton, LessonPhoto],
   template: `
+    <div class="e-photos">
+      <default-lesson-photo #main picture="beach" [size]="size().shown" [run]="job.main()">
+        <default-button variant="main" [disabled]="busy()" (pressed)="fix('main')">
+          Que la arregle main
+        </default-button>
+      </default-lesson-photo>
+      <default-lesson-photo #worker picture="beach" [size]="size().shown" [run]="job.worker()">
+        <default-button variant="worker" [disabled]="busy()" (pressed)="fix('worker')">
+          Que la arregle el worker
+        </default-button>
+      </default-lesson-photo>
+    </div>
     @if (job.error(); as error) {
       <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
+    } @else {
+      <p class="e-sub o-note">
+        Cada rayita, un cuadro de tu página.
+        @if (birth(); as time) {
+          El worker nació en {{ time }}, una sola vez.
+        }
+      </p>
     }
-    <div class="e-runs">
-      <default-button variant="main" [disabled]="busy()" (pressed)="run('main')">
-        Que la haga main
-      </default-button>
-      <default-lesson-strip [run]="job.main()" />
-      <default-button variant="worker" [disabled]="busy()" (pressed)="run('worker')">
-        Que la haga el worker
-      </default-button>
-      <default-lesson-strip [run]="job.worker()" />
-    </div>
-    <p class="e-sub o-note">
-      Cada rayita es un cuadro que la página alcanzó a dibujar.
-      @if (birth(); as time) {
-        El worker tardó {{ time }} en nacer, una sola vez.
-      }
-    </p>
     <div class="o-size">
       @if (resized()) {
-        <label for="o-size">La cuenta es</label>
+        <label for="o-size">La foto es</label>
         <input
           #range
           id="o-size"
@@ -66,14 +71,14 @@ const FELT_MS = 100;
           min="0"
           step="1"
           [max]="sizes.length - 1"
-          [value]="step()"
+          [value]="at()"
           [disabled]="busy()"
           [attr.aria-valuetext]="size().name"
           (input)="resize(range.valueAsNumber)"
         />
         <b>{{ size().name }}</b>
       } @else if (job.main() && job.worker() && !busy()) {
-        <button type="button" class="pp-btn" (click)="tryLittle()">¿Y si es poquito?</button>
+        <button type="button" class="pp-btn" (click)="tryLittle()">¿Y si es chiquita?</button>
       }
     </div>
   `,
@@ -103,7 +108,7 @@ const FELT_MS = 100;
     }
     @container e-demo (max-width: 560px) {
       .o-note {
-        min-height: 4.2em;
+        min-height: 2.8em;
       }
       .o-size {
         flex-wrap: wrap;
@@ -126,38 +131,22 @@ const FELT_MS = 100;
         flex: 1;
       }
     }
-    /* Each one with its strip under it, and the two side by side. */
-    @include lying {
-      .e-runs:not(.e-runs--short) {
-        grid-template: auto auto / repeat(2, minmax(0, 1fr));
-        grid-auto-flow: column;
-        gap: 6px 12px;
-
-        > * {
-          margin: 0;
-        }
-      }
-      default-button {
-        --e-pad: 0.3em;
-        display: grid;
-        line-height: 1.15;
-      }
-      .o-note {
-        min-height: 2.8em;
-      }
+    default-button {
+      text-wrap: balance;
     }
   `,
 })
 export class OffloadDemo {
-  protected readonly job = inject(ComputeDemoService);
+  protected readonly job = inject(PhotoDemoService);
   private readonly jobSize = inject(JobSize);
-  private readonly example = inject(ExampleLayoutController).example;
   private readonly injector = inject(Injector);
+  private readonly main = viewChild.required<LessonPhoto>('main');
+  private readonly worker = viewChild.required<LessonPhoto>('worker');
   private readonly range = viewChild<ElementRef<HTMLInputElement>>('range');
 
   protected readonly sizes = SIZES;
-  protected readonly step = signal(SIZES.length - 1);
-  protected readonly size = computed(() => SIZES[this.step()]);
+  protected readonly at = signal(SIZES.length - 1);
+  protected readonly size = computed(() => SIZES[this.at()]);
   protected readonly resized = signal(false);
   protected readonly busy = computed(() => this.job.phase() !== 'idle');
   protected readonly birth = computed(() => {
@@ -168,6 +157,7 @@ export class OffloadDemo {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.job.reset());
     inject(LessonStage).play({
+      photo: 'beach',
       line: () =>
         offloadLine({
           phase: this.job.phase(),
@@ -181,24 +171,27 @@ export class OffloadDemo {
     });
   }
 
-  protected async run(who: 'main' | 'worker'): Promise<void> {
-    const example = this.example();
-    const limit = this.jobSize.limitFor(this.size().ms);
-    if (who === 'main') await this.job.runMain(limit);
-    else if (example) await this.job.runWorker(example, limit);
+  protected fix(who: 'main' | 'worker'): Promise<void> {
+    const { ms, step } = this.size();
+    const job = this.jobSize.photoFor(ms, 'beach', step);
+    return who === 'main'
+      ? this.job.runMain(job, this.main().anew)
+      : this.job.runWorker(job, this.worker().anew);
   }
 
-  protected resize(step: number): void {
-    this.step.set(step);
+  protected resize(at: number): void {
+    this.at.set(at);
     this.job.clear();
+    void this.main().anew();
+    void this.worker().anew();
   }
 
   /** So little that both answer at once: they do it without being asked. */
   protected async tryLittle(): Promise<void> {
     this.resized.set(true);
     this.resize(0);
-    await this.run('main');
-    await this.run('worker');
+    await this.fix('main');
+    await this.fix('worker');
     // The button that was here is gone: the focus goes to what replaced it.
     afterNextRender(() => this.range()?.nativeElement.focus(), { injector: this.injector });
   }

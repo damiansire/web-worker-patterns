@@ -1,72 +1,84 @@
 import { InAngular } from '../code-flavor';
-import { PRIMES_FILE_ANGULAR } from './count-primes.snippet';
+import { FIX_PHOTO_ANGULAR } from './fix-photo.angular';
 
 /** The code of `degradation.snippets.ts`, file by file, as it reads in Angular. */
 export const DEGRADATION_ANGULAR: Record<string, InAngular> = {
   'main.js': {
-    file: 'cuantos-primos.ts',
-    note: 'El componente le pide la cuenta a un servicio y no se entera de cuál de los dos la hizo.',
-    code: `import { Component, inject, signal } from '@angular/core';
-import { ContadorDePrimos } from './contador-de-primos';
+    file: 'foto-vieja.ts',
+    note: 'El componente le pide la foto a un servicio y no se entera de cuál de los dos la arregló.',
+    code: `import {
+  Component,
+  ElementRef,
+  inject,
+  viewChild,
+} from '@angular/core';
+import { ArregladorDeFotos } from './arreglador-de-fotos';
 
 @Component({
-  selector: 'app-cuantos-primos',
+  selector: 'app-foto-vieja',
   template: \`
-    <button (click)="contar()">Contar</button>
-    <p>{{ total() }}</p>
+    <!-- Con la foto ya puesta. -->
+    <canvas #lienzo width="480" height="300"></canvas>
+    <button (click)="arreglar()">Arreglar</button>
   \`,
 })
-export class CuantosPrimos {
-  private readonly contador = inject(ContadorDePrimos);
-  readonly total = signal(0);
+export class FotoVieja {
+  private readonly arreglador = inject(ArregladorDeFotos);
+  private readonly lienzo =
+    viewChild.required<ElementRef<HTMLCanvasElement>>('lienzo');
 
-  async contar() {
-    this.total.set(await this.contador.contar(5_000_000));
+  async arreglar() {
+    const { width, height } = this.lienzo().nativeElement;
+    const pincel =
+      this.lienzo().nativeElement.getContext('2d')!;
+    const foto = pincel.getImageData(0, 0, width, height);
+    const lista = await this.arreglador.arreglada(foto);
+    pincel.putImageData(lista, 0, 0);
   }
 }`,
   },
 
   'plan-b.js': {
-    file: 'contador-de-primos.ts',
+    file: 'arreglador-de-fotos.ts',
     note: 'También sirve con SSR: en el servidor puede no haber Worker.',
     code: `import { Injectable } from '@angular/core';
-import { contarPrimos } from './primos';
+import { arreglar } from './arreglar';
 
 @Injectable({ providedIn: 'root' })
-export class ContadorDePrimos {
-  async contar(hasta: number): Promise<number> {
+export class ArregladorDeFotos {
+  async arreglada(foto: ImageData): Promise<ImageData> {
     if (typeof Worker !== 'undefined') {
       try {
-        return await this.contarEnWorker(hasta);
+        return await this.arreglarEnWorker(foto);
       } catch {
         // Hay workers, pero este no anduvo.
       }
     }
-    // Plan B: la misma cuenta, aunque ocupe a main.
-    return contarPrimos(hasta);
+    // Plan B: el mismo trabajo, pero en main.
+    return arreglar(foto);
   }
 
-  private contarEnWorker(hasta: number) {
-    return new Promise<number>((listo, fallo) => {
+  private arreglarEnWorker(foto: ImageData) {
+    return new Promise<ImageData>((lista, fallo) => {
       const worker = new Worker(
-        new URL('./primos.worker', import.meta.url),
+        new URL('./foto.worker', import.meta.url),
         { type: 'module' },
       );
       worker.onmessage = ({ data }) => {
         worker.terminate();
-        listo(data);
+        lista(data);
       };
       worker.onerror = () => {
         worker.terminate();
         fallo();
       };
-      worker.postMessage(hasta);
+      worker.postMessage(foto);
     });
   }
 }`,
   },
 
-  'primos.worker.js': 'same',
+  'foto.worker.js': 'same',
 
-  'primos.js': PRIMES_FILE_ANGULAR,
+  'arreglar.js': FIX_PHOTO_ANGULAR,
 };

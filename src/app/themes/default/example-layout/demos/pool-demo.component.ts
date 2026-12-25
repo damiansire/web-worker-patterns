@@ -64,7 +64,7 @@ const WAYS: { way: Way; name: string }[] = [
       [canGive]="canGive()"
       (given)="give($event)"
     />
-    <div class="e-runs e-runs--short">
+    <div class="e-runs">
       @for (way of ways; track way.way) {
         <default-button variant="worker" [disabled]="going() !== null" (pressed)="play(way.way)">{{
           way.name

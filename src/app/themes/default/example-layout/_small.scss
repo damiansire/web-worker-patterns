@@ -15,6 +15,20 @@
     @content;
   }
 }
+/*
+ * Two photos with no room for their buttons beside them, nor for one photo over the other: a phone
+ * lying down, or a window of a small laptop with the list of lessons at its side.
+ */
+@mixin photos-low {
+  @include lying {
+    @content;
+  }
+  @media (min-width: 1000px) and (max-height: 800px) {
+    @container e-demo (max-width: 640px) {
+      @content;
+    }
+  }
+}
 @mixin small {
   @include standing {
     @content;

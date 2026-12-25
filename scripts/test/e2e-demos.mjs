@@ -131,7 +131,7 @@ await check('04 · el hielo se ve antes de que main se trabe', async (page) => {
     }).observe({ entryTypes: ['longtask'] });
   });
 
-  await page.getByRole('button', { name: 'Que la haga main' }).click();
+  await page.getByRole('button', { name: 'Que la arregle main' }).click();
   await page.waitForFunction(() => window.__probe.longTasks.some((t) => t.duration > 400), {
     timeout: 30_000,
   });
@@ -156,9 +156,9 @@ await check('04 · el resultado del worker y el de main quedan los dos a la vist
   await openExample(page, '04-offloading-computation');
   const [main, worker] = [0, 1].map((row) => page.locator('default-lesson-strip').nth(row));
   const time = (row) => row.getByText(/^[\d,]+\s(s|ms)$/);
-  await page.getByRole('button', { name: 'Que la haga el worker' }).click();
+  await page.getByRole('button', { name: 'Que la arregle el worker' }).click();
   await time(worker).waitFor({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Que la haga main' }).click();
+  await page.getByRole('button', { name: 'Que la arregle main' }).click();
   await time(main).waitFor({ timeout: 30_000 });
   assert(await time(worker).isVisible(), 'se perdió el resultado del worker');
   // The mission of the lesson ticks itself, and the way on takes the place of "Saltearla".
@@ -780,13 +780,10 @@ await check(
       blocked += 1;
       return route.abort();
     });
-    const found = page.locator('.f-run > span');
-    await page.getByRole('button', { name: 'Contar los primos' }).click();
-    await found
-      .nth(1)
-      .getByText(/primos/)
-      .waitFor({ timeout: 30_000 });
-    assert((await found.first().innerText()) === '', 'el worker contestó, y no tendría que andar');
+    const [worker, main] = [0, 1].map((row) => page.locator('default-lesson-strip').nth(row));
+    await page.getByRole('button', { name: 'Arreglar la foto' }).click();
+    await main.getByText(/^[\d,]+\s(s|ms)$/).waitFor({ timeout: 30_000 });
+    assert((await worker.innerText()) === '', 'el worker contestó, y no tendría que andar');
     // Sin esto el caso pasaría en falso si el worker hubiera cargado igual.
     assert(blocked > 0, 'el pedido del worker no pasó por el bloqueo: el caso no probó nada');
   },

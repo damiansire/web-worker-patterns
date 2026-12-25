@@ -1,31 +1,36 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
-import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
-import { ComputeDemoService } from '../../../../core/services/compute-demo.service';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { DegradationDemoService } from '../../../../core/services/degradation-demo.service';
 import { JobSize } from '../../../../core/services/job-size.service';
-import { formatNumber } from '../../../../core/utils/format-number';
+import { PhotoDemoService } from '../../../../core/services/photo-demo.service';
 import { DefaultButton } from '../../primitives/default-button.component';
 import { fallbackLine } from '../lesson-lines';
+import { LessonPhoto } from '../lesson-photo.component';
 import { LessonStage } from '../lesson-stage.service';
-import { LessonStrip } from '../lesson-strip.component';
 
-/** About how long the count takes: when main does it, that the page stops has to be seen. */
+/** About how long the photo takes: when main fixes it, that the page stops has to be seen. */
 const JOB_MS = 1700;
 
-/** Lesson 13: a worker does the count and, if it does not start, main does the same one. */
+/** Lesson 13: a worker fixes the photo and, if it does not start, main fixes the same one. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-fallback-demo',
   host: { class: 'e-demo-body' },
-  imports: [DefaultButton, LessonStrip],
+  imports: [DefaultButton, LessonPhoto],
   template: `
     <div class="f-ask">
       <default-button
         [variant]="hasWorker() ? 'worker' : 'main'"
         [disabled]="busy()"
-        (pressed)="count()"
+        (pressed)="fix()"
       >
-        Contar los primos
+        Arreglar la foto
       </default-button>
       <label>
         <input
@@ -37,16 +42,15 @@ const JOB_MS = 1700;
         Hacé de cuenta que el worker no arranca
       </label>
     </div>
-    <div class="f-runs">
-      @for (row of rows(); track row.name) {
-        <div class="f-run">
-          <b>{{ row.name }}</b>
-          <span [class.is-same]="same()">{{ row.found }}</span>
-          <default-lesson-strip [run]="row.run" />
-        </div>
-      }
+    <div class="e-photos" [class.is-same]="same()">
+      <default-lesson-photo #worker picture="camp" [run]="job.worker()">
+        <b>Con worker</b>
+      </default-lesson-photo>
+      <default-lesson-photo #main picture="camp" [run]="job.main()">
+        <b>Sin worker</b>
+      </default-lesson-photo>
     </div>
-    <p class="e-sub">Cada rayita es un cuadro que la página alcanzó a dibujar.</p>
+    <p class="e-sub">Cada rayita, un cuadro de tu página.</p>
   `,
   styles: `
     @use '../small' as *;
@@ -73,107 +77,52 @@ const JOB_MS = 1700;
       accent-color: var(--ink);
       cursor: pointer;
     }
-    .f-run {
-      display: grid;
-      grid-template: 'name strip found' auto / auto minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 6px 1em;
-    }
-    .f-run + .f-run {
-      margin-top: 12px;
-    }
-    /* What each one found has its place from the start: nothing moves when it comes. */
-    span {
-      grid-area: found;
-      min-width: 16.5ch;
-      min-height: 2em;
-      padding: 0.2em 0.6em;
-      border: 1.5px solid transparent;
-      border-radius: 0.4em;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-    }
     .is-same {
-      border-color: var(--pp-green-line);
-      background: var(--pp-green-tile);
+      --p-line: var(--pp-green-line);
     }
-    default-lesson-strip {
-      grid-area: strip;
-    }
-    @container e-demo (max-width: 560px) {
-      .f-run {
-        grid-template: 'name found' auto 'strip strip' auto / 1fr auto;
-      }
-      span {
-        text-align: right;
-      }
-    }
-    @include standing {
-      .f-run {
-        row-gap: 2px;
-      }
-      .f-run + .f-run {
-        margin-top: 6px;
-      }
-      span {
-        min-height: 1.85em;
-        padding-block: 0.1em;
-      }
-    }
-    @include lying {
+    @include small {
       .f-ask {
         flex-wrap: nowrap;
         gap: 14px;
         line-height: 1.2;
       }
-      .f-runs {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px;
+      label {
+        font-size: var(--fs-label);
       }
-      .f-run {
-        grid-template: 'name' auto 'strip' auto 'found' auto / minmax(0, 1fr);
-        gap: 4px;
+    }
+    @include standing {
+      default-button {
+        flex: 0 0 7.6em;
       }
-      .f-run + .f-run {
-        margin: 0;
-      }
-      span {
-        min-width: 0;
-        text-align: start;
+    }
+    @include lying {
+      default-button {
+        flex: none;
       }
     }
   `,
 })
 export class FallbackDemo {
   protected readonly plan = inject(DegradationDemoService);
-  private readonly job = inject(ComputeDemoService);
+  protected readonly job = inject(PhotoDemoService);
   private readonly jobSize = inject(JobSize);
-  private readonly example = inject(ExampleLayoutController).example;
+  private readonly main = viewChild.required<LessonPhoto>('main');
+  private readonly worker = viewChild.required<LessonPhoto>('worker');
 
   protected readonly busy = computed(() => this.job.phase() !== 'idle');
   protected readonly hasWorker = computed(() => this.plan.supported() && !this.plan.off());
-  protected readonly rows = computed(() =>
-    [
-      { name: 'Con worker', run: this.job.worker() },
-      { name: 'Sin worker', run: this.job.main() },
-    ].map((row) => ({
-      ...row,
-      found: row.run?.count === undefined ? '' : `${formatNumber(row.run.count)} primos`,
-    })),
-  );
-  protected readonly same = computed(
-    () => !!this.job.main() && this.job.main()?.count === this.job.worker()?.count,
-  );
+  /** Both did it: it was the same job, so it is the same photo. */
+  protected readonly same = computed(() => !!this.job.main()?.done && !!this.job.worker()?.done);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.plan.reset());
     inject(LessonStage).play({
+      photo: 'camp',
       line: () =>
         fallbackLine({
           phase: this.job.phase(),
           off: !this.hasWorker(),
-          failed: !!this.job.error(),
+          failed: !this.plan.supported() || !!this.job.error(),
           worker: !!this.job.worker(),
           main: !!this.job.main(),
         }),
@@ -183,9 +132,9 @@ export class FallbackDemo {
     });
   }
 
-  protected count(): void {
-    const example = this.example();
-    if (example) void this.plan.count(example, this.jobSize.limitFor(JOB_MS));
+  protected fix(): void {
+    const job = this.jobSize.photoFor(JOB_MS, 'camp');
+    void this.plan.fix(job, { main: this.main().anew, worker: this.worker().anew });
   }
 
   /** Without a worker that starts there is nothing to compare plan B with. */

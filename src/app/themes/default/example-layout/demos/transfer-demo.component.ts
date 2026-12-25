@@ -65,7 +65,7 @@ const MISS_MS = 1300;
       (pick)="picked.set($event)"
       (again)="restart()"
     />
-    <div class="e-runs e-runs--short">
+    <div class="e-runs">
       @for (how of ways; track how) {
         <default-button variant="main" [disabled]="busy() || !thing()" (pressed)="hand(how)">{{
           nameOf(how)

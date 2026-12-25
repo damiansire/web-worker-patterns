@@ -64,9 +64,9 @@ The 16 examples are organized into 5 categories by concept. The grouping below m
 
 | #   | Example                  | Description                                                                            |
 | --- | ------------------------ | -------------------------------------------------------------------------------------- |
-| 04  | **Offload heavy work**   | Count primes on a worker so the UI stays responsive: feel the difference side by side. |
+| 04  | **Offload heavy work**   | Fix an old photo on a worker so the UI stays responsive: compare both side by side.    |
 | 07  | **Transferable objects** | Pass an `ArrayBuffer` zero-copy; the sender's buffer is left detached.                 |
-| 10  | **Worker pool**          | A fixed pool of N workers drains a task queue (4 workers, 24 tasks).                   |
+| 10  | **Worker pool**          | A fixed pool of N workers drains a task queue (4 workers, 8 tasks).                    |
 | 14  | **OffscreenCanvas**      | A worker owns the canvas and animates it: smooth even when the main thread blocks.     |
 | 15  | **The cost of cloning**  | Measure how long copying a message keeps `main` busy, by size and by number of pieces. |
 

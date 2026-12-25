@@ -33,7 +33,9 @@ export interface Vignette {
 const IDLE: WorkerLook = { mood: 'idle' };
 const GLAD: WorkerLook = { mood: 'glad' };
 const GONE: WorkerLook = { mood: 'gone' };
-const COUNTING: WorkerLook = { mood: 'busy', holds: 'heavy' };
+const WORKING: WorkerLook = { mood: 'busy', holds: 'heavy' };
+/** With the photo of the lesson in its box. */
+const FIXING: WorkerLook = { mood: 'busy' };
 const PAINTER: WorkerLook = { mood: 'painting', brush: true };
 const TEAM: readonly WorkerLook[] = [1, 2, 3, 4].map((n) => ({ mood: 'idle', n }));
 
@@ -69,27 +71,27 @@ export const COMICS: Readonly<Record<string, readonly Vignette[]>> = {
       draw: { main: 'asking', workers: [IDLE], arriving: true },
     },
     {
-      says: 'Le paso la cuenta, y yo quedo libre.',
-      line: 'worker.postMessage(5_000_000)',
-      draw: { main: 'asking', workers: [IDLE], flies: { what: 'heavy', to: 'worker' } },
+      says: 'Le paso la foto, y yo quedo libre.',
+      line: 'worker.postMessage(foto)',
+      draw: { main: 'asking', workers: [IDLE], flies: { what: 'photo', to: 'worker' } },
     },
     {
-      says: 'Cuenta en su hilo y manda el resultado.',
-      line: 'postMessage(contarPrimos(hasta))',
-      draw: { main: 'idle', workers: [COUNTING] },
+      says: 'La arregla en su hilo, de a franjas.',
+      line: 'postMessage({ franja, y })',
+      draw: { main: 'idle', workers: [FIXING] },
     },
     {
-      says: 'Cuando termina, me llega acá.',
+      says: 'Cada franja me llega acá, y la pinto.',
       line: 'worker.onmessage = …',
       waits: true,
-      draw: { main: 'asking', workers: [GLAD], flies: { what: 'letter', to: 'main' } },
+      draw: { main: 'asking', workers: [FIXING], flies: { what: 'photo', to: 'main' } },
     },
   ],
   '05-error-handling': [
     {
       says: 'Si avisa que sigue, el reloj vuelve a cero.',
       line: "if (data === 'mitad') esperar()",
-      draw: { main: 'idle', workers: [COUNTING], flies: { what: 'letter', to: 'main' } },
+      draw: { main: 'idle', workers: [WORKING], flies: { what: 'letter', to: 'main' } },
     },
     {
       says: 'Si falla, el error me llega solo.',
@@ -120,7 +122,7 @@ export const COMICS: Readonly<Record<string, readonly Vignette[]>> = {
     {
       says: 'En cada paso me avisa por dónde va.',
       line: 'postMessage(paso)',
-      draw: { main: 'idle', workers: [COUNTING], flies: { what: 'letter', to: 'main' } },
+      draw: { main: 'idle', workers: [WORKING], flies: { what: 'letter', to: 'main' } },
     },
     {
       says: 'Lo corto en el medio, sin esperarlo.',
@@ -346,13 +348,13 @@ export const COMICS: Readonly<Record<string, readonly Vignette[]>> = {
       draw: { main: 'asking', workers: [GONE] },
     },
     {
-      says: 'Si hay, la cuenta la hace él.',
-      line: 'await contarEnWorker(hasta)',
-      draw: { main: 'idle', workers: [COUNTING] },
+      says: 'Si hay, la foto la arregla él.',
+      line: 'await arreglarEnWorker(foto)',
+      draw: { main: 'idle', workers: [FIXING] },
     },
     {
-      says: 'Si no hay, la hago yo, aunque me ocupe.',
-      line: 'return contarPrimos(hasta)',
+      says: 'Si no hay, la arreglo yo, aunque me ocupe.',
+      line: 'return arreglar(foto)',
       draw: { main: 'busy' },
     },
   ],
