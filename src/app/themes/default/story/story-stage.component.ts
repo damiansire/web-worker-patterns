@@ -41,7 +41,7 @@ import { createScene, Scene } from './scene/scene';
 import { MAIN_AT } from './scene/scene.art';
 import { Box } from './scene/scene.box';
 import { cutLines, cutWidth } from './scene/scene.cut';
-import { SETS } from './scene/scene.sets';
+import { SetName, SETS } from './scene/scene.sets';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
 import type { Mark } from './story.save';
@@ -499,6 +499,10 @@ export class StoryStageComponent {
 
   // ── The layout ──
   protected readonly view = signal<View>(viewFor(innerWidth, innerHeight));
+  /** On a phone the compositor comes out between the two: the worker makes room for him. */
+  private readonly sceneSet = computed<SetName>(() =>
+    this.view() === 'tall' && this.scene() === 'fan' ? 'trio' : this.view(),
+  );
   protected readonly place = signal<SidePlace>(sidePlaceFor(innerWidth, innerHeight));
   protected readonly code = signal(false);
   /** It has just come in. */
@@ -785,7 +789,7 @@ export class StoryStageComponent {
     // head is what he is saying.
     const his = star === 'fixed' && this.scene() !== 'queue';
     const [x0, over] = his
-      ? [SETS[this.view()].worker, 70]
+      ? [SETS[this.sceneSet()].worker, 70]
       : star === 'knows'
         ? [MAIN_AT.x + 118, 285]
         : [MAIN_AT.x, 260];
@@ -827,7 +831,7 @@ export class StoryStageComponent {
     const view = viewFor(this.setEl().nativeElement.clientWidth, innerHeight);
     if (view === this.view() && !first) return;
     this.view.set(view);
-    this.stage?.frame(INSETS[view], { set: view });
+    this.stage?.frame(INSETS[view], { set: this.sceneSet() });
   }
 
   private focusAnswer(): void {

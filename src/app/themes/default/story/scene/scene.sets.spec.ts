@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { homeSpot } from '../story.home';
 import { MAIN_AT } from './scene.art';
 import { boxSize } from './scene.box';
+import { BUILD, carrying } from './scene.poses';
 import { labelScale, SetName, SETS } from './scene.sets';
 
 describe('labelScale', () => {
@@ -37,6 +38,24 @@ describe('where a box that slips from the worker ends', () => {
   });
 });
 
+describe('on a phone, with the compositor between the two', () => {
+  /** How far to our right the elbow of the worker gets with a box on his head, line and all. */
+  const elbow = () => {
+    const [x1, , x2, , x] = carrying('worker', boxSize({ words: [] }).w).arms[1];
+    const along = Array.from({ length: 21 }, (_, i) => i / 20);
+    const bend = along.map(
+      (t) => 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t ** 2 * x2 + t ** 3 * x,
+    );
+    return BUILD.worker.shoulders[1] + Math.max(...bend) + 9;
+  };
+
+  it('the worker makes room for him, and he is still seen whole', () => {
+    const { content, worker } = SETS.trio;
+    expect(worker).toBeGreaterThan(SETS.tall.worker + 30);
+    expect(worker + elbow()).toBeLessThan(content.x + content.w);
+  });
+});
+
 describe('where a finished box is left', () => {
   /** What it takes on the floor, leaning a little, in units of the drawing. */
   const left = (name: SetName) => {
@@ -49,7 +68,7 @@ describe('where a finished box is left', () => {
   const TRAY = 118;
 
   it('is seen whole, and the tray has its own place', () => {
-    for (const name of ['wide', 'tall'] as const) {
+    for (const name of ['wide', 'tall', 'trio'] as const) {
       const { content, tray } = SETS[name];
       const box = left(name);
       expect(box.from).toBeGreaterThan(content.x);
