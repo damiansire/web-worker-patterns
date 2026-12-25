@@ -668,7 +668,8 @@ await check('01 · salir a mitad de la jugada no deja nada corriendo', async (pa
   await (await playerOf(page)).press('Soltar la caja');
   await page.waitForTimeout(700); // los relojes ya andan y la caja está por caer
 
-  // Se sale por el logo de la barra de arriba, que lleva a la portada.
+  // Se sale por el nombre del sitio, que está arriba de la lista y lleva a la portada.
+  await page.getByRole('button', { name: 'Niveles y lecciones' }).click();
   await page.getByRole('link', { name: 'Web Worker Patterns', exact: true }).click();
   await page.waitForURL((url) => !url.pathname.includes('/example/'));
   // Con el nivel cerrado, la caja no le cae a nadie: la portada no se traba.

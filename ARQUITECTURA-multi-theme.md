@@ -498,9 +498,11 @@ reales, `ExampleLayoutController`, progreso de `core/domain/learning`). Adentro 
 la misma regla del repo: **la regla se escribe como lógica pura y la pantalla solo la dibuja**.
 
 Cómo se ve ("papel y tinta"): la pantalla es para lo que se juega, y la lista de todo lo que hay
-(`story-list`) vive en un cajón que se abre encima. Su botón está al costado, en una franja angosta,
-desde 1080 px de ancho; más angosto, en la barra de arriba. Son cuatro grupos, sin candados: los niveles, las cuatro lecciones que alcanzan para usar
-un worker, las que van más lejos y las de consulta. De cada cosa dice cuánto dura y en qué está, de una
+(`story-list`) vive en un cajón que se abre encima. Desde 1080 px de ancho todas las pantallas tienen la misma
+barra (`.pp-bar`): el botón de la lista, el título (o el nombre del sitio, donde no hay) y, a la derecha,
+lo que está a mano; más angosto, el botón va en una barra propia, arriba. La lista tiene cuatro grupos,
+sin candados: los niveles, las cuatro lecciones que alcanzan para usar un worker, las que van más lejos
+y las de consulta. De cada cosa dice cuánto dura y en qué está, de una
 sola manera: hecha, a medias o «te toca esta». Cada nivel es una charla en una escena que
 sigue sola: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
 se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede

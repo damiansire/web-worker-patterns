@@ -53,7 +53,7 @@ const IDLE_MS = 2600;
       [attr.data-talking]="talking() ? 'main' : null"
       [class.with-main]="play.withMain()"
     >
-      <header class="min-top">
+      <header class="min-top pp-bar">
         <h1 class="min-title">
           Un minuto
           @if (play.withMain()) {

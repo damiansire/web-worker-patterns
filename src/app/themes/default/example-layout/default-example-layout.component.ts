@@ -85,9 +85,11 @@ type Side = 'notes' | 'code';
     <article class="e-ex">
       @if (example(); as ex) {
         <div class="e-page" [class.is-open]="side()">
-          <header class="e-head">
-            @if (where(); as crumb) {
-              <p class="e-crumb">{{ crumb }}</p>
+          <header class="e-head pp-bar">
+            @if (where(); as at) {
+              <p class="e-crumb">
+                <span class="e-crumb-group">{{ at.group }} / </span>{{ at.place }}
+              </p>
             }
             <h1 class="e-title">{{ level()?.title ?? content()?.title ?? ex.id }}</h1>
           </header>
@@ -290,10 +292,12 @@ export class DefaultExampleLayoutComponent {
   /** El nivel de la historia que corresponde a este ejemplo: de ahí sale el nombre que se muestra. */
   protected readonly level = computed(() => findLevel(this.example()?.id ?? ''));
   protected readonly previous = computed(() => previousLesson(this.level()?.id ?? ''));
-  /** Where it is: "03. Optimizar / Lección 1 de 5" (empty if the example is not a level). */
+  /** Where it is: its group, and "Lección 1 de 5" (nothing if the example is not a level). */
   protected readonly where = computed(() => {
     const lv = this.level();
-    return lv ? levelCrumb(lv) : '';
+    if (!lv) return null;
+    const [group, place] = levelCrumb(lv).split(' / ');
+    return { group, place };
   });
   private readonly themeId = inject(ThemeService).activeId;
   protected linkTo(levelId?: string | null): string[] {
