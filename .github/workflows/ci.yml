@@ -62,3 +62,15 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: E2E en navegador real (humo y demos)
         run: npm run test:e2e
+
+  # Only in the weekly run and by hand: an advisory for a build tool is something to look at, not a
+  # reason to hold back a pull request or the site. It reads the lockfile and installs nothing.
+  audit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm audit --package-lock-only --audit-level=high
