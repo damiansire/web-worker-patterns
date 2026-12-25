@@ -18,13 +18,13 @@ export type Animated = 'width' | 'left' | 'transform' | 'opacity';
  * every tick to the level (`LevelPlay.tick`).
  */
 export interface PageParts {
-  /** Main puts a strip in the last photo, if there are photos in it. */
-  paint(strip: Strip): void;
+  /** Main puts a strip in the photo of that sheet. */
+  paint(strip: Strip, sheet: number): void;
   /**
-   * The last photo, for a worker to paint on it. Null if there is none, or if the browser can't
-   * lend it: then he has to send the strips.
+   * That photo, for a worker to paint on it. Null if the browser can't lend it: then he has to
+   * send the strips.
    */
-  lend(): OffscreenCanvas | null;
+  lend(sheet: number): OffscreenCanvas | null;
   /**
    * Whether the worker is there with his clock. If he couldn't start, asking again tries with
    * another one.

@@ -29,6 +29,8 @@ const WRONG: Record<ScriptedScene, string> = {
   queue: 'main',
   fan: 'main',
 };
+/** The second time there are three to choose from in some of them, and this is the one that does it. */
+const BEST: Partial<Record<ScriptedScene, string>> = { prologue: 'worker', counter: 'other' };
 const SCENES = Object.keys(RIGHT) as ScriptedScene[];
 /** Who moves each thing of the page in "Lo que no se congela". */
 const WHOSE = ['clock: main', 'fan: compositor', 'strip: compositor'];
@@ -168,7 +170,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
             breaks = false;
             worker.onerror?.({ message: 'x', preventDefault: () => undefined } as ErrorEvent);
           } else {
-            worker.onmessage?.({ data: { type: 'done', first: SORTED } } as MessageEvent);
+            worker.onmessage?.({ data: { type: 'done', first: SORTED, ms: 400 } } as MessageEvent);
           }
         }, 400);
       },
@@ -251,7 +253,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       else if (ids.every(Number)) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
       else if (ids.includes('strip')) play.choose(player.bet ?? 'clock');
       else if (ids.includes('none')) play.choose(player.pick ?? 'none');
-      else if (ids.includes('other')) play.choose(player.who ?? 'other');
+      else if (ids.length === 3) play.choose(player.who ?? BEST[id]!);
       else play.choose(mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
     }
     await vi.advanceTimersByTimeAsync(100);
@@ -626,6 +628,42 @@ describe('los guiones de los niveles', () => {
       // And the first time counts the same: what was bet, and who moves the sign.
       expect((await playThrough('fan', { bet: 'clock' })).marks).toEqual([2]);
       expect((await playThrough('fan', { bet: 'fan', mistakes: 1 })).marks).toEqual([0]);
+    });
+
+    it('con dos fotos, main te deja esperando por las que le tocan', async () => {
+      const go = (who: string) => encore('prologue', { last: 2200, goes: 1 }, { who, taps: [3] });
+      const [main, both, worker] = [await go('main'), await go('both'), await go('worker')];
+      expect(main.asked[0]).toEqual(['main', 'both', 'worker']);
+      const waits = [main, both, worker].map(({ marks }) => secs(marks[0]));
+      expect(waits).toEqual(['2,4\xa0s', '1,2\xa0s', '0\xa0s']);
+      expect(main.texts.at(-1)).toBe('Estuve 2,4\xa0s sin atenderte. La vez pasada, 2,2\xa0s.');
+      expect(both.texts.at(-1)).toBe('Estuve 1,2\xa0s sin atenderte. La vez pasada, 2,2\xa0s.');
+      expect(worker.texts.at(-1)).toBe(
+        'Estuve siempre libre. La vez pasada te dejé 2,2\xa0s esperando.',
+      );
+
+      const photos = ({ orders }: { orders: unknown[] }) =>
+        orders.map((order) => (order as PhotoOrder).job);
+      expect(photos(main)).toEqual([]);
+      // First he comes, with nothing to do, and only then he gets the one that is his.
+      const [nothing, his] = photos(both);
+      expect(nothing).toEqual({ picture: his.picture, passes: [] });
+      expect(his).toMatchObject({ strips: STRIPS, ms: 1200 });
+      // With both he does one after the other, on the same thread.
+      const [one, other] = photos(worker);
+      expect(one.picture).not.toBe(other.picture);
+      expect(worker.events.filter((event) => event === 'terminate')).toHaveLength(1);
+    });
+
+    it.each(['both', 'worker'])('si el worker no arranca se elige de nuevo: %s', async (who) => {
+      const { asked, texts, marks } = await encore(
+        'prologue',
+        { last: 2200, goes: 1 },
+        { who, workerBreaks: true },
+      );
+      expect(texts).toContain('Uy, no pude arrancar. Probemos de nuevo.');
+      expect(asked.filter((ids) => ids.length === 3)).toHaveLength(2);
+      expect(marks).toHaveLength(1);
     });
 
     it('en Tic, tac para el reloj de quien tiene la caja; con otro worker, ninguno', async () => {

@@ -110,6 +110,14 @@ export interface MainWork {
 }
 
 export type WorkerWork = { ms: number; answer: Answer; taps: readonly Tap[] } | { error: string };
+/** The worker didn't get there, or he broke halfway. */
+const BROKEN = { error: 'no terminó' };
+
+/**
+ * How many sheets there were, of all the goes: the page knows them by their number, and the photo
+ * that was lent to a worker in one go can't be the one of the next.
+ */
+let sheetsSoFar = 0;
 
 /** The touches made while main was busy come right after, before anything else that waits. */
 const FLUSH_MS = 60;
@@ -155,7 +163,6 @@ export class LevelPlay {
 
   private readonly pace = createPace();
   private readonly owned = new Set<WorkerLike>();
-  private sheetId = 0;
   /** The last photo main fixed whole, and how much he worked on each strip. */
   private did: { picture: Picture; passes: readonly number[] } | null = null;
   private answer: ((id: string) => void) | null = null;
@@ -277,24 +284,40 @@ export class LevelPlay {
 
   // ── The rounds ──
   /** This is on the page, as it came. */
-  lay(job: Job): void {
+  lay(...jobs: Job[]): void {
     const last = this.sheets().at(-1);
-    if (last?.job === job && !last.by) return;
-    this.sheets.set([{ id: ++this.sheetId, job, by: null }]);
+    if (last?.job === jobs.at(-1) && !last?.by) return;
+    this.sheets.set(jobs.map((job) => this.sheetOf(job)));
+  }
+
+  private sheetOf(job: Job, by: Sheet['by'] = null): Sheet {
+    return { id: ++sheetsSoFar, job, by };
   }
 
   /**
    * A box hangs over main: a new round. Until it falls he is free, and he answers. It can also
-   * wait for the round (`keeps`), so that what is on the screen can still be compared with it.
+   * wait for the round (`keeps`), so that what is on the screen can still be compared with it. And
+   * it can bring two photos.
    */
-  hang(job: Job, { keeps = false } = {}): void {
-    this.scene.hang(this.host.box(job));
-    this.lay(job);
+  hang(job: Job, { keeps = false, second }: { keeps?: boolean; second?: Picture } = {}): void {
+    const jobs = second ? [job, second] : [job];
+    this.scene.hang(this.boxOf(jobs));
+    this.lay(...jobs);
     if (!keeps && this.rounds().at(-1)?.jobs.length) this.open();
   }
 
+  private boxOf(jobs: readonly Job[]): Box {
+    const [box, second] = jobs.map((job) => this.host.box(job));
+    return second ? { ...box, second: second.print } : box;
+  }
+
+  /** Everything nobody has yet is his. */
   private takes(by: Lane): void {
-    this.sheets.update((sheets) => [...sheets.slice(0, -1), { ...sheets[sheets.length - 1], by }]);
+    this.sheets.update((sheets) => sheets.map((sheet) => (sheet.by ? sheet : { ...sheet, by })));
+  }
+
+  private sheetsOf(by: Lane): readonly Sheet[] {
+    return this.sheets().filter((sheet) => sheet.by === by);
   }
 
   /** The one before stays, unless nobody got to have a box in it. */
@@ -348,11 +371,14 @@ export class LevelPlay {
     note,
     job,
     silent = false,
+    along,
   }: {
     ms: number;
     note: string;
     job?: Job;
     silent?: boolean;
+    /** What somebody else starts at the very same moment. */
+    along?: () => void;
   }): Promise<MainWork> {
     if (job) this.lay(job);
     await this.scene.dropOnMain(job && this.host.box(job));
@@ -370,6 +396,7 @@ export class LevelPlay {
     await painted();
     this.alive();
     const music = this.listenToMusic();
+    along?.();
     const from = performance.now();
     this.stopsFor(ms); // <- the page stops here
     const to = performance.now();
@@ -393,17 +420,16 @@ export class LevelPlay {
 
   /** Main does what is in the box, in one go. He paints each strip: it can't be seen until later. */
   private stopsFor(ms: number): void {
-    const { job } = this.sheets()[this.sheets().length - 1];
-    if (job === 'list') {
-      this.sorted(this.host.sort(ms));
-      return;
+    const his = this.sheetsOf('main');
+    for (const { id, job } of his) {
+      if (job === 'list') return this.sorted(this.host.sort(ms));
+      const passes: number[] = [];
+      for (const strip of this.host.fix({ picture: job, strips: STRIPS, ms: ms / his.length })) {
+        this.page.paint(strip, id);
+        passes.push(strip.passes);
+      }
+      this.did = { picture: job, passes };
     }
-    const passes: number[] = [];
-    for (const strip of this.host.fix({ picture: job, strips: STRIPS, ms })) {
-      this.page.paint(strip);
-      passes.push(strip.passes);
-    }
-    this.did = { picture: job, passes };
   }
 
   private sorted(list: readonly string[]): void {
@@ -450,11 +476,11 @@ export class LevelPlay {
     const music = this.listenToMusic();
     const clock = () => performance.now() - this.rested;
     const jobs: { lane: Lane; from: number; to: number }[] = [];
-    const picture = this.sheets()[this.sheets().length - 1].job as Picture;
+    const { id, job } = this.sheets()[this.sheets().length - 1];
     let from = clock();
-    for (const strip of this.host.fix({ picture, strips: pieces, ms })) {
+    for (const strip of this.host.fix({ picture: job as Picture, strips: pieces, ms })) {
       jobs.push({ lane: 'main', from, to: clock() });
-      this.page.paint(strip);
+      this.page.paint(strip, id);
       this.add({ jobs: [...jobs], start: jobs[0].from - LEAD_MS });
       this.scene.piece(jobs.length);
       // <- And here he looks at his tray. With 0, the timers that are due would wait for the next one.
@@ -486,13 +512,13 @@ export class LevelPlay {
   async hand(to: Helper = 'worker'): Promise<void> {
     this.alive();
     this.begin();
-    const { job, by } = this.sheets()[this.sheets().length - 1];
-    if (by) {
+    if (this.sheets().every((sheet) => sheet.by)) {
       // One that a worker left halfway can't be taken from him: he gets a new one.
-      const his: Sheet = { id: ++this.sheetId, job, by: 'worker' };
-      this.sheets.update((sheets) => [...sheets.filter((sheet) => sheet.by === 'main'), his]);
+      const mains = this.sheetsOf('main');
+      const his = mains.length ? mains : this.sheets();
+      this.sheets.set([...mains, ...his.map(({ job }) => this.sheetOf(job, 'worker'))]);
     } else this.takes('worker');
-    await this.scene.handToWorker(this.host.box(job), to);
+    await this.scene.handToWorker(this.boxOf(this.sheetsOf('worker').map(({ job }) => job)), to);
     this.alive();
   }
 
@@ -502,7 +528,7 @@ export class LevelPlay {
    */
   async workerWorks(ms: number, who: Helper = 'worker'): Promise<WorkerWork> {
     this.alive();
-    const { job } = this.sheets()[this.sheets().length - 1];
+    const his = this.sheetsOf('worker');
     const { ticks, taps: early } = this.rounds()[this.rounds().length - 1];
     const from = performance.now();
     this.add({ jobs: [{ lane: who, from, to: null }] });
@@ -510,59 +536,130 @@ export class LevelPlay {
     if (!ticks) this.add({ start: Math.min(from, ...early.map((tap) => tap.at)) - LEAD_MS });
     // Main has nothing to do but wait for your touches.
     this.scene.listen(true);
-    const picture = job as Picture;
     // The one who has a clock does it on that same thread. Anybody else is a new worker.
-    const result = await (ticks && who === 'worker'
-      ? this.page
-          .workerWorks({ picture, strips: STRIPS, ms })
-          .then((done) => (done ? { answer: this.printOf(picture) } : { error: 'no terminó' }))
-      : this.newWorkerDoes(job, ms));
+    const done =
+      ticks && who === 'worker'
+        ? await this.page.workerWorks({ picture: his[0].job as Picture, strips: STRIPS, ms })
+        : await this.newWorkerDoes(his, ms);
     const to = performance.now();
     this.scene.listen(false);
     this.add({ jobs: [{ lane: who, from, to }] });
     await this.wait(0); // with the level paused, the answer waits too
-    if ('error' in result) return result;
-    return { ...result, ms: to - from, taps: this.rounds()[this.rounds().length - 1].taps };
+    if (!done) return BROKEN;
+    const { taps } = this.rounds()[this.rounds().length - 1];
+    return { answer: this.answerOf(his), ms: to - from, taps };
   }
 
-  /** A worker that comes just for this job, and is over with it. */
-  private async newWorkerDoes(
-    job: Job,
-    ms: number,
-  ): Promise<{ answer: Answer } | { error: string }> {
+  /**
+   * One for each, of the two that came: they start together, and none of them waits for the other.
+   * Resolves with main's go, and with what the worker gives.
+   */
+  async bothWork({
+    ms,
+    note,
+  }: {
+    ms: number;
+    note: string;
+  }): Promise<(MainWork & { answer: Answer }) | { error: string }> {
+    this.alive();
+    const [first, last] = this.sheets();
+    const his = { ...first, by: 'worker' as const };
+    this.sheets.set([his, last]);
+    await this.scene.handToWorker(this.boxOf([his.job]));
+    this.alive();
+    const worker = this.hires(his.job);
+    // He is there with his canvas before the page stops: from then on, nobody can bring them.
+    const order = this.orderFor(his, ms);
+    const { picture } = order.job;
+    if ((await this.asks(worker, { ...order, job: { picture, passes: [] } })) === null) {
+      this.fires(worker);
+      return BROKEN;
+    }
+    let from = 0;
+    let doing: Promise<number | null> | undefined;
+    const along = () => {
+      from = performance.now();
+      doing = this.asks(worker, { ...order, canvas: order.canvas && 'same' }, his);
+    };
+    const main = await this.mainWorks({ job: last.job, ms, note, along });
+    const took = await doing;
+    this.fires(worker);
+    if (typeof took !== 'number') return BROKEN;
+    const { jobs } = this.rounds()[this.rounds().length - 1];
+    this.add({ jobs: [...jobs, { lane: 'worker', from, to: from + took }] });
+    return { ...main, answer: this.answerOf([his]) };
+  }
+
+  /** A worker that comes just for this, and is over with it. False if he broke. */
+  private async newWorkerDoes(sheets: readonly Sheet[], ms: number): Promise<boolean> {
+    const worker = this.hires(sheets[0].job);
+    let done = true;
+    if (sheets[0].job === 'list') done = await this.asksToSort(worker, ms);
+    else {
+      for (const sheet of sheets) {
+        const order = this.orderFor(sheet, ms / sheets.length);
+        done &&= (await this.asks(worker, order, sheet)) !== null;
+      }
+    }
+    this.fires(worker);
+    return done;
+  }
+
+  private hires(job: Job): WorkerLike {
     const worker = this.host.newWorker(job);
     this.owned.add(worker);
-    const result = await new Promise<{ answer: Answer } | { error: string }>((resolve) => {
-      worker.onerror = (event) => {
-        event.preventDefault();
-        resolve({ error: event.message || 'no arrancó' });
-      };
-      if (job === 'list') {
-        worker.onmessage = ({ data }: MessageEvent<ChoreReport>) => {
-          if (data.type !== 'done') return;
-          this.sorted(data.first ?? []);
-          resolve({ answer: { list: data.first ?? [] } });
-        };
-        worker.postMessage({ id: 1, type: 'sort', ms } satisfies ChoreOrder);
-        return;
-      }
-      worker.onmessage = ({ data }: MessageEvent<PhotoReport>) => {
-        if (data.type === 'strip') this.host.page.paint(data.strip);
-        else resolve({ answer: this.printOf(job) });
-      };
-      const canvas = this.host.page.lend();
-      const how = this.did?.picture === job ? { passes: this.did.passes } : { strips: STRIPS, ms };
-      const order: PhotoOrder = { job: { picture: job, ...how }, canvas };
-      worker.postMessage(order, canvas ? [canvas] : []);
-    });
-    worker.terminate();
-    this.owned.delete(worker);
-    return result;
+    return worker;
   }
 
-  /** The photo as the box has it, to be handed over once it is fixed. */
-  private printOf(picture: Picture): Answer {
-    return { print: this.host.box(picture).print! };
+  private fires(worker: WorkerLike): void {
+    worker.terminate();
+    this.owned.delete(worker);
+  }
+
+  private orderFor({ id, job }: Sheet, ms: number): PhotoOrder {
+    const picture = job as Picture;
+    const how = this.did?.picture === job ? { passes: this.did.passes } : { strips: STRIPS, ms };
+    return { job: { picture, ...how }, canvas: this.host.page.lend(id) };
+  }
+
+  /** Resolves with how long it took him, or null if he broke. */
+  private asks(worker: WorkerLike, order: PhotoOrder, sheet?: Sheet): Promise<number | null> {
+    return new Promise((resolve) => {
+      worker.onerror = (event) => {
+        event.preventDefault();
+        resolve(null);
+      };
+      worker.onmessage = ({ data }: MessageEvent<PhotoReport>) => {
+        if (data.type === 'done') resolve(data.ms);
+        else if (sheet) this.host.page.paint(data.strip, sheet.id);
+      };
+      const { canvas } = order;
+      worker.postMessage(order, canvas && canvas !== 'same' ? [canvas] : []);
+    });
+  }
+
+  private asksToSort(worker: WorkerLike, ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      worker.onerror = (event) => {
+        event.preventDefault();
+        resolve(false);
+      };
+      worker.onmessage = ({ data }: MessageEvent<ChoreReport>) => {
+        if (data.type !== 'done') return;
+        this.sorted(data.first ?? []);
+        resolve(true);
+      };
+      worker.postMessage({ id: 1, type: 'sort', ms } satisfies ChoreOrder);
+    });
+  }
+
+  /** What was in the box, to be handed over now that it is done. */
+  private answerOf(sheets: readonly Sheet[]): Answer {
+    const id = sheets[0].id;
+    const list = this.sheets().find((sheet) => sheet.id === id)?.list;
+    if (list) return { list };
+    const { print, second } = this.boxOf(sheets.map(({ job }) => job));
+    return { print: print!, second };
   }
 
   // ── The two clocks ──

@@ -40,7 +40,10 @@ function playWith(
     postMessage: (order: unknown) => {
       orders.push(order);
       setTimeout(
-        () => worker.onmessage?.({ data: { type: 'done', first: ['Acosta'] } } as MessageEvent),
+        () =>
+          worker.onmessage?.({
+            data: { type: 'done', first: ['Acosta'], ms: 400 },
+          } as MessageEvent),
         400,
       );
     },
@@ -166,6 +169,13 @@ describe('LevelPlay', () => {
     expect(play.sheets()).toHaveLength(2);
     expect(play.sheets()[0]).toBe(main);
     expect(play.sheets()[1].id).not.toBe(his.id);
+  });
+
+  it('al jugar otra vez las fotos son otras: la que se prestó no se puede prestar de nuevo', () => {
+    const [first, again] = [playWith().play, playWith().play];
+    for (const play of [first, again]) play.hang('beach', { second: 'snow' });
+    const ids = [...first.sheets(), ...again.sheets()].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(4);
   });
 
   it('el worker hace exactamente lo que hizo main; si esa no la hizo nadie, un rato igual', async () => {

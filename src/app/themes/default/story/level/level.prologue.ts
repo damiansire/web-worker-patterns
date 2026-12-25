@@ -1,3 +1,4 @@
+import type { Picture } from '../../../../core/domain/workers/photo.pictures';
 import { comparedToMain, secs, times } from '../story.taps';
 import {
   album,
@@ -9,8 +10,18 @@ import {
   SHORT_MS,
   theBoxFalls,
   theWorkerDoesIt,
+  tryAnother,
   WHO,
 } from './level.beats';
+import { MARKS } from './level.marks';
+import type { Choice, LevelPlay, MainWork } from './level.play';
+
+/** Two photos: the time they take is shared, or main's is, or none of it is his. */
+const WHOSE: readonly (Choice & { id: 'main' | 'both' | 'worker' })[] = [
+  { id: 'main', label: 'Main', who: 'main' },
+  { id: 'both', label: 'Una cada uno' },
+  { id: 'worker', label: 'El worker', who: 'worker' },
+];
 
 /** "Main y su malabar": the same photo, fixed by main and by a worker. */
 export function prologue(): LevelScript {
@@ -18,6 +29,8 @@ export function prologue(): LevelScript {
   let mainMs = 0;
 
   return {
+    mark: () => mainMs || null,
+
     missing: 'Te falta la primera estrella: tocame con la caja puesta.',
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
@@ -38,18 +51,14 @@ export function prologue(): LevelScript {
       });
       mainMs = work.ms;
       const n = work.taps.length;
-      play.scene.balls.fill(work.taps.flatMap((tap) => tap.spot ?? []));
-      const told = play.say(
-        'main',
+      await isBack(
+        play,
+        work,
         n
           ? `Volví. Me tocaste ${times(n)} y no te contesté.`
           : 'Volví. Con la caja puesta no me tocaste.',
+        () => n && play.win('saw'),
       );
-      await play.scene.thaw();
-      if (n) play.win('saw');
-      await told;
-      // None got lost: he gets to them now, one by one.
-      play.scene.balls.take();
       if (again) return;
       await play.say(
         'main',
@@ -91,5 +100,79 @@ export function prologue(): LevelScript {
       await heDoesIt(play, '¡Bien! Él la arregla y yo sigo libre.');
       await play.scene.workerLeave();
     },
+
+    encore: {
+      label: 'Otra vez, con dos fotos',
+      marks: MARKS.prologue,
+      plays: (play, last) => {
+        const goes = last?.goes ?? 1;
+        return twoPhotos(play, [photo(goes * 2), photo(goes * 2 + 1)]);
+      },
+    },
   };
+}
+
+/**
+ * The touches of meanwhile are in the air. None got lost: he gets to them now, one by one. As soon
+ * as his hands are free, while he is still telling it, comes the `next` thing.
+ */
+async function isBack(
+  play: LevelPlay,
+  work: MainWork,
+  text: string,
+  next: () => unknown = () => undefined,
+): Promise<void> {
+  play.scene.balls.fill(work.taps.flatMap((tap) => tap.spot ?? []));
+  const told = play.say('main', text);
+  await play.scene.thaw();
+  await Promise.all([told, next()]);
+  play.scene.balls.take();
+}
+
+/** Two at once, and main can't leave you waiting. Resolves with how long he did. */
+async function twoPhotos(play: LevelPlay, [one, other]: [Picture, Picture]): Promise<number> {
+  for (;;) {
+    play.hang(one, { second: other });
+    play.show('main', 'Vienen dos fotos. Que no te deje esperando. ¿Quién las arregla?');
+    const whose = (await play.ask(...WHOSE)) as (typeof WHOSE)[number]['id'];
+    if (whose === 'main') {
+      play.show('main', '¡Ahí van las dos! Prepará el dedo.');
+      await play.wait(LOOK_MS);
+      const work = await play.mainWorks({
+        ms: 2 * SHORT_MS,
+        note: 'Main está ocupado con las dos. ¡Tocalo!',
+      });
+      await isBack(play, work, 'Volví. Hago una por vez: primero una y después la otra.');
+      return work.ms;
+    }
+    if (whose === 'both') {
+      play.show('main', 'Una para él y una para mí. ¡Ahí van!');
+      const work = await play.bothWork({
+        ms: SHORT_MS,
+        note: 'Main está ocupado con la suya. Mirá la otra.',
+      });
+      if ('ms' in work) {
+        const { answer, ms } = work;
+        await isBack(play, work, 'Volví. Fuimos a la vez, pero igual te dejé esperando.', () =>
+          play.scene.deliver(answer),
+        );
+        return ms;
+      }
+    } else {
+      play.show('main', '¡Las dos para él! Tocame, que sigo libre.');
+      await play.hand();
+      const work = await play.workerWorks(2 * SHORT_MS);
+      if ('ms' in work) {
+        await play.scene.deliver(work.answer);
+        const n = work.taps.length;
+        await play.say(
+          'main',
+          `Él tardó ${secs(work.ms)}, y yo ${n ? `te contesté ${times(n)}` : 'estuve libre'}.`,
+        );
+        return 0;
+      }
+    }
+    await play.scene.fumble();
+    await tryAnother(play);
+  }
 }

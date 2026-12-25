@@ -363,12 +363,17 @@ export class LevelPage implements PageParts {
   }
 
   // ── The photos ──
-  paint(strip: Strip): void {
-    this.photos().at(-1)?.paint(strip);
+  paint(strip: Strip, sheet: number): void {
+    this.photoOf(sheet)?.paint(strip);
   }
 
-  lend(): OffscreenCanvas | null {
-    return this.photos().at(-1)?.lend() ?? null;
+  lend(sheet: number): OffscreenCanvas | null {
+    return this.photoOf(sheet)?.lend() ?? null;
+  }
+
+  /** The list never comes with a photo beside it: the ones on the page are as many as the sheets. */
+  private photoOf(sheet: number): Photo | undefined {
+    return this.photos()[this.sheets().findIndex(({ id }) => id === sheet)];
   }
 
   /** For the keyboard: with main busy, the focus is already where it has to be. */
