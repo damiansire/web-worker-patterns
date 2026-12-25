@@ -390,8 +390,8 @@
     },
     "14-offscreen-canvas": {
       "title": "Pintar un canvas desde un worker",
-      "mission": "Un reloj que no pare",
-      "summary": "Un canvas es una zona de la página donde se dibuja con código. Normalmente lo pinta main, pero le puede dar el control a un worker. Desde ahí el worker pinta solo, y lo suyo se sigue moviendo aunque main esté ocupado.",
+      "mission": "Hacelo cruzar con main ocupado",
+      "summary": "Un canvas es una zona de la página donde se dibuja con código. Normalmente lo pinta main, pero le puede dar el control a un worker. Desde ahí el worker pinta solo, y lo suyo se sigue moviendo aunque main esté ocupado. Lo que no le llega solo es lo que hacés vos: los toques los oye main, y main se los cuenta.",
       "terms": [
         {
           "term": "Canvas",
@@ -410,14 +410,14 @@
           "meaning": "le pide al navegador que avise justo antes del próximo cuadro. También existe dentro del worker."
         }
       ],
-      "note": "¿Compositor o worker? Si algo que ya está pintado solo se corre, gira o se desvanece, alcanza con una animación de CSS con transform u opacity: la mueve el compositor. Si hay que pintar algo nuevo en cada cuadro, como en un juego o un gráfico en vivo, hace falta un hilo, y puede ser el de un worker. El control del canvas se da, no se copia, como la caja de «¿Copiar o dar?». Y adentro del worker no hay document ni CSS: los colores del reloj se los manda main al empezar.",
+      "note": "¿Y si el navegador es viejo? En un iPhone que no se actualiza desde principios de 2023, un worker no puede pintar. Antes de darle el canvas, fijate si existe transferControlToOffscreen; si no existe, que pinte main. ¿Compositor o worker? Si algo que ya está pintado solo se corre, gira o se desvanece, alcanza con una animación de CSS con transform u opacity: la mueve el compositor. Si hay que pintar algo nuevo en cada cuadro, como en un juego o un gráfico en vivo, hace falta un hilo, y puede ser el de un worker.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "canvas.transferControlToOffscreen() le pasa el control al worker, y se hace una sola vez.",
-          "Desde ese momento main ya no puede pintar en ese canvas.",
+          "canvas.transferControlToOffscreen() le pasa el control al worker, para siempre: main ya no puede pintar ahí.",
           "El worker tiene su propio ritmo para pintar y no espera a main.",
-          "El worker no ve el resto de la página: si necesita un color o un tamaño, hay que mandárselo."
+          "El worker no ve la página ni oye los toques: los colores, los tamaños y tu dedo se los cuenta main.",
+          "Con main ocupado, esas noticias esperan. Mandale antes todo lo que pueda necesitar, como el mapa."
         ],
         "tip": "Vale la pena para lo que hay que pintar sin parar: juegos, gráficos en vivo, visualizaciones."
       }

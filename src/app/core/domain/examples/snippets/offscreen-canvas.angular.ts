@@ -5,7 +5,7 @@ import { typed } from './typed';
 /** The code of `offscreen-canvas.snippets.ts`, file by file, as it reads in Angular. */
 export const OFFSCREEN_CANVAS_ANGULAR: Record<string, InAngular> = {
   'main.js': {
-    file: 'reloj.ts',
+    file: 'puente.ts',
     note: 'Hay que esperar a que el canvas exista: afterNextRender corre cuando Angular ya lo dibujó.',
     code: `import {
   afterNextRender,
@@ -17,14 +17,14 @@ export const OFFSCREEN_CANVAS_ANGULAR: Record<string, InAngular> = {
 } from '@angular/core';
 
 @Component({
-  selector: 'app-reloj',
-  template: \`<canvas #lienzo width="240" height="240"></canvas>\`,
+  selector: 'app-puente',
+  template: \`<canvas #lienzo (pointermove)="contar($event)"></canvas>\`,
 })
-export class Reloj {
+export class Puente {
   private readonly lienzo =
     viewChild.required<ElementRef<HTMLCanvasElement>>('lienzo');
   private readonly worker = new Worker(
-    new URL('./reloj.worker', import.meta.url),
+    new URL('./puente.worker', import.meta.url),
     { type: 'module' },
   );
 
@@ -36,11 +36,16 @@ export class Reloj {
     });
     inject(DestroyRef).onDestroy(() => this.worker.terminate());
   }
+
+  // El dedo lo oye main, y se lo cuenta al worker.
+  protected contar(e: PointerEvent): void {
+    const dedo = { x: e.offsetX, y: e.offsetY };
+    this.worker.postMessage({ dedo });
+  }
 }`,
   },
 
-  'reloj.worker.js': typed('reloj.worker.js', OFFSCREEN_CANVAS_SNIPPETS['reloj.worker.js'], {
+  'puente.worker.js': typed('puente.worker.js', OFFSCREEN_CANVAS_SNIPPETS['puente.worker.js'], {
     'let lapiz': 'let lapiz: OffscreenCanvasRenderingContext2D',
-    'cuadro(ahora)': 'cuadro(ahora: number)',
   }),
 };
