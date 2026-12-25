@@ -87,6 +87,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const events: string[] = [];
   /** What the workers were asked to do. */
   const orders: unknown[] = [];
+  const lent = new Set<number>();
   let breaks = workerBreaks;
   let restarted = false;
   /** What the button to play again said. */
@@ -136,7 +137,12 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     forgetBet: () => undefined,
     slid: () => player.slides ?? false,
     paint: () => undefined,
-    lend: () => null,
+    // A real canvas throws, too: what was lent is not here any more.
+    lend: (sheet) => {
+      if (lent.has(sheet)) throw new Error(`${sheet} was lent already`);
+      lent.add(sheet);
+      return null;
+    },
   };
 
   const tray = new Proxy({}, { get: () => () => Promise.resolve() });

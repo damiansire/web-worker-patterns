@@ -285,8 +285,10 @@ export class LevelPlay {
   // ── The rounds ──
   /** This is on the page, as it came. */
   lay(...jobs: Job[]): void {
-    const last = this.sheets().at(-1);
-    if (last?.job === jobs.at(-1) && !last?.by) return;
+    const last = this.sheets().slice(-jobs.length);
+    if (last.length === jobs.length && last.every(({ job, by }, i) => job === jobs[i] && !by)) {
+      return;
+    }
     this.sheets.set(jobs.map((job) => this.sheetOf(job)));
   }
 
