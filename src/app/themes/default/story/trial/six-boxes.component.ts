@@ -460,7 +460,7 @@ export class SixBoxesComponent {
 
   protected touchPage(event: PointerEvent): void {
     if ((event.target as Element).closest('button') && this.play.phase() === 'ready') return;
-    this.stage.attend();
+    this.stage.attend(event);
   }
 
   protected newRound(): void {

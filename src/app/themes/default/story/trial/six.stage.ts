@@ -29,8 +29,6 @@ export interface StageParts {
 
 /** Where the letters go through the wall: the worker of the scene sends them this low. */
 const SLOT_Y = 452;
-/** From when the worker sends the answer to when it gets to the wall. */
-const TO_THE_WALL_S = 1.5;
 const PIECES = 8;
 /** The box is grabbed after moving this much, in px: less is a tap. */
 const DRAG_PX = 7;
@@ -71,6 +69,8 @@ export class SixStage implements SixScene {
     y: number;
     moved: boolean;
   } | null = null;
+  /** The worker sent a letter, and somebody waits for it at the wall. How high it comes. */
+  private atWall: ((y: number) => void) | null = null;
   private readonly piles = new Map<number, SVGGElement[]>();
   private lookedAt = 0;
   private cues: ((cue: SceneCue) => void) | null = null;
@@ -108,9 +108,10 @@ export class SixStage implements SixScene {
     }
   }
 
-  /** The page was touched: main sees to it. */
-  attend(): void {
-    this.main.attend();
+  /** The page was touched, there: main sees to it. */
+  attend(at: { clientX: number; clientY: number }): void {
+    const attend: (from: Spot) => void = this.main.attend;
+    attend(this.toUnits(at));
   }
 
   poke(who: 'main' | 'worker', at: number): void {
@@ -130,8 +131,8 @@ export class SixStage implements SixScene {
     body.style.setProperty('--x0', px(at.x0));
     body.style.setProperty('--y0', px(at.y0));
     body.style.setProperty('--u', `${at.k.toFixed(4)}px`);
-    body.style.setProperty('--wall', px(rooms.wallAt));
-    body.style.setProperty('--other', px(rooms.otherAt));
+    body.style.setProperty('--wall-at', px(rooms.wallAt));
+    body.style.setProperty('--other-at', px(rooms.otherAt));
     body.parentElement?.classList.toggle('is-small', at.small);
     body.parentElement?.classList.toggle('is-flat', at.flat);
     this.main.frame(rooms.main);
@@ -212,7 +213,19 @@ export class SixStage implements SixScene {
     }
     this.put();
     this.look(now);
+    this.followLetter();
   };
+
+  /** The letter that the scene draws gets to the wall, and there it is ours. */
+  private followLetter(): void {
+    if (!this.atWall) return;
+    const letter = this.parts.workerRoom.querySelector('.jh-letter') as Element;
+    const { left, top, height } = letter.getBoundingClientRect();
+    const { x, y } = this.toUnits({ clientX: left, clientY: top + height / 2 });
+    if (x > this.at.wall + this.at.thick || getComputedStyle(letter).visibility === 'hidden')
+      return;
+    this.atWall(y);
+  }
 
   /** The box, its rope and its cable where they are now. */
   private put(): void {
@@ -433,7 +446,6 @@ export class SixStage implements SixScene {
   async inHands(): Promise<void> {
     this.release();
     await this.to({ ...this.centered(HANDS, 0.62), r: 0 }, 0.3, 'power2.in');
-    this.main.attend();
     await this.to({ ...this.centered(HANDS, 0.1), o: 0 }, 0.16, 'power1.in');
     this.sparks(HANDS);
     this.job = null;
@@ -482,8 +494,10 @@ export class SixStage implements SixScene {
   async answer(job: Job, label: string): Promise<void> {
     const sent = this.worker.deliver(label);
     this.parts.body.classList.remove('is-loaded');
-    await this.wait(TO_THE_WALL_S);
-    await this.mail({ x: this.at.wall - 6, y: SLOT_Y }, job.slot);
+    const atWall = new Promise<number>((done) => (this.atWall = done));
+    const y = await Promise.race([atWall, sent.then(() => SLOT_Y)]);
+    this.atWall = null;
+    await this.mail({ x: this.at.wall - 6, y }, job.slot);
     await sent;
   }
 
@@ -518,7 +532,7 @@ export class SixStage implements SixScene {
     await this.toScissors(0.78);
     await this.snip('is-shut');
     this.shout(scissors.x, scissors.y - 168, '¡chac!');
-    this.cues?.({ kind: 'spill' });
+    this.cues?.({ kind: 'hit', force: 0.3 });
     const from = { x: this.pos.x, y: this.pos.y - 40 };
     this.pos.o = 0;
     this.job = null;

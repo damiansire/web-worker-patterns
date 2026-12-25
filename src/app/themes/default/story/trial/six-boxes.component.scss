@@ -105,10 +105,10 @@
 }
 .six-room--main {
   right: auto;
-  width: var(--wall);
+  width: var(--wall-at);
 }
 .six-room--worker {
-  left: var(--other);
+  left: var(--other-at);
 }
 /* Each room has only its own, and here nothing hangs from a cord. */
 .six
