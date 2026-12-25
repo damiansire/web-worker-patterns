@@ -548,8 +548,10 @@ export class StoryIntroComponent {
   protected togglePause(): void {
     const play = this.play();
     if (!play) return;
+    // Read first: a word or the signs had it stopped too, and from there this goes to the pause.
+    const stopped = this.stopped();
     this.clearAside();
-    if (play.paused()) play.resume();
+    if (stopped) play.resume();
     else play.pause();
   }
 
