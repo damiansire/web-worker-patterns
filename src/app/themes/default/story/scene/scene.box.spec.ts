@@ -45,10 +45,10 @@ describe('scene box', () => {
 
   it('lo que dio un trabajo es un número, la foto arreglada o cómo empieza una lista', () => {
     const g = group();
-    drawAnswer(g, '348.513 primos');
+    drawAnswer(g, '1.500 estrellas');
     expect([...g.querySelectorAll('text')].map((t) => t.textContent)).toEqual([
-      '348.513',
-      'primos',
+      '1.500',
+      'estrellas',
     ]);
     drawAnswer(g, { print: PRINT });
     expect(images(g)).toEqual([PRINT.fixed]);

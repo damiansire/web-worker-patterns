@@ -29,9 +29,6 @@ export interface Print {
 /** What a job gave: a number and what it counts, a photo, or how a list starts. */
 export type Answer = string | { print: Print; second?: Print } | { list: readonly string[] };
 
-/** The heavy job of the lessons that still count. */
-export const PRIMES_BOX: Box = { tiles: ['2', '3', '5'], words: ['contar', 'primos'] };
-
 /** Room a letter takes, out of its size (the font is monospaced). */
 const LETTER = 0.61;
 

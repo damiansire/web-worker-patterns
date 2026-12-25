@@ -142,8 +142,6 @@ export interface Scene {
 }
 
 export interface SceneOptions {
-  /** They all are now: it goes away as soon as nobody asks for it. */
-  bare?: boolean;
   /**
    * What main juggles while he is free: some balls of his own and your touches (by default), only
    * `touches`, or nothing.
