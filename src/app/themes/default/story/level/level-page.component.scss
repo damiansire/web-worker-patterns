@@ -363,6 +363,9 @@
     .goal {
       bottom: 0;
     }
+    .none {
+      display: none; // it would go over the line
+    }
     .more {
       position: relative; // over the line, that ends there
       background: var(--pp-well);
