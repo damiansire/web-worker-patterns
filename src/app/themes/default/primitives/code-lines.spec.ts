@@ -2,7 +2,7 @@ import hljs from 'highlight.js/lib/core';
 import typescript from 'highlight.js/lib/languages/typescript';
 import { ANGULAR_CODE } from '../../../core/domain/examples/angular-code';
 import { EXAMPLES } from '../../../core/domain/examples/examples.registry';
-import { codeLines } from './code-lines';
+import { codeLines, lineWith } from './code-lines';
 
 const plain = (source: string) => codeLines(source, source);
 const comment = (text: string) => `<span class="hljs-comment">${text}</span>`;
@@ -20,6 +20,14 @@ describe('codeLines: a line that does not fit goes on further in', () => {
   it('it hangs from where the line starts, and a comment from its first word', () => {
     expect(plain('go();\n    go();').map((line) => line.hang)).toEqual([2, 6]);
     expect(plain('// a word\n  // a word\n# a word').map((line) => line.hang)).toEqual([3, 5, 2]);
+  });
+
+  it('a line is found by the code it has, whatever its colors: the first one', () => {
+    const lines = colored('let a = 1; // one\n// b\n// c\ngo(a);\ngo(a);');
+    expect(lineWith(lines, 'go(a)')).toBe(2);
+    expect(lineWith(lines, 'let a')).toBe(0);
+    expect(lineWith(lines, 'stop')).toBe(-1);
+    expect(lineWith(lines, null)).toBe(-1);
   });
 
   it('what is open when a line ends goes on in the next one', () => {

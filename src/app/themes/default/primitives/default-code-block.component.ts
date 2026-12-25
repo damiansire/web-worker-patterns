@@ -4,7 +4,7 @@ import css from 'highlight.js/lib/languages/css';
 import plaintext from 'highlight.js/lib/languages/plaintext';
 import typescript from 'highlight.js/lib/languages/typescript';
 import { CodeBlockContract } from '../../../ui-contracts/code-block.contract';
-import { codeLines } from './code-lines';
+import { codeLines, lineWith } from './code-lines';
 
 hljs.registerLanguage('css', css);
 hljs.registerLanguage('plaintext', plaintext);
@@ -29,7 +29,7 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
       }
       <!-- One line of the page: inside a pre, any space or jump would be seen. -->
       <!-- prettier-ignore -->
-      <pre><code>@for (line of lines(); track $index) {<span class="code-line" [class.has-remark]="line.remark" [style.--hang]="line.hang"><span [innerHTML]="line.html || '<br>'"></span>@if (line.remark) {<span class="code-remark" [innerHTML]="line.remark"></span>}@for (more of line.more; track $index) {<span class="code-more"><span class="code-mark" [innerHTML]="more.mark"></span><span [innerHTML]="more.html"></span></span>}</span>}</code></pre>
+      <pre><code>@for (line of lines(); track $index) {<span class="code-line" [class.has-remark]="line.remark" [class.is-marked]="$index === marked()" [attr.tabindex]="$index === marked() ? -1 : null" [style.--hang]="line.hang"><span [innerHTML]="line.html || '<br>'"></span>@if (line.remark) {<span class="code-remark" [innerHTML]="line.remark"></span>}@for (more of line.more; track $index) {<span class="code-more"><span class="code-mark" [innerHTML]="more.mark"></span><span [innerHTML]="more.html"></span></span>}</span>}</code></pre>
     </figure>
   `,
   styles: [
@@ -86,6 +86,13 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
         padding-left: calc(var(--hang) * 1ch);
         text-indent: calc(var(--hang) * -1ch);
       }
+      /* It takes the focus so whoever does not see it hears it; it is not a control. */
+      .is-marked {
+        outline: none;
+        border-radius: 3px;
+        background: var(--pp-sand);
+        box-shadow: 0 0 0 3px var(--pp-sand);
+      }
       .code-more {
         display: block;
       }
@@ -134,6 +141,9 @@ export class DefaultCodeBlock implements CodeBlockContract {
   readonly label = input<string | null>(null);
   /** A short remark next to the file name. */
   readonly badge = input<string | null>(null);
+  /** Some code to look for: the first line that has it is marked. */
+  readonly mark = input<string | null>(null);
+  protected readonly marked = computed(() => lineWith(this.lines(), this.mark()));
 
   protected readonly lines = computed(() => {
     const src = this.code();

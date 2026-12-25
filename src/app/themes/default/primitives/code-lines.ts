@@ -1,4 +1,6 @@
 export interface CodeLine {
+  /** As it was written, without colors. */
+  text: string;
   html: string;
   /** Where it goes on when it does not fit, in characters from the left edge. */
   hang: number;
@@ -13,7 +15,7 @@ export interface CodeLine {
  * to look like one. A color left open when a line ends goes on in the next one.
  */
 export function codeLines(source: string, html: string): CodeLine[] {
-  const starts = source.split('\n').map(hangOf);
+  const texts = source.split('\n');
   const open: string[] = [];
   const lines: CodeLine[] = [];
   let above: Comment | null = null;
@@ -30,11 +32,17 @@ export function codeLines(source: string, html: string): CodeLine[] {
       lines.at(-1)!.more.push({ mark: comment.mark, html: comment.html });
     } else {
       const [, code, remark] = line.match(REMARK) ?? [null, line, ''];
-      lines.push({ html: code, hang: starts[i], remark, more: [] });
+      const text = texts[i];
+      lines.push({ text, html: code, hang: hangOf(text), remark, more: [] });
     }
     above = comment;
   });
   return lines;
+}
+
+/** Which is the first line that has some code in it; -1 if none does. */
+export function lineWith(lines: readonly CodeLine[], code: string | null): number {
+  return code ? lines.findIndex(({ text }) => text.includes(code)) : -1;
 }
 
 /** Under the words, if it is a comment; anything else, one step further in. */
