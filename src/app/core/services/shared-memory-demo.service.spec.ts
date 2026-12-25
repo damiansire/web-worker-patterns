@@ -107,6 +107,8 @@ describe('SharedMemoryDemoService', () => {
   });
 
   it('leaving halfway ends the painters and leaves the wall blank', async () => {
+    // A frame always goes by before a painter in main finds out that everybody left.
+    svc.pause = () => new Promise((over) => requestAnimationFrame(() => over()));
     for (const supported of [true, false]) {
       svc.supported.set(supported);
       const painting = svc.paint(example, FREE);
