@@ -13,6 +13,8 @@
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
 //   --  el worker al que main le prestaba el canvas justo antes de trabarse no pintaba nada hasta
 //       que main volvía; y al jugar otra vez, el canvas ya prestado dejaba el nivel muerto
+//   --  la ayuda de los niveles tapaba lo que explicaba; en un teléfono, un cartel que cae fuera de
+//       la pantalla o debajo de otra cosa no se puede tocar
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
 //   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
@@ -488,6 +490,31 @@ await check('02 · con la caja en pedazos, main contesta entre uno y otro', asyn
   return `entera ${whole}ms · el pedazo más largo ${longest || 'menos de 50'}ms`;
 });
 
+await check(
+  'niveles · los carteles del «?» se pueden tocar todos, y el nivel sigue donde estaba',
+  async (page) => {
+    await openExample(page, '02-main-thread');
+    const level = await playerOf(page);
+    await level.says('Soltá la caja');
+    await page.getByRole('button', { name: 'Qué es cada cosa', exact: true }).tap();
+    const signs = page.locator('default-story-signs').getByRole('button');
+    await signs.first().waitFor();
+    const told = new Set();
+    for (const sign of await signs.all()) {
+      await sign.tap({ timeout: 3_000 }); // it doesn't, if there is something over it
+      told.add(await page.locator('.lv-bubble').innerText());
+    }
+    assert(told.size >= 4, `main contó ${told.size} cosas`);
+    await level.press('Listo');
+    await signs.first().waitFor({ state: 'detached', timeout: 3_000 });
+    await level.press('Soltar la caja');
+    await level.says('Main está ocupado');
+    return `${told.size} carteles`;
+  },
+  // A phone, once its browser took its share: where they have the least room.
+  { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true },
+);
+
 await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo movía', async (page) => {
   await openExample(page, '16-compositor-vs-main');
   const level = await playerOf(page);
@@ -797,7 +824,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 25;
+const EXPECTED_CHECKS = 26;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
