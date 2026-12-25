@@ -1,0 +1,129 @@
+import { PRIMES_BOX } from '../scene/scene.box';
+import { AGAIN, LevelPlay, MainWork, WorkerWork } from './level.play';
+
+/**
+ * What the levels have in common: it happens to you, you see the way out, and then another box
+ * comes and you decide. When it is over, the code of what happened stays beside it. The talk goes
+ * on by itself: on the way it only waits for you to let the box go.
+ */
+export interface LevelScript {
+  /** What is there, before anything happens. */
+  opening?(play: LevelPlay): Promise<void>;
+  /** The box falls on main. `again` goes straight to it. Gives the first star. */
+  happens(play: LevelPlay, again: boolean): Promise<void>;
+  /** The same box, for a worker. Gives the second star. */
+  solved(play: LevelPlay): Promise<void>;
+  /** Another box: who should have it? Resolves with the right answer. Gives the third star. */
+  chooses(play: LevelPlay): Promise<void>;
+  /** What main asks for when the first star is missing. */
+  missing: string;
+  /** What is left of the level. */
+  goodbye: string;
+}
+
+/** How long main has the box. Long enough to notice, and never more than 2.5 s. */
+export const LONG_MS = 2200;
+/** The second time it is only a reminder. */
+export const SHORT_MS = 1200;
+/** If nobody knocks on the door by then, main does. */
+const KNOCK_MS = 7000;
+
+/** Plays a level. Whoever had already fixed it goes straight to what is missing. */
+export async function playLevel(
+  play: LevelPlay,
+  level: LevelScript,
+  { fromTheTop = false } = {},
+): Promise<void> {
+  const known = !fromTheTop && play.has('fixed');
+  let chose = known && play.has('knows');
+  if (!known) {
+    await level.opening?.(play);
+    await level.happens(play, false);
+    await level.solved(play);
+  }
+  while (!chose || !play.has('saw')) {
+    if (!play.has('saw')) {
+      play.show('main', level.missing);
+      await play.ask({ ...AGAIN, star: true });
+      await level.happens(play, true);
+      continue;
+    }
+    await level.chooses(play);
+    chose = true;
+  }
+  play.mood('won');
+  play.showCode();
+  await play.goodbye(level.goodbye);
+}
+
+/**
+ * The box hangs over main until you let it go, and then it is his. This is the only wait of the
+ * level: `again` skips it, because the button that brought you here was already it.
+ */
+export async function theBoxFalls(
+  play: LevelPlay,
+  {
+    ask,
+    ready = '¡Ahí va! Prepará el dedo.',
+    note,
+    before,
+    again,
+  }: {
+    ask: string;
+    ready?: string;
+    note: string;
+    /** What has to be going when it falls. */
+    before?: () => Promise<void>;
+    again: boolean;
+  },
+): Promise<MainWork> {
+  play.hang(PRIMES_BOX);
+  if (!again) {
+    play.show('main', ask);
+    await play.ask({ id: 'drop', label: 'Soltar la caja', icon: 'box', who: 'main' });
+  }
+  play.show('main', ready);
+  await (before?.() ?? play.wait(again ? 1400 : 1000));
+  return play.mainWorks({ ms: LONG_MS, note });
+}
+
+/** The worker is called. You can knock on the door; if you don't, main does. */
+export async function callTheWorker(play: LevelPlay, ask: string): Promise<void> {
+  play.show('main', ask);
+  play.scene.invite(true);
+  await play.invite(
+    { id: 'knock', label: 'Golpear la puerta', icon: 'door', who: 'worker' },
+    KNOCK_MS,
+  );
+  play.scene.knock();
+  play.scene.invite(false);
+  await play.wait(450);
+  play.mood('worker');
+  await play.scene.workerEnter();
+}
+
+/** The worker takes the same box main had and does it, on his own thread. */
+export async function theWorkerDoesIt(
+  play: LevelPlay,
+  limit: number,
+  meanwhile: string,
+): Promise<Extract<WorkerWork, { ms: number }>> {
+  for (;;) {
+    play.show('main', meanwhile);
+    await play.scene.handToWorker(PRIMES_BOX);
+    const work = await play.workerWorks(limit);
+    if ('ms' in work) {
+      await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);
+      play.mood('main');
+      return work;
+    }
+    await play.scene.fumble();
+    await tryAnother(play);
+  }
+}
+
+/** The script of the worker didn't arrive, or it broke. Nobody pretends that it did. */
+export async function tryAnother(play: LevelPlay): Promise<void> {
+  play.show('worker', 'Uy, no pude arrancar. Probemos de nuevo.');
+  await play.ask(AGAIN);
+}

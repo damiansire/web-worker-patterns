@@ -1,0 +1,131 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  font-size: var(--fs-body);
+}
+.lanes {
+  flex: 1;
+  display: grid;
+  gap: 0.4em;
+  min-width: 0;
+}
+.lane {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.track {
+  position: relative;
+  flex: 1;
+  height: 1.9em;
+  border: 1.5px solid var(--ink);
+  border-radius: 0.6em;
+  background: #fdf0e1;
+}
+.lane[data-lane='worker'] .track {
+  background: #f3ecfb;
+}
+/* Nobody there: no bar, just the place where it would go. */
+.lane .track.is-off {
+  border: 1.5px dashed var(--pp-line-strong);
+  background: none;
+}
+.job,
+.took {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.job {
+  min-width: 0.4em;
+  border-inline: 1.5px solid var(--ink);
+  background: #c9b8ec;
+}
+/* How long it took: at the end of the job, over the touches (they are usually at the start). */
+.took {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4em;
+  padding-right: 1em;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.took.is-out {
+  padding: 0 0 0 0.7em;
+}
+/* Main's comes with ice: the page didn't answer. */
+.lane[data-lane='main'] .job {
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.55) 0 0.35em, transparent 0.35em 1.1em),
+    #cfe4f5;
+}
+/* The box, as in the scene. */
+.box {
+  flex: none;
+  width: 1.05em;
+  height: 0.95em;
+  border-radius: 0.2em;
+  background: linear-gradient(var(--pp-ink-2) 66%, #f3c24f 66% 80%, var(--pp-ink-2) 80%);
+}
+.tap {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 1.45em;
+  height: 1.45em;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--pp-peach-2);
+  font-size: 0.86em;
+  font-weight: 800;
+  transform: translate(-50%, -50%);
+}
+.tick {
+  position: absolute;
+  top: 50%;
+  width: 0.8em;
+  height: 0.8em;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--thread-main);
+  transform: translate(-50%, -50%);
+}
+.lane[data-lane='worker'] .tick {
+  background: var(--thread-worker);
+}
+.sum {
+  flex: none;
+  display: grid;
+  gap: 0.15em;
+  width: 15.5em;
+  min-height: 2.6em;
+  align-content: center;
+  line-height: 1.3;
+
+  b {
+    font-weight: 800;
+  }
+  span {
+    color: var(--ink-muted);
+    font-size: 0.88em;
+    font-weight: 600;
+  }
+}
+/* One below the other: the phrase goes under the bars, in one line. */
+:host-context([data-view='tall']) .sum {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2em;
+  width: auto;
+  min-height: 1.4em;
+}
+@media (max-width: 520px) {
+  .sum span {
+    display: none;
+  }
+}

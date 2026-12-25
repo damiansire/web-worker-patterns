@@ -24,7 +24,10 @@ export const STAR_NAMES: Readonly<Record<StarId, string>> = {
 export interface LevelGoals {
   /** Every path the level saves. */
   paths: readonly string[];
-  /** The paths that give each of the first two stars: any of them does. */
+  /**
+   * The paths that give each of the first two stars: any of them does, and the first one is the
+   * one that is saved from now on.
+   */
   saw: readonly string[];
   fixed: readonly string[];
   /** What to do for each star. */
@@ -53,8 +56,8 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     },
   },
   queue: {
-    paths: ['block'],
-    saw: ['block'],
+    paths: ['seen', 'block'],
+    saw: ['seen', 'block'],
     fixed: ['block'],
     asks: {
       saw: 'Tocá el botón mientras main está ocupado.',
@@ -73,11 +76,6 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     },
   },
 };
-
-/** Cuántos toques pide el reto de "Tic, tac": uno por tic. */
-export const TICK_TOUCHES = 5;
-/** Cuántos clics en fila pide el reto de "La fila de main". */
-export const QUEUE_CLICKS = 5;
 
 /** What is known about a level to count its stars. */
 export interface StarFacts {

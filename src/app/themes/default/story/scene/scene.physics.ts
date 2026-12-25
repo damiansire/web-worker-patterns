@@ -52,3 +52,23 @@ export function jugglePoint(phase: number, span = 92, height = 190): { x: number
   const y = p < 0.5 ? -Math.sin(angle) * height : -Math.sin(angle) * 16;
   return { x, y };
 }
+
+/**
+ * Where to draw the marks of some touches so that every one can be read: each one where it was
+ * made, or as near as it fits. The ones on the same spot stay around it.
+ */
+export function spread(
+  spots: readonly { x: number; y: number }[],
+  gap: number,
+): { x: number; y: number }[] {
+  const placed: { x: number; y: number }[] = [];
+  for (const spot of spots) {
+    let at = { x: spot.x, y: spot.y };
+    for (let i = 1; placed.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < gap); i++) {
+      const far = (gap / 4) * Math.sqrt(i);
+      at = { x: spot.x + Math.cos(i * 2.4) * far, y: spot.y + Math.sin(i * 2.4) * far };
+    }
+    placed.push(at);
+  }
+  return placed;
+}

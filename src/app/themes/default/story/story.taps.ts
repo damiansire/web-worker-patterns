@@ -30,11 +30,11 @@ export const waitOf = (tap: Tap): number => tap.handled - tap.at;
 const number = (n: number, digits: number) =>
   n.toLocaleString('es', { maximumFractionDigits: digits });
 
-/** "1,8 s", "2 s". */
-export const secs = (ms: number): string => `${number(ms / 1000, 1)} s`;
+/** "1,8 s", "2 s": the number and its unit never split in two lines. */
+export const secs = (ms: number): string => `${number(ms / 1000, 1)}\xa0s`;
 
-/** What a wait looks like: too short to notice it, or its seconds. */
-export const waitText = (ms: number): string => (ms < AT_ONCE_MS ? 'al toque' : secs(ms));
+/** How long something took. The shortest took something too: "0 s" would be a lie. */
+export const tookText = (ms: number): string => (ms < AT_ONCE_MS ? 'menos de 0,1\xa0s' : secs(ms));
 
 /** "una vez", "4 veces". */
 export const times = (n: number): string => (n === 1 ? 'una vez' : `${n} veces`);
@@ -47,16 +47,23 @@ export interface TapRow {
   text: string;
 }
 
-/** The first `max` touches in the order main gets to them, and how many are left out. */
+/**
+ * The touches in the order main gets to them, in `lines` lines: if they don't fit, the last line
+ * is for how many more there were.
+ */
 export function tapRows(
-  taps: readonly Tap[],
+  round: Round,
   longestMs: number,
-  max = 5,
+  lines = 5,
 ): { rows: TapRow[]; more: number } {
-  const rows = taps.slice(0, max).map((tap, i) => ({
+  const { taps } = round;
+  // With main free there was no wait. With main busy there was one, even if it was short.
+  const free = !busyMs(round);
+  const shown = taps.length > lines ? taps.slice(0, lines - 1) : taps;
+  const rows = shown.map((tap, i) => ({
     n: i + 1,
     share: Math.min(1, Math.max(0, waitOf(tap) / longestMs)),
-    text: waitText(waitOf(tap)),
+    text: free && waitOf(tap) < AT_ONCE_MS ? 'al toque' : tookText(waitOf(tap)),
   }));
   return { rows, more: taps.length - rows.length };
 }
@@ -66,51 +73,75 @@ export type Lane = 'main' | 'worker';
 /** One go at the box: who had it and when, and the touches that main got meanwhile. */
 export interface Round {
   start: number;
-  jobs: readonly { lane: Lane; from: number; to: number }[];
+  /** `to` is null while they are still at it. */
+  jobs: readonly { lane: Lane; from: number; to: number | null }[];
   taps: readonly Tap[];
+  /** When the clock of each thread ticked, if they had one. */
+  ticks?: Readonly<Record<Lane, readonly number[]>>;
 }
 
-/** The bars draw at least this much time, so that a short job looks short. */
-const MIN_SPAN_MS = 3000;
+/**
+ * The bars draw at least this much time: a short job looks short, and after the box of main there
+ * is room to write how long it took.
+ */
+const MIN_SPAN_MS = 3400;
+/** What its time takes at the end of a job, in percent of the bar on a phone. */
+const TEXT_FITS = 28;
 
-/** How much time the bars have to draw, to fit all of these rounds on the same scale. */
-export function spanOf(rounds: readonly (Round | null)[]): number {
+/**
+ * How much time the bars have to draw, to fit all of these rounds on the same scale. `now` is
+ * for the job that is still going.
+ */
+export function spanOf(rounds: readonly Round[], now = 0): number {
   const ends = rounds.flatMap((r) =>
-    r ? [...r.jobs.map((j) => j.to), ...r.taps.map((t) => t.at)].map((at) => at - r.start) : [],
+    [
+      ...r.jobs.map((j) => j.to ?? now),
+      ...r.taps.map((t) => t.at),
+      ...(r.ticks ? [...r.ticks.main, ...r.ticks.worker] : []),
+    ].map((at) => at - r.start),
   );
   return Math.max(MIN_SPAN_MS, ...ends.map((ms) => ms * 1.04));
 }
 
 export interface LaneView {
   lane: Lane;
-  /** In percent of the bar. */
-  jobs: { left: number; width: number; text: string }[];
+  /**
+   * In percent of the bar. The text is how long it took, once it is over: at the end of the job,
+   * or out of it, right after, if it doesn't fit or there are touches there.
+   */
+  jobs: { left: number; width: number; text: string; textOut: boolean }[];
   taps: { left: number; n: number }[];
+  ticks: number[];
 }
 
 /** The two bars of a round. The touches go on main's: he is the one who has to answer them. */
-export function lanesOf(round: Round, spanMs: number): LaneView[] {
+export function lanesOf(round: Round, spanMs: number, now = 0): LaneView[] {
   const at = (ms: number) => ((ms - round.start) / spanMs) * 100;
   return (['main', 'worker'] as const).map((lane) => ({
     lane,
     jobs: round.jobs
       .filter((job) => job.lane === lane)
-      .map((job) => ({
-        left: at(job.from),
-        width: at(job.to) - at(job.from),
-        text: secs(job.to - job.from),
-      })),
+      .map((job) => {
+        const left = at(job.from);
+        const width = Math.max(0, at(job.to ?? now) - left);
+        const text = job.to === null ? '' : tookText(job.to - job.from);
+        const end = left + width;
+        const touched = lane === 'main' && round.taps.some((tap) => at(tap.at) > end - TEXT_FITS);
+        return { left, width, text, textOut: width < TEXT_FITS || (touched && end < 80) };
+      }),
     taps: lane === 'main' ? round.taps.map((tap, i) => ({ left: at(tap.at), n: i + 1 })) : [],
+    ticks: (round.ticks?.[lane] ?? []).map(at),
   }));
 }
 
 /** How long main had the box, in ms. */
 export const busyMs = (round: Round): number =>
-  round.jobs.filter((j) => j.lane === 'main').reduce((ms, j) => ms + j.to - j.from, 0);
+  round.jobs.filter((j) => j.lane === 'main').reduce((ms, j) => ms + (j.to ?? j.from) - j.from, 0);
 
 /** What a round comes down to. */
 export function roundText(round: Round): string {
   const ms = busyMs(round);
+  if (round.ticks) return ms ? `${secs(ms)} sin un tic` : 'Los dos a la par';
   if (ms) return `${secs(ms)} sin contestarte`;
   return round.taps.length ? 'Te contestó siempre' : 'Main estuvo libre';
 }
@@ -120,7 +151,8 @@ const ABOUT_THE_SAME = 1.25;
 
 /** What the worker says about how long it took, compared to main with the same box. */
 export function comparedToMain(workerMs: number, mainMs: number): string {
-  if (workerMs > mainMs * ABOUT_THE_SAME) return 'Tardé un poco más que main.';
-  if (mainMs > workerMs * ABOUT_THE_SAME) return 'Tardé un poco menos que main.';
-  return 'Tardé lo mismo que main.';
+  const by = Math.max(workerMs / mainMs, mainMs / workerMs);
+  if (by <= ABOUT_THE_SAME) return 'Tardé lo mismo que main.';
+  const little = by < 2 ? 'un poco ' : '';
+  return `Tardé ${little}${workerMs > mainMs ? 'más' : 'menos'} que main.`;
 }

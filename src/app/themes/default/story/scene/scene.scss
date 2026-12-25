@@ -131,6 +131,12 @@
   font-weight: 700;
   fill: var(--jh-ink);
 }
+/* Who is who, and which door to knock on: they have to be read on a phone, where the drawing is
+   two thirds of this size. */
+.jh-badge-text,
+.jh-door-text {
+  font-size: 20px;
+}
 .jh-clock .jh-white {
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line-thin);
@@ -240,6 +246,9 @@
 .jh-hanging :is(.jh-cord, .jh-lampshade, .jh-bulb) {
   opacity: 0;
 }
+.jh-hanging .jh-block {
+  cursor: pointer;
+}
 
 /* ── Personajes ── */
 .jh-contact {
@@ -305,9 +314,6 @@
   fill: var(--jh-white);
   stroke: var(--jh-ink);
   stroke-width: 2;
-}
-.jh-badge-main {
-  font-size: 14px;
 }
 .jh-eye .jh-eye-lid > .jh-white {
   stroke: var(--jh-ink);
@@ -407,7 +413,7 @@
   stroke-width: var(--jh-line);
 }
 .jh-tray-label {
-  font-size: 21px;
+  font-size: 24px;
 }
 .jh-card {
   fill: var(--jh-white);
@@ -511,30 +517,4 @@
 /* Only what the level uses. */
 .jh-bare :is(.jh-clock, .jh-monitor, .jh-front) {
   display: none;
-}
-
-/* ── Lo que agregan los niveles ── */
-.jh-board-value {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 44px;
-  fill: var(--jh-ink);
-}
-.jh-tic {
-  fill: var(--pp-green-2);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line-thin);
-}
-.jh-queued-fill {
-  fill: var(--pp-green-2);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line-thin);
-}
-/* Elementos HTML fijados a la escena: la escena los ubica con transform. */
-.jh-pin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  pointer-events: none;
 }
