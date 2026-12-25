@@ -20,11 +20,9 @@ describe('un minuto: lo que se lee', () => {
     expect(words.afterBlock(1960, 1)).toContain('Tocaste una vez');
   });
 
-  it('un número largo se lee con puntos', () => {
-    expect(words.totalText(412034)).toBe('412.034');
-  });
-
-  it('cada toque de la enorme cuenta el primo que sigue', () => {
-    expect([1, 2, 3, 14].map(words.primeAt)).toEqual([2, 3, 5, 43]);
+  it('quien escucha la pantalla sabe qué foto es y cuánto le falta', () => {
+    const huge = { id: 1, kind: 'huge', picture: 'beach' } as const;
+    expect(words.labelOf(huge, 3)).toBe('Arreglar una foto, main en la playa: 3 de 14');
+    expect(words.labelOf({ ...huge, kind: 'answer' }, 0)).toContain('arreglada');
   });
 });

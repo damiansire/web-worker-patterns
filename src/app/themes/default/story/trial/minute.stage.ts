@@ -1,9 +1,9 @@
 import gsap from 'gsap';
+import { photoBox } from '../photo/photo.print';
 import { createScene, Scene, SceneCue } from '../scene/scene';
-import { PRIMES_BOX } from '../scene/scene.box';
 import { svgEl } from '../scene/scene.svg';
 import { frameFor } from '../story.home';
-import { Card, Part, partOf, Touch } from './minute.desk';
+import { Card, Part, partOf, PHOTOS, TAPS, Touch } from './minute.desk';
 import {
   At,
   DeskLayout,
@@ -16,7 +16,6 @@ import {
   rowAt,
 } from './minute.layout';
 import type { MinuteScene } from './minute.play';
-import { primeAt } from './minute.words';
 
 /**
  * Everything that moves in "Un minuto": the cards, the two hands of the player, the violet one,
@@ -47,6 +46,8 @@ const REACH = 66;
 const LEAN = -13;
 /** Out of the stage, to the right. */
 const OUT = 170;
+/** The photo of the huge one, in parts of how wide the card is: from its middle, and how high it is. */
+const PRINT = { top: -0.31, h: 0.48 };
 
 const WHO = {
   main: { skin: 'var(--pp-peach-2)', arm: 'var(--pp-peach)' },
@@ -311,10 +312,12 @@ export class MinuteStage implements MinuteScene {
     const { k } = this.at;
     this.leftNext = !this.leftNext;
     const side = this.leftNext ? -1 : 1;
-    this.slap(this.leftNext ? this.left : this.right, { x: side * 46, y: -26 });
+    const wide = (this.at.size * HUGE_SIZE) / k;
+    const at = { x: side * 46, y: wide * (PRINT.top + (PRINT.h * (n - 0.5)) / TAPS) };
+    this.slap(this.leftNext ? this.left : this.right, at);
     this.squash(el, 0.94);
     this.cues?.({ kind: 'hit', force: 0.24 });
-    this.pop(String(primeAt(n)), { x: side * (20 + (n % 3) * 22), y: -84 });
+    this.dust(at, side);
     if (!this.calm) {
       gsap.fromTo(el, { rotation: side * 1.6 }, { rotation: 0, duration: 0.2, ease: 'power2.out' });
       gsap.fromTo(el, { y: this.at.card.y + 5 * k }, { y: this.at.card.y, duration: 0.16 });
@@ -421,11 +424,11 @@ export class MinuteStage implements MinuteScene {
     gsap.to([this.left, this.right], { y: down, duration, ease: 'power2.in' });
     gsap.to(parts.cursor, { autoAlpha: 0, duration: 0.2 });
     this.order = [];
-    const scene = createScene(parts.scene, this.calm, { bare: true });
+    const scene = createScene(parts.scene, this.calm);
     this.scene = scene;
     scene.onCue((cue) => this.cues?.(cue));
     scene.frame(frameFor(size.w, size.h, room.spot));
-    scene.hang(PRIMES_BOX, { y: HANGS_AT });
+    scene.hang(photoBox(PHOTOS.at(-1)!), { y: HANGS_AT });
     // The room comes up with CSS: the scene stops GSAP's clock for as long as it is out of sight.
     await this.pass(1.15);
   }
@@ -444,6 +447,7 @@ export class MinuteStage implements MinuteScene {
   }
 
   async offMain(): Promise<void> {
+    void this.parts.drawn().then(() => this.parts.page.pop('photo'));
     await this.scene?.thaw();
   }
 
@@ -498,8 +502,26 @@ export class MinuteStage implements MinuteScene {
     });
   }
 
+  /** What was stuck to the photo flies off that spot, in units from the middle of the card. */
+  private dust({ x, y }: At, side: number): void {
+    if (this.calm) return;
+    const { card, k } = this.at;
+    for (const [out, up] of FLAKES) {
+      const el = document.createElement('i');
+      el.className = 'min-flake';
+      this.parts.air.append(el);
+      const turn = side * out;
+      gsap.set(el, { x: card.x + (x + turn * 0.3) * k, y: card.y + y * k, rotation: turn });
+      gsap.to(el, { x: `+=${turn * k}`, rotation: turn * 4, duration: 0.6, ease: 'power1.out' });
+      gsap.to(el, { y: `-=${up * k}`, duration: 0.22, ease: 'power2.out' });
+      gsap.to(el, { y: `+=${70 * k}`, duration: 0.38, delay: 0.22, ease: 'power2.in' });
+      gsap.to(el, { autoAlpha: 0, duration: 0.16, delay: 0.44 });
+      this.after(0.62, () => el.remove());
+    }
+  }
+
   /** Something jumps out of the card, in units from its middle. */
-  private pop(text: string, { x, y }: At, kind = 'min-prime'): void {
+  private pop(text: string, { x, y }: At, kind: string): void {
     const { card, k } = this.at;
     const el = document.createElement('span');
     el.className = kind;
@@ -542,10 +564,18 @@ export class MinuteStage implements MinuteScene {
   }
 }
 
+/** How far out and how high each flake of the old photo flies. */
+const FLAKES: readonly (readonly [number, number])[] = [
+  [18, 46],
+  [58, 30],
+  [94, 12],
+  [-30, 34],
+];
+
 /** Where each line of the wood starts, how long it is and how far down: in parts of the desk. */
 const GRAIN: readonly (readonly [number, number, number])[] = [
   [0.04, 0.12, 0.16],
-  [0.22, 0.09, 0.5],
+  [0.2, 0.09, 0.66],
   [0.02, 0.1, 0.78],
   [0.36, 0.07, 0.9],
   [0.6, 0.08, 0.84],

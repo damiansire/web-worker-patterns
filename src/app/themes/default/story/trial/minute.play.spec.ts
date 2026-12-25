@@ -1,4 +1,4 @@
-import { PILE, TAPS } from './minute.desk';
+import { PHOTOS, PILE, TAPS } from './minute.desk';
 import { MinuteHands, MinutePlay, MinuteScene, Phase } from './minute.play';
 import * as words from './minute.words';
 
@@ -7,7 +7,7 @@ const HERE = { x: 0, y: 0 };
 const HEART = { kind: 'heart' } as const;
 
 /** The story without a drawing: everything takes its time, that is all. */
-function rehearse({ countMs = 3800, breaks = false } = {}) {
+function rehearse({ helpMs = 3800, breaks = false } = {}) {
   const scene = {
     reset: vi.fn(),
     visit: vi.fn(() => after(250)),
@@ -24,10 +24,9 @@ function rehearse({ countMs = 3800, breaks = false } = {}) {
     offMain: vi.fn(() => after(700)),
   } satisfies MinuteScene;
   const hands = {
-    count: vi.fn(async () => {
-      await after(countMs);
+    fix: vi.fn(async () => {
+      await after(helpMs);
       if (breaks) throw new Error('worker');
-      return 412034;
     }),
     block: vi.fn(async () => {
       await after(2000);
@@ -77,12 +76,12 @@ describe('un minuto: la historia', () => {
       'main',
       'over',
     ]);
-    expect(play.page()).toMatchObject({ total: 412034, asked: false });
+    expect(play.page()).toMatchObject({ fixed: PHOTOS.length, asked: false });
     expect(play.page().typed).toMatch(/^hola\?\?/);
     expect(play.line()).toBe(words.THE_HAND);
     expect(scene.pat).toHaveBeenCalledTimes(TAPS);
-    expect(hands.count).toHaveBeenCalledTimes(1);
-    expect(hands.block).toHaveBeenCalledTimes(1);
+    expect(hands.fix.mock.calls).toEqual([[PHOTOS[1]]]);
+    expect(hands.block.mock.calls).toEqual([[PHOTOS[2]]]);
   });
 
   it('las primeras llegan de a una, y sin tocar nada no pasa nada más', async () => {
@@ -109,7 +108,7 @@ describe('un minuto: la historia', () => {
     await run(20000);
     expect(play.cards()).toHaveLength(1 + PILE);
     expect(play.page()).toMatchObject({ likes, typed });
-    for (let i = play.counted(); i < TAPS; i++) tapFirst();
+    for (let i = play.taps(); i < TAPS; i++) tapFirst();
     await run(200);
     expect(play.stuck()).toBe(false);
     expect(play.cards()).toHaveLength(PILE);
@@ -137,28 +136,28 @@ describe('un minuto: la historia', () => {
     await until('helped');
     await run(2000);
     expect(play.stuck()).toBe(false);
-    expect(hands.count).toHaveBeenCalled();
+    expect(hands.fix).toHaveBeenCalled();
     // Con una sin hacer en las manos, la respuesta espera atrás.
     await run(8000);
     const kinds = play.cards().map((c) => c.kind);
     expect(kinds).toHaveLength(2);
     expect(kinds.at(-1)).toBe('answer');
     expect(play.note()).toBe(words.IT_IS_BACK);
-    expect(play.page().total).toBe(TAPS); // la de antes: la nueva todavía no la puso nadie
+    expect(play.page()).toMatchObject({ fixed: 1, asked: true }); // todavía no la puso nadie
     play.tap(play.cards()[0].id);
     await run(400);
     expect(play.note()).toBe(words.PUT_IT);
     play.tap(play.cards()[0].id);
     await run(600);
-    expect(play.page().total).toBe(412034);
+    expect(play.page()).toMatchObject({ fixed: 2, asked: false });
   });
 
-  it('si el worker se rompe, la cuenta te toca a vos y la historia sigue', async () => {
+  it('si el worker se rompe, la foto te toca a vos y la historia sigue', async () => {
     const { play, until, seen } = rehearse({ breaks: true });
     void play.start();
     await until('over');
     expect(seen.filter((phase) => phase === 'huge')).toHaveLength(2);
-    expect(play.page().total).toBe(TAPS);
+    expect(play.page().fixed).toBe(PHOTOS.length);
   });
 
   it('lo que tocás en la página también cae en la mesa, mientras haya lugar', async () => {
@@ -174,7 +173,7 @@ describe('un minuto: la historia', () => {
     const { play, run, tapFirst, until, scene } = rehearse();
     void play.start();
     await until('helped');
-    for (let i = 0; i < 60 && play.page().total !== 412034; i++) await run(200, tapFirst);
+    for (let i = 0; i < 60 && play.page().fixed < 2; i++) await run(200, tapFirst);
     play.touch(HEART, HERE);
     await run(4000);
     expect(scene.reveal).not.toHaveBeenCalled();
@@ -204,7 +203,24 @@ describe('un minuto: la historia', () => {
     expect(play.cards()).toHaveLength(0);
   });
 
-  it.each([400, 3000, 9000, 13000])('pedir la cuenta a los %i ms no traba nada', async (ms) => {
+  it('la última foto es de main: antes no se puede pedir, y su botón también se la suelta', async () => {
+    const { play, scene, run, until, tapFirst } = rehearse();
+    void play.start();
+    expect(play.offers()).toBe(true);
+    await until('helped');
+    for (let i = 0; i < 60 && play.page().fixed < 2; i++) await run(200, tapFirst);
+    expect(play.offers()).toBe(false);
+    play.press(HERE);
+    expect(play.cards().map((card) => card.kind)).toEqual(['poke']);
+    await until('dare', () => play.tap(play.cards()[0]?.id ?? 0));
+    expect(play.offers()).toBe(true);
+    play.press(HERE);
+    await run(400);
+    expect(scene.onMain).toHaveBeenCalledTimes(1);
+    expect(play.page()).toMatchObject({ fixed: 2, asked: true });
+  });
+
+  it.each([400, 3000, 9000, 13000])('pedir una foto a los %i ms no traba nada', async (ms) => {
     const { play, run, until, tapFirst } = rehearse();
     void play.start();
     await run(ms, tapFirst);
@@ -217,7 +233,7 @@ describe('un minuto: la historia', () => {
     for (let seed = 1; seed <= 25; seed++) {
       let state = seed * 7919;
       const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
-      const { play, until, tapFirst } = rehearse({ countMs: 500 + random() * 6000 });
+      const { play, until, tapFirst } = rehearse({ helpMs: 500 + random() * 6000 });
       void play.start();
       await until('over', () => {
         const dice = random();
@@ -240,7 +256,7 @@ describe('un minuto: la historia', () => {
     await run(1000);
     expect(scene.reset).toHaveBeenCalledTimes(2);
     expect(play.stuck()).toBe(false);
-    expect(play.page()).toMatchObject({ likes: 0, typed: '', total: null });
+    expect(play.page()).toMatchObject({ likes: 0, typed: '', fixed: 0 });
     expect(play.cards()).toHaveLength(1);
     await until('over');
   });

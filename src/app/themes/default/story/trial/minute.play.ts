@@ -1,4 +1,5 @@
 import { computed, signal } from '@angular/core';
+import type { Picture } from '../../../../core/domain/workers/photo.pictures';
 import { createPace } from '../story.pace';
 import type { Blocked } from './blocker';
 import {
@@ -7,6 +8,7 @@ import {
   donePage,
   NewCard,
   PageView,
+  PHOTOS,
   PILE,
   ROOM,
   TAPS,
@@ -52,15 +54,15 @@ export interface MinuteScene {
 
 /** Who really works. */
 export interface MinuteHands {
-  count(): Promise<number>;
-  block(): Promise<Blocked>;
+  fix(picture: Picture): Promise<void>;
+  block(picture: Picture): Promise<Blocked>;
 }
 
 /** Between two touches of whoever visits, so that they are told apart. */
 const BREATH_MS = 260;
 /** If the player leaves the huge one alone, the row grows anyway. */
 const IMPATIENT_MS = 1500;
-/** The last number is seen on the page before the desk goes away. */
+/** The second photo is seen on the page before the desk goes away. */
 const SEEN_MS = 1100;
 /** What the player adds to the desk at the end is waited for this long. */
 const PATIENCE_MS = 5000;
@@ -77,8 +79,8 @@ export class MinutePlay {
   readonly page = signal<PageView>(BLANK);
   /** Whoever attends the page has something huge: it doesn't answer. */
   readonly stuck = signal(false);
-  /** How many taps the huge one already got. */
-  readonly counted = signal(0);
+  /** How many the huge one already got. */
+  readonly taps = signal(0);
   /** A few words next to the card. */
   readonly note = signal('');
   /** What main says. */
@@ -86,6 +88,12 @@ export class MinutePlay {
   /** The violet hand asks for it. */
   readonly asking = signal(false);
   readonly withMain = computed(() => ['main', 'dare', 'stuck', 'over'].includes(this.phase()));
+  /** The button of the next photo is of some use. The last one waits for main. */
+  readonly offers = computed(() => {
+    const { asked, fixed } = this.page();
+    if (this.withMain()) return this.phase() === 'dare';
+    return !asked && fixed < PHOTOS.length - 1;
+  });
 
   private pace = createPace();
   /** Each time it starts is a life: what was left of the one before doesn't go on. */
@@ -121,7 +129,7 @@ export class MinutePlay {
     this.page.set(BLANK);
     this.stuck.set(false);
     this.asking.set(false);
-    this.counted.set(0);
+    this.taps.set(0);
     this.line.set('');
     this.phase.set('small');
     this.scene.reset();
@@ -170,7 +178,7 @@ export class MinutePlay {
     if (card.kind === 'huge') {
       if (!this.stuck()) return; // still falling, or the violet hand is coming for it
       this.pat(card);
-      if (this.counted() < TAPS) return;
+      if (this.taps() < TAPS) return;
     }
     const sent = this.scene.send(card);
     this.cards.update(([, ...others]) => others);
@@ -193,9 +201,10 @@ export class MinutePlay {
     }
   }
 
-  /** The button of the page, pressed by the player. */
+  /** The button of the next photo, pressed by the player. */
   press(from: At): void {
-    if (this.page().asked || this.withMain()) this.touch({ kind: 'poke' }, from);
+    if (!this.offers()) this.touch({ kind: 'poke' }, from);
+    else if (this.withMain()) this.drop();
     else this.ask();
   }
 
@@ -205,10 +214,10 @@ export class MinutePlay {
   }
 
   // ── The story ──
-  /** Another prime. What the notes say follows the taps: nobody has to read them in time. */
+  /** Another strip. What the notes say follows the taps: nobody has to read them in time. */
   private pat(card: Card): void {
-    const n = this.counted() + 1;
-    this.counted.set(n);
+    const n = this.taps() + 1;
+    this.taps.set(n);
     this.scene.pat(card, n);
     if (n === 4) this.note.set(words.IT_GROWS);
     if (n === 9) this.note.set(words.NO_ANSWER);
@@ -223,8 +232,8 @@ export class MinutePlay {
 
   private ask(): void {
     this.page.update((page) => ({ ...page, asked: true }));
-    this.counted.set(0);
-    this.huge = this.add({ kind: 'huge' });
+    this.taps.set(0);
+    this.huge = this.add({ kind: 'huge', picture: this.nextPhoto() });
     this.scene.drop(this.huge);
     this.check();
   }
@@ -244,7 +253,7 @@ export class MinutePlay {
     return gone() ? never() : huge;
   }
 
-  /** The player counts, tap by tap, and the row grows meanwhile. */
+  /** The player fixes it, tap by tap, and the row grows meanwhile. */
   private async byHand(huge: Card, gone: () => boolean, note = words.HUGE): Promise<void> {
     this.phase.set('huge');
     this.stuck.set(true);
@@ -262,7 +271,7 @@ export class MinutePlay {
   private async crowd(gone: () => boolean): Promise<void> {
     for (let n = 0; n < PILE; n++) {
       await Promise.race([
-        this.until(() => this.counted() >= tapsBefore(n)),
+        this.until(() => this.taps() >= tapsBefore(n)),
         this.pace.wait(IMPATIENT_MS),
       ]);
       if (gone() || !this.stuck()) return;
@@ -270,7 +279,7 @@ export class MinutePlay {
     }
   }
 
-  /** The violet hand counts, and the player goes on with the small ones. */
+  /** The violet hand fixes it, and the player goes on with the small ones. */
   private async withHelp(gone: () => boolean): Promise<void> {
     this.note.set('');
     const huge = await this.hugeOne(gone, words.ANOTHER);
@@ -284,15 +293,18 @@ export class MinutePlay {
     this.note.set(words.TAKEN);
     this.check();
 
-    let total: number | null | undefined;
-    const back = this.hands.count().then(
-      (primes) => {
-        total = primes;
-        return gone() ? undefined : this.answered(primes);
+    const picture = this.nextPhoto();
+    let fixed: boolean | undefined;
+    const back = this.hands.fix(picture).then(
+      () => {
+        fixed = true;
+        return gone() ? undefined : this.answered(picture);
       },
-      () => (total = null),
+      () => {
+        fixed = false;
+      },
     );
-    while (total === undefined) {
+    while (fixed === undefined) {
       await this.visitorTouches();
       await this.until(this.nothingLeft);
       if (gone()) return;
@@ -301,17 +313,17 @@ export class MinutePlay {
     }
     await back;
     await this.until(this.nothingLeft);
-    if (gone() || total !== null) return;
+    if (gone() || fixed) return;
     // It never came back: whoever is left has to do it.
-    this.counted.set(0);
-    const again = this.add({ kind: 'huge' });
+    this.taps.set(0);
+    const again = this.add({ kind: 'huge', picture });
     this.scene.drop(again);
     await this.scene.held(again);
     if (!gone()) await this.byHand(again, gone, words.IT_BROKE);
   }
 
-  private async answered(total: number): Promise<void> {
-    const card = this.add({ kind: 'answer', total });
+  private async answered(picture: Picture): Promise<void> {
+    const card = this.add({ kind: 'answer', picture });
     this.note.set(words.IT_IS_BACK);
     await this.scene.bring(card);
     await this.until(() => this.cards()[0] === card || !this.cards().includes(card));
@@ -333,20 +345,28 @@ export class MinutePlay {
     if (gone()) return;
     this.phase.set('main');
     this.line.set('');
+    const picture = this.nextPhoto();
+    this.page.update((page) => ({ ...page, asked: true }));
     await this.scene.onMain();
     if (gone()) return;
     this.stuck.set(true);
     this.phase.set('stuck');
-    const { ms, touches } = await this.hands.block();
+    const { ms, touches } = await this.hands.block(picture);
     if (gone()) return;
     this.stuck.set(false);
     this.phase.set('main');
+    this.page.update((page) => donePage(page, { kind: 'huge', picture }));
     const said = words.afterBlock(ms, touches);
     this.line.set(said);
     await Promise.all([this.scene.offMain(), this.pace.read(said)]);
     if (gone()) return;
     this.line.set(words.THE_HAND);
     this.phase.set('over');
+  }
+
+  /** The one that is still to be fixed. */
+  private nextPhoto(): Picture {
+    return PHOTOS[this.page().fixed];
   }
 
   private add(card: NewCard, mine = false): Card {

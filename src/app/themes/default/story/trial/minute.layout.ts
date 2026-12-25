@@ -1,5 +1,5 @@
 import { MAIN_AT } from '../scene/scene.art';
-import { boxSize, PRIMES_BOX } from '../scene/scene.box';
+import { boxSize } from '../scene/scene.box';
 import { homeSpot, Spot } from '../story.home';
 
 /**
@@ -70,7 +70,7 @@ function wide(w: number, h: number): DeskLayout {
   return {
     shape: 'wide',
     k,
-    page: { x: middle - 245 * k, y: 22 * k, w: 490 * k, h: 236 * k },
+    page: { x: middle - 245 * k, y: 16 * k, w: 490 * k, h: 250 * k },
     edge,
     card,
     size: 138 * k,
@@ -88,16 +88,17 @@ function tall(w: number, h: number): DeskLayout {
   const edge = 222 * k;
   const spare = h - 720 * k;
   const card = { x: middle, y: 494 * k + spare * 0.55 };
+  const across = Math.min(w - 20, 455 * k);
   const rowSize = Math.max(44, 54 * k);
   return {
     shape: 'tall',
     k,
-    page: { x: middle - 182 * k, y: 10 * k, w: 364 * k, h: 194 * k },
+    page: { x: middle - across / 2, y: 10 * k, w: across, h: 194 * k },
     edge,
     card,
     size: 150 * k,
-    row: { x: middle - 182 * k + 10 * k + rowSize / 2, y: edge + 50 * k },
-    step: (364 * k - 20 * k - rowSize) / (IN_ROW - 1),
+    row: { x: middle - across / 2 + 10 * k + rowSize / 2, y: edge + 50 * k },
+    step: (across - 20 * k - rowSize) / (IN_ROW - 1),
     rowSize,
     note: { x: middle, y: edge + 126 * k + spare * 0.2, w: 340 * k, h: 60 * k },
     hand: { x: middle + 118 * k, y: card.y + 132 * k },
@@ -128,7 +129,7 @@ function low(w: number, h: number): DeskLayout {
     row,
     step: Math.min(rowSize * 1.4, (w - 12 - pad - rowSize / 2 - row.x) / (IN_ROW - 1)),
     rowSize,
-    note: { x: (noteX + w - 12) / 2, y: under + 44 * k, w: w - 12 - noteX, h: 80 * k },
+    note: { x: (noteX + w - 12) / 2, y: under + 60 * k, w: w - 12 - noteX, h: 108 * k },
     hand: { x: card.x + 104 * k, y: card.y + 124 * k },
   };
 }
@@ -166,7 +167,7 @@ export function roomFor(w: number, h: number): RoomLayout {
   const column = spot.x - 128 * spot.k - pad;
   const low = desk.shape === 'low';
   const pageW = Math.min(column, h * (low ? 1.35 : 0.92));
-  const pageH = low ? h * 0.5 : Math.min(pageW * 0.48, h * 0.46);
+  const pageH = low ? h * 0.54 : Math.min(pageW * 0.48, h * 0.46);
   const talkH = h * 0.32;
   const y = Math.max(10, (h - pageH - talkH) * (low ? 0.2 : 0.36));
   const x = pad + (column - pageW) / 2;
@@ -179,7 +180,7 @@ export function roomFor(w: number, h: number): RoomLayout {
 }
 
 function boxAt({ k, x, y }: Spot): Rect {
-  const { w, h } = boxSize(PRIMES_BOX);
+  const { w, h } = boxSize({ words: [] });
   return { x: x - (w / 2) * k, y: y - (MAIN_AT.y - HANGS_AT + h) * k, w: w * k, h: h * k };
 }
 

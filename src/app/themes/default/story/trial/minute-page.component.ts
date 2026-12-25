@@ -9,8 +9,8 @@ import {
   output,
   ViewEncapsulation,
 } from '@angular/core';
-import type { PageView, Part } from './minute.desk';
-import { totalText } from './minute.words';
+import { PHOTO_NAMES, printsOf } from '../photo/photo.print';
+import { PageView, Part, PHOTOS } from './minute.desk';
 
 /** Somebody touched the page: which part, and where. */
 export interface PageTouch {
@@ -21,7 +21,7 @@ export interface PageTouch {
 const PARTS: Readonly<Record<Part, string>> = {
   heart: '.min-heart',
   field: '.min-field',
-  count: '.min-count',
+  photo: '.min-photo.is-next',
 };
 
 /**
@@ -49,11 +49,21 @@ const PARTS: Readonly<Record<Part, string>> = {
           ><i></i>
         </p>
       </div>
-      <div class="min-row">
-        <button type="button" class="min-count" [class.is-asked]="view().asked">
-          contar primos
-        </button>
-        <output class="min-total">{{ total() }}</output>
+      <div class="min-photos">
+        @for (photo of photos(); track photo.picture; let n = $index) {
+          <figure
+            class="min-photo"
+            [class.is-fixed]="n < view().fixed"
+            [class.is-next]="n === view().fixed"
+          >
+            <img [src]="photo.src" [alt]="photo.name" />
+            @if (n === view().fixed && (offers() || view().asked)) {
+              <button type="button" class="min-fix" [class.is-asked]="view().asked">
+                {{ view().asked ? '…' : 'arreglar' }}
+              </button>
+            }
+          </figure>
+        }
       </div>
     </div>
   `,
@@ -61,14 +71,23 @@ const PARTS: Readonly<Record<Part, string>> = {
 })
 export class MinutePageComponent {
   readonly view = input.required<PageView>();
+  /** Somebody can take the next photo now. */
+  readonly offers = input(false);
   readonly touched = output<PageTouch>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  protected readonly total = computed(() => {
-    const { asked, total } = this.view();
-    if (asked) return '…';
-    return total === null ? '' : totalText(total);
+  protected readonly photos = computed(() => {
+    const { fixed } = this.view();
+    return PHOTOS.map((picture, n) => {
+      const print = printsOf(picture);
+      const old = n >= fixed;
+      return {
+        picture,
+        src: old ? print.old : print.fixed,
+        name: `Foto ${old ? 'vieja' : 'arreglada'}: ${PHOTO_NAMES[picture]}`,
+      };
+    });
   });
 
   constructor() {
@@ -91,10 +110,14 @@ export class MinutePageComponent {
 
   /** Something was just done there. */
   pop(part: Part): void {
-    const thing =
-      part === 'heart' ? '.min-heart svg' : part === 'field' ? PARTS.field : '.min-total';
-    const big = part === 'field' ? '1.04' : '1.35';
-    this.host.querySelector(thing)?.animate([{ scale: big }, { scale: '1' }], {
+    const { host } = this;
+    const [thing, big] =
+      part === 'photo'
+        ? [[...host.querySelectorAll('.min-photo.is-fixed')].at(-1), '1.16']
+        : part === 'heart'
+          ? [host.querySelector('.min-heart svg'), '1.35']
+          : [host.querySelector(PARTS.field), '1.04'];
+    thing?.animate([{ scale: big }, { scale: '1' }], {
       duration: 320,
       easing: 'cubic-bezier(0.3, 1.6, 0.6, 1)',
     });

@@ -8,9 +8,9 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { drawBox, PRIMES_BOX } from '../scene/scene.box';
+import { photoBox, printsOf } from '../photo/photo.print';
+import { drawBox } from '../scene/scene.box';
 import { Card, TAPS } from './minute.desk';
-import { totalText } from './minute.words';
 
 /** What is drawn on a card of "Un minuto". The huge one is the box that main carries in the levels. */
 @Component({
@@ -45,23 +45,13 @@ import { totalText } from './minute.words';
       }
       @case ('answer') {
         <svg viewBox="-34 -34 68 68">
-          <text
-            class="min-number"
-            y="3"
-            text-anchor="middle"
-            textLength="54"
-            lengthAdjust="spacingAndGlyphs"
-          >
-            {{ number() }}
-          </text>
-          <text class="min-unit" y="21" text-anchor="middle">primos</text>
+          <rect class="min-print" x="-29" y="-19" width="58" height="37" rx="2" />
+          <image [attr.href]="fixed()" x="-28" y="-18" width="56" height="35" />
         </svg>
       }
       @case ('huge') {
-        <svg class="jh" viewBox="-78 -116 156 122">
+        <svg class="jh" viewBox="-78 -116 156 122" [style.--done]="taps() / all">
           <g #box></g>
-          <rect class="min-left" x="-74" y="-25" width="148" height="13" />
-          <rect class="min-done" x="-74" y="-25" width="148" height="13" [style.scale]="share()" />
         </svg>
       }
     }
@@ -69,8 +59,8 @@ import { totalText } from './minute.words';
 })
 export class MinuteCardComponent {
   readonly card = input.required<Card>();
-  /** How many taps the huge one already got. */
-  readonly counted = input(0);
+  /** How many the huge one already got. */
+  readonly taps = input(0);
 
   private readonly box = viewChild<ElementRef<SVGGElement>>('box');
 
@@ -78,16 +68,17 @@ export class MinuteCardComponent {
     const card = this.card();
     return card.kind === 'key' ? card.label : '';
   });
-  protected readonly number = computed(() => {
+  protected readonly fixed = computed(() => {
     const card = this.card();
-    return card.kind === 'answer' ? totalText(card.total) : '';
+    return card.kind === 'answer' ? printsOf(card.picture).fixed : '';
   });
-  protected readonly share = computed(() => `${this.counted() / TAPS} 1`);
+  protected readonly all = TAPS;
 
   constructor() {
     afterNextRender(() => {
       const box = this.box()?.nativeElement;
-      if (box) drawBox(box, PRIMES_BOX);
+      const card = this.card();
+      if (box && card.kind === 'huge') drawBox(box, photoBox(card.picture));
     });
   }
 }

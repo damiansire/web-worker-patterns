@@ -90,6 +90,7 @@ const IDLE_MS = 2600;
           class="min-page"
           [class.pp-iced]="play.stuck()"
           [view]="play.page()"
+          [offers]="play.offers()"
           (touched)="touchPage($event)"
         />
         <p class="min-note" aria-live="polite">
@@ -104,11 +105,11 @@ const IDLE_MS = 2600;
               [attr.data-id]="card.id"
               [attr.data-kind]="card.kind"
               [class.is-calling]="first && calling()"
-              [attr.aria-label]="labelOf(card, play.counted())"
+              [attr.aria-label]="labelOf(card, play.taps())"
               [attr.aria-disabled]="!first || null"
               (click)="tap(card, $event)"
             >
-              <default-minute-card [card]="card" [counted]="play.counted()" />
+              <default-minute-card [card]="card" [taps]="play.taps()" />
             </button>
           }
         </div>
@@ -201,7 +202,7 @@ export class MinuteComponent {
     // A card waits in the hands of the player, and nothing happens.
     effect((onCleanup) => {
       const [first] = this.play.cards();
-      this.play.counted();
+      this.play.taps();
       this.calling.set(false);
       const dared = this.play.phase() === 'dare';
       if ((!first || this.play.asking()) && !dared) return;
@@ -273,7 +274,7 @@ export class MinuteComponent {
     const from = event.detail
       ? { x: event.clientX - left, y: event.clientY - top }
       : { x: middle.x + middle.width / 2 - left, y: middle.y + middle.height / 2 - top };
-    if (part === 'count') this.play.press(from);
+    if (part === 'photo') this.play.press(from);
     else this.play.touch({ kind: part === 'heart' ? 'heart' : 'poke' }, from);
   }
 

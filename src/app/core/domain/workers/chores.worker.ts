@@ -1,9 +1,8 @@
 /// <reference lib="webworker" />
 import { ChoreOrder, ChoreReport, firstOnes, shrinkPhoto, sortFor } from './chores.worker.logic';
-import { countPrimesFor } from './primes.worker.logic';
 
 /**
- * The worker of "Seis cajas" and "Un minuto". One job at a time: what arrives while he is busy waits its turn.
+ * The worker of "Seis cajas". One job at a time: what arrives while he is busy waits its turn.
  * The photo he paints himself, on a canvas the page handed over, so it goes on appearing even
  * while main is busy with something else.
  */
@@ -37,8 +36,6 @@ async function work(order: ChoreOrder): Promise<void> {
       return done({ first: firstOnes(sortFor(order.ms), 3) });
     case 'sum':
       return done({ total: order.numbers.reduce((sum, n) => sum + n, 0) });
-    case 'primes':
-      return done({ total: countPrimesFor(order.ms).count });
     case 'page':
       try {
         document.querySelector('button');

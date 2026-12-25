@@ -1,3 +1,5 @@
+import type { Picture } from '../../../../core/domain/workers/photo.pictures';
+
 /**
  * "Un minuto": what is on the desk of the player, and what the page shows. Whatever is touched on
  * the page falls on the desk as a card, and the page only changes once that card is done. Pure
@@ -5,7 +7,7 @@
  */
 
 /** The parts of the page that do something. */
-export type Part = 'heart' | 'field' | 'count';
+export type Part = 'heart' | 'field' | 'photo';
 
 /** What somebody does on the page. */
 export type Touch =
@@ -15,7 +17,8 @@ export type Touch =
   /** Where there is nothing to press. */
   | { kind: 'poke' };
 
-export type NewCard = Touch | { kind: 'huge' } | { kind: 'answer'; total: number };
+/** The huge one is an old photo to be fixed, and the answer is that photo once somebody fixed it. */
+export type NewCard = Touch | { kind: 'huge' | 'answer'; picture: Picture };
 export type Card = NewCard & {
   id: number;
   /** The player touched the page: the story doesn't wait for this one. */
@@ -25,13 +28,16 @@ export type Card = NewCard & {
 export interface PageView {
   likes: number;
   typed: string;
-  /** How many primes there are, once somebody counted them. */
-  total: number | null;
-  /** The button was pressed, and the page still owes the answer. */
+  /** How many of its photos are already fixed: they go in order. */
+  fixed: number;
+  /** The button of the next one was pressed, and the page still owes it. */
   asked: boolean;
 }
 
-export const BLANK: PageView = { likes: 0, typed: '', total: null, asked: false };
+export const BLANK: PageView = { likes: 0, typed: '', fixed: 0, asked: false };
+
+/** The old photos of the page: one for the player, one for the violet hand and one for main. */
+export const PHOTOS: readonly Picture[] = ['beach', 'camp', 'cake'];
 
 const HEART: Touch = { kind: 'heart' };
 const key = (letters: string): Touch => ({ kind: 'key', label: letters.trim(), letters });
@@ -62,14 +68,14 @@ export const WARM_UP = 4;
 export const PILE = 5;
 /** What the player touches also falls on the desk, as long as there is room. */
 export const ROOM = 8;
-/** The huge one takes this many taps: one prime each. */
+/** The huge one takes this many taps: each one fixes a strip. */
 export const TAPS = 14;
 
 /** Where the card came from, and where it goes when it is done. */
-export function partOf(card: NewCard): Part | null {
-  if (card.kind === 'heart') return 'heart';
-  if (card.kind === 'key') return 'field';
-  return card.kind === 'poke' ? null : 'count';
+export function partOf({ kind }: Pick<NewCard, 'kind'>): Part | null {
+  if (kind === 'heart') return 'heart';
+  if (kind === 'key') return 'field';
+  return kind === 'poke' ? null : 'photo';
 }
 
 /** What the page shows once that card is done. */
@@ -80,21 +86,11 @@ export function donePage(page: PageView, card: NewCard): PageView {
     case 'key':
       return { ...page, typed: page.typed + card.letters };
     case 'huge':
-      return { ...page, asked: false, total: TAPS };
     case 'answer':
-      return { ...page, asked: false, total: card.total };
+      return { ...page, asked: false, fixed: page.fixed + 1 };
     case 'poke':
       return page;
   }
-}
-
-/** The first `count` primes: 2, 3, 5, 7... */
-export function firstPrimes(count: number): number[] {
-  const primes: number[] = [];
-  for (let n = 2; primes.length < count; n++) {
-    if (primes.every((prime) => n % prime)) primes.push(n);
-  }
-  return primes;
 }
 
 /** After how many taps on the huge one does the visitor touch again, for the time number `n`. */

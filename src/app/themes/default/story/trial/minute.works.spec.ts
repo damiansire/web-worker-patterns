@@ -11,26 +11,34 @@ function fakeWorker() {
 }
 
 describe('un minuto: quién trabaja de verdad', () => {
-  it('la mano violeta es un worker: se le manda la cuenta y vuelve el total', async () => {
+  it('la mano violeta es un worker: se le manda la foto y vuelve cuando está entera', async () => {
     const worker = fakeWorker();
-    const counted = new MinuteWorks(() => worker).count();
-    expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'primes' }));
-    worker.onmessage?.({ data: { id: 1, type: 'done', ms: 3800, total: 412034 } } as MessageEvent);
-    expect(await counted).toBe(412034);
+    let back = false;
+    const fixed = new MinuteWorks(() => worker).fix('camp').then(() => (back = true));
+    expect(worker.postMessage).toHaveBeenCalledWith({
+      job: expect.objectContaining({ picture: 'camp' }),
+      canvas: null,
+    });
+    worker.onmessage?.({ data: { type: 'strip', strip: {} } } as MessageEvent);
+    await Promise.resolve();
+    expect(back).toBe(false);
+    expect(worker.terminate).not.toHaveBeenCalled();
+    worker.onmessage?.({ data: { type: 'done', ms: 3800 } } as MessageEvent);
+    await fixed;
     expect(worker.terminate).toHaveBeenCalled();
   });
 
-  it('si no arranca, avisa: la cuenta la tiene que hacer otro', async () => {
+  it('si no arranca, avisa: la foto la tiene que arreglar otro', async () => {
     const worker = fakeWorker();
-    const counted = new MinuteWorks(() => worker).count();
+    const fixed = new MinuteWorks(() => worker).fix('camp');
     worker.onerror?.({} as ErrorEvent);
-    await expect(counted).rejects.toThrow('worker');
+    await expect(fixed).rejects.toThrow('worker');
   });
 
-  it('al irse, no queda ningún worker contando', () => {
+  it('al irse, no queda ningún worker trabajando', () => {
     const worker = fakeWorker();
     const works = new MinuteWorks(() => worker);
-    void works.count();
+    void works.fix('camp');
     works.destroy();
     expect(worker.terminate).toHaveBeenCalled();
   });

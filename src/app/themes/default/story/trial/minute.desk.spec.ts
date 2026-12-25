@@ -1,9 +1,9 @@
 import {
   BLANK,
   donePage,
-  firstPrimes,
   NewCard,
   partOf,
+  PHOTOS,
   PILE,
   TAPS,
   tapsBefore,
@@ -28,10 +28,17 @@ describe('un minuto: la mesa', () => {
     expect(visitAt(500)).toEqual({ kind: 'heart' });
   });
 
-  it('la cuenta la escribe quien la hizo: vos, con tus toques, o la respuesta que volvió', () => {
+  it('una foto se ve arreglada recién cuando alguien la pone: la tuya, o la que volvió', () => {
     const asked = { ...BLANK, asked: true };
-    expect(donePage(asked, { kind: 'huge' })).toEqual({ ...BLANK, total: TAPS });
-    expect(donePage(asked, { kind: 'answer', total: 412034 }).total).toBe(412034);
+    const [mine, back] = PHOTOS;
+    const one = donePage(asked, { kind: 'huge', picture: mine });
+    expect(one).toEqual({ ...BLANK, fixed: 1 });
+    const two = donePage({ ...one, asked: true }, { kind: 'answer', picture: back });
+    expect(two).toEqual({ ...BLANK, fixed: 2 });
+  });
+
+  it('hay una foto para cada uno: vos, la mano violeta y main', () => {
+    expect(new Set(PHOTOS).size).toBe(3);
   });
 
   it('un toque donde no hay nada no cambia la página', () => {
@@ -42,11 +49,7 @@ describe('un minuto: la mesa', () => {
   it('cada tarjeta vuelve a la parte de la página de donde salió', () => {
     expect(partOf({ kind: 'heart' })).toBe('heart');
     expect(partOf(visitAt(1))).toBe('field');
-    expect(partOf({ kind: 'answer', total: 1 })).toBe('count');
-  });
-
-  it('un primo por toque', () => {
-    expect(firstPrimes(TAPS)).toEqual([2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43]);
+    expect(partOf({ kind: 'answer' })).toBe('photo');
   });
 
   it('la fila se llena antes de que la enorme se termine', () => {

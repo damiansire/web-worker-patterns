@@ -240,8 +240,6 @@ export type ChoreOrder = { id: number } & (
     }
   | { type: 'sort'; ms: number }
   | { type: 'sum'; numbers: readonly number[] }
-  /** Counts primes for this long, as far as it gets. */
-  | { type: 'primes'; ms: number }
   /** Something of the page: he will try, and tell what he ran into. */
   | { type: 'page' }
 );

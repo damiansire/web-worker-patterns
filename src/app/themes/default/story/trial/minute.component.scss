@@ -202,26 +202,15 @@
   stroke-width: 3.4;
   stroke-linejoin: round;
 }
-.min-number {
-  fill: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 700;
+.min-print {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 2;
 }
-.min-unit {
-  fill: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-}
-/* The strap of the box gets painted with the taps, and only with them. */
-.min-left {
-  fill: #6d6257;
-}
-.min-done {
-  fill: #f3c24f;
-  transform-box: fill-box;
-  transform-origin: 0 50%;
-  transition: scale 0.12s;
+/* The old photo goes away from above to below, with the taps and only with them. */
+.min-card .jh-print-old {
+  clip-path: inset(calc(var(--done) * 100%) 0 0);
+  transition: clip-path 0.1s;
 }
 
 /* ─── The hands ─── */
@@ -265,12 +254,16 @@
   top: 0;
   left: 0;
 }
-.min-prime {
-  font-family: var(--font-mono);
-  font-size: calc(var(--k) * 38);
-  font-weight: 700;
-  -webkit-text-stroke: calc(var(--k) * 7) #fffdf8;
-  paint-order: stroke fill;
+.min-flake {
+  width: calc(var(--k) * 13);
+  height: calc(var(--k) * 10);
+  border: max(1px, calc(var(--k) * 1.4)) solid var(--ink);
+  border-radius: 28% 45% 20% 40%;
+  background: #cbb48f;
+
+  &:nth-child(even) {
+    background: #a98f6c;
+  }
 }
 .min-pum {
   font-family: var(--font-display);
@@ -304,14 +297,14 @@
   text-align: center;
 }
 [data-shape='low'] .min-note {
-  place-content: center start;
-  font-size: 15px;
+  place-content: start;
+  font-size: clamp(14px, calc(var(--k) * 19), 15px);
   text-align: left;
   text-wrap: wrap;
 }
 
 /* ─── Main, at last ─── */
-.min :is(.jh-cord, .jh-lampshade, .jh-bulb, .jh-door-at, .jh-slab-worker) {
+.min :is(.jh-cord, .jh-lampshade, .jh-bulb, .jh-door-at) {
   display: none;
 }
 .min-room {

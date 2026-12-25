@@ -42,7 +42,7 @@ default-minute-page {
   padding: 3cqh 5cqw;
   font-size: max(15px, 9.6cqh);
 
-  :is(button, .min-field) {
+  :is(.min-heart, .min-field) {
     min-height: max(38px, 25cqh);
   }
   button {
@@ -111,29 +111,54 @@ default-minute-page {
     opacity: 0;
   }
 }
-.min-count {
-  padding: 0 0.9em;
+.min-photos {
+  display: flex;
+  gap: 2.6cqw;
+  justify-content: center;
+}
+/* As big as they fit, side by side: what is over them doesn't get smaller with a low page. */
+.min-photo {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: min(28cqw, 68cqh, 150cqh - 120px);
+  margin: 0;
   border: var(--line) solid var(--ink);
-  border-radius: calc(var(--k, 1px) * 9);
+  border-radius: calc(var(--k, 1px) * 6);
+  background: #fff;
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 8 / 5;
+    border-radius: calc(var(--k, 1px) * 4);
+  }
+}
+.min-photo.is-next {
+  cursor: pointer;
+}
+.min-content .min-fix {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  padding: 0.1em 0.6em 0.2em;
+  border: var(--line) solid var(--ink);
+  border-radius: calc(var(--k, 1px) * 8);
   background: var(--pp-sand);
-  box-shadow: 0 calc(var(--k, 1px) * 4) 0 var(--ink);
+  box-shadow: 0 calc(var(--k, 1px) * 3) 0 var(--ink);
   color: var(--ink);
-  font-weight: 700;
+  font-size: max(12px, 0.86em);
+  line-height: 1.3;
+  translate: -50% 0;
   white-space: nowrap;
   transition:
     translate 0.1s,
     box-shadow 0.1s;
 
   &.is-asked {
-    translate: 0 calc(var(--k, 1px) * 4);
+    translate: -50% calc(var(--k, 1px) * 3);
     box-shadow: 0 0 0 var(--ink);
   }
-}
-.min-total {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  transform-origin: 0 50%;
-  white-space: nowrap;
 }
 /* A page that doesn't answer doesn't blink either. */
 default-minute-page.pp-iced {
@@ -143,7 +168,7 @@ default-minute-page.pp-iced {
     animation: none;
   }
 }
-/* On a phone on its side the page is taller than wide: one thing per line. */
+/* On a phone on its side the page is almost as tall as wide: the photos take two lines. */
 @container (max-aspect-ratio: 1.35) {
   .min-bar {
     font-size: 14px;
@@ -151,19 +176,15 @@ default-minute-page.pp-iced {
   .min-content {
     font-size: max(15px, 6.4cqw);
 
-    :is(button, .min-field) {
+    :is(.min-heart, .min-field) {
       min-height: max(42px, 17cqh);
     }
   }
-  .min-row {
-    display: grid;
-    gap: 4cqh;
+  .min-photos {
+    flex-wrap: wrap;
   }
-  .min-heart {
-    justify-self: start;
-  }
-  .min-total {
-    min-height: 1.3em;
+  .min-photo {
+    width: min(43cqw, 45cqh);
   }
 }
 @media (prefers-reduced-motion: reduce) {
