@@ -4,9 +4,10 @@ import type { Scene } from '../scene/scene';
 import { ScriptedScene } from '../story.levels';
 import type { Mark } from '../story.save';
 import { StarId } from '../story.stars';
+import { LAMPS, secs } from '../story.taps';
 import { MARKS } from './level.marks';
 import type { PageParts } from './level.page';
-import { LAMPS, LevelPlay, Line } from './level.play';
+import { LevelPlay, Line } from './level.play';
 import { LEVEL_SCRIPTS, playLevel, Way } from './level.scripts';
 
 /** How much main works on a photo in the tests, whatever the time he is given. */
@@ -59,6 +60,8 @@ interface Player {
   sound: boolean;
   /** Which of the two animations of CSS is going to stop. */
   pick: string;
+  /** Who gets the box when there are three to choose from. */
+  who: string;
   /** Whole, or the short one for whoever has it all; and how it went the last time. */
   way: Way;
   last: Mark | null;
@@ -90,6 +93,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const stuck: { ms: number; ring: number | null; cranks: boolean }[] = [];
   /** What had just been said when the compositor came out. */
   let cameOut: string | undefined;
+  /** The worker of the lamps is at a job himself: from when, and until when. */
+  let his = { from: 0, to: 0 };
 
   const page: PageParts = {
     workerReady: () => {
@@ -106,10 +111,16 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
         if (++n === LAMPS) clearInterval(timer);
       }, 500);
       for (let i = 1; i <= LAMPS; i++) {
-        setTimeout(() => play.tick('worker', started + i * 500), i * 500);
+        const at = started + i * 500;
+        setTimeout(() => play.tick('worker', at > his.from && at < his.to ? his.to : at), i * 500);
       }
     },
     workerPaints: true,
+    workerWorks: (job) => {
+      if (!('ms' in job)) throw new Error('nobody did this one before');
+      his = { from: performance.now(), to: performance.now() + job.ms };
+      return new Promise((done) => setTimeout(() => done(true), job.ms));
+    },
     pause: () => undefined,
     retitle: () => events.push('retitle'),
     workerRetitles: () => {
@@ -172,7 +183,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     if (ms > MUSIC_AHEAD_MS) musicCuts++;
     stuck.push({ ms, ring: play.ring(), cranks: play.cranks() });
     const n = taps.length > 1 ? taps.shift()! : taps[0];
-    // The clock of the test doesn't move meanwhile: the touches come from a little before.
+    // The clock moves and nothing else does: the touches come in all together, at the end.
+    blocked += ms;
     const now = performance.now();
     for (let i = n; i > 0; i--) play.touch(now - i * 200, { x: 470, y: 300 });
     // And one right after he finished, before he gets to say anything.
@@ -239,6 +251,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       else if (ids.every(Number)) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
       else if (ids.includes('strip')) play.choose(player.bet ?? 'clock');
       else if (ids.includes('none')) play.choose(player.pick ?? 'none');
+      else if (ids.includes('other')) play.choose(player.who ?? 'other');
       else play.choose(mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
     }
     await vi.advanceTimersByTimeAsync(100);
@@ -613,6 +626,21 @@ describe('los guiones de los niveles', () => {
       // And the first time counts the same: what was bet, and who moves the sign.
       expect((await playThrough('fan', { bet: 'clock' })).marks).toEqual([2]);
       expect((await playThrough('fan', { bet: 'fan', mistakes: 1 })).marks).toEqual([0]);
+    });
+
+    it('en Tic, tac para el reloj de quien tiene la caja; con otro worker, ninguno', async () => {
+      const go = (who: string) => encore('counter', { last: 2200, goes: 1 }, { who });
+      const [main, worker, other] = [await go('main'), await go('worker'), await go('other')];
+      expect(main.asked[0]).toEqual(['main', 'worker', 'other']);
+      const silences = [main, worker, other].map(({ marks }) => secs(marks[0]));
+      expect(silences).toEqual(['2,2\xa0s', '2,2\xa0s', '0\xa0s']);
+      expect(worker.texts).toContain('Paró mi reloj: yo también hago una cosa por vez.');
+      expect(other.texts.at(-1)).toBe('Ningún reloj paró. La vez pasada, uno paró 2,2\xa0s.');
+      // The one with the clock does it himself. The other one is new, and comes just for this.
+      expect(worker.orders).toEqual([]);
+      expect(other.orders).toHaveLength(1);
+      expect(other.events).toContain('terminate');
+      expect((await playThrough('counter')).marks.map(secs)).toEqual(['2,2\xa0s']);
     });
 
     it('en la fila se busca el corte más grueso que sostiene la raya', async () => {

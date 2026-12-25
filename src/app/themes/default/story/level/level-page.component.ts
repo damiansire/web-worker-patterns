@@ -24,15 +24,15 @@ import {
   LampSize,
   LampsReport,
 } from '../../../../core/domain/workers/lamps.worker.logic';
-import { Strip } from '../../../../core/domain/workers/photo.worker.logic';
+import { PhotoJob, Strip } from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import { Photo } from '../photo/photo.component';
 import { ScriptedScene } from '../story.levels';
-import { Lane, longestMs, Round, secs, tapRows } from '../story.taps';
+import { LAMPS, Lane, longestMs, Round, secs, tapRows } from '../story.taps';
 import { LevelFace } from './level-face.component';
 import { LevelStrip, SLID_PX } from './level-strip.component';
 import type { Animated, Movers, PageParts, Thing } from './level.page';
-import { Choice, LAMPS, Sheet } from './level.play';
+import { Choice, Sheet } from './level.play';
 
 const TICK_MS = 500;
 /** The longest wait a bar has to show, if nothing took longer. */
@@ -298,7 +298,7 @@ export class LevelPage implements PageParts {
   private icedAt = 0;
   private slidPx = 0;
 
-  /** How many workers came: more than one only if the first couldn't start. */
+  /** How many workers came: more than one if the first couldn't start, or was left halfway. */
   protected readonly workers = signal(1);
 
   private readonly injector = inject(Injector);
@@ -314,10 +314,12 @@ export class LevelPage implements PageParts {
   private broke = false;
   private paints = false;
   private denied: ((reason: string) => void) | null = null;
+  /** He has a heavy job: he doesn't hear anything until he is done. */
+  private worked: ((done: boolean) => void) | null = null;
 
   constructor() {
     afterNextRender(() => {
-      if (this.scene() === 'counter') this.callWorker();
+      if (this.scene() === 'counter') this.ready = this.callWorker();
       if (this.scene() === 'fan') this.turn();
     });
     effect(() => {
@@ -352,7 +354,12 @@ export class LevelPage implements PageParts {
     clearInterval(this.timer);
     this.lit = 0;
     this.paintMain();
-    this.order({ type: 'reset' });
+    if (this.worked) {
+      // In the middle of a job he would get to this too late: another one comes in his place.
+      this.worker?.terminate();
+      this.worked = null;
+      this.ready = this.callAnother();
+    } else this.order({ type: 'reset' });
   }
 
   // ── The photos ──
@@ -389,36 +396,40 @@ export class LevelPage implements PageParts {
     }, this.everyMs);
   }
 
-  async workerReady(): Promise<boolean> {
-    if (this.broke) {
-      this.workers.update((n) => n + 1);
-      await new Promise<void>((drawn) =>
-        afterNextRender(() => drawn(), { injector: this.injector }),
-      );
-      this.callWorker();
-    }
+  workerReady(): Promise<boolean> {
+    if (this.broke) this.ready = this.callAnother();
     return this.ready;
   }
 
-  private callWorker(): void {
+  /** With a canvas of his own: the other one's can't be given twice. */
+  private async callAnother(): Promise<boolean> {
+    this.broke = false;
+    this.workers.update((n) => n + 1);
+    await new Promise<void>((drawn) => afterNextRender(() => drawn(), { injector: this.injector }));
+    return this.callWorker();
+  }
+
+  /** Resolves when he is there, or false if he couldn't start. */
+  private callWorker(): Promise<boolean> {
     this.worker?.terminate();
     this.resized?.disconnect();
-    this.broke = false;
     const canvas = this.workerLamps()!.nativeElement;
     const worker = createLampsWorker();
     this.worker = worker;
     // Handed over, the canvas is the worker's: from here on only he can paint it.
     const given = canvas.transferControlToOffscreen?.() ?? null;
     this.paints = !!given;
-    this.ready = new Promise((resolve) => {
+    const ready = new Promise<boolean>((resolve) => {
       worker.onerror = (event) => {
         event.preventDefault();
         this.broke = true;
         resolve(false);
+        this.worked?.(false);
       };
       worker.onmessage = ({ data }: MessageEvent<LampsReport>) => {
         if (data.type === 'ready') return resolve(true);
         if (data.type === 'no-page') return this.denied?.(data.reason);
+        if (data.type === 'worked') return this.worked?.(true);
         if (!this.paints) this.light(canvas, data.n, 'worker');
         this.tick.emit({ lane: 'worker', at: data.at - performance.timeOrigin });
       };
@@ -434,6 +445,7 @@ export class LevelPage implements PageParts {
       else this.light(canvas, 0, 'worker');
     });
     this.resized.observe(canvas);
+    return ready;
   }
 
   private order(command: LampsCommand): void {
@@ -469,6 +481,15 @@ export class LevelPage implements PageParts {
     const [on, glow] =
       lane === 'main' ? ['--thread-main', '--pp-peach'] : ['--thread-worker', '--pp-violet'];
     return { on: color(on), glow: color(glow), off: color('--pp-well'), ink: color('--ink') };
+  }
+
+  async workerWorks(job: PhotoJob): Promise<boolean> {
+    const done = await new Promise<boolean>((resolve) => {
+      this.worked = resolve;
+      this.order({ type: 'work', job });
+    });
+    this.worked = null;
+    return done;
   }
 
   // ── The title ──

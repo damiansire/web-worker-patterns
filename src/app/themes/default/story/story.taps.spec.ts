@@ -5,6 +5,7 @@ import {
   Round,
   roundText,
   secs,
+  silentMs,
   spanOf,
   Tap,
   tappedAt,
@@ -158,6 +159,46 @@ describe('story taps', () => {
     expect(Math.max(...worker.ticks)).toBeLessThan(100);
     expect(roundText(round)).toBe('2,2\xa0s sin un tic');
     expect(roundText({ ...round, jobs: [] })).toBe('Los dos a la par');
+  });
+
+  describe('con los dos relojes, y la caja en manos de cualquiera', () => {
+    const beats = (...at: number[]) => at.map((s) => s * 1000);
+    const EIGHT = beats(0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4);
+    const go = (lane: 'main' | 'worker' | 'other', main: number[], worker: number[]): Round => ({
+      start: 0,
+      jobs: [{ lane, from: 1200, to: 3400 }],
+      taps: [],
+      ticks: { main, worker },
+    });
+
+    it('si la tiene el worker, el que se calla es su reloj', () => {
+      const round = go('worker', EIGHT, beats(0.5, 1, 3.401, 3.5, 4, 4.5, 5, 5.5));
+      expect(silentMs(round)).toBe(2200);
+      expect(roundText(round)).toBe('2,2\xa0s sin un tic');
+      expect(waitText(round)).toBe('2,2\xa0s');
+      expect(lanesOf(round, spanOf([round]))).toHaveLength(2);
+    });
+
+    it('si la tiene otro worker, no se calla ninguno, y él tiene su propia barra', () => {
+      const round = go('other', EIGHT, EIGHT);
+      expect(silentMs(round)).toBe(0);
+      expect(roundText(round)).toBe('Los dos a la par');
+      expect(waitText(round)).toBe('');
+      const lanes = lanesOf(round, spanOf([round]));
+      expect(lanes.map((lane) => [lane.lane, lane.jobs.length, lane.ticks.length])).toEqual([
+        ['main', 0, 8],
+        ['worker', 0, 8],
+        ['other', 1, 0],
+      ]);
+    });
+
+    it('un reloj que ya prendió todas sus luces no está callado: terminó', () => {
+      const late = {
+        ...go('other', EIGHT, EIGHT),
+        jobs: [{ lane: 'other' as const, from: 3100, to: 5300 }],
+      };
+      expect(silentMs(late)).toBe(0);
+    });
   });
 
   it('cada vuelta se resume en una frase que sale de lo medido', () => {

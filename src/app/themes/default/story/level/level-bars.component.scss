@@ -15,15 +15,27 @@
   align-items: center;
   gap: 0.55em;
 }
+/* One more: the three of them take what the two did, and nothing else on the screen moves. */
+.lanes:has(> .lane:nth-child(3)) {
+  --lane: calc((2 * var(--track, 1.9em) - 0.2em) / 3);
+  gap: 0.3em;
+
+  default-level-face {
+    padding-inline: calc((2em - 1.3 * var(--lane)) / 2);
+  }
+  .took {
+    font-size: min(1em, 0.85 * var(--lane));
+  }
+}
 .track {
   position: relative;
   flex: 1;
-  height: var(--track, 1.9em);
+  height: var(--lane, var(--track, 1.9em));
   border: 1.5px solid var(--ink);
   border-radius: 0.6em;
   background: #fdf0e1;
 }
-.lane[data-lane='worker'] .track {
+.lane:not([data-lane='main']) .track {
   background: #f3ecfb;
 }
 /* Nobody there: no bar, just the place where it would go. */

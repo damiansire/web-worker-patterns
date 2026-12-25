@@ -272,7 +272,7 @@ const NAMES = 3;
                 type="button"
                 class="pp-btn pp-btn--pop lv-act"
                 [class.pp-btn--main]="c.who === 'main'"
-                [class.pp-btn--worker]="c.who === 'worker'"
+                [class.pp-btn--worker]="c.who === 'worker' || c.who === 'other'"
                 [class.is-compositor]="c.who === 'compositor'"
                 [class.is-plain]="!c.who"
                 (click)="choose(c, $event)"

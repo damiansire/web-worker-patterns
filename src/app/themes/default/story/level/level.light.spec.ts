@@ -1,6 +1,5 @@
-import type { Round } from '../story.taps';
+import { LAMPS, Round } from '../story.taps';
 import { whoActs } from './level.light';
-import { LAMPS } from './level.play';
 
 const round = (worker?: number): Round => ({
   start: 0,

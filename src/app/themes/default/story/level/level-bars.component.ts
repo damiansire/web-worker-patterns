@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
-import { Lane, lanesOf, Round, roundText, spanOf, waitText } from '../story.taps';
+import { lanesOf, LaneView, Round, roundText, spanOf, waitText } from '../story.taps';
 import { LevelFace } from './level-face.component';
 
 /**
  * What main and the worker did in the last round, one thick bar each: the box they had, for as
  * long as they had it, and your touches on main's. On main's the box comes with ice: meanwhile
- * the page didn't answer. When it is over one phrase says it, and the round before stays in grey.
+ * the page didn't answer. If another worker had it, there is one more bar. When it is over one
+ * phrase says it, and the round before stays in grey.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,10 +76,10 @@ export class LevelBars {
   );
   private readonly now = signal(0);
 
-  protected readonly lanes = computed(() => {
+  protected readonly lanes = computed((): LaneView[] => {
     const round = this.round();
     if (!round || !(round.jobs.length || round.ticks)) {
-      return (['main', 'worker'] as Lane[]).map((lane) => ({
+      return (['main', 'worker'] as const).map((lane) => ({
         lane,
         jobs: [],
         took: null,

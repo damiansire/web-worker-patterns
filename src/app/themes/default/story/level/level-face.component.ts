@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MAIN_BODY, WORKER_BODY } from '../scene/scene.art';
 import { COMPOSITOR_BODY, COMPOSITOR_CAP, COMPOSITOR_VISOR } from './compositor.art';
-import type { Cast } from './level.play';
+import type { Face } from './level.play';
 
 /**
  * The face of main, the worker or the compositor, small: on a button, a bar or a row it says whose it is.
@@ -34,7 +34,7 @@ import type { Cast } from './level.play';
         <path class="visor" [attr.d]="compositorVisor" />
       </svg>
     } @else {
-      <svg viewBox="-76 -196 158 120" aria-hidden="true">
+      <svg viewBox="-76 -196 158 120" aria-hidden="true" [class.other]="who() === 'other'">
         <path class="worker" [attr.d]="workerBody" />
         <g transform="translate(10 -96)">
           <ellipse class="eye" cx="-20" cy="0" rx="13" ry="14" />
@@ -91,6 +91,12 @@ import type { Cast } from './level.play';
       .brim {
         fill: var(--pp-green-3);
       }
+      .other .hat {
+        fill: #f2aecb;
+      }
+      .other .brim {
+        fill: color-mix(in srgb, #f2aecb, var(--ink) 18%);
+      }
       .eye {
         fill: #fffdf8;
         stroke-width: 5;
@@ -107,7 +113,7 @@ import type { Cast } from './level.play';
   ],
 })
 export class LevelFace {
-  readonly who = input.required<Cast>();
+  readonly who = input.required<Face>();
   protected readonly mainBody = MAIN_BODY;
   protected readonly workerBody = WORKER_BODY;
   protected readonly compositorBody = COMPOSITOR_BODY;

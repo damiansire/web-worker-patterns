@@ -1,4 +1,4 @@
-import type { Strip } from '../../../../core/domain/workers/photo.worker.logic';
+import type { PhotoJob, Strip } from '../../../../core/domain/workers/photo.worker.logic';
 
 /** What moves in the page of "Lo que no se congela". One of them is main's. */
 export type Thing = 'clock' | 'fan' | 'strip';
@@ -34,6 +34,8 @@ export interface PageParts {
   startLamps(): void;
   /** Whether the worker paints his own row. If the browser can't do that, main does it for him. */
   readonly workerPaints: boolean;
+  /** The one who has the clock does a heavy job too, on that same thread. False if he broke. */
+  workerWorks(job: PhotoJob): Promise<boolean>;
   /** Main writes the title of the page. */
   retitle(title: string): void;
   /** The worker is asked to do it, for real. Resolves with the error he runs into. */
