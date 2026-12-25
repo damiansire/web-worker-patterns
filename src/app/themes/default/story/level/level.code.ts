@@ -216,7 +216,7 @@ export class LaFila {
   {
     note: 'Mientras esto corre, no miro la bandeja.',
     file: 'la-fila.js',
-    code: `const lista = arreglar(foto);`,
+    code: `pintar(arreglar(foto));`,
     angular: 'same',
   },
   {
@@ -362,7 +362,7 @@ worker.onmessage = ({ data }) => {
       file: 'fotos.ts',
       code: `@Injectable({ providedIn: 'root' })
 export class Fotos {
-  readonly lista =
+  readonly foto =
     signal<Blob | null>(null);
 
   arreglar(foto: Blob) {
@@ -372,7 +372,7 @@ export class Fotos {
     );
     worker.postMessage(foto);
     worker.onmessage = ({ data }) => {
-      this.lista.set(data);
+      this.foto.set(data);
       worker.terminate();
     };
   }
