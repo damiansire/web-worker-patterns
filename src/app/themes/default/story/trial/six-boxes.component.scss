@@ -92,7 +92,7 @@
 .six-body {
   position: relative;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip; // not `hidden`: that one can be scrolled, and the button that gets the focus pulls
   border: 1.5px solid var(--ink);
   border-radius: 14px;
   background: #faf3e9;
@@ -761,7 +761,7 @@
     overflow: visible;
   }
   .six-stage {
-    overflow: hidden;
+    overflow: clip;
     border-radius: 13px;
   }
   .six-body > .six-talk {

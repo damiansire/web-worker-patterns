@@ -46,7 +46,7 @@
 .min-stage {
   position: relative;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
   border: 1.5px solid var(--ink);
   border-radius: 14px;
   background: #faf3e9;
