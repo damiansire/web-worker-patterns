@@ -1,0 +1,74 @@
+import { colorAt, PHOTO, PICTURES } from './photo.pictures';
+import { fixPhoto, oldPhoto, Strip } from './photo.worker.logic';
+
+/** A clock that moves `ms` every time someone looks at it: once each time a strip is read. */
+const clockOf = (ms: number) => {
+  let t = 0;
+  return () => (t += ms);
+};
+
+const whole = (strips: Iterable<Strip>) => {
+  const photo = new Uint8ClampedArray(PHOTO.width * PHOTO.height * 4);
+  for (const { from, rows } of strips) photo.set(rows, from * PHOTO.width * 4);
+  return photo;
+};
+
+/** The farthest a color of a point is from what it was when the photo was new. */
+const faded = (photo: Uint8ClampedArray, new_: readonly number[], x: number, y: number) => {
+  const at = (y * PHOTO.width + x) * 4;
+  return Math.max(...new_.map((color, i) => Math.abs(color - photo[at + i])));
+};
+
+describe('the photo to fix', () => {
+  it('comes out the very same when somebody else works each strip as much', () => {
+    const byMain = [...fixPhoto({ picture: 'camp', strips: 25, ms: 300 }, clockOf(1))];
+    const byWorker = fixPhoto({ picture: 'camp', passes: byMain.map(({ passes }) => passes) });
+    expect(whole(byWorker)).toEqual(whole(byMain));
+  });
+
+  it('gets its colors back, and loses its grain', () => {
+    for (const picture of PICTURES) {
+      const fixed = whole(fixPhoto({ picture, passes: Array(25).fill(20) }));
+      const old = oldPhoto(picture);
+      const wall = colorAt(picture, 10, 10);
+      expect(faded(fixed, wall, 10, 10)).toBeLessThan(12);
+      expect(faded(old, wall, 10, 10)).toBeGreaterThan(24);
+    }
+  });
+
+  it('lasts the same on a fast device and on a slow one', () => {
+    const worked = (each: number) => {
+      const clock = clockOf(each);
+      const start = clock();
+      const strips = [...fixPhoto({ picture: 'beach', strips: 4, ms: 200 }, clock)];
+      return { ms: clock() - start, passes: strips.reduce((sum, strip) => sum + strip.passes, 0) };
+    };
+    const fast = worked(1);
+    const slow = worked(3);
+    expect(Math.abs(fast.ms - 200)).toBeLessThan(20);
+    expect(Math.abs(slow.ms - 200)).toBeLessThan(20);
+    expect(fast.passes).toBeGreaterThan(slow.passes * 2);
+  });
+
+  it('does not count what goes by between a strip and the next, with the thread let go', () => {
+    let t = 0;
+    const strips = fixPhoto({ picture: 'snow', strips: 4, ms: 80 }, () => (t += 1));
+    const passes: number[] = [];
+    for (const strip of strips) {
+      passes.push(strip.passes);
+      t += 500;
+    }
+    expect(passes.every((n) => Math.abs(n - passes[0]) < 3)).toBe(true);
+  });
+
+  it('comes whole, from above to below, in as many strips as it is asked for', () => {
+    for (const strips of [1, 4, 7, 25, 100]) {
+      let next = 0;
+      for (const { from, rows } of fixPhoto({ picture: 'cake', passes: Array(strips).fill(1) })) {
+        expect(from).toBe(next);
+        next += rows.length / (PHOTO.width * 4);
+      }
+      expect(next).toBe(PHOTO.height);
+    }
+  });
+});
