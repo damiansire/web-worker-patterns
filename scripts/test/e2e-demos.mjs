@@ -466,6 +466,24 @@ await check('11 · guardando solo la última, tu búsqueda llega mucho antes', a
   return `una por letra ${all.wait}ms · solo la última ${last.wait}ms (${last.searches} búsquedas)`;
 });
 
+await check('14 · con main ocupado, sin el mapa se cae y con el mapa cruza solo', async (page) => {
+  await openExample(page, '14-offscreen-canvas');
+  const busy = page.getByRole('button', { name: 'Ocupar a main' });
+  const mainSays = (text) =>
+    page.locator('.e-line', { hasText: text }).waitFor({ timeout: 15_000 });
+  await busy.click();
+  await mainSays('Mi reloj se paró');
+  const clocks = await page.locator('.o-clock p span').allInnerTexts();
+  assert(clocks[1] === 'No paró.', `el reloj del worker también se frenó: «${clocks[1]}»`);
+  await busy.click();
+  await mainSays('no le pude avisar');
+  await page.getByRole('button', { name: 'Darle el mapa' }).click();
+  await busy.click();
+  await mainSays('Cruzó sin mí');
+  await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 10_000 });
+  return `el reloj de main: ${clocks[0]}`;
+});
+
 await check('08 · lo que sumás en una pestaña se ve en la otra', async (page) => {
   await openExample(page, '08-shared-worker');
   const opened = page.context().waitForEvent('page');
@@ -540,7 +558,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 17;
+const EXPECTED_CHECKS = 18;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
