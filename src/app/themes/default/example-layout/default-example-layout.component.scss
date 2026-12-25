@@ -99,6 +99,14 @@ default-example-layout {
 .e-side-title:focus {
   outline: none;
 }
+/* The code as big as its longest line lets it be: 52 letters (`lesson-texts.spec.ts`). On a
+   phone they don't fit, and it breaks its lines. */
+.e-side {
+  --e-label: var(--fs-label);
+}
+.e-side default-code-block {
+  --fs-label: clamp(13px, calc((100cqi - 24px) / 31.3), var(--e-label));
+}
 .e-snip {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

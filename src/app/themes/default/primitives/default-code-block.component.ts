@@ -29,7 +29,7 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
       }
       <!-- One line of the page: inside a pre, any space or jump would be seen. -->
       <!-- prettier-ignore -->
-      <pre><code>@for (line of lines(); track $index) {<span class="code-line" [style.--hang]="line.hang" [innerHTML]="line.html || '<br>'"></span>}</code></pre>
+      <pre><code>@for (line of lines(); track $index) {<span class="code-line" [class.has-remark]="line.remark" [style.--hang]="line.hang"><span [innerHTML]="line.html || '<br>'"></span>@if (line.remark) {<span class="code-remark" [innerHTML]="line.remark"></span>}@for (more of line.more; track $index) {<span class="code-more"><span class="code-mark" [innerHTML]="more.mark"></span><span [innerHTML]="more.html"></span></span>}</span>}</code></pre>
     </figure>
   `,
   styles: [
@@ -86,6 +86,9 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
         padding-left: calc(var(--hang) * 1ch);
         text-indent: calc(var(--hang) * -1ch);
       }
+      .code-more {
+        display: block;
+      }
       /* Side panel or phone: a long line wraps, so no code hides behind a sideways scroll. */
       @container (max-width: 78ch) {
         pre {
@@ -94,6 +97,32 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = { css: 'css', txt: 'plaint
         code {
           white-space: pre-wrap;
           overflow-wrap: anywhere;
+        }
+      }
+      /* Phone: a comment is one text and not the lines it was written in, and the remark that
+         doesn't fit after its line goes above it, whole. */
+      @container (max-width: 430px) {
+        .code-more {
+          display: inline;
+        }
+        .code-more::before {
+          content: ' ';
+        }
+        .code-mark {
+          display: none;
+        }
+        .has-remark {
+          display: flex;
+          flex-wrap: wrap-reverse;
+          padding-left: 0;
+          text-indent: 0;
+        }
+        .has-remark > :first-child {
+          padding-left: calc(var(--hang) * 1ch);
+          text-indent: calc(var(--hang) * -1ch);
+        }
+        .code-remark {
+          margin-left: calc((var(--hang) - 2) * 1ch);
         }
       }
     `,

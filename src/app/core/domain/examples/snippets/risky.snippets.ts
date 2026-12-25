@@ -29,7 +29,8 @@ worker.postMessage('{"nombre": "Ana"}'); // y anda
 // try/catch: si falla, el error le llega a main.
 addEventListener('message', ({ data }) => {
   const objeto = JSON.parse(data); // puede fallar
-  postMessage(Object.keys(objeto).length);
+  const claves = Object.keys(objeto);
+  postMessage(claves.length);
 });`,
 
   'atrapar-adentro.worker.js': `// La alternativa: atrapar el error ADENTRO y
@@ -37,8 +38,8 @@ addEventListener('message', ({ data }) => {
 // tarea falló.
 addEventListener('message', ({ data }) => {
   try {
-    const objeto = JSON.parse(data);
-    postMessage(Object.keys(objeto).length);
+    const claves = Object.keys(JSON.parse(data));
+    postMessage(claves.length);
   } catch (error) {
     postMessage({ data, error: String(error) });
   }
