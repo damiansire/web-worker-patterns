@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { CodeFlavor, inFlavor } from '../../../../core/domain/examples/code-flavor';
+import { inFlavor } from '../../../../core/domain/examples/code-flavor';
 import { CodeFlavorService } from '../../../../core/services/code-flavor.service';
 import { DefaultCodeBlock } from '../../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../../primitives/default-code-flavor.component';
@@ -7,12 +7,6 @@ import type { Who } from '../scene/scene';
 import { ScriptedScene } from '../story.levels';
 import { LevelFace } from './level-face.component';
 import { LEVEL_CODE } from './level.code';
-
-/** For whoever has never heard of Angular: what it is, and that it can be skipped. */
-const WHICH: Readonly<Record<CodeFlavor, string>> = {
-  js: 'Angular: una herramienta para armar páginas. Es opcional.',
-  angular: 'Lo mismo, con Angular. ¿No lo usás? Volvé a JavaScript.',
-};
 
 /**
  * The code of what happened in the scene, in the order it happened. It doesn't write itself nor
@@ -23,10 +17,7 @@ const WHICH: Readonly<Record<CodeFlavor, string>> = {
   selector: 'default-level-code',
   imports: [DefaultCodeBlock, DefaultCodeFlavor, LevelFace],
   template: `
-    <header>
-      <default-code-flavor />
-      <p>{{ which() }}</p>
-    </header>
+    <default-code-flavor />
     <ol>
       @for (step of steps(); track $index) {
         <li>
@@ -46,16 +37,6 @@ const WHICH: Readonly<Record<CodeFlavor, string>> = {
         display: grid;
         gap: 1em;
         font-size: var(--fs-body);
-      }
-      default-code-flavor {
-        max-width: 24em;
-      }
-      header p {
-        margin-top: 0.5em;
-        color: var(--ink-muted);
-        font-size: 0.9em;
-        line-height: 1.4;
-        text-wrap: pretty;
       }
       ol {
         display: grid;
@@ -94,7 +75,6 @@ const WHICH: Readonly<Record<CodeFlavor, string>> = {
 export class LevelCode {
   readonly scene = input.required<ScriptedScene>();
   private readonly flavor = inject(CodeFlavorService).flavor;
-  protected readonly which = computed(() => WHICH[this.flavor()]);
   protected readonly steps = computed(() =>
     LEVEL_CODE[this.scene()].map((step) => {
       const shown = inFlavor(step, this.flavor());
