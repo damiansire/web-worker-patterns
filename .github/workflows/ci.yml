@@ -6,14 +6,19 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Once a week without anybody pushing: advisories come out for versions that were fine before.
+  schedule:
+    - cron: '0 5 * * 1' # Monday, 05:00 UTC
+  workflow_dispatch:
 
 # Permisos mínimos: el workflow sólo lee el repo (no escribe nada).
 permissions:
   contents: read
 
 # Cancela corridas viejas del mismo ref cuando llega un push nuevo (no malgastar runners).
+# The event is part of the group so that the weekly run and a push to main do not cancel each other.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
