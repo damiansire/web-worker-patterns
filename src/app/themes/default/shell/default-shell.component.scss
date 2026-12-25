@@ -128,60 +128,50 @@
   outline: none;
 }
 /*
- * With room, the button goes in a strip at the side: at the top it would take height, which is what
- * the scenes are short of. The list opens under the button, that stays where it was to close it.
+ * With room there is no bar of its own: the button goes in the bar of each screen (`.pp-bar`, in
+ * `_theme.scss`), before the title. The list opens under it, and it stays there to close it.
  */
 @media (min-width: 1080px) {
   .sh {
-    --sh-strip: 4.9em;
-    grid-template: minmax(0, 1fr) / var(--sh-strip) minmax(0, 1fr);
+    --bar-h: max(48px, calc(var(--fs-title) * 1.1));
+    --menu-w: calc(var(--fs-body) * 7.4);
+    position: relative;
+    grid-template-rows: minmax(0, 1fr);
   }
   .sh-top {
+    position: absolute;
     z-index: 6;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.7em;
-    padding: 10px 0 0 0.5em;
+    top: 10px;
+    left: 12px;
+    gap: 16px;
+    height: var(--bar-h);
+    padding: 0;
     background: none;
     box-shadow: none;
   }
   .sh-menu {
-    flex-direction: column;
-    gap: 0.1em;
-    width: 3.9em;
-    height: 3.6em;
-    font-size: 1em;
+    gap: 0.5em;
+    width: var(--menu-w);
+    height: max(44px, 2.4em);
+    font-size: var(--fs-body);
+    font-weight: 700;
   }
   .sh-menu svg {
-    width: 1.5em;
-    height: 1.5em;
+    width: 1.35em;
+    height: 1.35em;
+    stroke-width: 2.1;
   }
   .sh-menu-name {
-    display: block;
-    font-size: 0.8em;
-    letter-spacing: -0.04em;
+    display: inline;
   }
   .sh-logo {
-    padding-left: 0.85em;
-  }
-  .sh:not(.is-side-open) .sh-logo-name {
-    display: none;
-  }
-  /* Over the list, the name goes next to the button, as on a phone. */
-  .is-side-open .sh-top {
-    flex-direction: row;
-    align-self: start;
-    align-items: center;
-    width: max-content;
-  }
-  .is-side-open .sh-logo {
-    padding-left: 0;
+    font-size: calc(var(--fs-body) * 1.1);
   }
   .sh-side {
-    left: calc(-1 * var(--sh-strip));
-    width: 25em;
-    padding-top: 0;
-    scroll-padding-top: 5em;
+    /* Its button and the name of the site fit in one line. */
+    width: 29.5em;
+    padding: 0 12px 14px;
+    scroll-padding-top: calc(var(--bar-h) + 1em);
   }
   /* What goes by when the list is moved doesn't show behind the button and the name. */
   .sh-side::before {
@@ -190,12 +180,12 @@
     top: 0;
     z-index: 1;
     flex: none;
-    height: calc(3.6em + 14px);
+    height: calc(var(--bar-h) + 14px);
     margin-bottom: -0.4em;
     background: var(--pp-paper);
   }
   .sh-main {
-    padding: 10px 12px 12px 0;
+    padding: 10px 12px 12px;
   }
 }
 @media (max-width: 480px) {
@@ -251,7 +241,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sh-side {
+  .sh-side,
+  .is-side-open .sh-side {
     transition: none;
   }
 }

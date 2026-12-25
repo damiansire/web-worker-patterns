@@ -27,8 +27,8 @@ import { StoryTally } from '../story/story-tally.service';
 
 /**
  * Shell: the screen of what is being played, and the list of levels and lessons in a drawer that
- * opens over it only when it is asked for. Its button is at the side when there is room, and on a
- * phone in a bar at the top.
+ * opens over it only when it is asked for. With room, its button goes in the bar of the screen,
+ * before the title; on a phone, in a bar of its own.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,

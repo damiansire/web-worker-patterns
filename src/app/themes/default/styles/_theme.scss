@@ -45,6 +45,36 @@
     box-shadow: var(--pp-card-shadow);
   }
 
+  // ─── The bar of every screen: the button of the list, that the shell puts before the title, the
+  //     title, and what is at hand on the right. Where there is no title goes the name of the site.
+  //     On a phone the shell has its own bar, and this one is only the header of the screen ───
+  @media (min-width: 1080px) {
+    .sh .pp-bar {
+      height: var(--bar-h);
+      margin-left: calc(var(--menu-w) + 18px);
+      padding: 0;
+
+      h1 {
+        font-size: var(--fs-title);
+      }
+      .pp-btn {
+        min-height: max(44px, calc(var(--fs-body) * 2.4));
+      }
+    }
+    .sh:not(.is-side-open):has(.pp-bar h1) .sh-logo {
+      display: none;
+    }
+    // It waits for the list to be under it: before, it would be written over the title.
+    @media (prefers-reduced-motion: no-preference) {
+      .sh.is-side-open:has(.pp-bar h1) .sh-logo {
+        animation: pp-appear 0.1s 0.18s backwards;
+      }
+    }
+    .sh:not(:has(.pp-bar)) .sh-main {
+      padding-top: calc(var(--bar-h) + 18px);
+    }
+  }
+
   // ─── Rótulo chico, en mayúsculas ───
   .pp-kicker {
     font-size: 11px;
@@ -380,5 +410,11 @@
   }
   .hljs-deletion {
     color: #8f2a22;
+  }
+}
+
+@keyframes pp-appear {
+  from {
+    opacity: 0;
   }
 }
