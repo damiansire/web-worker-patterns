@@ -58,7 +58,7 @@ describe('StoryProgress', () => {
     expect(today.started()).toBe(true);
     expect(today.next().id).toBe('01-setinterval-counter');
     expect(rowOf(today, '01-setinterval-counter')).toMatchObject({ state: 'half', isNext: true });
-    expect(today.lastIdea()).toBe('con main ocupado, los clics esperan');
+    expect(today.lastIdea()).toBe('lo pesado, a un worker, y yo te atiendo');
   });
 
   it('guarda todos los caminos que piden las estrellas, y solo esos', () => {
@@ -88,7 +88,7 @@ describe('StoryProgress', () => {
     expect(progress.completeLesson(id)).toBe(false);
     expect(rowOf(progress, id).state).toBe('done');
     expect(progress.lessonsLeft()).toBe(left - 1);
-    expect(progress.lastIdea()).toBe('el worker no va más rápido: deja libre a main');
+    expect(progress.lastIdea()).toBe('el worker no va más rápido, pero me deja libre');
   });
 
   it('con las 12 estrellas toca el final, una vez', () => {

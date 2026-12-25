@@ -20,9 +20,9 @@ describe('what main says at the home', () => {
   });
 
   it('remembers where they were and the last idea', () => {
-    expect(greeting(visitor({ lastIdea: 'con main ocupado, los clics esperan' }))).toEqual([
+    expect(greeting(visitor({ lastIdea: 'lo pesado, a un worker, y yo te atiendo' }))).toEqual([
       '¡Volviste! Íbamos por «Tic, tac».',
-      'Acordate: con main ocupado, los clics esperan.',
+      'Acordate: lo pesado, a un worker, y yo te atiendo.',
     ]);
     const done = visitor({ greeted: true, next: { title: '¡Cortá!', half: false } });
     expect(greeting(done)).toEqual(['Ahora viene «¡Cortá!».']);

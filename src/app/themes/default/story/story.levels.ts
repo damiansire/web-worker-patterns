@@ -25,7 +25,7 @@ export interface Level {
   /** What you do in it: a verb or a question, never the name of an API. */
   title: string;
   scene: SceneId | null;
-  /** What you take with you. Main repeats it when you come back another day. */
+  /** What you take with you, as main says it when he closes it and when you come back another day. */
   idea: string;
   /** How long it takes, in whole minutes (see `scripts/measure-minutes.mjs`). */
   minutes: number;
@@ -48,7 +48,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'play',
     title: 'Conocé a main',
     scene: 'intro',
-    idea: 'main hace una cosa por vez; el resto espera',
+    idea: 'hago una cosa por vez; el resto espera',
     minutes: 2,
   },
   {
@@ -56,7 +56,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'play',
     title: 'Main y su malabar',
     scene: 'prologue',
-    idea: 'con main ocupado, los clics esperan',
+    idea: 'lo pesado, a un worker, y yo te atiendo',
     minutes: 2,
   },
   {
@@ -64,7 +64,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'play',
     title: 'Tic, tac',
     scene: 'counter',
-    idea: 'con main ocupado, su reloj se atrasa; el del worker, no',
+    idea: 'un reloj parejo, en un worker',
     minutes: 2,
   },
   {
@@ -72,7 +72,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'play',
     title: 'La fila de main',
     scene: 'queue',
-    idea: 'lo que tocás no se pierde: espera en orden',
+    idea: 'lo cortito lo hago yo; lo largo, un worker',
     minutes: 2,
   },
   {
@@ -80,7 +80,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'play',
     title: 'Lo que no se congela',
     scene: 'fan',
-    idea: 'algunas animaciones siguen aunque main esté ocupado',
+    idea: 'lo que no puede frenarse, con CSS',
     minutes: 2,
   },
 
@@ -89,7 +89,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'enough',
     title: 'Mandale una carta',
     scene: null,
-    idea: 'con el worker se habla por mensajes',
+    idea: 'con el worker hablo por mensajes',
     minutes: 2,
   },
   {
@@ -97,7 +97,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'enough',
     title: 'Pasale lo pesado',
     scene: null,
-    idea: 'el worker no va más rápido: deja libre a main',
+    idea: 'el worker no va más rápido, pero me deja libre',
     minutes: 2,
   },
   {
@@ -105,7 +105,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'enough',
     title: 'Hacelo fallar',
     scene: null,
-    idea: 'si el worker falla, main se entera y la página sigue',
+    idea: 'si el worker falla, me entero y la página sigue',
     minutes: 2,
   },
   {
@@ -113,7 +113,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'enough',
     title: '¡Cortá!',
     scene: null,
-    idea: 'a un worker se lo puede cortar en el medio',
+    idea: 'a un worker lo puedo cortar en el medio',
     minutes: 2,
   },
 
@@ -122,7 +122,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'more',
     title: '¿Copiar o dar?',
     scene: null,
-    idea: 'dar un dato es casi gratis, pero te quedás sin él',
+    idea: 'dar es casi gratis, pero me quedo sin la caja',
     minutes: 2,
   },
   {
@@ -130,7 +130,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'more',
     title: 'La caja pesada',
     scene: null,
-    idea: 'copiar algo grande para el worker también ocupa a main',
+    idea: 'copiar algo grande para el worker también me ocupa',
     minutes: 2,
   },
   {
@@ -138,7 +138,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'more',
     title: 'Repartí las cajas',
     scene: null,
-    idea: 'varios workers a la vez terminan antes',
+    idea: 'con muchas cajas, varios workers terminan antes',
     minutes: 2,
   },
   {
@@ -146,15 +146,15 @@ export const LEVELS: readonly Level[] = [
     chapter: 'more',
     title: '¿Cuántas manos?',
     scene: null,
-    idea: 'más workers que núcleos no terminan antes',
+    idea: 'si no queda lugar, más workers no terminan antes',
     minutes: 2,
   },
   {
     id: '11-backpressure-scheduling',
     chapter: 'more',
-    title: 'Solo la última',
+    title: 'De a poco',
     scene: null,
-    idea: 'si llegan muchos pedidos, alcanza con hacer el último',
+    idea: 'si mando de a poco, lo urgente no espera a todos',
     minutes: 2,
   },
   {
@@ -162,7 +162,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'more',
     title: 'Pintá con main ocupado',
     scene: null,
-    idea: 'un worker también puede dibujar',
+    idea: 'un worker también puede pintar',
     minutes: 2,
   },
 
@@ -187,7 +187,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'lookup',
     title: '¿Y si no hay workers?',
     scene: null,
-    idea: 'si el worker no arranca, lo hace main',
+    idea: 'si el worker no arranca, lo hago yo',
     minutes: 2,
   },
 ];
