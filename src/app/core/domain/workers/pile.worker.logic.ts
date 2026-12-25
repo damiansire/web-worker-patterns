@@ -29,6 +29,17 @@ export function makeLot(size = LOT): LittleThing[] {
   return Array.from({ length: size }, (_, i) => ({ color: i % 6 }));
 }
 
+/**
+ * The same pile in a single box: what each thing says, one byte after the other. A box of memory
+ * (its `buffer`) can be given to a worker; loose objects cannot.
+ */
+export function packPile(lots: readonly LittleThing[][]): Uint8Array<ArrayBuffer> {
+  const box = new Uint8Array(lots.reduce((total, lot) => total + lot.length, 0));
+  let at = 0;
+  for (const lot of lots) for (const thing of lot) box[at++] = thing.color;
+  return box;
+}
+
 /** What the copy really was: how many things went through, and how long the page waited. */
 export interface PileCopy {
   things: number;

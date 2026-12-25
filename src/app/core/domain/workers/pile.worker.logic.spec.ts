@@ -1,4 +1,4 @@
-import { copyPile, LittleThing, LOT, lotsFor, makeLot } from './pile.worker.logic';
+import { copyPile, LittleThing, LOT, lotsFor, makeLot, packPile } from './pile.worker.logic';
 
 /** A clock that moves only when a lot is read. */
 const clockThatCosts = (msPerLook: number) => {
@@ -61,6 +61,22 @@ describe('the pile main copies for the worker', () => {
     expect(copy.things).toBe(12);
     expect(arrived.filter((lot) => lot.things !== null)).toHaveLength(3);
     expect(arrived).toHaveLength(10);
+  });
+
+  it('packs the whole pile in one box, in order, and the box can be given', () => {
+    const box = packPile([makeLot(7), makeLot(2)]);
+    expect([...box]).toEqual([0, 1, 2, 3, 4, 5, 0, 0, 1]);
+
+    const given = structuredClone(box, { transfer: [box.buffer] });
+    expect(given).toHaveLength(9);
+    expect(box).toHaveLength(0);
+  });
+
+  it('loose things cannot be given, only copied', () => {
+    const lots = [makeLot(3)];
+    const give = () => structuredClone(lots, { transfer: [lots as unknown as Transferable] });
+    expect(give).toThrow();
+    expect(lots[0]).toHaveLength(3);
   });
 
   it('piles up less when memory may be short, and never without end', () => {
