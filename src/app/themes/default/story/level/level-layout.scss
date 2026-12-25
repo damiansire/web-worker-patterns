@@ -396,11 +396,11 @@
     /* All the drawing if there is room for it, once the rest (590px) has had its own. */
     height: clamp(220px, min(100cqw * 482 / 564, max(38dvh, 100dvh - 590px)), 900px);
   }
-  /* On the wall between main and the door, that is always free: the title has no room for it. */
+  /* On the wall, that is always free between the scissors and the door: the title has no room for it. */
   .lv-ask {
     position: absolute;
     top: 8px;
-    left: calc(var(--x0) + var(--u) * 610);
+    left: calc(var(--x0) + var(--u) * 690);
     font-size: clamp(14px, 3.7vw, 24px);
     transform: translateX(-50%);
 
