@@ -1,0 +1,378 @@
+/* The page being built. Everything in it is in `em`: whoever places it decides its size. */
+:host {
+  display: block;
+  container-type: size;
+}
+.pg {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: max(2px, 0.16em) solid var(--ink);
+  border-radius: 0.9em;
+  overflow: clip; // not `hidden`: that one can be scrolled, and the plane pulls from it
+  background: var(--pp-well);
+}
+.top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3em 0.8em;
+  border-bottom: max(2px, 0.13em) solid var(--ink);
+  background: var(--pp-sand);
+  font-weight: 700;
+  line-height: 1.3;
+
+  i {
+    width: 0.7em;
+    height: 0.7em;
+    border: max(1.5px, 0.1em) solid var(--ink);
+    border-radius: 50%;
+    background: var(--thread-blocked);
+  }
+  i:nth-child(2) {
+    background: #f3c24f;
+  }
+  i:nth-child(3) {
+    background: var(--pp-green-3);
+  }
+  b {
+    margin-left: 0.4em;
+  }
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 'sky sky' 0.72fr 'photo list' 1.25fr 'total act' 0.62fr / 1.15fr 1fr;
+  gap: 0.6em;
+  padding: 0.7em;
+}
+
+/* ─── A hole: dashed while it waits. The box that hangs is asking for the one that moves ─── */
+.hole {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border: max(2px, 0.13em) dashed var(--pp-line-strong);
+  border-radius: 0.55em;
+  background: rgba(80, 60, 35, 0.04);
+}
+.hole.is-filled {
+  border-style: solid;
+  border-color: var(--ink);
+  animation: pop 0.42s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.hole.is-called {
+  outline: max(3px, 0.2em) solid #4a8fce;
+  outline-offset: max(1px, 0.08em);
+  animation: calls 1.1s ease-in-out infinite alternate;
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.94);
+  }
+  45% {
+    transform: scale(1.05);
+  }
+}
+@keyframes calls {
+  to {
+    outline-color: rgba(74, 143, 206, 0.35);
+    outline-offset: max(3px, 0.24em);
+  }
+}
+
+/* ─── The sky, with its title ─── */
+.sky {
+  grid-area: sky;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.55em;
+  background: #3a4175;
+  color: #fffdf8;
+}
+.sky.hole {
+  background: #59608f;
+}
+.sky.hole.is-filled {
+  background: #2f3560;
+}
+.title {
+  position: relative;
+  padding: 0 0.3em;
+  font-size: 1.7em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.stars {
+  position: absolute;
+  inset: 0.35em;
+}
+.stars ::ng-deep i {
+  position: absolute;
+  width: 0.52em;
+  height: 0.52em;
+  margin: -0.26em;
+  background: #f3c24f;
+  clip-path: polygon(
+    50% 0,
+    63% 34%,
+    100% 36%,
+    71% 59%,
+    82% 95%,
+    50% 74%,
+    18% 95%,
+    29% 59%,
+    0 36%,
+    37% 34%
+  );
+}
+.stars ::ng-deep .s1 {
+  scale: 0.7;
+  background: #fffdf8;
+}
+.stars ::ng-deep .s2 {
+  scale: 0.85;
+}
+
+/* ─── The photos ─── */
+.photo {
+  overflow: hidden;
+}
+.photo[data-slot='photo'] {
+  grid-area: photo;
+}
+.photo[data-slot='photo2'] {
+  grid-area: photo2;
+}
+.ghost {
+  position: absolute;
+  inset: 12%;
+  width: 76%;
+  height: 76%;
+
+  path {
+    fill: none;
+    stroke: var(--pp-line-strong);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+.sheet ::ng-deep canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ─── The list, the total and the button ─── */
+.list {
+  grid-area: list;
+  display: grid;
+  align-content: center;
+  gap: 0.25em;
+  margin: 0;
+  padding: 0.3em 0.55em;
+  list-style: none;
+  color: var(--ink-muted);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+
+  li {
+    white-space: nowrap;
+  }
+  b {
+    display: inline-grid;
+    place-items: center;
+    width: 1.35em;
+    height: 1.35em;
+    margin-right: 0.15em;
+    border-radius: 50%;
+    background: var(--pp-line);
+    font-size: 0.86em;
+  }
+  &.is-filled {
+    color: var(--ink);
+    background: var(--pp-well);
+
+    b {
+      background: var(--pp-sand);
+    }
+  }
+}
+.total {
+  grid-area: total;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  color: var(--ink-muted);
+  font-size: 1.15em;
+  font-weight: 700;
+  white-space: nowrap;
+
+  b {
+    font-size: 1.4em;
+    font-weight: 800;
+  }
+  &.is-filled {
+    background: var(--pp-well);
+    color: var(--ink);
+  }
+}
+.act {
+  grid-area: act;
+  display: grid;
+  border-color: transparent;
+  background: none;
+}
+.act.is-filled {
+  border-color: transparent;
+}
+.go {
+  position: relative;
+  min-width: 0;
+  border: max(2px, 0.13em) dashed var(--pp-line-strong);
+  border-radius: 0.6em;
+  background: rgba(80, 60, 35, 0.04);
+  color: var(--ink-muted);
+  font: 800 1.1em var(--font-body);
+  cursor: pointer;
+}
+/* A finger needs more than what is seen of it in a small page. */
+.go::after {
+  content: '';
+  position: absolute;
+  inset: 50% -4px auto;
+  height: max(100%, 44px);
+  translate: 0 -50%;
+}
+.go.is-painted {
+  border: max(2px, 0.13em) solid var(--ink);
+  background: #f3c24f;
+  box-shadow: 0.1em 0.18em 0 var(--ink);
+  color: var(--ink);
+}
+.go.is-painted:active {
+  transform: translate(0.08em, 0.14em);
+  box-shadow: none;
+}
+.go.is-ready {
+  animation: ready 0.75s ease-in-out infinite alternate;
+}
+@keyframes ready {
+  to {
+    scale: 1.07;
+    background: #ffd768;
+  }
+}
+
+/* The other rounds: two photos, and something else is missing. */
+.has-two {
+  grid-template: 'sky sky' 0.62fr 'photo photo2' 1.1fr 'list total' 0.95fr 'act act' 0.52fr / 1fr 1fr;
+}
+.has-two:not(:has(.list)) {
+  grid-template: 'sky sky' 0.72fr 'photo photo2' 1.3fr 'total act' 0.62fr / 1fr 1fr;
+}
+.has-two:not(:has(.total)) {
+  grid-template: 'sky sky' 0.68fr 'photo photo2' 1.2fr 'list act' 0.95fr / 1.1fr 1fr;
+}
+
+/* Lying down: the photo at the side of everything else. */
+@container (min-aspect-ratio: 8/5) {
+  .body {
+    grid-template: 'sky sky sky' 0.8fr 'photo list total' 1fr 'photo list act' 1fr / 1.25fr 1.05fr 1fr;
+    gap: 0.45em;
+    padding: 0.5em;
+  }
+  .has-two {
+    grid-template:
+      'sky sky sky sky' 0.8fr 'photo photo2 list total' 1fr 'photo photo2 list act' 1fr
+      / 1fr 1fr 1.15fr 1fr;
+  }
+  .has-two:not(:has(.list)) {
+    grid-template: 'sky sky sky' 0.8fr 'photo photo2 total' 1fr 'photo photo2 act' 1fr / 1fr 1fr 1fr;
+  }
+  .has-two:not(:has(.total)) {
+    grid-template: 'sky sky sky' 0.8fr 'photo photo2 list' 1.6fr 'photo photo2 act' 1fr / 1fr 1fr 1.1fr;
+  }
+  .title {
+    font-size: 1.35em;
+  }
+  .list {
+    gap: 0.08em;
+    padding-block: 0.1em;
+  }
+  .total,
+  .go {
+    font-size: 1em;
+  }
+}
+
+@container (max-height: 130px) {
+  .title {
+    font-size: 1.12em;
+  }
+}
+@container (max-width: 230px) {
+  .pg {
+    font-size: 0.92em;
+  }
+  .body {
+    grid-template-columns: 1fr 1.25fr;
+  }
+}
+
+/* ─── It works: a plane goes by ─── */
+.plane {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  bottom: 18%;
+  width: 5.4em;
+  overflow: visible;
+  visibility: hidden;
+
+  path {
+    fill: #fffdf8;
+    stroke: var(--ink);
+    stroke-width: 2.6;
+    stroke-linejoin: round;
+  }
+  .trail {
+    stroke-linecap: round;
+    stroke-dasharray: 10 9;
+  }
+}
+.is-flying .plane {
+  visibility: visible;
+  animation: fly 1.9s cubic-bezier(0.4, 0.1, 0.5, 1) both;
+}
+@keyframes fly {
+  from {
+    transform: translate(-6em, 1em) rotate(-4deg);
+  }
+  to {
+    transform: translate(calc(100cqw + 8em), -52cqh) rotate(-16deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hole.is-called,
+  .hole.is-filled,
+  .go.is-ready {
+    animation: none;
+  }
+  .is-flying .plane {
+    animation: none;
+    transform: translate(38cqw, -40cqh) rotate(-12deg);
+  }
+}

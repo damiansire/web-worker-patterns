@@ -25,6 +25,21 @@ describe('where everything goes in "Seis cajas"', () => {
     }
   });
 
+  it('knows when there is no room for the names, or for a bubble over their heads', () => {
+    const told = STAGES.map(([view, w, h]) => {
+      const { small, flat } = layoutFor(view, w, h);
+      return [small, flat];
+    });
+    expect(told).toEqual([
+      [false, false],
+      [false, false],
+      [true, true],
+      [false, false],
+      [false, false],
+      [true, false],
+    ]);
+  });
+
   it("what is let go on someone is theirs, and in the middle of nowhere, nobody's", () => {
     for (const view of ['wide', 'tall'] as const) {
       const at = layoutFor(view, 1000, 700);

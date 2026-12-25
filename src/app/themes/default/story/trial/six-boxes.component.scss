@@ -1,0 +1,1025 @@
+/*
+ * "Seis cajas". Not encapsulated (it shares the sheet with the scene), so everything hangs from
+ * `.six`. What goes with the drawing is measured in its units: `--x0` and `--y0` are where its
+ * origin falls inside `.six-body`, and `--u` is how much a unit measures.
+ */
+.six {
+  --talk: var(--fs-talk);
+  --line: max(2px, calc(var(--u, 1px) * 2.6));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  color: var(--ink);
+}
+
+/* ─── Above: the six boxes, that fill up as they are given ─── */
+.six-top {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.4vw, 28px);
+  min-height: 44px;
+}
+.six-title {
+  font-size: calc(var(--fs-title) * 0.8);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.six-pips {
+  display: flex;
+  gap: clamp(5px, 0.5vw, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    place-items: center;
+    width: clamp(40px, 3.1vw, 88px);
+    height: clamp(34px, 2.5vw, 70px);
+    border: 2px dashed var(--pp-line-strong);
+    border-radius: 8px;
+    transition: background-color 0.2s;
+  }
+  .is-here {
+    border: 2px solid var(--ink);
+    background: var(--pp-well);
+  }
+  .is-done {
+    border: 2px solid var(--ink);
+    background: var(--pp-line);
+  }
+  default-six-art {
+    width: 92%;
+  }
+}
+.six :is(.six-pips li, .six-given li)[data-by='main'] {
+  background: var(--pp-peach);
+}
+.six :is(.six-pips li, .six-given li)[data-by='scissors'] {
+  background: repeating-linear-gradient(-45deg, var(--pp-peach) 0 5px, #fdebd8 5px 10px);
+}
+.six :is(.six-pips li, .six-given li)[data-by='worker'] {
+  background: var(--pp-violet-2);
+}
+.six-sound {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+}
+.six default-six-art {
+  display: block;
+
+  svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+}
+
+/* ─── The two rooms ─── */
+.six-body {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  background: #faf3e9;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.six-stage {
+  position: absolute;
+  inset: 0;
+}
+.six-room,
+.six-room .jh-stage {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+}
+.six-room--main {
+  right: auto;
+  width: var(--wall);
+}
+.six-room--worker {
+  left: var(--other);
+}
+/* Each room has only its own, and here nothing hangs from a cord. */
+.six
+  :is(
+    .jh-cord,
+    .jh-lampshade,
+    .jh-bulb,
+    .jh-door-at,
+    .jh-block-cord,
+    .six-room--main .jh-slab-worker,
+    .six-room--worker .jh-main-pose,
+    .six-room--worker .jh-slab-main,
+    .six-room--worker .jh-pool,
+    .six-room--worker .jh-cone
+  ) {
+  display: none;
+}
+/* What he says at his side would be cut by the wall. */
+.six-room--worker .jh-pop[y='358'] {
+  display: none;
+}
+.is-pulled .jh-block {
+  opacity: 0 !important;
+}
+.six-room--worker .jh-wall {
+  fill: #f0e9fa;
+}
+.six-room--worker .jh-floor {
+  fill: #e5dbf4;
+}
+.six-back,
+.six-front {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.six-back {
+  z-index: 2;
+}
+.six-front {
+  z-index: 6;
+}
+
+/* ─── What the scene doesn't have ─── */
+.six :is(.six-wall, .six-tube, .six-mouth, .six-can, .six-steel, .six-ring, .six-pivot, .six-lump) {
+  stroke: var(--ink);
+  stroke-width: 3.2;
+}
+.six-wall {
+  fill: #e9d9c4;
+}
+.six-brick {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  opacity: 0.35;
+}
+.six-crease {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.six-slot,
+.six-mouth {
+  fill: var(--pp-ink-2);
+}
+.six-tube,
+.six-lump {
+  fill: var(--pp-violet-2);
+}
+.six-mouth-at {
+  transition: scale 0.16s cubic-bezier(0.3, 1.9, 0.6, 1);
+}
+.is-sucking .six-mouth-at {
+  scale: 1.16;
+}
+.six-rope {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+/* The cable of the page: whatever hangs from it can't leave main's room. */
+.six-cable path {
+  fill: none;
+}
+.six-cable-ink {
+  stroke: var(--ink);
+  stroke-width: 11;
+}
+.six-cable-in {
+  stroke: #7db4e3;
+  stroke-width: 5.5;
+}
+.six-plug {
+  fill: #7db4e3;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.six-piece {
+  rect {
+    fill: var(--pp-ink-2);
+    stroke: var(--ink);
+    stroke-width: 2.6;
+  }
+  path {
+    stroke: #f3c24f;
+    stroke-width: 5;
+    stroke-linecap: butt;
+  }
+}
+.six-mail {
+  rect {
+    fill: #fffdf8;
+    stroke: var(--ink);
+    stroke-width: 3.2;
+  }
+  path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.4;
+  }
+}
+.six-confetti {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+/* ─── The drawing on a box ─── */
+.six-paper {
+  fill: #fffdf8;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.six-thin {
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  fill: none;
+}
+rect.six-thin[fill] {
+  fill: revert-layer;
+}
+.six-letter,
+.six-words {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.six-letter {
+  font-size: 19px;
+  fill: var(--ink);
+}
+.six-words {
+  fill: #fffdf8;
+}
+.six-arrow {
+  fill: none;
+  stroke: #f3c24f;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* One piece, of metal: it can't be cut. */
+.six-solid {
+  .jh-block-face {
+    fill: #b4c1cb;
+  }
+  .jh-block-side {
+    fill: #7f8d98;
+  }
+  .jh-strap {
+    fill: #8d9ba6;
+  }
+  .six-words {
+    fill: var(--ink);
+  }
+}
+.six-arrow--ink {
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+.six-rivet {
+  fill: #e6edf2;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+/* ─── The box that is grabbed ─── */
+.six-box {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform-origin: 50% 0;
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  will-change: transform;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    transition: transform 0.18s cubic-bezier(0.3, 1.9, 0.6, 1);
+  }
+  &[aria-disabled] {
+    cursor: default;
+    pointer-events: none;
+  }
+  &:hover svg {
+    transform: scale(1.03);
+  }
+  &.is-held {
+    cursor: grabbing;
+  }
+  &.is-picked svg {
+    transform: translateY(-5%) scale(1.07);
+    filter: drop-shadow(0 calc(var(--u) * 9) 0 rgba(29, 27, 24, 0.2));
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible .jh-block-face {
+    stroke: #4a8fce;
+    stroke-width: 6;
+  }
+}
+
+/* ─── Whoever can do it ─── */
+.six-place,
+.six-mouth-btn {
+  position: absolute;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.six-place:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 16px;
+}
+/* Main and the worker are touched in their own scene, except when somebody is choosing. */
+.six:not(.is-picking) :is([data-place='main'], [data-place='worker'], .six-mouth-btn) {
+  pointer-events: none;
+}
+[data-place='main'] {
+  --ring: #c9692a;
+  top: calc(var(--y0) + var(--u) * 236);
+  left: calc(var(--x0) + var(--u) * 356);
+  width: calc(var(--u) * 228);
+  height: calc(var(--u) * 296);
+}
+[data-place='worker'] {
+  --ring: var(--worker);
+  top: calc(var(--y0) + var(--u) * 290);
+  left: calc(var(--x0) + var(--u) * (var(--worker) - 92));
+  width: calc(var(--u) * 184);
+  height: calc(var(--u) * 242);
+}
+.six-mouth-btn {
+  top: calc(var(--y0) + var(--u) * 288);
+  left: calc(var(--x0) + var(--u) * 780);
+  width: calc(var(--u) * 78);
+  height: calc(var(--u) * 124);
+}
+[data-place='scissors'],
+[data-place='trash'] {
+  --w: 104;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  top: calc(var(--y0) + var(--u) * 520 - var(--u) * 148);
+  left: calc(var(--x0) + var(--u) * (var(--at) - var(--w) / 2));
+  width: max(44px, calc(var(--u) * var(--w)));
+
+  default-six-art {
+    width: calc(var(--u) * 112);
+    height: calc(var(--u) * 156);
+    margin-inline: -20px;
+    transition: transform 0.18s cubic-bezier(0.3, 1.9, 0.6, 1);
+  }
+  &:hover default-six-art {
+    transform: scale(1.04);
+  }
+}
+[data-place='scissors'] {
+  --at: 692;
+}
+[data-place='trash'] {
+  --at: 806;
+}
+.six-stage {
+  --worker: 1042;
+}
+.six-label {
+  padding: 0 0.4em;
+  border: var(--line) solid var(--ink);
+  border-radius: 0.5em;
+  background: var(--pp-well);
+  font-size: max(13px, calc(var(--u) * 16));
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+/* Where it would land: the floor lights up under whoever would get it. */
+:is([data-place='main'], [data-place='worker'])::before {
+  content: '';
+  position: absolute;
+  inset: auto -4% -2%;
+  height: calc(var(--u) * 58);
+  border: max(3px, calc(var(--u) * 4)) dashed transparent;
+  border-radius: 50%;
+}
+.is-picking :is([data-place='main'], [data-place='worker'])::before {
+  border-color: var(--ring);
+}
+.is-picking [data-place='main'].is-over::before {
+  border-style: solid;
+  background: rgba(243, 180, 127, 0.45);
+}
+.is-picking [data-place='worker'].is-over::before {
+  border-style: solid;
+  background: rgba(155, 134, 220, 0.35);
+}
+.is-picking :is([data-place='scissors'], [data-place='trash']) .six-label {
+  background: var(--pp-sand);
+}
+.is-picking :is([data-place='scissors'], [data-place='trash']).is-over default-six-art {
+  transform: scale(1.12);
+}
+.is-picking:has([data-place='worker'].is-over) .six-mouth-at {
+  scale: 1.16;
+}
+
+/* The scissors and the bin. */
+.six-shadow {
+  fill: var(--ink);
+  opacity: 0.14;
+}
+.six-steel {
+  fill: #dfe6eb;
+}
+.six-arm-ink,
+.six-arm {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+.six-arm {
+  stroke: var(--pp-peach-2);
+  stroke-width: 7;
+}
+.six-ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 12;
+}
+.six-ring + .six-ring,
+.six-hole {
+  stroke: var(--pp-peach-2);
+  stroke-width: 6;
+}
+.six-pivot {
+  fill: #f3c24f;
+}
+.six-blade {
+  transform-origin: 0 0;
+  transition: transform 0.12s ease-out;
+}
+.six-blade--l {
+  transform: rotate(-9deg);
+}
+.six-blade--r {
+  transform: rotate(9deg);
+}
+:is(.is-open, .is-over > default-six-art) .six-blade--l {
+  transform: rotate(-24deg);
+}
+:is(.is-open, .is-over > default-six-art) .six-blade--r {
+  transform: rotate(24deg);
+}
+.is-shut .six-blade--l {
+  transform: rotate(-1deg);
+}
+.is-shut .six-blade--r {
+  transform: rotate(1deg);
+}
+.is-stuck .six-blade--l {
+  transform: rotate(-17deg);
+}
+.is-stuck .six-blade--r {
+  transform: rotate(17deg);
+}
+.six-can {
+  fill: #c9d3da;
+}
+.six-can--lid {
+  fill: #dfe6eb;
+}
+.six-lid {
+  transform-origin: -40px -70px;
+  transition: transform 0.16s ease-out;
+}
+:is(.is-open, .is-over > default-six-art) .six-lid {
+  transform: rotate(-58deg);
+}
+.is-hit {
+  animation: six-shake 0.32s linear;
+}
+@keyframes six-shake {
+  25% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+  75% {
+    transform: rotate(-2deg);
+  }
+}
+
+/* ─── The page and what is said: over the scene, next to main ─── */
+.six-page {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--y0) + var(--u) * 16);
+  left: calc(var(--x0) + var(--u) * -84);
+  width: calc(var(--u) * 416);
+  height: calc(var(--u) * 376);
+  font-size: max(12px, calc(var(--u) * 17));
+  filter: drop-shadow(calc(var(--u) * 5) calc(var(--u) * 6) 0 var(--ink));
+
+  default-six-page {
+    height: 100%;
+  }
+}
+.six .six-page .six-note {
+  position: absolute;
+  z-index: 6;
+  inset: auto 6% 34%;
+  font-size: var(--talk);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.six-talk {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% - var(--y0) - var(--u) * 232);
+  left: calc(var(--x0) + var(--u) * 344);
+  width: calc(var(--u) * 262);
+  pointer-events: none;
+
+  &[data-who='worker'] {
+    bottom: calc(100% - var(--y0) - var(--u) * 282);
+    left: calc(var(--x0) + var(--u) * 902);
+    width: calc(var(--u) * 280);
+    transition: bottom 0.3s ease-in-out;
+  }
+  // With a box over his head, what he says goes over the box.
+  .is-loaded > &[data-who='worker'] {
+    bottom: calc(100% - var(--y0) - var(--u) * 138);
+  }
+}
+.six-says {
+  width: fit-content;
+  margin-inline: auto;
+  font-size: var(--talk);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: pre-line; // the rule goes in two lines
+  text-wrap: balance;
+  animation: six-says 0.26s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+@keyframes six-says {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+.six-tail {
+  top: calc(100% - 0.12em);
+  left: calc(50% - 0.75em);
+  width: 1.5em;
+  height: 1.6em;
+}
+/* There are no more boxes at his side: what he says at the end has more room. */
+.six[data-phase='over'] .six-talk {
+  width: calc(var(--u) * 296);
+}
+.six[data-phase='over'] .six-says {
+  margin-inline: 0 auto;
+}
+.six[data-phase='over'] .six-tail {
+  left: calc(var(--u) * 132 - 0.75em);
+}
+
+/* ─── How to: a hand that grabs it, and the places that call one after the other ─── */
+.is-hinting :is([data-place='main'], [data-place='worker'])::before {
+  border-color: var(--ring);
+  animation: six-calls 3.4s ease-in-out infinite both;
+}
+.is-hinting [data-place='worker']::before {
+  animation-delay: 0.9s;
+}
+.is-hinting :is(.six-mouth-at, .six-place > default-six-art) {
+  animation: six-hop 3.4s ease-in-out 0.9s infinite both;
+}
+.is-hinting [data-place='scissors'] > default-six-art {
+  animation-delay: 0.3s;
+}
+.is-hinting [data-place='trash'] > default-six-art {
+  animation-delay: 0.6s;
+}
+@keyframes six-calls {
+  0%,
+  34%,
+  100% {
+    opacity: 0.25;
+  }
+  16% {
+    opacity: 1;
+  }
+}
+@keyframes six-hop {
+  0%,
+  26%,
+  100% {
+    transform: none;
+  }
+  9% {
+    transform: scale(1.12);
+  }
+  17% {
+    transform: scale(0.97);
+  }
+}
+.six-hand {
+  position: absolute;
+  z-index: 7;
+  top: calc(var(--y0) + var(--u) * (var(--hang-y) - 44));
+  left: calc(var(--x0) + var(--u) * (var(--hang-x) + 34));
+  width: max(40px, calc(var(--u) * 62));
+  pointer-events: none;
+  animation: six-hand 3.4s ease-in-out 0.7s infinite both;
+
+  path {
+    fill: #fffdf8;
+    stroke: var(--ink);
+    stroke-width: 4;
+    stroke-linejoin: round;
+  }
+}
+.six-stage {
+  --hang-x: 708;
+  --hang-y: 252;
+}
+@keyframes six-hand {
+  0% {
+    opacity: 0;
+    transform: translate(40%, 60%);
+  }
+  14% {
+    opacity: 1;
+    transform: none;
+  }
+  20% {
+    transform: scale(0.86);
+  }
+  44% {
+    transform: translate(-60%, 70%) scale(0.86);
+  }
+  68% {
+    transform: translate(90%, 60%) scale(0.86);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(20%, 40%);
+  }
+}
+
+/* ─── How it went: a board that comes down from the ceiling ─── */
+.six-board {
+  position: absolute;
+  z-index: 7;
+  top: calc(var(--u) * 24);
+  left: calc(var(--x0) + var(--u) * 640);
+  display: grid;
+  gap: 0.7em;
+  justify-items: center;
+  width: calc(var(--u) * 536);
+  padding: 1em 1.2em 1.2em;
+  border: var(--line) solid var(--ink);
+  border-radius: 1em;
+  background: var(--pp-well);
+  box-shadow: calc(var(--u) * 5) calc(var(--u) * 6) 0 var(--ink);
+  font-size: max(15px, calc(var(--u) * 15));
+  text-align: center;
+  animation: six-board 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+
+  p {
+    margin: 0;
+  }
+}
+@keyframes six-board {
+  from {
+    transform: translateY(-120%);
+  }
+}
+.six-well {
+  font-size: 1.2em;
+  font-weight: 700;
+
+  b {
+    font-size: 1.9em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+}
+.six-stuck {
+  padding: 0.2em 0.8em;
+  border-radius: 0.6em;
+  background: #dcebfa;
+  font-weight: 700;
+
+  &.is-good {
+    background: var(--pp-sand);
+  }
+}
+.six-given {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5em;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    align-content: space-between;
+    justify-items: center;
+    padding: 0.35em 0.2em 0.4em;
+    border: 2px solid var(--ink);
+    border-radius: 0.6em;
+  }
+  default-six-art {
+    width: 100%;
+  }
+}
+.six-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  min-height: 1.7em;
+
+  .six-tool {
+    width: 1.3em;
+  }
+  default-level-face {
+    width: 1.7em;
+  }
+}
+.six-tick,
+.six-to {
+  width: 1.1em;
+  height: 1.1em;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.six-go {
+  display: flex;
+  gap: 0.8em;
+
+  .pp-btn {
+    min-height: 44px;
+    padding-inline: 1.3em;
+    font-size: 1.1em;
+  }
+}
+
+/* ─── Upright: the page, what is said, and the two rooms, one below the other ─── */
+.six[data-view='tall'] {
+  gap: 4px;
+
+  .six-title {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .six-body {
+    display: grid;
+    grid-template-rows: minmax(126px, 25%) auto minmax(0, 1fr);
+  }
+  .six-page {
+    position: relative;
+    inset: auto;
+    width: auto;
+    height: auto;
+    margin: 8px 12px 0 8px;
+    font-size: clamp(12.5px, 1.9vw, 24px);
+    filter: drop-shadow(3px 4px 0 var(--ink));
+  }
+  .six-note {
+    inset: auto 4% 14%;
+    padding: 0.6em 0.8em;
+    font-size: max(15px, 0.9 * var(--talk));
+  }
+  .six-body > .six-talk {
+    position: relative;
+    inset: auto;
+    display: grid;
+    align-items: end;
+    width: auto;
+    // Room for two lines: the rooms below don't move when somebody says something longer.
+    min-height: calc(max(15px, 0.9 * var(--talk)) * 3.8 + 14px);
+    padding: 8px 8px 0;
+  }
+  .six-says {
+    padding: 0.5em 0.9em;
+    font-size: max(15px, 0.9 * var(--talk));
+  }
+  .six-says {
+    margin-inline: 0 auto;
+  }
+  .six-talk[data-who='worker'] .six-says {
+    margin-inline: auto 0;
+  }
+  .six-talk .six-tail {
+    left: calc(var(--x0) + var(--u) * 470 - 8px - 0.75em);
+    height: 1.2em;
+  }
+  .six-talk[data-who='worker'] .six-tail {
+    right: calc(var(--u) * 80);
+    left: auto;
+  }
+  .six-stage {
+    position: relative;
+    inset: auto;
+    border-top: 2px solid var(--ink);
+    --worker: 781;
+    --hang-x: 588;
+    --hang-y: 230;
+  }
+  // Here the wall is closer to him: what he shouts at his side would be cut.
+  .six-room--main .jh-pop {
+    translate: -52px;
+  }
+  [data-place='scissors'],
+  [data-place='trash'] {
+    top: calc(var(--y0) + var(--u) * 682 - var(--u) * 148);
+  }
+  [data-place='scissors'] {
+    --at: 482;
+  }
+  [data-place='trash'] {
+    --at: 612;
+  }
+  .six-mouth-btn {
+    left: calc(var(--x0) + var(--u) * 606);
+    width: calc(var(--u) * 70);
+  }
+  .six-board {
+    top: auto;
+    right: 8px;
+    bottom: 10px;
+    left: 8px;
+    width: auto;
+    gap: 0.45em;
+    padding: 0.6em 0.7em 0.8em;
+    font-size: clamp(14px, 1.9vw, 22px);
+  }
+}
+.six:is(.is-small, [data-view='tall']) .six-given {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  li {
+    grid-template-columns: 1fr 1.2fr;
+    align-items: center;
+    padding: 0.2em 0.35em;
+  }
+}
+
+.six.is-small:not(.is-flat, [data-view='tall']) .six-given {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ─── Small: the bin explains itself, and only the scissors keep their name ─── */
+.is-small {
+  [data-place='trash'] .six-label {
+    display: none;
+  }
+  .six-label {
+    margin-top: -5px;
+  }
+  .six-page .six-note {
+    inset-inline: 3%;
+    padding: 0.5em 0.6em;
+    font-size: 15px;
+  }
+}
+
+/* ─── Lying down, with no room over their heads: what they say goes where the title was ─── */
+.six.is-flat {
+  .six-title {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .six-pips {
+    gap: 4px;
+    margin-left: auto;
+
+    li {
+      width: 20px;
+      height: 18px;
+      border-width: 1.5px;
+      border-radius: 5px;
+    }
+    default-six-art {
+      display: none;
+    }
+  }
+  .six-sound {
+    margin-left: 0;
+  }
+  .six-body {
+    overflow: visible;
+  }
+  .six-stage {
+    overflow: hidden;
+    border-radius: 13px;
+  }
+  .six-body > .six-talk {
+    inset: auto 0 calc(100% + 11px);
+    container-type: inline-size;
+    width: auto;
+    height: 0;
+  }
+  .six-talk .six-says {
+    position: absolute;
+    bottom: 0;
+    left: calc(var(--x0) + var(--u) * 470);
+    width: max-content;
+    margin: 0;
+    padding: 0.35em 0.9em;
+    font-size: 15px;
+    white-space: normal;
+    translate: -50%;
+  }
+  .six-talk .six-tail {
+    left: calc(50% - 0.75em);
+    height: 1.2em;
+  }
+  .six-talk[data-who='worker'] .six-says {
+    right: 54px;
+    left: auto;
+    translate: none;
+  }
+  .six-talk[data-who='worker'] .six-tail {
+    right: calc(100cqw - 54px - var(--x0) - var(--u) * 1042 - 0.75em);
+    left: auto;
+  }
+  .six-board {
+    top: 6px;
+    right: 9px;
+    left: calc(var(--x0) + var(--u) * 588);
+    gap: 0.35em;
+    width: auto;
+    padding: 0.4em 0.7em 0.7em;
+    font-size: 13.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .six-hand,
+  .six-says,
+  .six-board,
+  .is-hit {
+    animation: none;
+  }
+  .six-blade,
+  .six-lid,
+  .six-mouth-at,
+  .six-box svg {
+    transition: none;
+  }
+}

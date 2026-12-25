@@ -18,7 +18,7 @@ export const NEXT_ROUND = 'Página nueva, cajas nuevas. Mirá bien cada dibujo.'
 export const BUSY_NOTE = 'Main está ocupado. La página no contesta.';
 export const WAIT_FOR_IT = 'Esperá: todavía la están haciendo.';
 export const READY = 'Tu página está lista. ¡Probala!';
-export const THE_RULE = 'Lo pesado, al worker. Lo de la página, yo, de a poco.';
+export const THE_RULE = 'Lo pesado, al worker.\nLo de la página, yo, de a poco.';
 export const WORKER_BROKE = 'El worker no arrancó. Dásela a otro.';
 
 /** Main put the box down: the page answers again. */
@@ -31,13 +31,19 @@ export function afterStuck(job: Job, ms: number, touches: number): string {
 export const afterQuick = (job: Job, total: number): string =>
   job.kind === 'sum'
     ? `Da ${total}. Lo chiquito lo hago al toque.`
-    : '¡Pintado! Lo chiquito lo hago al toque.';
+    : '¡Pintado! Lo de la página es lo mío.';
 
-/** Main, once the worker has the box. */
-export function whileAway(job: Job): string {
+const AWAY = [
+  'La hace él. Yo te sigo atendiendo.',
+  'Otra para él. La página, como si nada.',
+  'Él a lo suyo, yo a lo mío.',
+];
+
+/** Main, once the worker has the box. `before` is how many big ones he already had. */
+export function whileAway(job: Job, before = 0): string {
   if (job.again) return 'Mmm… ¿esa no estaba hecha?';
   if (job.kind === 'sum') return 'Tanto viaje por una cuenta chiquita…';
-  return 'La hace él. Yo te sigo atendiendo.';
+  return AWAY[before % AWAY.length];
 }
 
 /** How a job went for the worker: what he worked, and how long the page waited for it in all. */

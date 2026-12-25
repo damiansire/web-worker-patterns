@@ -19,6 +19,8 @@ export interface ThemePack {
   shell: () => Promise<Type<unknown>>;
   home: () => Promise<Type<unknown>>;
   exampleLayout: () => Promise<Type<unknown>>;
+  // Screens being tried out (`prueba/:id`): they have an address and no link to them.
+  trial?: () => Promise<Type<unknown>>;
 
   // CSS de librería UI a inyectar SOLO cuando este theme está activo.
   stylesheets?: string[];

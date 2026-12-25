@@ -208,6 +208,7 @@ export interface ThemePack {
   shell: () => Promise<Type<unknown>>;
   home: () => Promise<Type<unknown>>;
   exampleLayout: () => Promise<Type<unknown>>;
+  trial?: () => Promise<Type<unknown>>; // pantallas de prueba: tienen dirección y ningún enlace
 
   // CSS de librería UI a inyectar SOLO cuando este theme está activo
   stylesheets?: string[]; // urls o paths a hojas de estilo globales
@@ -456,6 +457,7 @@ export const routes: Routes = [
     children: [
       { path: '', loadComponent: homeFromActiveTheme },
       { path: 'example/:id', loadComponent: layoutFromActiveTheme },
+      { path: 'prueba/:id', loadComponent: trialFromActiveTheme }, // sin `trial`, la portada
     ],
   },
 ];
@@ -565,6 +567,11 @@ themes/default/story/
 │   ├── level.words|code|parts.ts # las palabras que se explican, el código y la ayuda
 │   └── level-*.component.ts # «tu página», las barras, el código, la ayuda: solo dibujan
 ├── story-progress.service.ts# signals + localStorage sobre todo eso; arma la lista
+├── trial/                   # las pantallas de prueba (`/prueba/:id`)
+│   ├── six.deal.ts          # «Seis cajas»: qué cajas vienen y qué pasa con cada una en cada lugar
+│   ├── six.play.ts          # el motor: una vuelta entera, sin dibujar ni medir
+│   ├── six.works.ts         # quién hace el trabajo de verdad: main, main en pedazos o un worker
+│   └── six.stage.ts         # las dos piezas (una escena cada una) y lo que va de una a la otra
 ├── scene/                   # el motor de la escena (SVG + GSAP + resortes): solo actúa
 └── story-*.component.ts     # portada, lista, intro, nivel, final: solo dibujan
 ```
@@ -595,6 +602,11 @@ Reglas del juego que son tests, no prosa:
 Sumar un nivel con escena: su guion en `level/` (y en `LEVEL_SCRIPTS`), su código en `level.code.ts`,
 su entrada en `LEVELS` (`story.levels.ts`), su dibujo en `story.pictures.ts` y sus metas en `GOALS`
 (`story.stars.ts`). La lista, el progreso y las estrellas lo toman solos.
+
+Una pantalla de prueba vive en `trial/` y se abre sólo con su dirección (`/t/default/prueba/seis-cajas`).
+Baja su código aparte, no guarda nada y lo que se toca ahí no cuenta para el final (`isStory` en
+`story.tally.ts`). Es para decidir jugándola: si se queda, pasa a ser parte del juego; si no, se borra
+la carpeta.
 
 ---
 

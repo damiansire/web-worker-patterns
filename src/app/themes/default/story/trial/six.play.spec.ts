@@ -1,0 +1,173 @@
+import { bestFor, comesBack, fateOf, Job, Place, PLACES, wellPlaced } from './six.deal';
+import { Phase, SixHands, SixPlay, SixScene } from './six.play';
+import { THE_RULE } from './six.words';
+
+const after = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** A round without a drawing and without real work: everything takes its time, that is all. */
+function rehearse({ workMs = 1600, breaks = false } = {}) {
+  const log: string[] = [];
+  const seen = (name: string, ms: number) =>
+    vi.fn(async (job: Job) => {
+      log.push(`${name} ${job.id}`);
+      await after(ms);
+    });
+  const scene = {
+    hang: seen('hang', 400),
+    onMain: seen('onMain', 900),
+    offMain: seen('offMain', 600),
+    inHands: seen('inHands', 400),
+    post: seen('post', 400),
+    caught: seen('caught', 700),
+    answer: seen('answer', 2000),
+    giveBack: seen('giveBack', 900),
+    cut: seen('cut', 600),
+    pieces: vi.fn(),
+    bin: seen('bin', 500),
+    refuse: seen('refuse', 700),
+    land: seen('land', 400),
+    cheer: vi.fn(),
+  } satisfies SixScene;
+  let orders = 0;
+  // As a real worker: one job after the other.
+  let queue = Promise.resolve();
+  const hands = {
+    get busy() {
+      return orders > 0;
+    },
+    now: vi.fn((job: Job) => (job.kind === 'sum' ? { total: 5 } : {})),
+    block: vi.fn(async () => {
+      await after(workMs);
+      return { ms: workMs, touches: 0 };
+    }),
+    inPieces: vi.fn(async () => {
+      await after(workMs * 2);
+      return { longestMs: 12 };
+    }),
+    away: vi.fn((job: Job) => {
+      orders++;
+      const queued = orders > 1;
+      const done = queue.then(async () => {
+        await after(job.kind === 'sum' ? 1 : workMs);
+        orders--;
+        if (breaks) throw new Error('worker');
+        const trip = { ms: 1, totalMs: 20, queued };
+        return comesBack(fateOf(job, 'worker')) ? { ...trip, noPage: 'no document' } : trip;
+      });
+      queue = done.then(
+        () => undefined,
+        () => undefined,
+      );
+      return done;
+    }),
+  } satisfies SixHands;
+  const play = new SixPlay(scene, hands, () => 0.37);
+
+  /** Plays the whole round: `answer` says where each box goes, and how many tries it had. */
+  const playRound = async (answer: (job: Job, tries: number) => Place, round = 1) => {
+    const tries = new Map<number, number>();
+    void play.start(round);
+    for (let i = 0; i < 400 && play.phase() !== 'over'; i++) {
+      await vi.advanceTimersByTimeAsync(200);
+      const job = play.job();
+      if (play.phase() !== 'choose' || !job) continue;
+      const tried = tries.get(job.id) ?? 0;
+      tries.set(job.id, tried + 1);
+      play.give(answer(job, tried));
+    }
+  };
+  return { play, scene, hands, log, playRound };
+}
+
+describe('a round of "Seis cajas"', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('with every box in its place, nothing blocks the page', async () => {
+    for (const round of [1, 2, 3]) {
+      const { play, hands, playRound } = rehearse();
+      await playRound((job) => bestFor(job)[0], round);
+      expect(play.phase()).toBe('over');
+      expect(play.score()).toEqual({ well: 6, of: 6, stuckMs: 0 });
+      expect(hands.block).not.toHaveBeenCalled();
+    }
+  });
+
+  it('nobody gets stuck, wherever they send the boxes', async () => {
+    for (const place of PLACES) {
+      const { play, playRound } = rehearse();
+      // Stubborn: always the same place first, and then again, until it is clear.
+      await playRound((job, tries) => (tries < 2 ? place : 'main'));
+      expect(play.phase(), place).toBe('over');
+      expect(play.given(), place).toHaveLength(6);
+      for (const { slot } of play.jobs()) expect(play.filled(), place).toContain(slot);
+    }
+  });
+
+  it('counts a box as well placed only at the first try', async () => {
+    const { play, playRound } = rehearse();
+    await playRound((job, tries) => (tries ? bestFor(job)[0] : 'trash'));
+    expect(play.given().filter(wellPlaced)).toHaveLength(1);
+  });
+
+  it('while the worker is at it, the next box comes and main does it', async () => {
+    const { play, log } = rehearse({ workMs: 5000 });
+    void play.start();
+    await vi.advanceTimersByTimeAsync(500);
+    play.give('worker');
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(play.phase()).toBe('choose');
+    expect(play.job()?.kind).toBe('sum');
+    play.give('main');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(play.filled()).toEqual(new Set(['total']));
+    expect(log).not.toContain('answer 0');
+  });
+
+  it('what gets to the worker while he is busy waits for its turn', async () => {
+    const { play, log } = rehearse({ workMs: 3000 });
+    void play.start();
+    await vi.advanceTimersByTimeAsync(500);
+    play.give('worker');
+    await vi.advanceTimersByTimeAsync(1600);
+    play.give('worker');
+    await vi.advanceTimersByTimeAsync(1000);
+    // Nobody waits for him: the third one is already there.
+    expect(play.job()?.kind).toBe('stars');
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(log.indexOf('answer 0')).toBeLessThan(log.indexOf('caught 1'));
+    expect(play.line()?.text).toContain('Esperó');
+  });
+
+  it('if the worker breaks, the box comes back and somebody else can do it', async () => {
+    const { play, playRound } = rehearse({ breaks: true });
+    await playRound((_, tries) => (tries ? 'main' : 'worker'));
+    expect(play.phase()).toBe('over');
+    expect(play.given()).toHaveLength(6);
+  });
+
+  it('nobody has to press the button to see how it went', async () => {
+    const { play, scene, playRound } = rehearse();
+    const phases = new Set<Phase>();
+    await playRound((job) => {
+      phases.add(play.phase());
+      return bestFor(job)[0];
+    });
+    expect(scene.cheer).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(play.line()?.text).toBe(THE_RULE);
+  });
+
+  it('starting another round leaves the previous one behind', async () => {
+    const { play, hands } = rehearse();
+    void play.start();
+    await vi.advanceTimersByTimeAsync(500);
+    play.give('main');
+    await vi.advanceTimersByTimeAsync(1000);
+    void play.start(2);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(hands.block).toHaveBeenCalledOnce();
+    expect(play.given()).toEqual([]);
+    expect(play.phase()).toBe('choose');
+  });
+});

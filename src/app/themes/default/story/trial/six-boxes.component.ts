@@ -1,0 +1,464 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+  ViewEncapsulation,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ThemeService } from '../../../../theming/theme.service';
+import { View, viewFor } from '../level/level.layout';
+import { LevelFace } from '../level/level-face.component';
+import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
+import { SixArtComponent } from './six-art.component';
+import { SixPageComponent } from './six-page.component';
+import { bestFor, Given, Place, PLACES, wellPlaced } from './six.deal';
+import { SixPlay } from './six.play';
+import { SixStage } from './six.stage';
+import { BOX_WORDS, BUSY_NOTE, results } from './six.words';
+import { SixWorks } from './six.works';
+
+const readSound = () => {
+  try {
+    return localStorage.getItem(SOUND_KEY) === 'on';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * "Seis cajas", a trial on a screen of its own: six jobs come down one at a time, and the player
+ * drags each one (or taps it, and then the place) to whoever should do it. Not encapsulated: the
+ * scenes draw their SVG by code and their styles hang from `.jh`; the ones of this screen, from
+ * `.six`.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  selector: 'default-six-boxes',
+  imports: [LevelFace, NgTemplateOutlet, RouterLink, SixArtComponent, SixPageComponent],
+  host: { '(document:keydown.escape)': 'unpick()' },
+  template: `
+    <article
+      class="six"
+      [attr.data-view]="view()"
+      [attr.data-phase]="play.phase()"
+      [class.is-picking]="picking()"
+      [class.is-hinting]="hinting()"
+    >
+      <header class="six-top">
+        <h1 class="six-title">Seis cajas</h1>
+        <ol class="six-pips" aria-label="Las cajas de esta vuelta">
+          @for (pip of pips(); track pip.job.id) {
+            <li
+              [class.is-here]="pip.here"
+              [class.is-done]="!!pip.by"
+              [attr.data-by]="pip.by"
+              [attr.aria-label]="words[pip.job.kind]"
+            >
+              @if (pip.seen) {
+                <default-six-art [job]="pip.job" />
+              }
+            </li>
+          }
+        </ol>
+        <button
+          type="button"
+          class="pp-btn pp-btn--icon six-sound"
+          [attr.aria-pressed]="soundOn()"
+          aria-label="Música y sonidos"
+          [title]="soundOn() ? 'Silenciar' : 'Activar el sonido'"
+          (click)="toggleSound()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" />
+            @if (soundOn()) {
+              <path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
+            } @else {
+              <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+            }
+          </svg>
+        </button>
+      </header>
+
+      <div #body class="six-body" (pointerdown)="works.noteTouch($event)">
+        <div class="six-page" (pointerdown)="touchPage($event)">
+          <default-six-page
+            #page
+            [jobs]="play.jobs()"
+            [filled]="play.filled()"
+            [called]="called()"
+            [total]="play.total()"
+            [first]="play.first()"
+            [iced]="play.stuck()"
+            [ready]="play.phase() === 'ready'"
+            [flying]="flying()"
+            (pressed)="play.press()"
+          />
+          @if (play.stuck()) {
+            <p class="pp-bubble pp-bubble--ice six-note">{{ busyNote }}</p>
+          }
+        </div>
+
+        <div class="six-talk" aria-live="polite" [attr.data-who]="play.line()?.who ?? 'main'">
+          @if (play.line(); as line) {
+            <p class="pp-bubble six-says" [class.pp-bubble--violet]="line.who === 'worker'">
+              {{ line.text }}
+              <svg class="pp-bubble-tail six-tail" viewBox="0 0 34 36" aria-hidden="true">
+                <path d="M3 -3L17 33L31 -3" />
+              </svg>
+            </p>
+          }
+        </div>
+
+        <div #stage class="six-stage">
+          <div class="jh six-room six-room--main">
+            <div class="jh-stage"><div #mainRoom class="jh-scene" aria-hidden="true"></div></div>
+          </div>
+          <div class="jh six-room six-room--worker">
+            <div class="jh-stage"><div #workerRoom class="jh-scene" aria-hidden="true"></div></div>
+          </div>
+          <svg #back class="jh six-back" aria-hidden="true"></svg>
+
+          <button
+            #box
+            type="button"
+            class="six-box"
+            [class.is-held]="held()"
+            [class.is-picked]="picked()"
+            [attr.aria-pressed]="picked()"
+            [attr.aria-disabled]="!choosing() || null"
+            [attr.aria-label]="boxLabel()"
+            (pointerdown)="grab($event)"
+            (pointermove)="move($event)"
+            (pointerup)="drop($event)"
+            (pointercancel)="drop($event, true)"
+            (lostpointercapture)="drop($event, true)"
+            (click)="pickWithKeys($event)"
+            (contextmenu)="$event.preventDefault()"
+          >
+            <svg class="jh" aria-hidden="true"><g></g></svg>
+          </button>
+
+          @for (place of places; track place) {
+            <button
+              type="button"
+              class="six-place"
+              [attr.data-place]="place"
+              [class.is-over]="over() === place"
+              [attr.aria-label]="placeWords[place]"
+              (click)="choose(place, $event)"
+            >
+              @if (place === 'scissors' || place === 'trash') {
+                <default-six-art [tool]="place" />
+                <span class="six-label">{{ place === 'trash' ? 'basura' : 'en pedazos' }}</span>
+              }
+            </button>
+          }
+          <button
+            type="button"
+            class="six-mouth-btn"
+            tabindex="-1"
+            aria-hidden="true"
+            (click)="choose('worker', $event)"
+          ></button>
+
+          <svg #front class="jh six-front" aria-hidden="true"></svg>
+          @if (hinting()) {
+            <span class="six-hand" aria-hidden="true">
+              <svg viewBox="-16 -12 74 92">
+                <path
+                  d="M-5 4C-9 -4 3 -9 7 0L15 20C20 14 27 17 28 22C33 18 39 21 40 26C45 24 50 28 50 34L49 52C48 66 40 74 27 74C15 74 9 68 4 59L-9 40C-14 32 -5 26 1 32L7 38Z"
+                />
+              </svg>
+            </span>
+          }
+
+          @if (play.phase() === 'over') {
+            <section class="six-board" aria-label="Cómo te fue">
+              <p class="six-well">
+                <b>{{ results().well }}</b> a la primera
+              </p>
+              <p class="six-stuck" [class.is-good]="!play.score().stuckMs">{{ results().stuck }}</p>
+              <ol class="six-given">
+                @for (one of given(); track one.job.id) {
+                  <li [class.is-well]="isWell(one)" [attr.data-by]="one.places[0]">
+                    <default-six-art [job]="one.job" />
+                    <span class="six-by">
+                      <ng-container
+                        [ngTemplateOutlet]="who"
+                        [ngTemplateOutletContext]="{ $implicit: one.places[0] }"
+                      />
+                      @if (isWell(one)) {
+                        <svg class="six-tick" viewBox="0 0 20 20" aria-label="bien">
+                          <path d="M4 10.500L8.500 15L16 5.500" />
+                        </svg>
+                      } @else {
+                        <svg class="six-to" viewBox="0 0 20 20" aria-label="mejor">
+                          <path d="M3 10H16M11 5L16 10L11 15" />
+                        </svg>
+                        <ng-container
+                          [ngTemplateOutlet]="who"
+                          [ngTemplateOutletContext]="{ $implicit: best(one) }"
+                        />
+                      }
+                    </span>
+                  </li>
+                }
+              </ol>
+              <p class="six-go">
+                <button #again type="button" class="pp-btn pp-btn--pop" (click)="newRound()">
+                  Otra vuelta
+                </button>
+                <a class="pp-btn" [routerLink]="['/t', themeId()]">Salir</a>
+              </p>
+            </section>
+          }
+        </div>
+      </div>
+    </article>
+
+    <ng-template #who let-place>
+      @if (place === 'main' || place === 'worker') {
+        <default-level-face [who]="place" />
+      } @else {
+        <default-six-art class="six-tool" [tool]="place" />
+      }
+    </ng-template>
+  `,
+  styleUrls: ['../scene/scene.scss', './six-boxes.component.scss'],
+})
+export class SixBoxesComponent {
+  protected readonly themeId = inject(ThemeService).activeId;
+  private readonly injector = inject(Injector);
+
+  private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+  private readonly stageEl = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly mainRoom = viewChild.required<ElementRef<HTMLElement>>('mainRoom');
+  private readonly workerRoom = viewChild.required<ElementRef<HTMLElement>>('workerRoom');
+  private readonly boxEl = viewChild.required<ElementRef<HTMLElement>>('box');
+  private readonly back = viewChild.required<ElementRef<SVGSVGElement>>('back');
+  private readonly front = viewChild.required<ElementRef<SVGSVGElement>>('front');
+  private readonly again = viewChild<ElementRef<HTMLElement>>('again');
+  private readonly page = viewChild.required<SixPageComponent>('page');
+
+  protected readonly words = BOX_WORDS;
+  protected readonly busyNote = BUSY_NOTE;
+  protected readonly places = PLACES;
+  protected readonly placeWords: Readonly<Record<Place, string>> = {
+    main: 'Dársela a main',
+    worker: 'Mandársela al worker',
+    scissors: 'Cortarla en pedazos, para que main la haga de a poco',
+    trash: 'Tirarla a la basura',
+  };
+
+  // ── Who works, who moves and who tells ──
+  protected readonly works = new SixWorks({
+    newPhoto: (slot, size) => this.page().newPhoto(slot, size),
+    sky: () => this.page().sky(),
+    addStars: (stars) => this.page().addStars(stars),
+  });
+  private readonly stage = new SixStage();
+  protected readonly play = new SixPlay(this.stage, this.works);
+
+  protected readonly view = signal<View>(viewFor(innerWidth, innerHeight));
+  /** In the hand of the player, and where it would fall. */
+  protected readonly held = signal(false);
+  protected readonly over = signal<Place | null>(null);
+  /** Chosen with a tap: the next tap says where. */
+  protected readonly picked = signal(false);
+  private byKeyboard = false;
+  /** Nobody grabbed a box yet: a hand shows how. */
+  private readonly learned = signal(false);
+
+  protected readonly choosing = computed(() => this.play.phase() === 'choose');
+  protected readonly picking = computed(() => this.held() || this.picked());
+  protected readonly hinting = computed(
+    () => this.choosing() && !this.learned() && !this.picking(),
+  );
+  protected readonly flying = computed(() => this.party());
+  private readonly party = signal(false);
+  protected readonly called = computed(() => {
+    const phase = this.play.phase();
+    return phase === 'coming' || phase === 'choose' ? (this.play.job()?.slot ?? null) : null;
+  });
+  protected readonly boxLabel = computed(() => {
+    const job = this.play.job();
+    if (!job) return 'Todavía no hay una caja';
+    const again = job.again ? ' La página ya la tiene hecha.' : '';
+    return `Caja: ${BOX_WORDS[job.kind]}.${again} Elegila, y después a quién dársela.`;
+  });
+  protected readonly pips = computed(() => {
+    const given = new Map(this.play.given().map((g) => [g.job.id, g.places.at(-1)]));
+    const here = this.play.job();
+    const jobs = this.play.jobs();
+    const last = Math.max(here?.id ?? -1, ...given.keys());
+    return jobs.map((job) => ({
+      job,
+      here: job === here,
+      by: given.get(job.id) ?? null,
+      seen: job.id <= last || !here,
+    }));
+  });
+  protected readonly results = computed(() => results(this.play.score()));
+  /** In the order they came down, not in the one they were finished. */
+  protected readonly given = computed(() =>
+    [...this.play.given()].sort((a, b) => a.job.id - b.job.id),
+  );
+  protected readonly isWell = wellPlaced;
+
+  // ── Sound: off until somebody asks for it, and then it is remembered ──
+  protected readonly soundOn = signal(readSound());
+  private audio: LevelAudio | null = null;
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    effect(() => {
+      const phase = this.play.phase();
+      if (phase === 'over') this.audio?.mood('won');
+      else this.audio?.mood('main');
+      if (phase === 'over' && this.byKeyboard) {
+        afterNextRender(() => this.again()?.nativeElement.focus(), { injector: this.injector });
+      }
+    });
+
+    afterNextRender(() => {
+      const stage = this.stageEl().nativeElement;
+      const tools = stage.querySelectorAll<HTMLElement>('.six-place default-six-art');
+      this.stage.mount(
+        {
+          body: this.body().nativeElement,
+          stage,
+          mainRoom: this.mainRoom().nativeElement,
+          workerRoom: this.workerRoom().nativeElement,
+          box: this.boxEl().nativeElement,
+          tools: { scissors: tools[0], trash: tools[1] },
+          back: this.back().nativeElement,
+          front: this.front().nativeElement,
+          page: {
+            rect: () => this.page().rect(),
+            rectOf: (slot) => this.page().rectOf(slot),
+          },
+        },
+        calm,
+        this.view(),
+      );
+      this.stage.onCue((cue) => this.audio?.cue(cue));
+      this.stage.onTouch(() => this.callForTheBox());
+      this.stage.onCheer = () => this.party.set(true);
+      if (this.soundOn()) this.audio = createLevelAudio(false);
+      const resize = new ResizeObserver(() => {
+        this.view.set(viewFor(innerWidth, innerHeight));
+        afterNextRender(() => this.stage.arrange(this.view()), { injector: this.injector });
+      });
+      resize.observe(stage);
+      this.works.start();
+      void this.play.start();
+      destroyRef.onDestroy(() => {
+        resize.disconnect();
+        this.play.stop();
+        this.works.destroy();
+        this.stage.destroy();
+        this.audio?.destroy();
+      });
+    });
+  }
+
+  // ── The box: dragged, or a tap on it and another one on the place ──
+  protected grab(event: PointerEvent): void {
+    if (!this.choosing() || !this.stage.grab(event)) return;
+    this.byKeyboard = false;
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+  }
+
+  protected move(event: PointerEvent): void {
+    const place = this.stage.move(event);
+    if (place === undefined) return;
+    this.held.set(true);
+    this.picked.set(false);
+    this.learned.set(true);
+    this.over.set(place);
+  }
+
+  protected drop(event: PointerEvent, cancelled = false): void {
+    const where = this.stage.drop(event, cancelled);
+    this.held.set(false);
+    this.over.set(null);
+    if (where === 'tap') this.picked.update((on) => !on);
+    else if (where) this.send(where);
+  }
+
+  /** The keyboard and the screen readers don't press: they click. */
+  protected pickWithKeys(event: MouseEvent): void {
+    if (event.detail || !this.choosing()) return;
+    this.byKeyboard = true;
+    this.picked.set(true);
+    this.learned.set(true);
+    this.stageEl().nativeElement.querySelector<HTMLElement>('.six-place')?.focus();
+  }
+
+  protected unpick(): void {
+    if (!this.picked()) return;
+    this.picked.set(false);
+    if (this.byKeyboard) this.boxEl().nativeElement.focus();
+  }
+
+  protected choose(place: Place, event: MouseEvent): void {
+    if (this.picked()) {
+      this.send(place);
+      return;
+    }
+    if (place === 'main' || place === 'worker') this.stage.poke(place, event.timeStamp);
+    this.callForTheBox();
+  }
+
+  /** Something was touched without a box to give: "this one first". */
+  private callForTheBox(): void {
+    if (this.choosing() && !this.picking()) this.stage.wiggle();
+  }
+
+  private send(place: Place): void {
+    this.picked.set(false);
+    this.learned.set(true);
+    this.audio?.cue({ kind: 'choose' });
+    this.play.give(place);
+    if (this.byKeyboard) this.boxEl().nativeElement.focus();
+  }
+
+  protected touchPage(event: PointerEvent): void {
+    if ((event.target as Element).closest('button') && this.play.phase() === 'ready') return;
+    this.stage.attend();
+  }
+
+  protected newRound(): void {
+    this.party.set(false);
+    void this.play.start(this.play.round() + 1);
+    if (this.byKeyboard) this.boxEl().nativeElement.focus();
+  }
+
+  protected best(given: Given): Place {
+    return bestFor(given.job)[0];
+  }
+
+  protected toggleSound(): void {
+    const on = !this.soundOn();
+    this.soundOn.set(on);
+    try {
+      localStorage.setItem(SOUND_KEY, on ? 'on' : 'off');
+    } catch {
+      // Without storage it is only remembered here.
+    }
+    if (on && !this.audio) this.audio = createLevelAudio(false);
+    this.audio?.setMuted(!on);
+    if (on) this.audio?.mood(this.play.phase() === 'over' ? 'won' : 'main');
+  }
+}

@@ -17,6 +17,8 @@ export interface Job {
   kind: Kind;
   slot: Slot;
   picture: Picture | null;
+  /** What there is to add up. */
+  numbers: readonly number[];
   /** The page asks for something it already has. */
   again: boolean;
 }
@@ -61,7 +63,7 @@ export function fateOf(job: Job, place: Place): Fate {
 }
 
 /** Where it goes best. Sometimes there is more than one good answer. */
-export function bestFor(job: Job): readonly Place[] {
+export function bestFor(job: Pick<Job, 'kind' | 'again'>): readonly Place[] {
   const { heavy, page, solid } = TRAITS[job.kind];
   if (job.again) return ['trash'];
   if (!heavy) return ['main'];
@@ -81,11 +83,16 @@ const SLOT_OF: Readonly<Record<Kind, Slot>> = {
 /** The ones that take turns to stay out, from the second round on. */
 const TAKE_TURNS: readonly Kind[] = ['button', 'sum', 'sort', 'stars'];
 
-const job = (
-  kind: Kind,
-  picture: Picture | null = null,
-  slot = SLOT_OF[kind],
-): Omit<Job, 'id'> => ({
+/** What the sum of each round adds up. */
+const SUMS: readonly (readonly number[])[] = [
+  [3, 2],
+  [4, 5],
+  [2, 6],
+  [7, 1],
+];
+
+type Dealt = Omit<Job, 'id' | 'numbers'>;
+const job = (kind: Kind, picture: Picture | null = null, slot = SLOT_OF[kind]): Dealt => ({
   kind,
   slot,
   picture,
@@ -93,7 +100,7 @@ const job = (
 });
 
 /** The first round is always the same: each box breaks the rule the one before seemed to teach. */
-const FIRST: readonly Omit<Job, 'id'>[] = [
+const FIRST: readonly Dealt[] = [
   job('photo', 'hills'),
   job('sum'),
   job('stars'),
@@ -110,10 +117,10 @@ function permutations<T>(list: readonly T[]): T[][] {
 }
 
 /** Asked for again only after it was done, and never the same answer twice in a row. */
-function fair(jobs: readonly Omit<Job, 'id'>[]): boolean {
+function fair(jobs: readonly Dealt[]): boolean {
   const again = jobs.findIndex((j) => j.again);
   const original = jobs.findIndex((j) => !j.again && j.slot === jobs[again].slot);
-  const answers = jobs.map((j) => bestFor({ ...j, id: 0 }).join());
+  const answers = jobs.map((j) => bestFor(j).join());
   return again > original + 1 && answers.every((answer, i) => !i || answer !== answers[i - 1]);
 }
 
@@ -135,7 +142,8 @@ export function dealFor(round: number, random: () => number = Math.random): Job[
     const again = { ...pick([...photos, ...sorted]), again: true };
     jobs = pick(permutations([...photos, ...rest, again]).filter(fair));
   }
-  return jobs.map((j, id) => ({ ...j, id }));
+  const numbers = SUMS[(round - 1) % SUMS.length];
+  return jobs.map((j, id) => ({ ...j, id, numbers: j.kind === 'sum' ? numbers : [] }));
 }
 
 /** The holes a page has in a round. The button is always there: it is what you press at the end. */
