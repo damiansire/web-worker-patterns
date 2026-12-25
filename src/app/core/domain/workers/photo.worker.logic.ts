@@ -124,8 +124,11 @@ export const paintStrip = (
 // ── What the page and the worker tell each other ──
 export interface PhotoOrder {
   job: PhotoJob;
-  /** Missing when the browser can't lend one: then each strip goes back in a message. */
-  canvas: OffscreenCanvas | null;
+  /**
+   * Missing when the browser can't lend one: then each strip goes back in a message. It can come
+   * before the job, with a job of no strips at all, and then the next order is for the same one.
+   */
+  canvas: OffscreenCanvas | 'same' | null;
 }
 
 export type PhotoReport =
