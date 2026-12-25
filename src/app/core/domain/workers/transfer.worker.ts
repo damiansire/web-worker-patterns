@@ -1,14 +1,20 @@
 /// <reference lib="webworker" />
 
 /**
- * The other end of a box of data (example 07): it keeps what it gets, and says how much it has.
+ * The other end of what main hands over (example 07): it keeps the last thing it got. If main
+ * needs that one again, it gives it back the way it came: nothing is copied.
  *
- *   in:  { box: ArrayBuffer }
- *   out: { bytes: number }
+ *   in:  { thing: unknown }   out: { arrived: true }
+ *   in:  { back: true }       out: { thing: ArrayBuffer }
  */
-let box: ArrayBuffer;
+let thing: unknown;
 
-addEventListener('message', ({ data }: MessageEvent<{ box: ArrayBuffer }>) => {
-  box = data.box;
-  postMessage({ bytes: box.byteLength });
+addEventListener('message', ({ data }: MessageEvent<{ thing: unknown } | { back: true }>) => {
+  if ('back' in data) {
+    postMessage({ thing }, [thing as ArrayBuffer]);
+    thing = undefined;
+    return;
+  }
+  thing = data.thing;
+  postMessage({ arrived: true });
 });

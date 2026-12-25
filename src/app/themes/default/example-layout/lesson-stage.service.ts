@@ -30,6 +30,8 @@ export interface LessonScript {
    * be true one painted frame BEFORE (`afterNextPaint`): later nobody can draw it.
    */
   stuck?: () => boolean;
+  /** What main works on while he is stuck, if it is not the job of the levels: counting primes. */
+  hands?: 'heap';
   workers?: () => readonly WorkerLook[];
   /** What main keeps to send later. Empty: nothing yet, but its hands are ready. */
   keeps?: () => readonly Paper[] | null;
@@ -67,6 +69,7 @@ export class LessonStage {
 
   readonly line = computed(() => this.script()?.line() ?? null);
   readonly stuck = computed(() => this.script()?.stuck?.() ?? false);
+  readonly hands = computed(() => this.script()?.hands ?? null);
   readonly workers = computed(() => this.script()?.workers?.() ?? ONE_WORKER);
   readonly crowded = computed(() => this.script()?.crowd ?? false);
   readonly keeps = computed(() => this.script()?.keeps?.() ?? null);

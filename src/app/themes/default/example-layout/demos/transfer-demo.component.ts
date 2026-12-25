@@ -8,8 +8,9 @@ import {
 } from '@angular/core';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
 import {
-  BOX_BYTES,
   Handing,
+  photoMb,
+  ThingId,
   TransferDemoService,
 } from '../../../../core/services/transfer-demo.service';
 import { formatTime } from '../../../../core/utils/format-time';
@@ -17,130 +18,236 @@ import { DefaultButton } from '../../primitives/default-button.component';
 import { LessonBar } from '../lesson-bar.component';
 import { transferLine } from '../lesson-lines';
 import { LessonStage } from '../lesson-stage.service';
+import { Act } from './transfer-picture.component';
+import { Brush, TransferTable } from './transfer-table.component';
+import { handed, nextOf, returned, Thing, THINGS, What, whatOf } from './transfer-things.logic';
 
-const WAYS: { how: Handing; name: string }[] = [
-  { how: 'copy', name: 'Copiarla' },
-  { how: 'give', name: 'Darla' },
-];
-/** The bars never show less than a frame: next to it, giving a box is nothing. */
-const FRAME_MS = 16.7;
-/** With no box left, another one is seen arriving before it leaves too. */
-const REFILL_MS = 350;
+/** What went one way the last time, and how long it kept main busy. */
+interface Went {
+  what: string;
+  ms: number;
+}
 
-/** Lesson 07: the same box copied or given, who has it afterwards and what it cost main. */
+const NAMES: Record<What, string> = {
+  heap: 'sueltas',
+  box: 'en una caja',
+  photo: 'una foto',
+  portrait: 'una foto',
+};
+/** The bars never show less than what is felt: next to it, giving is nothing. */
+const FELT_MS = 100;
+/** What it takes to see each thing happen (`transfer-table`, `transfer-picture`). */
+const TRIP_MS = 450;
+const REFUSED_MS = 600;
+const PACK_MS = 900;
+const PAINT_MS = 800;
+/** Main looks for the photo he gave. */
+const MISS_MS = 1300;
+
+/** Lesson 07: thousands of loose things and two photos go to the worker, copied or given. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-transfer-demo',
   host: { class: 'e-demo-body' },
-  imports: [DefaultButton, LessonBar],
+  imports: [DefaultButton, LessonBar, TransferTable],
   template: `
-    @if (svc.error(); as error) {
+    @if (error(); as error) {
       <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
     }
-    <div class="b-shelf">
-      <p>
-        <span class="e-sub">Tiene main</span>
-        <b class="b-box" [class.is-empty]="!svc.mainBytes()">{{ mb(svc.mainBytes()) }} MB</b>
-      </p>
-      <p>
-        <span class="e-sub">Tiene el worker</span>
-        <b class="b-box" [class.is-empty]="!workerBytes()">{{ mb(workerBytes()) }} MB</b>
-      </p>
-    </div>
-    <div class="e-runs">
-      @for (way of ways; track way.how) {
-        <default-button variant="main" [disabled]="traveling()" (pressed)="send(way.how)">
-          {{ way.name }}
-        </default-button>
-        <default-lesson-bar
-          [value]="svc.mainMs()[way.how] ?? null"
-          [full]="longest()"
-          [text]="time(way.how)"
-        />
+    <default-transfer-table
+      [things]="things()"
+      [picked]="picked()"
+      [busy]="busy()"
+      [act]="act()"
+      [brush]="brush()"
+      [painted]="painted()"
+      [canRestart]="canRestart()"
+      (pick)="picked.set($event)"
+      (again)="restart()"
+    />
+    <div class="e-runs e-runs--short">
+      @for (how of ways; track how) {
+        <default-button variant="main" [disabled]="busy() || !thing()" (pressed)="hand(how)">{{
+          nameOf(how)
+        }}</default-button>
+        <default-lesson-bar [value]="went()[how]?.ms ?? null" [full]="longest()" [text]="time(how)">
+          <span class="t-what" [class.is-beside]="isShort(how)">{{ went()[how]?.what }}</span>
+        </default-lesson-bar>
       }
     </div>
-    <p class="e-sub">La barra es el rato que main estuvo ocupado mandándola.</p>
   `,
   styles: `
-    .b-shelf {
-      display: flex;
-      justify-content: space-between;
-      gap: 1em;
-
-      p {
-        display: grid;
-        gap: 0.3em;
-      }
-      p:last-child {
-        justify-items: end;
-      }
-    }
-    .b-box {
-      --b-tape: color-mix(in srgb, var(--pp-gold) 40%, var(--pp-sand));
-      display: grid;
-      place-items: center;
-      width: 6.5em;
-      height: 3.4em;
-      border: 2px solid var(--ink);
-      border-radius: 0.35em;
-      background:
-        linear-gradient(var(--b-tape), var(--b-tape)) center / 1.1em 100% no-repeat,
-        var(--pp-sand);
-      box-shadow: 2px 3px 0 var(--ink);
-    }
-    .b-box.is-empty {
-      border: 2px dashed var(--pp-line-strong);
-      background: none;
-      box-shadow: none;
-      color: var(--ink-muted);
-      font-weight: 500;
+    /* As wide as its longest name: the bars do not move when it changes. */
+    default-button {
+      min-width: 7.75em;
     }
     default-lesson-bar {
       --bar: var(--pp-peach-2);
+      --bar-tall: var(--e-tall);
       --bar-text: 4.4em;
+    }
+    .t-what {
+      position: absolute;
+      inset: 0 0.7em;
+      display: flex;
+      align-items: center;
+      font-size: var(--fs-label);
+
+      /* Out of a bar that has no room for it. */
+      &.is-beside {
+        justify-content: flex-end;
+      }
     }
   `,
 })
 export class TransferDemo {
-  protected readonly svc = inject(TransferDemoService);
+  private readonly svc = inject(TransferDemoService);
   private readonly example = inject(ExampleLayoutController).example;
+  private readonly still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly stage = inject(LessonStage);
+  private gone = false;
 
-  protected readonly ways = WAYS;
-  protected readonly workerBytes = signal(0);
-  protected readonly traveling = signal(false);
-  private readonly last = signal<Handing | null>(null);
-  protected readonly longest = computed(() =>
-    Math.max(FRAME_MS, ...Object.values(this.svc.mainMs())),
+  protected readonly ways: Handing[] = ['copy', 'give'];
+  protected readonly error = this.svc.error;
+  protected readonly things = signal(THINGS);
+  protected readonly picked = signal<ThingId | null>('heap');
+  protected readonly thing = computed(() => this.things().find(({ id }) => id === this.picked()));
+  /** Something is on its way: one thing at a time. */
+  protected readonly busy = signal(false);
+  protected readonly act = signal<Act>(null);
+  protected readonly brush = signal<Brush>('rest');
+  /** Main painted a moustache on his. */
+  protected readonly painted = signal(false);
+  protected readonly canRestart = computed(() =>
+    this.things().some(({ mine, theirs }) => !mine || theirs),
   );
+  protected readonly went = signal<Partial<Record<Handing, Went>>>({});
+  protected readonly longest = signal(FELT_MS);
+  private readonly last = signal<Parameters<typeof transferLine>[0]['last']>(null);
+  /** The worker just got something. */
+  private readonly glad = signal(false);
+  private readonly all = computed(() => !this.busy() && this.things().every(({ sent }) => sent));
 
   constructor() {
     this.open();
-    inject(DestroyRef).onDestroy(() => this.svc.reset());
+    this.svc.gather();
+    inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
+      this.stage.flying.set(false);
+      this.svc.reset();
+    });
+    const mb = photoMb(this.svc.device().isPhone);
     this.stage.play({
-      line: () => transferLine({ last: this.last(), copyMs: this.svc.mainMs().copy ?? 0 }),
-      done: () => this.last() === 'give',
-      workers: () => [{ mood: this.workerBytes() ? 'glad' : 'idle' }],
+      line: () =>
+        transferLine({
+          copying: this.svc.copying(),
+          last: this.last(),
+          copyMs: this.went().copy?.ms ?? 0,
+          photoMb: mb,
+          all: this.all(),
+          spare: this.things().some(({ mine, needed }) => mine && !needed),
+        }),
+      done: () => this.all(),
+      stuck: () => this.svc.copying(),
+      hands: 'heap',
+      workers: () => [{ mood: this.glad() ? 'glad' : 'idle' }],
     });
   }
 
-  protected async send(how: Handing): Promise<void> {
-    if (this.traveling()) return;
-    this.traveling.set(true);
-    this.workerBytes.set(0);
-    if (!this.svc.mainBytes()) {
-      this.svc.newBox();
-      await new Promise((seen) => setTimeout(seen, REFILL_MS));
-    }
+  protected async hand(how: Handing): Promise<void> {
+    const thing = this.thing();
+    if (!thing || this.busy()) return;
+    this.busy.set(true);
+    this.glad.set(false);
+    if (how === 'give' && thing.loose && thing.refused) await this.pack(thing);
+    else await this.send(thing, how);
+    this.busy.set(false);
+  }
+
+  private async pack(thing: Thing): Promise<void> {
+    this.svc.pack(thing.id);
+    this.update({ ...thing, loose: false });
+    await this.show('packing', PACK_MS);
+    this.last.set('packed');
+  }
+
+  private async send(thing: Thing, how: Handing): Promise<void> {
     this.open();
-    const arrival = this.svc.send(how);
-    await this.stage.fly({ from: 'main', text: `${this.mb(BOX_BYTES)} MB` });
-    const bytes = await arrival;
-    if (bytes) {
-      this.workerBytes.set(bytes);
-      this.last.set(how);
+    const outcome = await this.svc.hand(thing.id, how);
+    if (this.gone) return;
+    const what = whatOf(thing);
+    if (outcome === 'refused') {
+      this.update({ ...thing, refused: true });
+      this.last.set({ what, how });
+      return this.show('refused', REFUSED_MS);
     }
-    this.traveling.set(false);
+    if (outcome === 'failed') return this.restart();
+    this.update(handed(thing, how));
+    await this.trip();
+
+    const ms = this.svc.busyMs()[how] ?? 0;
+    this.went.update((all) => ({ ...all, [how]: { ms, what: NAMES[what] } }));
+    this.longest.update((longest) => Math.max(longest, ms));
+    if (!thing.needed) this.last.set({ what, how });
+    // Main is done. The worker still has to put the copies of thousands of things together.
+    if (!(await this.svc.arrived())) return this.restart();
+    this.glad.set(true);
+    if (thing.needed) await (this.svc.paint(thing.id) ? this.paint() : this.miss(thing));
+    this.picked.set(nextOf(this.things(), thing.id));
+  }
+
+  /** On his own photo: the one of the worker stays as it was. */
+  private async paint(): Promise<void> {
+    this.painted.set(true);
+    this.brush.set('paint');
+    await this.wait(PAINT_MS);
+    this.brush.set('rest');
+    this.last.set({ what: 'portrait', how: 'copy' });
+  }
+
+  /** He gave the one he wanted to paint, and there is nothing to paint on. It comes back. */
+  private async miss(thing: Thing): Promise<void> {
+    this.last.set({ what: 'portrait', how: 'give' });
+    this.brush.set('miss');
+    await new Promise((read) => setTimeout(read, MISS_MS));
+    this.brush.set('rest');
+    this.glad.set(false);
+    if (this.gone) return;
+    if (!(await this.svc.takeBack(thing.id))) return this.restart();
+    this.update(returned(thing));
+    await this.trip();
+    this.last.set('back');
+  }
+
+  /** Everything is with main again. */
+  protected restart(): void {
+    if (this.gone) return;
+    this.svc.gather();
+    this.things.set(THINGS);
+    this.picked.set('heap');
+    this.went.set({});
+    this.longest.set(FELT_MS);
+    this.painted.set(false);
+    this.glad.set(false);
+    this.last.set(null);
+  }
+
+  private update(thing: Thing): void {
+    this.things.update((all) => all.map((t) => (t.id === thing.id ? thing : t)));
+  }
+  private async show(act: Act, ms: number): Promise<void> {
+    this.act.set(act);
+    await this.wait(ms);
+    this.act.set(null);
+  }
+  /** Something crosses the table, and nobody talks: the eyes follow one thing at a time. */
+  private async trip(): Promise<void> {
+    this.stage.flying.set(!this.still);
+    await this.wait(TRIP_MS);
+    if (!this.gone) this.stage.flying.set(false);
+  }
+  private wait(ms: number): Promise<void> {
+    return new Promise((done) => setTimeout(done, this.still ? 0 : ms));
   }
 
   /** The worker waits from the start. If its file did not load, another one is tried. */
@@ -149,12 +256,17 @@ export class TransferDemo {
     if (example) this.svc.open(example);
   }
 
-  protected mb(bytes: number): number {
-    return bytes / 1024 / 1024;
+  protected nameOf(how: Handing): string {
+    const thing = this.thing();
+    if (!thing?.loose) return how === 'copy' ? 'Copiarla' : 'Darla';
+    if (how === 'copy') return 'Copiarlas';
+    return thing.refused ? 'Juntarlas' : 'Darlas';
   }
-
+  protected isShort(how: Handing): boolean {
+    return (this.went()[how]?.ms ?? 0) < this.longest() / 2;
+  }
   protected time(how: Handing): string {
-    const ms = this.svc.mainMs()[how];
-    return ms === undefined ? '' : formatTime(ms);
+    const went = this.went()[how];
+    return went ? formatTime(went.ms) : '';
   }
 }

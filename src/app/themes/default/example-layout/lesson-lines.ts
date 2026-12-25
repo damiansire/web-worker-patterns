@@ -2,6 +2,7 @@ import { Keep, Round, waitOf } from '../../../core/domain/search-round';
 import type { LifecycleStatus } from '../../../core/services/lifecycle-demo.service';
 import type { Handing } from '../../../core/services/transfer-demo.service';
 import { formatTime } from '../../../core/utils/format-time';
+import type { What } from './demos/transfer-things.logic';
 
 /**
  * What main and the worker say in each lesson: pure logic, from what happened to what is said.
@@ -86,11 +87,45 @@ export function lifecycleLine(s: { status: LifecycleStatus; births: number }): L
   }
 }
 
-/** Lesson 07: a box of data goes to the worker, copied or given. */
-export function transferLine(s: { last: Handing | null; copyMs: number }): Line {
-  if (s.last === 'copy') return main(`La copia la hice yo: me ocupó ${formatTime(s.copyMs)}.`);
-  if (s.last === 'give') return main('Casi ni me ocupó. Pero me quedé sin la caja.');
-  return main('Esta caja pesa 64 MB. ¿La copio o la doy?');
+/** Lesson 07: main hands over three things, and each one goes copied or given. */
+export function transferLine(s: {
+  /** Main is copying the loose things: the page does not answer. */
+  copying: boolean;
+  /** What went last, or did not. Or main put the things in a box, or got back what it needed. */
+  last: { what: What; how: Handing } | 'packed' | 'back' | null;
+  /** How long the last copy took, and how much memory a photo needs. */
+  copyMs: number;
+  photoMb: number;
+  /** The three of them got there. */
+  all: boolean;
+  /** Main still has things he does not need: he copied them. */
+  spare: boolean;
+}): Line {
+  if (s.copying) return main('Copio de a una. No puedo contestar.');
+  if (s.all && s.spare) return main('Listo. Pero guardo copias que no voy a usar.');
+  if (s.all) return main('La que uso, la copio. Las demás, te las doy.');
+  if (s.last === 'packed') return main('Ahora es una sola caja. ¿Te la doy?');
+  if (s.last === 'back') return main('Me la devolvió. Si la voy a pintar, la copio.');
+  if (!s.last) return main('Miles de cositas para vos. ¿Las copio o te las doy?');
+  const copied = s.last.how === 'copy';
+  switch (s.last.what) {
+    case 'heap':
+      return copied
+        ? main(`Copiarlas me toca a mí. Me trabé ${formatTime(s.copyMs)}.`)
+        : main('Así, sueltas, no puedo darlas. Solo copiarlas.');
+    case 'box':
+      return copied
+        ? main('Una sola caja se copia rápido. Y quedan dos.')
+        : main('Salió en el acto. Y ya no las tengo.');
+    case 'photo':
+      return copied
+        ? main(`Ahora hay dos. Son ${s.photoMb} MB de más, y no la uso.`)
+        : main('Ni me enteré. Y ya no la necesitaba.');
+    case 'portrait':
+      return copied
+        ? main('Le pinté bigotes a la mía. La tuya sigue igual.')
+        : main('¿Y mi foto? Te la di y la quería pintar.');
+  }
 }
 
 interface Copied {

@@ -195,6 +195,16 @@ default-lesson-cast {
     fill: var(--e-hat);
   }
 }
+/* What main copies one by one is not the job of the levels: it is loose things. */
+.e-handful path {
+  fill-rule: evenodd;
+  stroke: var(--jh-ink);
+  stroke-width: 2.6;
+}
+.e-main[data-holds='heap'] .e-box-job,
+.e-actor:not([data-holds='heap']) .e-handful {
+  display: none;
+}
 /* In the hands of a worker, one at each side, and in front of its number. */
 .e-worker[data-holds] {
   :is(.e-box-job, .jh-badge, .jh-badge-text) {

@@ -79,6 +79,7 @@ const LETTER_MAX = 9;
         viewBox="-132 -254 264 302"
         aria-hidden="true"
         [attr.data-mood]="mood()"
+        [attr.data-holds]="stage.stuck() ? stage.hands() : null"
         [class.is-keeping]="stage.keeps()"
       >
         <g ePapers [papers]="stage.keeps() ?? []" />

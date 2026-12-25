@@ -51,8 +51,20 @@ const SAID: Record<string, lines.Line[]> = {
     births: [0, 1, 2],
   }).map(lines.lifecycleLine),
   '07': every<Parameters<typeof lines.transferLine>[0]>({
-    last: [null, 'copy', 'give'],
-    copyMs: [0.04, 15.2],
+    copying: either,
+    last: [
+      null,
+      'packed',
+      'back',
+      ...(['heap', 'box', 'photo', 'portrait'] as const).flatMap((what) => [
+        { what, how: 'copy' as const },
+        { what, how: 'give' as const },
+      ]),
+    ],
+    copyMs: [15.2, 1500],
+    photoMb: [16, 64],
+    all: either,
+    spare: either,
   }).map(lines.transferLine),
   '15': every<Parameters<typeof lines.cloneCostLine>[0]>({
     running: either,

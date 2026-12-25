@@ -1,4 +1,5 @@
 import { SCENE_SVG } from '../story/scene/scene.art';
+import { heapOf } from '../story/story.heap';
 
 export type Actor = 'main' | 'worker';
 
@@ -98,6 +99,11 @@ export const CARTON = `
     <path class="e-ct-check" d="M22 47L29 54L43 41"/>
   </g>`;
 
+/** Loose things on his lap, under his name, for main to copy one by one. */
+const HANDFUL = heapOf(34, 52, 30, 0.95)
+  .map(({ shape, color, at }) => `<path d="${shape}" fill="${color}" transform="${at}"/>`)
+  .join('');
+
 const SVG = 'http://www.w3.org/2000/svg';
 const parse = (markup: string): Element =>
   new DOMParser().parseFromString(markup.trim(), 'image/svg+xml').documentElement;
@@ -133,6 +139,7 @@ function takeActor(actor: Actor): string {
       <g class="e-box">
         <g class="e-box-job" transform="${EXTRAS[actor].box}">${BOX}</g>
         <g class="e-carton is-open" transform="translate(-38 -76) scale(1.25)">${CARTON}</g>
+        <g class="e-handful" transform="translate(4 -12)">${HANDFUL}</g>
       </g>
     </svg>`,
   ).firstElementChild!;
