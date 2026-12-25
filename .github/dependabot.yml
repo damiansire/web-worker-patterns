@@ -1,6 +1,8 @@
 # Actualizacion automatica de dependencias (postura de seguridad como proceso, no
 # foto): npm del workspace + las actions de los workflows. Los updates menores/patch
 # se agrupan para no ahogar en PRs; los majors vienen sueltos para revisarlos.
+# Prettier goes apart: a minor of it can change how the code has to be written, and then
+# `format:check` stops the whole group until somebody formats it again.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,7 +11,15 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      prettier:
+        patterns:
+          - prettier
+        update-types:
+          - minor
+          - patch
       minor-and-patch:
+        exclude-patterns:
+          - prettier
         update-types:
           - minor
           - patch
