@@ -214,7 +214,9 @@ export class StoryFinaleComponent {
   protected readonly title = computed(() => {
     const left = this.starsLeft();
     if (left) return left === 1 ? 'Te falta una estrella' : `Te faltan ${left} estrellas`;
-    return this.nothingLeft() ? '¡Terminaste todo!' : '¡Terminaste los 5 niveles!';
+    return this.nothingLeft()
+      ? '¡Terminaste todo!'
+      : `¡Juntaste las ${this.progress.maxStars} estrellas!`;
   });
   protected readonly lessonsLabel = computed(() => {
     const left = this.progress.lessonsLeft();
