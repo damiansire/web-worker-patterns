@@ -536,7 +536,9 @@ Las frases son funciones puras (`lesson-lines.ts`) y un test cuida que ninguna p
 El código se ve en JavaScript o en Angular, en niveles y lecciones, con un botón que recuerda lo
 elegido (`CodeFlavorService`). La regla es pura (`core/domain/examples/code-flavor.ts`): cada
 archivo dice cómo queda en Angular o que es `'same'`. En las lecciones esa versión vive aparte del
-registry (`angular-code.ts`) para no pesar en la carga inicial.
+registry (`angular-code.ts`) para no pesar en la carga inicial. Antes del código entero, en JavaScript,
+cada lección muestra lo que acaba de pasar en tres o cuatro dibujos quietos, cada uno con su línea
+(`lesson-comics.ts`): al tocarla, se marca en el archivo. Un test cuida que esas líneas existan.
 
 ```
 themes/default/story/
