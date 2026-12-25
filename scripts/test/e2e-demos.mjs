@@ -11,6 +11,7 @@
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
 //   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
+//   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
 //   12  un solo worker sumaba y nadie pisaba a nadie: ahora son dos sobre la misma memoria
@@ -400,6 +401,49 @@ await check('02 · con la caja en pedazos, main contesta entre uno y otro', asyn
   const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
   assert(await stars.isVisible(), 'faltan estrellas al final');
   return `entera ${whole}ms · el pedazo más largo ${longest || 'menos de 50'}ms`;
+});
+
+await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo movía', async (page) => {
+  await openExample(page, '16-compositor-vs-main');
+  const level = await playerOf(page);
+  await page.evaluate(() => {
+    const probe = { drawnAt: null, longTasks: [] };
+    window.__probe = probe;
+    new MutationObserver(() => {
+      const ring = document.querySelector('.lv-page .ring');
+      if (!ring || probe.watched) return;
+      probe.watched = true;
+      // Like in 04: it tells when the browser got to draw it. With main busy, nobody would.
+      new ResizeObserver(() => (probe.drawnAt ??= performance.now())).observe(ring);
+    }).observe(document.body, { subtree: true, childList: true });
+    new PerformanceObserver((list) => {
+      for (const { startTime, duration } of list.getEntries()) {
+        probe.longTasks.push({ startTime, duration });
+      }
+    }).observe({ entryTypes: ['longtask'] });
+  });
+
+  // The bet is on the page itself: its things are the buttons.
+  await level.press('tira');
+  await level.says('La tira siguió. Se frenó mi reloj');
+  const { drawnAt, longTasks } = await page.evaluate(() => window.__probe);
+  const freeze = longTasks.reduce((a, b) => (b.duration > a.duration ? b : a));
+  assert(freeze.duration > 1500, `la caja trabó a main solo ${freeze.duration}ms`);
+  assert(
+    drawnAt !== null && drawnAt <= freeze.startTime,
+    'el aro no llegó a verse antes de la traba',
+  );
+  const his = page.getByText('tira: de eso se ocupa el compositor');
+  assert((await his.count()) === 0, 'la respuesta estaba a la vista antes de la pregunta');
+  await level.says('Yo, el compositor');
+  await his.waitFor({ state: 'attached', timeout: 5_000 });
+
+  await level.press('Main, con JavaScript');
+  await level.says('Se frenó conmigo');
+  await level.press('El compositor, con CSS');
+  await level.says('Siguió girando sin mí');
+  const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
+  await stars.waitFor({ timeout: 30_000 });
 });
 
 await check('01 · salir a mitad de la jugada no deja nada corriendo', async (page) => {
