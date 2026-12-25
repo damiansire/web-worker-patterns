@@ -9,7 +9,11 @@ import { colorAt, PHOTO, Picture } from './photo.pictures';
  * worker is then asked to work each strip exactly as much: the very same job, and the very same
  * photo in the end. Pure logic, tested without a worker or a canvas.
  */
-export type PhotoJob = { picture: Picture } & (
+export type PhotoJob = {
+  picture: Picture;
+  /** For a smaller photo: only one point out of so many is worked, each way. */
+  step?: number;
+} & (
   | {
       strips: number;
       /** How long it lasts, on any device: each strip is worked for as long as there is. */
@@ -27,6 +31,8 @@ export interface Strip {
   from: number;
   rows: Uint8ClampedArray<ArrayBuffer>;
   passes: number;
+  /** The points of each row, if it is not the big photo. */
+  width?: number;
 }
 
 /** What the photo is fixed in when nobody asks for another thing. */
@@ -38,7 +44,7 @@ const LEFT = 0.3;
 const PAPER = [214, 196, 170];
 const GRAIN = 70;
 /** With fewer readings there would still be grain in the fixed photo. */
-const MIN_PASSES = 8;
+export const MIN_PASSES = 8;
 
 /** Some number from 0 to 1 for each point of the photo, always the same. */
 function speck(col: number, row: number): number {
@@ -49,14 +55,15 @@ function speck(col: number, row: number): number {
 
 /**
  * Reads some rows of the old photo and adds them to what was read before. No reading is like the
- * others: each one has its own grain, and falls on another spot of each point.
+ * others: each one has its own grain, and falls on another spot of each point. In steps, it only
+ * reads one point out of so many, each way.
  */
-function read(picture: Picture, from: number, sums: Float64Array, pass: number): void {
+function read(picture: Picture, from: number, sums: Float64Array, pass: number, step = 1): void {
   const right = (0.5 + pass * 0.7549) % 1;
   const down = (0.5 + pass * 0.5698) % 1;
   const other = pass * 0.61803;
-  for (let i = 0, row = from; i < sums.length; row++) {
-    for (let col = 0; col < width; col++, i += 3) {
+  for (let i = 0, row = from; i < sums.length; row += step) {
+    for (let col = 0; col < width; col += step, i += 3) {
       const color = colorAt(picture, col + right, row + down);
       const grain = (((speck(col, row) + other) % 1) - 0.5) * GRAIN;
       for (let c = 0; c < 3; c++) sums[i + c] += PAPER[c] + (color[c] - PAPER[c]) * LEFT + grain;
@@ -94,31 +101,44 @@ export function* fixPhoto(
   job: PhotoJob,
   now: () => number = () => performance.now(),
 ): Generator<Strip, void, void> {
+  const { picture, step = 1 } = job;
+  const across = width / step;
   const strips = 'ms' in job ? job.strips : job.passes.length;
   let left = 'ms' in job ? job.ms : 0;
   for (let i = 0; i < strips; i++) {
     const start = now();
-    const from = Math.round((height * i) / strips);
-    const to = Math.round((height * (i + 1)) / strips);
-    const sums = new Float64Array(width * (to - from) * 3);
+    const from = Math.round((height * i) / strips / step);
+    const to = Math.round((height * (i + 1)) / strips / step);
+    const sums = new Float64Array(across * (to - from) * 3);
     const enough =
       'ms' in job
         ? (done: number) => done >= MIN_PASSES && now() - start >= left / (strips - i)
         : (done: number) => done >= job.passes[i];
     let passes = 0;
-    do read(job.picture, from, sums, passes++);
+    do read(picture, from * step, sums, passes++, step);
     while (!enough(passes));
     const rows = rowsOf(sums, passes, 1 / LEFT);
     left -= now() - start;
-    yield { from, rows, passes };
+    yield { from, rows, passes, width: across };
   }
 }
 
-/** Puts a strip in its place, on a canvas of the page or on the one a worker was lent. */
-export const paintStrip = (
-  canvas: Pick<OffscreenCanvasRenderingContext2D, 'putImageData'>,
-  { from, rows }: Strip,
-): void => canvas.putImageData(new ImageData(rows, width), 0, from);
+/**
+ * Puts a strip in its place, on a canvas of the page or on the one a worker was lent, which is made
+ * as small as the photo.
+ */
+export function paintStrip(
+  ctx: Pick<OffscreenCanvasRenderingContext2D, 'putImageData'> & {
+    canvas: { width: number; height: number };
+  },
+  { from, rows, width: across = width }: Strip,
+): void {
+  const { canvas } = ctx;
+  if (canvas.width !== across) {
+    Object.assign(canvas, { width: across, height: (across * height) / width });
+  }
+  ctx.putImageData(new ImageData(rows, across), 0, from);
+}
 
 // ── What the page and the worker tell each other ──
 export interface PhotoOrder {

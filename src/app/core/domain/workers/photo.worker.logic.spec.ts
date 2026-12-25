@@ -1,5 +1,5 @@
 import { colorAt, PHOTO, PICTURES } from './photo.pictures';
-import { fixPhoto, oldPhoto, Strip } from './photo.worker.logic';
+import { fixPhoto, oldPhoto, paintStrip, Strip } from './photo.worker.logic';
 
 /** A clock that moves `ms` every time someone looks at it: once each time a strip is read. */
 const clockOf = (ms: number) => {
@@ -70,5 +70,48 @@ describe('the photo to fix', () => {
       }
       expect(next).toBe(PHOTO.height);
     }
+  });
+
+  it('can be a small one: less work, and the same colors in the same places', () => {
+    const step = 5;
+    const [strip, ...others] = fixPhoto({ picture: 'beach', step, passes: [20] });
+    expect(others).toEqual([]);
+    const { width, rows } = strip;
+    expect(width).toBe(PHOTO.width / step);
+    expect(rows).toHaveLength(((PHOTO.width * PHOTO.height) / step ** 2) * 4);
+    for (const [x, y] of [
+      [2, 2],
+      [80, 55],
+    ]) {
+      const at = (y * width! + x) * 4;
+      const new_ = colorAt('beach', x * step, y * step);
+      new_.forEach((color, i) => expect(Math.abs(color - rows[at + i])).toBeLessThan(12));
+    }
+  });
+
+  it('a small one comes in strips too, and the canvas is made as small as it is', () => {
+    vi.stubGlobal(
+      'ImageData',
+      class {
+        constructor(
+          readonly data: Uint8ClampedArray,
+          readonly width: number,
+        ) {}
+      },
+    );
+    const canvas = { width: PHOTO.width, height: PHOTO.height };
+    const put: [across: number, tall: number, at: number][] = [];
+    const putImageData = ({ data, width }: ImageData, _: number, at: number) =>
+      put.push([width, data.length / width / 4, at]);
+    for (const strip of fixPhoto({ picture: 'snow', step: 2, passes: [1, 1, 1] })) {
+      paintStrip({ canvas, putImageData }, strip);
+    }
+    vi.unstubAllGlobals();
+    expect(canvas).toEqual({ width: 240, height: 150 });
+    expect(put).toEqual([
+      [240, 50, 0],
+      [240, 50, 50],
+      [240, 50, 100],
+    ]);
   });
 });
