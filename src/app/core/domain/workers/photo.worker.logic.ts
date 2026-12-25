@@ -49,14 +49,15 @@ function speck(col: number, row: number): number {
 
 /**
  * Reads some rows of the old photo and adds them to what was read before. No reading is like the
- * others: each one has its own grain, and falls on another spot of each point.
+ * others: each one has its own grain, and falls on another spot of each point. In steps, it only
+ * reads one point out of so many, each way.
  */
-function read(picture: Picture, from: number, sums: Float64Array, pass: number): void {
+function read(picture: Picture, from: number, sums: Float64Array, pass: number, step = 1): void {
   const right = (0.5 + pass * 0.7549) % 1;
   const down = (0.5 + pass * 0.5698) % 1;
   const other = pass * 0.61803;
-  for (let i = 0, row = from; i < sums.length; row++) {
-    for (let col = 0; col < width; col++, i += 3) {
+  for (let i = 0, row = from; i < sums.length; row += step) {
+    for (let col = 0; col < width; col += step, i += 3) {
       const color = colorAt(picture, col + right, row + down);
       const grain = (((speck(col, row) + other) % 1) - 0.5) * GRAIN;
       for (let c = 0; c < 3; c++) sums[i + c] += PAPER[c] + (color[c] - PAPER[c]) * LEFT + grain;
@@ -79,10 +80,10 @@ function rowsOf(
   return rows;
 }
 
-/** The old photo, as it came. */
-export function oldPhoto(picture: Picture): Uint8ClampedArray<ArrayBuffer> {
-  const sums = new Float64Array(width * height * 3);
-  read(picture, 0, sums, 0);
+/** The old photo, as it came. In steps, a smaller one, that is quicker to make. */
+export function oldPhoto(picture: Picture, step = 1): Uint8ClampedArray<ArrayBuffer> {
+  const sums = new Float64Array((width / step) * (height / step) * 3);
+  read(picture, 0, sums, 0, step);
   return rowsOf(sums, 1, 1);
 }
 
