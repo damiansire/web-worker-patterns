@@ -32,6 +32,9 @@ export function counter(): LevelScript {
       await play.scene.thaw();
       play.win('saw');
       await told;
+      if (work.music === 'cut' && !again) {
+        await play.say('main', 'Mi música también se cortó: va con un reloj mío.');
+      }
       play.scene.tray.show(true);
       const why = play.say('main', 'Del reloj guardo un solo tic. Los otros rebotan.');
       await play.scene.tray.ticks(due);

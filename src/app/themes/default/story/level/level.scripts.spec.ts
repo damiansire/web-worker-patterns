@@ -50,7 +50,12 @@ interface Player {
   bet: string;
   /** Slides the strip while main is busy. */
   slides: boolean;
+  /** Plays with the sound on. */
+  sound: boolean;
 }
+
+/** Main schedules the music this far ahead: away for longer than that, and it is cut. */
+const MUSIC_AHEAD_MS = 160;
 
 /** Plays a level until its goodbye, with everything around it made of paper. */
 async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
@@ -59,6 +64,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const cuts = [...(player.cuts ?? ['25'])];
   let mistakes = player.mistakes ?? 0;
   let inPieces = 0;
+  let musicCuts = 0;
   const lines: Line[] = [];
   const asked: string[][] = [];
   const won: StarId[] = [];
@@ -148,6 +154,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     newWorker,
     work: (ms, from) => {
       expect(ms).toBeLessThanOrEqual(2500);
+      if (ms > MUSIC_AHEAD_MS) musicCuts++;
       if (from !== undefined) {
         // One piece: the clock moves and nothing else does. The touch comes in when it ends.
         const at = performance.now();
@@ -168,7 +175,9 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     has: (star) => stars.includes(star) || won.includes(star),
     win: (star) => won.push(star),
     mood: () => undefined,
+    musicCuts: () => (player.sound ? musicCuts : null),
     iceBreaks: () => events.push('ice breaks'),
+    hatchOpens: () => events.push('hatch'),
     showCode: () => events.push('code'),
     restart: () => (restarted = true),
   });
@@ -257,6 +266,8 @@ describe('los guiones de los niveles', () => {
       await playThrough(id, { bet: 'fan', slides: true }),
       await playThrough(id, { bet: 'strip' }),
       await playThrough(id, { bet: 'drop' }),
+      await playThrough(id, { sound: true }),
+      await playThrough(id, { sound: true, slides: true }),
     ];
     for (const line of new Set(goes.flatMap((go) => go.texts))) {
       expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
@@ -426,6 +437,7 @@ describe('los guiones de los niveles', () => {
     const still = await playThrough('fan');
     expect(still.cameOut).toBe('¿Y quién movía el ventilador, si yo estaba ocupado?');
     expect(still.events.filter((event) => event.includes(': '))).toEqual(WHOSE);
+    expect(still.events.filter((event) => event === 'hatch')).toHaveLength(1);
     // Only to whoever slid it with main busy: it followed them.
     const slid = await playThrough('fan', { slides: true });
     expect(slid.cameOut).toBe('La tira te siguió. ¿Quién la movía, si yo estaba ocupado?');
@@ -442,8 +454,40 @@ describe('los guiones de los niveles', () => {
   it('a quien vuelve por la última estrella, el compositor ya lo espera afuera', async () => {
     const { cameOut, events, asked } = await playThrough('fan', { stars: ['saw', 'fixed'] });
     expect(cameOut).toBeDefined();
+    expect(events).not.toContain('hatch'); // he was already there: nothing opens
     expect(events.slice(0, 3)).toEqual(WHOSE);
     expect(asked[0]).toEqual(['main', 'css']);
+  });
+
+  it.each([
+    ['prologue', ['¿Oíste? La música también se cortó: la toco yo.']],
+    ['counter', ['Mi música también se cortó: va con un reloj mío.']],
+    ['queue', ['¿Oíste? En pedazos, mi música no se corta.']],
+    [
+      'fan',
+      [
+        '¿Oíste? Mi música se cortó y el tambor no. ¿Quién más hay?',
+        'El tambor no: ese lo toca el hilo de audio.',
+      ],
+    ],
+  ] as const)(
+    '%s: de la música se habla con el sonido prendido, y sin él nadie la nombra',
+    async (id, told) => {
+      const about = ({ texts }: { texts: string[] }) =>
+        texts.filter((text) => /oíste|música|tambor/i.test(text));
+      expect(about(await playThrough(id, { sound: true }))).toEqual(told);
+      expect(about(await playThrough(id))).toEqual([]);
+    },
+  );
+
+  it('en la fila, main dice que la música no se corta sólo cuando fue así', async () => {
+    const LINE = '¿Oíste? En pedazos, mi música no se corta.';
+    const { texts } = await playThrough('queue', { sound: true, cuts: ['4', '25'] });
+    expect(texts.filter((text) => text === LINE)).toHaveLength(1);
+    // Not after the four long ones: those did cut it.
+    expect(texts.indexOf(LINE)).toBeGreaterThan(
+      texts.indexOf('En más pedazos, miro más seguido. ¿En cuántos?'),
+    );
   });
 
   it('si golpeás la puerta entra enseguida; si no, golpea main', async () => {

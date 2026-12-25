@@ -5,7 +5,10 @@ import { AGAIN, LevelPlay, PlayHost } from './level.play';
 const BOX = { words: ['contar'] };
 
 /** A level with everything around it made of paper. `during` runs while main has the box. */
-function playWith(during: (play: LevelPlay) => void = () => undefined) {
+function playWith(
+  during: (play: LevelPlay) => void = () => undefined,
+  musicCuts: PlayHost['musicCuts'] = () => null,
+) {
   let listening = false;
   /** The pieces that were drawn, and the cards that were stamped. */
   const drawn: number[] = [];
@@ -42,7 +45,9 @@ function playWith(during: (play: LevelPlay) => void = () => undefined) {
     has: () => false,
     win: () => undefined,
     mood: () => undefined,
+    musicCuts,
     iceBreaks: () => undefined,
+    hatchOpens: () => undefined,
     showCode: () => undefined,
     restart: () => undefined,
   });
@@ -196,6 +201,24 @@ describe('LevelPlay', () => {
     await stuck({ ms: 2200, note: 'Main está ocupado.', silent: true });
     await stuck({ ms: 90 }); // a light one doesn't stop the page
     expect(seen).toEqual([0, 1600, null, null]);
+  });
+
+  it('la música se cortó si quien la toca lo contó, y sin sonido nadie dice nada', async () => {
+    /** The cuts there were before the box, and the ones there are after it. */
+    const music = async (before: number | null, after: number | null) => {
+      let cuts = before;
+      const { go } = playWith(
+        () => (cuts = after),
+        () => cuts,
+      );
+      return (await go()).music;
+    };
+    expect(await music(2, 3)).toBe('cut');
+    expect(await music(2, 2)).toBe('whole');
+    expect(await music(null, null)).toBeNull();
+    // Turned on or off meanwhile: they didn't hear the whole of it.
+    expect(await music(null, 1)).toBeNull();
+    expect(await music(1, null)).toBeNull();
   });
 
   it('una estrella que quedó atrás no encierra a nadie: se puede seguir sin ella', () => {

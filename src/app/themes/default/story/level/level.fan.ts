@@ -57,13 +57,9 @@ export function fan(): LevelScript {
       await play.scene.thaw();
       play.win('saw');
       await told;
-      await play.say(
-        'main',
-        play.page.slid()
-          ? 'La tira te siguió. ¿Quién la movía, si yo estaba ocupado?'
-          : '¿Y quién movía el ventilador, si yo estaba ocupado?',
-      );
-      play.compositor.set('out');
+      const drum = work.music === 'cut';
+      await play.say('main', whoElse(play.page.slid(), drum));
+      play.meetCompositor();
       await play.wait(1000);
       const his = play.say('compositor', 'Yo, el compositor: otro hilo del navegador.');
       play.page.credit('fan', 'compositor');
@@ -74,6 +70,7 @@ export function fan(): LevelScript {
       play.ring.set(RING_MS);
       await play.say('compositor', 'El aro de la esquina también lo muevo yo.');
       play.ring.set(null);
+      if (drum) await play.say('compositor', 'El tambor no: ese lo toca el hilo de audio.');
       play.page.forgetBet();
     },
 
@@ -88,6 +85,18 @@ export function fan(): LevelScript {
 
     chooses: sign,
   };
+}
+
+/** Main asks about what you noticed: what you were sliding and, with the sound on, the drum. */
+function whoElse(slid: boolean, drum: boolean): string {
+  if (slid) {
+    return drum
+      ? 'La tira te siguió, y el tambor también. ¿Quién más hay?'
+      : 'La tira te siguió. ¿Quién la movía, si yo estaba ocupado?';
+  }
+  return drum
+    ? '¿Oíste? Mi música se cortó y el tambor no. ¿Quién más hay?'
+    : '¿Y quién movía el ventilador, si yo estaba ocupado?';
 }
 
 function everythingIsKnown(play: LevelPlay): void {

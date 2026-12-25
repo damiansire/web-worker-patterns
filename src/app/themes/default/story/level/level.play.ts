@@ -50,13 +50,20 @@ export interface PlayHost {
   /** Saves the star and takes it to the title. */
   win: (star: StarId) => void;
   mood: (mood: Mood) => void;
+  /** How many times the music was cut, because main came late to it. Null if nobody hears it. */
+  musicCuts: () => number | null;
   /** The ice of the page breaks: main is back. */
   iceBreaks: () => void;
+  /** The lid under the page: the compositor comes out. */
+  hatchOpens: () => void;
   /** The code of the level comes in, whole and still. */
   showCode: () => void;
   /** The level starts again, from its first line. */
   restart: () => void;
 }
+
+/** What main's music did while he worked. Null with the sound off. */
+export type Music = 'cut' | 'whole' | null;
 
 /** How main's go at the box went. All measured. */
 export interface MainWork extends TimedCount {
@@ -66,6 +73,7 @@ export interface MainWork extends TimedCount {
   to: number;
   /** What was touched meanwhile. */
   taps: Tap[];
+  music: Music;
 }
 
 export type WorkerWork = { ms: number; count: number; taps: readonly Tap[] } | { error: string };
@@ -246,6 +254,12 @@ export class LevelPlay {
     ]);
   }
 
+  /** Somebody asked for the compositor: the lid opens, and there he is. */
+  meetCompositor(): void {
+    this.compositor.set('out');
+    this.host.hatchOpens();
+  }
+
   /** The last round, with something new in it. */
   private add(news: Partial<Round>): void {
     this.rounds.update((rounds) => [
@@ -255,6 +269,16 @@ export class LevelPlay {
   }
 
   // ── The work ──
+  /** From here on, what does the music do? Whether it was cut is counted by whoever plays it. */
+  private listenToMusic(): () => Music {
+    const before = this.host.musicCuts();
+    return () => {
+      const after = this.host.musicCuts();
+      if (before === null || after === null) return null;
+      return after > before ? 'cut' : 'whole';
+    };
+  }
+
   /**
    * Main does the job himself. With a `note` it is a heavy one: the page gets iced and stops for
    * real, for about `ms`. Everything that has to be seen meanwhile is on the screen before that,
@@ -291,6 +315,7 @@ export class LevelPlay {
     await painted();
     await painted();
     this.alive();
+    const music = this.listenToMusic();
     const from = performance.now();
     const done = this.host.work(ms); // <- the page stops here
     const to = performance.now();
@@ -311,7 +336,7 @@ export class LevelPlay {
         this.add({ start: Math.min(from, ...taps.map((tap) => tap.at)) - LEAD_MS });
       }
     }
-    return { ...done, from, to, ms: to - from, taps };
+    return { ...done, from, to, ms: to - from, taps, music: music() };
   }
 
   /**
@@ -327,7 +352,7 @@ export class LevelPlay {
     ms: number;
     pieces: number;
     meanwhile: string;
-  }): Promise<Sliced & TimedCount> {
+  }): Promise<Sliced & TimedCount & { music: Music }> {
     await this.scene.dropOnMain();
     this.alive();
     this.open({ pieces });
@@ -338,6 +363,7 @@ export class LevelPlay {
     await painted();
     this.alive();
 
+    const music = this.listenToMusic();
     const clock = () => performance.now() - this.rested;
     const jobs: { lane: Lane; from: number; to: number }[] = [];
     let { limit, count } = { limit: 1, count: 0 };
@@ -350,7 +376,8 @@ export class LevelPlay {
       jobs.push({ lane: 'main', from, to });
       this.add({ jobs: [...jobs], start: jobs[0].from - LEAD_MS });
       this.scene.piece(i);
-      await this.wait(0); // <- and here he looks at his tray
+      // <- And here he looks at his tray. With 0, the timers that are due would wait for the next one.
+      await this.wait(1);
     }
     // The ones of the last piece come right after it.
     await new Promise((flushed) => setTimeout(flushed, FLUSH_MS));
@@ -368,6 +395,7 @@ export class LevelPlay {
       longest: longestMs(round),
       stops: jobs.slice(1).reduce((all, { from }, i) => all + from - jobs[i].to, 0),
       waits: taps.map(waitOf),
+      music: music(),
     };
   }
 

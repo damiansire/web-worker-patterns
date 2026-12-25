@@ -54,6 +54,9 @@ export function prologue(): LevelScript {
         'main',
         n ? 'Vos lo hiciste bien. Yo no estaba.' : `Estuve ${secs(mainMs)} sin atender a nadie.`,
       );
+      if (work.music === 'cut') {
+        await play.say('main', '¿Oíste? La música también se cortó: la toco yo.');
+      }
       await play.say('main', 'Soy un hilo: hago una cosa por vez.');
     },
 

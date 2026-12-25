@@ -455,7 +455,7 @@ export class StoryStageComponent {
       scene.onView(() => placeOver(scene, set));
       scene.onTouch((touch) => this.play()?.onTouch(touch));
       scene.onCue((cue) => this.audio?.cue(cue));
-      if (this.soundOn()) this.audio = createLevelAudio(false);
+      if (this.soundOn()) this.audio = this.newAudio();
 
       this.arrange(true);
       const resized = new ResizeObserver(() => this.arrange());
@@ -498,9 +498,6 @@ export class StoryStageComponent {
       const at = this.line()?.who === 'compositor' ? COMPOSITOR_AT : null;
       this.stage?.look(at);
     });
-    effect(() => {
-      if (this.compositorIsOut()) this.audio?.cue({ kind: 'hatch' });
-    });
     // With the keyboard, the focus goes to the new buttons: the one it was on is gone.
     effect(() => {
       if (this.play()?.choices().length || this.play()?.told()) {
@@ -535,7 +532,9 @@ export class StoryStageComponent {
       has: (star) => this.stars().some((s) => s.id === star && s.earned),
       win: (star) => this.win(star),
       mood: (mood) => this.audio?.mood(mood),
+      musicCuts: () => this.audio?.cuts() ?? null,
       iceBreaks: () => this.audio?.cue({ kind: 'ice' }),
+      hatchOpens: () => this.audio?.cue({ kind: 'hatch' }),
       showCode: () => this.showCode(),
       restart: () => this.start(true),
     });
@@ -597,7 +596,7 @@ export class StoryStageComponent {
     const on = !this.soundOn();
     this.soundOn.set(on);
     writeStored(SOUND_KEY, on ? 'on' : 'off');
-    if (on && !this.audio) this.audio = createLevelAudio(false);
+    if (on && !this.audio) this.audio = this.newAudio();
     this.audio?.setMuted(!on);
     this.hush();
   }
@@ -633,6 +632,11 @@ export class StoryStageComponent {
   }
 
   // ── What the level does ──
+  /** Where it is about what goes on without main, there is a drum that does. */
+  private newAudio(): LevelAudio | null {
+    return createLevelAudio({ drum: this.scene() === 'fan' });
+  }
+
   /** The sound stops with the level, and when nobody is watching. */
   private hush(): void {
     // Read first: the effect has to depend on them although there is no audio yet.

@@ -1,5 +1,14 @@
 import type { SceneCue } from './scene/scene';
-import { midiToHz, Mood, notesAt, NoteEvent, resume, STEP_S } from './story.music.logic';
+import {
+  drumBar,
+  midiToHz,
+  Mood,
+  notesAt,
+  NoteEvent,
+  resume,
+  STEP_S,
+  stepsMissed,
+} from './story.music.logic';
 
 /**
  * Música y efectos de un nivel, sintetizados con Web Audio: sin archivos.
@@ -8,6 +17,9 @@ import { midiToHz, Mood, notesAt, NoteEvent, resume, STEP_S } from './story.musi
  * delante. Si main se congela, nadie agenda y la música se corta de verdad;
  * al soltarse sigue desde ahora (`resume`). Es la misma lección que el reloj
  * y el pulso, pero con el oído.
+ *
+ * With `drum` there is somebody else playing: a bar of drum that main gave whole to the audio
+ * thread, once. That one goes on with him busy.
  */
 export interface LevelAudio {
   /** Cambia lo que suena según la situación. */
@@ -15,6 +27,8 @@ export interface LevelAudio {
   /** Un efecto de sonido. */
   cue(cue: AudioCue): void;
   setMuted(muted: boolean): void;
+  /** How many times the music was cut, because main came late to it. Null if nobody hears it. */
+  cuts(): number | null;
   /** The level is on pause, or nobody is watching: it goes silent, and later goes on from there. */
   hold(on: boolean): void;
   destroy(): void;
@@ -23,7 +37,8 @@ export interface LevelAudio {
 /** Los efectos: los de la escena, más los de la pantalla. */
 export type AudioCue = SceneCue | { kind: 'choose' | 'win' | 'ice' | 'hatch' };
 
-const LOOKAHEAD_S = 0.12;
+/** Enough for main to do a small piece of a job in between, and no more: he has to be missed. */
+const LOOKAHEAD_S = 0.16;
 const TICK_MS = 25;
 /** A major scale, in semitones. From its last note on, it stays there. */
 const UP = [0, 2, 4, 5, 7, 9, 11, 12, 14];
@@ -31,14 +46,14 @@ const UP = [0, 2, 4, 5, 7, 9, 11, 12, 14];
 /** La preferencia de sonido de la persona (`'off'` = silencio), recordada entre visitas. */
 export const SOUND_KEY = 'wwp-story-sound';
 
-export function createLevelAudio(muted: boolean): LevelAudio | null {
+export function createLevelAudio({ drum }: { drum: boolean }): LevelAudio | null {
   const Ctx = globalThis.AudioContext;
   if (!Ctx) return null;
   const ctx = new Ctx();
-  let isMuted = muted;
+  let isMuted = false;
   let held = false;
   const master = ctx.createGain();
-  master.gain.value = muted ? 0 : 0.7;
+  master.gain.value = 0.7;
   master.connect(ctx.destination);
   const musicBus = ctx.createGain();
   musicBus.gain.value = 0.32;
@@ -170,10 +185,27 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
   let currentMood: Mood = 'main';
   let step = 0;
   let nextTime = ctx.currentTime + 0.1;
+  let cuts = 0;
   let timer = 0;
+  if (drum) {
+    const bar = drumBar(ctx.sampleRate);
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, bar.length, ctx.sampleRate);
+    src.buffer.copyToChannel(bar, 0);
+    src.loop = true;
+    const loud = ctx.createGain();
+    loud.gain.value = 1.5; // he is alone for a while, and he has to be heard
+    src.connect(loud).connect(musicBus);
+    src.start(nextTime);
+  }
   const schedule = () => {
     if (ctx.state === 'running') {
-      nextTime = resume(nextTime, ctx.currentTime);
+      if (nextTime < ctx.currentTime) {
+        cuts++;
+        const missed = drum ? stepsMissed(nextTime, ctx.currentTime) : 0;
+        step += missed;
+        nextTime = resume(nextTime + missed * STEP_S, ctx.currentTime);
+      }
       while (nextTime < ctx.currentTime + LOOKAHEAD_S) {
         for (const n of notesAt(step, currentMood)) play(n, nextTime);
         step++;
@@ -304,6 +336,7 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
       master.gain.setTargetAtTime(m ? 0 : 0.7, now, 0.05);
       if (!m && !held) void ctx.resume();
     },
+    cuts: () => (isMuted || ctx.state !== 'running' ? null : cuts),
     hold(on) {
       held = on;
       if (on) void ctx.suspend();

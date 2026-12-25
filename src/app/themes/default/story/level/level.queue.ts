@@ -95,6 +95,9 @@ export function queue(): LevelScript {
         if (good) play.win('fixed');
         await told;
         if (good) {
+          if (work.music === 'whole') {
+            await play.say('main', '¿Oíste? En pedazos, mi música no se corta.');
+          }
           await play.say('main', price(work));
           return;
         }
