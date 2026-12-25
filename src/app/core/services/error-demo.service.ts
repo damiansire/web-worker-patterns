@@ -16,7 +16,7 @@ export const PATIENCE_MS = 2500;
 
 const JOBS: Record<Box, Job> = {
   heavy: { box: 'heavy' },
-  broken: { box: 'broken', text: '{"hasta' },
+  broken: { box: 'broken', text: '{"hasta":' },
   endless: { box: 'endless' },
 };
 
