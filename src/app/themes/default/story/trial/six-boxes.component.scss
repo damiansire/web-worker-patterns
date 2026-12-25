@@ -65,9 +65,18 @@
   background: var(--pp-violet-2);
 }
 .six-sound {
-  width: 44px;
-  height: 44px;
   margin-left: auto;
+}
+.six .six-sound {
+  min-width: 44px;
+  width: 2.7em;
+  height: 44px;
+  font-size: var(--fs-body);
+
+  svg {
+    width: 1.35em;
+    height: 1.35em;
+  }
 }
 .six default-six-art {
   display: block;
@@ -222,7 +231,8 @@
   border-radius: 16px;
 }
 /* Main and the worker are touched in their own scene, except when somebody is choosing. */
-.six:not(.is-picking) :is([data-place='main'], [data-place='worker'], .six-mouth-btn) {
+.six:not(.is-picking, .is-choosing)
+  :is([data-place='main'], [data-place='worker'], .six-mouth-btn) {
   pointer-events: none;
 }
 [data-place='main'] {

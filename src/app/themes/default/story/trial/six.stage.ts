@@ -100,14 +100,6 @@ export class SixStage implements SixScene {
     this.cues = listener;
   }
 
-  onTouch(listener: (who: 'main' | 'worker') => void): void {
-    for (const room of [this.main, this.worker]) {
-      room.onTouch(({ who }) => {
-        if (who === 'main' || who === 'worker') listener(who);
-      });
-    }
-  }
-
   /** The page was touched, there: main sees to it. */
   attend(at: { clientX: number; clientY: number }): void {
     const attend: (from: Spot) => void = this.main.attend;
@@ -331,16 +323,6 @@ export class SixStage implements SixScene {
     const place = cancelled ? null : this.over(this.toUnits(event));
     if (!place) void this.backToRope();
     return place;
-  }
-
-  /** "This one first": the box calls. */
-  wiggle(): void {
-    if (this.calm || !this.job || this.drag) return;
-    gsap.fromTo(
-      this.pos,
-      { r: -7 },
-      { r: 0, duration: 0.7, ease: 'elastic.out(1.4, 0.24)', overwrite: true },
-    );
   }
 
   private to(vars: Partial<Pos>, duration: number, ease = 'power2.inOut'): Promise<void> {

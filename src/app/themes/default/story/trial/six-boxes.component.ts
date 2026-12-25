@@ -56,6 +56,7 @@ const readSound = () => {
       [attr.data-phase]="play.phase()"
       [attr.data-talking]="talking()"
       [class.is-picking]="picking()"
+      [class.is-choosing]="choosing()"
       [class.is-hinting]="hinting()"
     >
       <header class="six-top">
@@ -377,7 +378,6 @@ export class SixBoxesComponent {
         if (cue.kind === 'catch') this.loaded.set(true);
         else if (cue.kind === 'deliver' || cue.kind === 'fumble') this.loaded.set(false);
       });
-      this.stage.onTouch(() => this.callForTheBox());
       this.stage.onCheer = () => this.party.set(true);
       if (this.soundOn()) this.startAudio();
       const resize = new ResizeObserver(() => {
@@ -397,7 +397,7 @@ export class SixBoxesComponent {
     });
   }
 
-  // ── The box: dragged, or a tap on it and another one on the place ──
+  // ── The box: dragged, or a tap on where it goes ──
   protected grab(event: PointerEvent): void {
     if (!this.choosing() || !this.stage.grab(event)) return;
     this.byKeyboard = false;
@@ -436,18 +436,10 @@ export class SixBoxesComponent {
     if (this.byKeyboard) this.boxEl().nativeElement.focus();
   }
 
+  /** There is one box in the air and one question: touching a place already answers it. */
   protected choose(place: Place, event: MouseEvent): void {
-    if (this.picked()) {
-      this.send(place);
-      return;
-    }
-    if (place === 'main' || place === 'worker') this.stage.poke(place, event.timeStamp);
-    this.callForTheBox();
-  }
-
-  /** Something was touched without a box to give: "this one first". */
-  private callForTheBox(): void {
-    if (this.choosing() && !this.picking()) this.stage.wiggle();
+    if (this.choosing()) this.send(place);
+    else if (place === 'main' || place === 'worker') this.stage.poke(place, event.timeStamp);
   }
 
   private send(place: Place): void {

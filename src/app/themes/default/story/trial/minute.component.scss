@@ -32,9 +32,16 @@
     animation: min-in 0.5s cubic-bezier(0.3, 1.7, 0.5, 1);
   }
 }
-.min-sound {
-  width: 44px;
+.min .min-sound {
+  min-width: 44px;
+  width: 2.7em;
   height: 44px;
+  font-size: var(--fs-body);
+
+  svg {
+    width: 1.35em;
+    height: 1.35em;
+  }
 }
 .min-stage {
   position: relative;
