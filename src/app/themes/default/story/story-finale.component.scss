@@ -425,6 +425,15 @@
     padding: 12px;
   }
 }
+/* The smallest ones: what he says would go out through the ceiling. */
+@container (max-height: 310px) and (min-aspect-ratio: 1/1) {
+  .fi-set {
+    --unit: min(0.133cqh, 0.105cqw);
+  }
+  .fi-says {
+    padding-block: 0.5em;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .fi-stars svg {
