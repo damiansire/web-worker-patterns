@@ -10,6 +10,8 @@ import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.pla
  * on by itself: on the way it only waits for you to let the box go.
  */
 export interface LevelScript {
+  /** The photo that is on the page before anything happens, also for whoever comes back. */
+  page?: Picture;
   /** What is there, before anything happens. */
   opening?(play: LevelPlay): Promise<void>;
   /** The box falls on main. `again` goes straight to it. Gives the first star. */
@@ -66,6 +68,7 @@ export async function playLevel(
   way: Way = 'missing',
 ): Promise<void> {
   if (way === 'encore') return playAgain(play, level.encore, level.goodbye);
+  if (level.page) play.lay(level.page);
   const known = way === 'missing' && play.has('fixed');
   let chose = known && play.has('knows');
   if (known && play.has('saw')) level.known?.(play);

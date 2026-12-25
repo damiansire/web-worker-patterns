@@ -29,6 +29,7 @@ export function prologue(): LevelScript {
   let mainMs = 0;
 
   return {
+    page: photo(0),
     mark: () => mainMs || null,
 
     missing: 'Te falta la primera estrella: tocame con la caja puesta.',
@@ -36,7 +37,6 @@ export function prologue(): LevelScript {
 
     // Every touch on him is a ball he catches: that says more than any explanation.
     opening(play) {
-      play.lay(photo(0));
       play.scene.listen(true);
       return play.say('main', 'Atiendo tus clics, corro el código y dibujo. ¡Tocame!');
     },

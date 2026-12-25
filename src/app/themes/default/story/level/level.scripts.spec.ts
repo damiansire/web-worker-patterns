@@ -278,6 +278,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     restarted,
     stuck,
     cameOut,
+    sheets: play.sheets(),
     goodbye: level.goodbye,
     missing: level.missing,
   };
@@ -585,6 +586,12 @@ describe('los guiones de los niveles', () => {
     const knocks = (events: readonly string[]) => events.filter((event) => event === 'knock');
     expect(knocks(knocked.events)).toHaveLength(1);
     expect(knocks((await playThrough('prologue')).events)).toHaveLength(1);
+  });
+
+  // On a page with nothing on it, the level looks broken.
+  it.each(['prologue', 'queue'] as const)('%s: quien vuelve encuentra una foto', async (id) => {
+    const { sheets } = await playThrough(id, { stars: ['saw', 'fixed', 'knows'] });
+    expect(sheets).toMatchObject([{ job: LEVEL_SCRIPTS[id]().page, by: null }]);
   });
 
   describe('la segunda vez', () => {

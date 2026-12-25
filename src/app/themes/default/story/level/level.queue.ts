@@ -32,6 +32,7 @@ export function queue(): LevelScript {
   let held: number | null = null;
 
   return {
+    page: photo(box),
     mark: () => held,
 
     missing: 'Te falta la primera estrella: tocá mientras tengo la caja.',
