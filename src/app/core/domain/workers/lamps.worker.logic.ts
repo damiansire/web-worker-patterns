@@ -1,4 +1,5 @@
 import { Ctx2D } from './offscreen-canvas.worker.logic';
+import type { PhotoJob } from './photo.worker.logic';
 
 /**
  * The row of lamps of "Tic, tac": one more is lit on every tick of the thread that owns the row.
@@ -37,11 +38,16 @@ export type LampsCommand =
   | { type: 'hold'; on: boolean }
   /** No clock, and every lamp off. */
   | { type: 'reset' }
+  /** A heavy job, in one go: until it is done, his own clock waits. */
+  | { type: 'work'; job: PhotoJob }
   | { type: 'retitle'; title: string };
 
 /** What the worker tells the page. `at` is on the clock of the date, the only one they share. */
 export type LampsReport =
-  { type: 'ready' } | { type: 'tick'; n: number; at: number } | { type: 'no-page'; reason: string };
+  | { type: 'ready' }
+  | { type: 'tick'; n: number; at: number }
+  | { type: 'worked' }
+  | { type: 'no-page'; reason: string };
 
 type LampCtx = Pick<
   Ctx2D,
