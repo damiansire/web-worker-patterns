@@ -108,7 +108,7 @@ export function queue(): LevelScript {
         await heLeaves(
           play,
           n
-            ? `${n === 1 ? 'Un toque' : `${n} toques`}, y ninguno esperó en la bandeja.`
+            ? `${n === 1 ? 'Un toque, y no' : `${n} toques, y ninguno`} esperó en la bandeja.`
             : 'La bandeja quedó vacía: nadie tuvo que esperarme.',
         );
       } else await play.scene.workerLeave();

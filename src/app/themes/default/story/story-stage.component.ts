@@ -49,13 +49,14 @@ import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, ScriptedScene } from './story.levels';
 import { LEVEL_THINGS, tells, ThingId } from './story.signs';
 import { GOALS, countStars, StarId, starsTell } from './story.stars';
+import { underList, waitsUnseen } from './story.wait';
 
 /** What no sign should cover, if there is room for it somewhere else. */
 const BETTER_SEEN =
   '.jh-crown, .jh-main-head, .jh-hat, .jh-worker-head, .jh-badge, .jh-plaque, ' +
   '.jh-print, .jh-lock, .jh-block-words, .jh-tray-front, .jh-card, .lv-compositor .him, ' +
   '.lv-page .top b, .lv-page .sheet, .lv-page .lamps, .lv-page .shows, ' +
-  '.lv-page .taps :is(li:not(.goal), b), .lv-bars .sum';
+  '.lv-page .taps :is(li:not(.goal), b), .lv-bars :is(.took b, .sum)';
 
 /** On a phone, who else comes to these levels needs a place too. */
 const CROWDED: Partial<Record<ScriptedScene, SetName>> = { fan: 'trio', counter: 'pair' };
@@ -200,8 +201,8 @@ const NAMES = 3;
             <svg class="pp-bubble-tail lv-tail" viewBox="0 0 80 40" aria-hidden="true">
               <path d="M0 4L76 24L0 34" />
             </svg>
-            @if (line()?.who === 'compositor') {
-              <default-level-face class="lv-who" who="compositor" />
+            @if (aside(); as who) {
+              <default-level-face class="lv-who" [who]="who" />
             }
             @for (said of shown(); track said.line) {
               <p class="lv-line">
@@ -378,16 +379,25 @@ const NAMES = 3;
         <aside #side class="pp-card lv-side" tabindex="-1">
           <header class="lv-side-head">
             <h2>Lo que pasó, en código</h2>
-            <button
-              type="button"
-              class="pp-btn pp-btn--icon"
-              aria-label="Cerrar"
-              title="Cerrar"
-              (click)="showCode(false)"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
+            @if (leftAbove()) {
+              <button type="button" class="pp-btn" (click)="showCode(false)">
+                Volver al nivel
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="pp-btn pp-btn--icon"
+                aria-label="Cerrar"
+                title="Cerrar"
+                (click)="showCode(false)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            }
           </header>
+          @if (leftAbove()) {
+            <p>El nivel te espera donde lo dejaste.</p>
+          }
           <default-level-code [scene]="scene()" />
           @if (cleared()) {
             <a class="pp-btn pp-btn--pop lv-act" [routerLink]="nextLink()">{{ next().label }}</a>
@@ -440,6 +450,11 @@ export class StoryStageComponent {
     const line = this.line();
     return line ? (line.who === 'note' ? line.text : `${line.who}: ${line.text}`) : '';
   });
+  /** Who says it, if it isn't main. */
+  protected readonly aside = computed(() => {
+    const who = this.line()?.who;
+    return who === 'worker' || who === 'compositor' ? who : null;
+  });
   /** Whose mouth is moving. */
   protected readonly talking = signal<Speaker | null>(null);
   /** Who the light is on. */
@@ -454,8 +469,17 @@ export class StoryStageComponent {
 
   /** The word being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
+  /** The code goes under the scene, that is not over yet: there is something to go back to. */
+  protected readonly leftAbove = computed(() => this.place() === 'below' && !this.play()?.told());
+  private readonly outOfSight = signal(false);
+  private readonly covered = underList();
+  /** It also waits when it can't be seen. Once it is over there is nothing to miss. */
+  private readonly held = waitsUnseen(
+    this.play,
+    computed(() => this.covered() || (this.outOfSight() && !this.play()?.told())),
+  );
   protected readonly stopped = computed(
-    () => !!this.play()?.paused() && !this.word() && !this.asking(),
+    () => !!this.play()?.paused() && !this.word() && !this.asking() && !this.held(),
   );
   /** For what the pause covers: it can't be pressed. */
   protected readonly behind = computed(() => (this.stopped() ? '' : null));
@@ -506,7 +530,7 @@ export class StoryStageComponent {
   );
   protected readonly place = signal<SidePlace>(sidePlaceFor(innerWidth, innerHeight));
   protected readonly code = signal(false);
-  /** It has just come in. */
+  /** It is there to be read, and nobody has asked for it yet. */
   protected readonly codeIsNew = signal(false);
 
   /** The cut of a box, on its button. */
@@ -542,6 +566,10 @@ export class StoryStageComponent {
       const resized = new ResizeObserver(() => this.arrange());
       resized.observe(this.rootEl().nativeElement);
       resized.observe(set);
+      const inSight = new IntersectionObserver((seen) =>
+        this.outOfSight.set(!seen[seen.length - 1].isIntersecting),
+      );
+      inSight.observe(set);
       // The page doesn't go on by itself with nobody watching.
       const onVisibility = () => {
         this.hidden.set(document.hidden);
@@ -553,6 +581,7 @@ export class StoryStageComponent {
       document.addEventListener('visibilitychange', onVisibility);
       destroyRef.onDestroy(() => {
         resized.disconnect();
+        inSight.disconnect();
         document.removeEventListener('visibilitychange', onVisibility);
       });
       this.start();
@@ -723,7 +752,11 @@ export class StoryStageComponent {
   /** Beside the scene, it takes room from it or gives it back. */
   protected showCode(on: boolean): void {
     if (on !== this.code() && this.place() === 'beside') this.stage?.travel();
+    // The scene was left above.
+    if (!on && this.code() && this.place() === 'below')
+      this.rootEl().nativeElement.scrollIntoView();
     this.code.set(on);
+    if (!on) this.codeIsNew.set(false);
   }
 
   protected toggleCode(): void {
@@ -747,6 +780,8 @@ export class StoryStageComponent {
   }
 
   protected escape(): void {
+    // The one that closes the list isn't for what is under it.
+    if (this.rootEl().nativeElement.closest('[inert]')) return;
     if (this.asking()) this.closeAsk();
     else if (this.word()) this.closeWord();
     else this.showCode(false);
@@ -765,10 +800,11 @@ export class StoryStageComponent {
     this.audio?.hold(quiet);
   }
 
+  /** It comes by itself, but not over the end of the level: there, its button calls for it. */
   private codeComes(): void {
     if (this.code()) return;
-    this.showCode(true);
     this.codeIsNew.set(true);
+    if (this.place() !== 'over') this.showCode(true);
   }
 
   /** Saves the star. It is born where it was won, and flies to its place in the title. */
