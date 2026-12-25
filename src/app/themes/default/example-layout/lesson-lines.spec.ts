@@ -42,6 +42,14 @@ const SAID: Record<string, lines.Line[]> = {
     last: [null, { pieces: 1, ms: 2 }, { pieces: 1000, ms: 48.2 }],
     before: [null, { pieces: 1, ms: 2 }, { pieces: 200_000, ms: 1200 }],
   }).map(lines.cloneCostLine),
+  '09': every<Parameters<typeof lines.limitsLine>[0]>({
+    team: [0, 1, 64],
+    boxes: [128],
+    fit: [32],
+    one: [null, 4200],
+    all: [null, 300, 4100],
+    twice: [null, 200, 4300],
+  }).map(lines.limitsLine),
   '10': every<Parameters<typeof lines.poolLine>[0]>({
     team: [0, 1, 4],
     one: [null, 1400, 5200],
@@ -91,6 +99,14 @@ describe('lesson lines', () => {
     expect(said(1700, 900)).toContain('Tardé menos');
     expect(said(0.5, 1.6)).toContain('conviene que lo haga yo');
     expect(said(0.5, 0.4)).toContain('da igual');
+  });
+
+  it('09: twice as many is only praised if it was really faster', () => {
+    const said = (all: number, twice: number) =>
+      lines.limitsLine({ team: 0, boxes: 32, fit: 8, one: 4000, all, twice }).text;
+    expect(said(500, 520)).toContain('no terminó antes');
+    expect(said(500, 450)).toContain('no terminó antes');
+    expect(said(500, 300)).toContain('había más lugar');
   });
 
   it('15: it blames the pieces only if they were really slower, whichever went first', () => {

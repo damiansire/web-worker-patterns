@@ -2,35 +2,47 @@ import { InAngular } from '../code-flavor';
 
 /** The code of `worker-limits.snippets.ts`, file by file, as it reads in Angular. */
 export const WORKER_LIMITS_ANGULAR: Record<string, InAngular> = {
-  'cuantos-nucleos.js': 'same',
-
-  'medir-workers.js': {
+  'medir.js': {
     file: 'medidor.ts',
-    note: 'No dibuja nada, así que va en un servicio. Los workers se cierran al terminar cada uno.',
+    note: 'No dibuja nada, así que va en un servicio: quien lo use muestra los tres tiempos.',
     code: `import { Injectable } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class Medidor {
-  /** Corre k workers a la vez y dice cuánto tardaron todos. */
-  async medir(k: number, limit: number): Promise<number> {
-    const inicio = performance.now();
-    await Promise.all(Array.from({ length: k }, () => this.correr(limit)));
-    return performance.now() - inicio;
-  }
+  /** Cuántos hilos entran a la vez, según el navegador: es una pista. */
+  readonly lugar = navigator.hardwareConcurrency;
+  /** Siempre la misma pila: cambia cuántos workers la hacen. */
+  private readonly cajas = Math.max(32, this.lugar * 2);
 
-  private correr(limit: number): Promise<void> {
+  medir(workers: number): Promise<number> {
     return new Promise((listo) => {
-      const worker = new Worker(
-        new URL('./primes.worker', import.meta.url),
-        { type: 'module' },
-      );
-      worker.onmessage = () => {
-        worker.terminate();
-        listo();
+      const inicio = performance.now();
+      let sinEmpezar = this.cajas;
+      let sinTerminar = this.cajas;
+
+      const trabajar = () => {
+        const worker = new Worker(
+          new URL('./primos.worker', import.meta.url),
+          { type: 'module' },
+        );
+        const agarrarOtra = () => {
+          if (sinEmpezar === 0) return worker.terminate();
+          sinEmpezar--;
+          worker.postMessage(400_000);
+        };
+        worker.onmessage = () => {
+          sinTerminar--;
+          if (sinTerminar === 0) listo(performance.now() - inicio);
+          agarrarOtra();
+        };
+        agarrarOtra();
       };
-      worker.postMessage({ command: 'compute', limit });
+
+      for (let i = 0; i < workers; i++) trabajar();
     });
   }
 }`,
   },
+
+  'primos.worker.js': 'same',
 };

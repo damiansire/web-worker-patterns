@@ -235,11 +235,11 @@
     "09-worker-limits": {
       "title": "Límites del paralelismo",
       "mission": "Encontrá cuántas manos alcanzan",
-      "summary": "Los workers trabajan al mismo tiempo de verdad, pero solo hasta donde da tu procesador. Cada núcleo hace una cosa por vez: si hay más workers que núcleos, se turnan. Acá ponemos a 1, 2, 4, 8, 16 y 32 workers a hacer el mismo trabajo y medimos cuánto tardan.",
+      "summary": "Los workers trabajan al mismo tiempo de verdad, pero solo hasta donde da tu aparato. Adentro tiene varios núcleos, y cada uno corre un hilo por vez: si hay más workers que núcleos, se turnan. Acá la pila de cajas es siempre la misma y lo que cambia es cuántos la hacen.",
       "terms": [
         {
           "term": "Núcleo",
-          "meaning": "la parte del procesador que hace el trabajo. Una computadora tiene varios."
+          "meaning": "la parte del aparato que hace las cuentas. Corre un hilo por vez: con 8 núcleos, entran 8 a la vez."
         },
         {
           "term": "En paralelo",
@@ -247,15 +247,15 @@
         },
         {
           "term": "navigator.hardwareConcurrency",
-          "meaning": "cuántos núcleos dice tener el navegador. Es una pista, no una promesa."
+          "meaning": "cuántos hilos entran a la vez, según el navegador. Es una pista, no una promesa."
         }
       ],
-      "note": "El tiempo suele empezar a crecer un poco antes de llegar a ese número, porque los núcleos también atienden al sistema y a los otros programas. Además, muchos procesadores cuentan dos por cada núcleo físico, y esos dos se reparten la fuerza de uno. Para no pasarse, lo común es tener un equipo fijo de workers: es la lección que sigue.",
+      "note": "Con todos los lugares ocupados no se termina tantas veces más rápido como workers hay: los núcleos también atienden al sistema y a los otros programas, y crear cada worker lleva un rato. Además, muchos procesadores cuentan dos lugares por cada núcleo, y esos dos se reparten la fuerza de uno. Para no pasarse, lo común es tener un equipo fijo de workers: es lo de «Repartí las cajas».",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Los workers trabajan a la vez mientras haya núcleos libres para ellos.",
-          "Con más workers que núcleos no se termina antes: se turnan.",
+          "Los workers trabajan a la vez mientras haya lugar para ellos.",
+          "Con más workers que lugares no se termina antes: se turnan.",
           "Cada worker de más ocupa memoria y tarda en arrancar."
         ],
         "tip": "Para cálculos, no crees más workers que lo que diga navigator.hardwareConcurrency."

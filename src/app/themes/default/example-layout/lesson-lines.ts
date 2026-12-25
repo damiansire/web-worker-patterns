@@ -111,6 +111,32 @@ export function cloneCostLine(s: {
     : main('Pesan lo mismo, y me costaron parecido.');
 }
 
+/** Lesson 09: the same pile for one worker, for as many as `fit` and for `twice` that. */
+export function limitsLine(s: {
+  team: number;
+  boxes: number;
+  fit: number;
+  one: number | null;
+  all: number | null;
+  twice: number | null;
+}): Line {
+  if (s.team === 1) return main('Va de a una. Las demás esperan.');
+  if (s.team) return main(`Van ${s.team} a la vez.`);
+  if (s.one !== null && s.all !== null && s.twice !== null) {
+    return s.all > s.twice * CLEARLY_MORE
+      ? main('El doble terminó antes. Acá había más lugar.')
+      : main('El doble no terminó antes. Ya no había lugar.');
+  }
+  if (s.all !== null && s.twice === null) {
+    return s.one !== null && s.one > s.all * CLEARLY_MORE
+      ? main('¡Mucho antes! ¿Y si pongo el doble?')
+      : main(`Tardaron ${formatTime(s.all)}. ¿Y si pongo el doble?`);
+  }
+  if (s.twice !== null) return main('¿Y con menos? Probá los otros.');
+  if (s.one !== null) return main(`Uno tardó ${formatTime(s.one)}. ¿Y entre ${s.fit}?`);
+  return main(`Son ${s.boxes} cajas. ¿Cuántos workers hacen falta?`);
+}
+
 /** Lesson 10: the same pile of boxes, for one worker or for four. */
 export function poolLine(s: { team: number; one: number | null; four: number | null }): Line {
   if (s.team === 1) return main('Va de a una. Las demás esperan.');

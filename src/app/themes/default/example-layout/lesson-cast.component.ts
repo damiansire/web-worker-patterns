@@ -35,6 +35,8 @@ export class LessonActor {
 
 /** Long enough to be followed with the eyes, short enough not to make anybody wait. */
 const FLIGHT_MS = 620;
+/** The workers that fit on the edge; the rest, in a number. */
+const SHOWN = 4;
 /** Helmets of different colors, to tell the workers apart (`lesson-cast.component.scss`). */
 const HATS = 4;
 /** Which one the worker number `n` wears. */
@@ -84,8 +86,8 @@ const LETTER_MAX = 9;
           </div>
         }
       </div>
-      <div #crew class="e-crew" [style.--crew]="stage.workers().length">
-        @for (w of stage.workers(); track $index) {
+      <div #crew class="e-crew" [style.--crew]="Math.min(stage.workers().length, SHOWN)">
+        @for (w of stage.workers().slice(0, SHOWN); track $index) {
           <svg
             eActor="worker"
             class="e-actor e-worker"
@@ -95,6 +97,9 @@ const LETTER_MAX = 9;
             [attr.data-mood]="w.mood"
             [attr.data-hat]="hatOf(w.n)"
           ></svg>
+        }
+        @if (stage.workers().length > SHOWN) {
+          <span class="e-rest">y {{ stage.workers().length - SHOWN }} más</span>
         }
       </div>
       <div #letter class="e-letter" aria-hidden="true">
@@ -113,6 +118,8 @@ export class LessonCast {
   private readonly mainSvg = viewChild.required<ElementRef<SVGSVGElement>>('mainSvg');
   private readonly crew = viewChild.required<ElementRef<HTMLElement>>('crew');
   private readonly letter = viewChild.required<ElementRef<HTMLElement>>('letter');
+  protected readonly Math = Math;
+  protected readonly SHOWN = SHOWN;
   protected readonly hatOf = hatOf;
   protected readonly letterText = signal('');
   protected readonly inLines = inLines;

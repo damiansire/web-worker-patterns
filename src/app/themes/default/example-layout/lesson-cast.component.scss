@@ -42,12 +42,20 @@ default-lesson-cast {
 /* Several workers get smaller before covering main or squeezing the bubble. */
 .e-crew {
   --worker: calc(168 * var(--u));
+  position: relative;
   grid-area: crew;
   justify-self: end;
   display: flex;
   align-items: flex-end;
   width: calc(var(--crew) * var(--worker));
   max-width: 100%;
+}
+.e-rest {
+  position: absolute;
+  right: 0.4em;
+  bottom: calc(100% + 0.3em);
+  font-size: var(--fs-label);
+  font-weight: 800;
 }
 .e-ledge.is-crowded .e-crew {
   --worker: calc(126 * var(--u));

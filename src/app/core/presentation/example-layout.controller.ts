@@ -9,7 +9,6 @@ import { formatNumber } from '../utils/format-number';
 import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
-import { WorkerLimitsDemoService } from '../services/worker-limits-demo.service';
 import { BackpressureDemoService } from '../services/backpressure-demo.service';
 import { SharedMemoryDemoService } from '../services/shared-memory-demo.service';
 import { DegradationDemoService } from '../services/degradation-demo.service';
@@ -39,7 +38,6 @@ import { ThreadLane } from '../domain/thread-lane';
 export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
-  private readonly limits = inject(WorkerLimitsDemoService);
   private readonly backpressure = inject(BackpressureDemoService);
   private readonly sharedMem = inject(SharedMemoryDemoService);
   private readonly degradation = inject(DegradationDemoService);
@@ -48,8 +46,6 @@ export class ExampleLayoutController {
   private readonly codeFlavor = inject(CodeFlavorService);
   private readonly oc = inject(OffscreenCanvasDemoService);
 
-  /** Trabajo (primos hasta N) que corre cada worker en el ejemplo 09. */
-  private readonly LIMITS_WORK = 600_000;
   /** Trabajo por mensaje del ejemplo 11 (consumidor algo lento). */
   private readonly BP_WORK = 150_000;
   /** Trabajo del ejemplo 13: si cae al main, debe notarse el freeze. */
@@ -98,22 +94,6 @@ export class ExampleLayoutController {
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
 
-  // worker-limits (09)
-  readonly hardwareConcurrency = this.limits.hardwareConcurrency;
-  readonly limitRuns = this.limits.runs;
-  readonly limitRunning = this.limits.running;
-  readonly currentWorkers = this.limits.currentWorkers;
-  readonly limitError = this.limits.error;
-  private readonly limitMaxMs = computed(() => Math.max(1, ...this.limitRuns().map((r) => r.ms)));
-  /** What this machine showed: how much longer the biggest batch took than a single worker. */
-  readonly limitVerdict = computed(() => {
-    const runs = this.limitRuns();
-    const alone = runs.at(0);
-    const biggest = runs.at(-1);
-    if (!alone || !biggest || this.limitRunning() || biggest === alone) return null;
-    return { workers: biggest.workers, times: biggest.ms / Math.max(1, alone.ms) };
-  });
-
   // backpressure (11)
   readonly bpMode = this.backpressure.mode;
   readonly bpPending = this.backpressure.pending;
@@ -158,7 +138,6 @@ export class ExampleLayoutController {
       // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
       this.backpressure.reset();
-      this.limits.reset();
       this.sharedMem.reset();
       this.degradation.reset();
       this.compositor.reset();
@@ -215,21 +194,6 @@ export class ExampleLayoutController {
 
   runMain(): void {
     this.runner.runMainBlockingDemo();
-  }
-
-  runLimits(): void {
-    const ex = this.example();
-    if (ex) {
-      void this.limits.runScale(ex, this.LIMITS_WORK);
-    }
-  }
-
-  resetLimits(): void {
-    this.limits.reset();
-  }
-
-  limitPct(ms: number): number {
-    return Math.round((ms / this.limitMaxMs()) * 100);
   }
 
   runNaive(): void {

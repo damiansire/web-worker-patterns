@@ -427,13 +427,15 @@ default-example-layout {
   gap: 12px 16px;
   align-items: center;
 }
+/* Unless their names are short, narrow each bar goes under its button. */
 @container e-demo (max-width: 560px) {
-  .e-runs {
+  .e-runs:not(.e-runs--short) {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-  }
-  .e-runs > :nth-child(even):not(:last-child) {
-    margin-bottom: 6px;
+
+    > :nth-child(even):not(:last-child) {
+      margin-bottom: 6px;
+    }
   }
 }
 
