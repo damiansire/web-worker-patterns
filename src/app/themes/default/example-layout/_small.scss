@@ -15,9 +15,11 @@
     @content;
   }
 }
-/* A laptop with a low window: its screen is not tall, and the browser takes a piece of it. */
+/* A laptop with a low window: its screen is not tall, and the browser takes a piece of it. The
+   wider the window, the more height the toy asks for. */
 @mixin low {
-  @media (min-width: 1000px) and (min-height: 480.02px) and (max-height: 800px) {
+  @media (min-width: 1000px) and (min-height: 480.02px) and (max-height: 860px),
+    (min-aspect-ratio: 21/10) and (min-width: 1000px) and (min-height: 480.02px) and (max-height: 960px) {
     @content;
   }
 }

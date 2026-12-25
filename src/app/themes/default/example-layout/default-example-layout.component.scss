@@ -219,7 +219,7 @@ default-example-layout {
 @container e-stage (min-width: 720px) {
   .e-stage > * {
     --e-u: clamp(0.6px, min(0.057cqw, 0.1vh), 1.4px);
-    max-width: min(76%, 1700px);
+    max-width: min(76%, 1700px, 165vh);
   }
   .e-stage > :only-child {
     max-width: none;
@@ -241,7 +241,7 @@ default-example-layout {
     --fs-body: clamp(10.2px + 0.35vw, 2.35vh - 7.1px, 28px);
     --fs-talk: clamp(10.4px + 0.577vw, 3.2vh - 9.7px, 38px);
     --e-u: min(0.057cqw, max(0.1vh, 0.144vh - 0.44px), 1.75px);
-    max-width: min(76%, 2200px);
+    max-width: min(76%, 2200px, 220vh - 780px);
   }
   .e-demo {
     gap: 21px;
@@ -610,8 +610,34 @@ default-example-layout {
       max-width: min(96%, 160vh);
     }
     .e-demo {
+      grid-template-columns: minmax(0, 1fr) auto;
       gap: 12px;
       padding-block: 10px 14px;
+    }
+    .e-demo > *,
+    .e-demo-body > * {
+      grid-column: 1 / -1;
+    }
+    /* The way out goes up, next to the mission: a row less. */
+    .e-demo > .e-mission {
+      grid-column: 1;
+    }
+    .e-demo > .e-next {
+      grid-area: 1 / 2;
+    }
+  }
+  @media (max-height: 640px) {
+    .e-page {
+      gap: 6px;
+    }
+    .e-stage {
+      padding-block: 5px 9px;
+    }
+    @container e-stage (min-width: 720px) {
+      .e-demo {
+        gap: 9px;
+        padding-block: 7px 10px;
+      }
     }
   }
 }

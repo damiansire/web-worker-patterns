@@ -197,8 +197,9 @@ const PHONES = [
   { width: 640, height: 360 },
   { width: 844, height: 390 },
 ];
-/** Laptops, with what the browser leaves of their screen. */
-const LOW_LAPTOPS = [
+/** Laptops, with what the browser leaves of their screen. There the whole page fits, words and all. */
+const LAPTOPS = [
+  { width: 1663, height: 875 },
   { width: 1366, height: 650 },
   { width: 1280, height: 600 },
   { width: 1080, height: 720 },
@@ -207,7 +208,7 @@ const LOW_LAPTOPS = [
 await check(
   'lecciones · en un teléfono o en una laptop con la ventana baja, entran enteras sin bajar',
   async (page) => {
-    const windows = [...PHONES, ...LOW_LAPTOPS];
+    const windows = [...PHONES, ...LAPTOPS];
     const tight = [];
     let lessons = 0;
     for (const id of readExampleIds('e2e-demos')) {
@@ -219,10 +220,17 @@ await check(
       for (const size of windows) {
         await page.setViewportSize(size);
         await page.waitForTimeout(150);
-        const over = await page.evaluate(() => {
+        const over = await page.evaluate((whole) => {
           const card = document.querySelector('.e-demo').getBoundingClientRect();
-          return Math.round(Math.max(card.bottom - innerHeight, card.right - innerWidth));
-        });
+          const main = document.querySelector('.sh-main');
+          return Math.round(
+            Math.max(
+              card.bottom - innerHeight,
+              card.right - innerWidth,
+              whole ? main.scrollHeight - main.clientHeight : 0,
+            ),
+          );
+        }, LAPTOPS.includes(size));
         if (over > 0) tight.push(`${id} se pasa ${over}px en ${size.width}x${size.height}`);
       }
     }

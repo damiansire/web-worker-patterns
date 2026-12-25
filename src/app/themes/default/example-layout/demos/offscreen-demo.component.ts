@@ -104,9 +104,14 @@ const FELT_MS = 100;
     .has-bridge .o-alive {
       grid-area: worker;
     }
+    /* The bridge is what makes this lesson tall: it takes the height that is left over. */
     .o-bridge {
       grid-area: bridge;
-      width: calc(620 * var(--e-u));
+      width: min(620 * var(--e-u), 88vh - 328px);
+
+      @include low {
+        width: calc(620 * var(--e-u));
+      }
     }
     .o-clock {
       display: grid;
