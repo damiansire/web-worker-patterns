@@ -270,17 +270,21 @@
     gap: 0.6em;
     justify-items: stretch;
   }
-  /* The cuts, side by side: the finer the more to the right. */
-  .lv-actions:has(.lv-cut) {
+  /* Three go side by side: one below the other, the last one would be over the bars. The cuts too:
+     the finer, the more to the right. */
+  .lv-actions:has(.lv-act:nth-child(3)) {
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-  }
-  .lv-act:has(.lv-cut) {
-    flex-direction: column;
-    gap: 0.3em;
-    padding-inline: 0;
-    font-size: calc(var(--talk) * 0.8);
-    white-space: nowrap;
+
+    .lv-act {
+      flex-direction: column;
+      gap: 0.3em;
+      padding-inline: 0.2em;
+      font-size: calc(var(--talk) * 0.8);
+    }
+    .lv-act:has(.lv-cut) {
+      white-space: nowrap;
+    }
   }
   .lv-page {
     position: absolute;
