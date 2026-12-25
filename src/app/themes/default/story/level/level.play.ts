@@ -586,7 +586,11 @@ export class LevelPlay {
     const main = await this.mainWorks({ job: last.job, ms, note, along });
     const took = await doing;
     this.fires(worker);
-    if (typeof took !== 'number') return BROKEN;
+    if (typeof took !== 'number') {
+      // His own is done anyway: he doesn't keep it over his head while you choose again.
+      await this.scene.thaw();
+      return BROKEN;
+    }
     const { jobs } = this.rounds()[this.rounds().length - 1];
     this.add({ jobs: [...jobs, { lane: 'worker', from, to: from + took }] });
     return { ...main, answer: this.answerOf([his]) };

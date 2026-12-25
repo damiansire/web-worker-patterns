@@ -102,7 +102,7 @@ async function withoutStopping(play: LevelPlay, photo: Picture): Promise<number>
       const work = await play.workerWorks(LONG_MS, who);
       if ('error' in work) {
         await play.scene.fumble(who);
-        await tryAnother(play);
+        await tryAnother(play, who);
         continue;
       }
       await play.scene.deliver(work.answer, who);

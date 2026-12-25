@@ -50,8 +50,8 @@ interface Player {
   knocks: boolean;
   /** Stars from other days. */
   stars: StarId[];
-  /** The first worker breaks. */
-  workerBreaks: boolean;
+  /** The first worker breaks: from the start, or with the order of this number. */
+  workerBreaks: boolean | number;
   /** Another touch comes when main has just finished. */
   late: boolean;
   /** What is going to stop in "Lo que no se congela", or `drop` for "No sé". */
@@ -88,7 +88,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   /** What the workers were asked to do. */
   const orders: unknown[] = [];
   const lent = new Set<number>();
-  let breaks = workerBreaks;
+  let breaks = workerBreaks === true;
   let restarted = false;
   /** What the button to play again said. */
   let again: string | undefined;
@@ -171,6 +171,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       onmessageerror: null,
       postMessage: (order: unknown) => {
         orders.push(order);
+        if (workerBreaks === orders.length) breaks = true;
         setTimeout(() => {
           if (breaks) {
             breaks = false;
@@ -266,6 +267,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   }
   await run;
   return {
+    lines,
     texts: lines.map((l) => l.text),
     asked,
     won,
@@ -668,6 +670,17 @@ describe('los guiones de los niveles', () => {
       expect(marks).toHaveLength(1);
     });
 
+    it('si el worker se rompe a mitad, main ya soltó lo suyo cuando se elige de nuevo', async () => {
+      const { events, marks } = await encore(
+        'prologue',
+        { last: 2200, goes: 1 },
+        { who: 'both', workerBreaks: 2 },
+      );
+      const untilHeBroke = events.slice(0, events.indexOf('fumble'));
+      expect(untilHeBroke.lastIndexOf('thaw')).toBeGreaterThan(untilHeBroke.indexOf('dropOnMain'));
+      expect(marks).toHaveLength(1);
+    });
+
     it('en Tic, tac para el reloj de quien tiene la caja; con otro worker, ninguno', async () => {
       const go = (who: string) => encore('counter', { last: 2200, goes: 1 }, { who });
       const [main, worker, other] = [await go('main'), await go('worker'), await go('other')];
@@ -681,6 +694,17 @@ describe('los guiones de los niveles', () => {
       expect(other.orders).toHaveLength(1);
       expect(other.events).toContain('terminate');
       expect((await playThrough('counter')).marks.map(secs)).toEqual(['2,2\xa0s']);
+    });
+
+    it('si el que no arranca es el otro, no lo dice el que sigue con su reloj', async () => {
+      const last = { last: 2200, goes: 1 };
+      const { lines, marks } = await encore('counter', last, { who: 'other', workerBreaks: 1 });
+      const [told] = lines.filter(({ text }) => text.startsWith('Uy'));
+      expect(told).toMatchObject({
+        who: 'main',
+        text: 'Uy, el otro no arrancó. Probemos de nuevo.',
+      });
+      expect(marks).toEqual([0]);
     });
 
     it('en la fila se busca el corte más grueso que sostiene la raya', async () => {

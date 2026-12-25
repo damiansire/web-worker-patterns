@@ -1,4 +1,5 @@
 import { Picture, PICTURES } from '../../../../core/domain/workers/photo.pictures';
+import type { Helper } from '../scene/scene';
 import type { Mark } from '../story.save';
 import type { Marks } from './level.marks';
 import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.play';
@@ -206,7 +207,9 @@ export async function heLeaves(play: LevelPlay, text: string): Promise<void> {
 }
 
 /** The script of the worker didn't arrive, or it broke. Nobody pretends that it did. */
-export async function tryAnother(play: LevelPlay): Promise<void> {
-  play.show('worker', 'Uy, no pude arrancar. Probemos de nuevo.');
+export async function tryAnother(play: LevelPlay, who: Helper = 'worker'): Promise<void> {
+  if (who === 'worker') play.show('worker', 'Uy, no pude arrancar. Probemos de nuevo.');
+  // The other one has no bubble of his own, and the one who has it did start.
+  else play.show('main', 'Uy, el otro no arrancó. Probemos de nuevo.');
   await play.ask(AGAIN);
 }
