@@ -202,6 +202,8 @@ const FINE = 8;
 const RATHER = 16;
 /** And over something that has to be seen, or over another sign, is worse than anything. */
 const NEVER = 10_000;
+/** Two signs change places only if it saves this much. */
+const WORTH = 1;
 
 /** How much a sign, with its air, gets in the way of those things: 1 is all of it, or all of one. */
 function covering({ x, y, w, h }: Sign, things: readonly Rect[]): number {
@@ -215,6 +217,19 @@ function covering({ x, y, w, h }: Sign, things: readonly Rect[]): number {
   return sum;
 }
 
+/** A sign in its place, and how bad that place is. */
+interface Settled {
+  at: Sign;
+  cost: number;
+}
+
+const rectOf = ({ x, y, w, h }: Sign): Rect => ({
+  left: x - w / 2,
+  top: y - h / 2,
+  right: x + w / 2,
+  bottom: y + h / 2,
+});
+
 /**
  * Where the signs end up so that all of them can be read and touched: inside the room, off each
  * other, off what has to stay in sight (`clear`) and, if it isn't far, off what is better seen
@@ -227,34 +242,44 @@ export function spreadOut(
   clear: readonly Rect[] = [],
   rather: readonly Rect[] = [],
 ): readonly Sign[] {
-  const taken = [...clear];
-  return signs.map((sign) => {
+  /** The best place for a sign among the others: around where it would like to be, ring by ring. */
+  const settle = (sign: Sign, others: readonly Settled[]): Settled => {
+    const taken = [...clear, ...others.map(({ at }) => rectOf(at))];
     const halfW = sign.w / 2 + GAP;
     const halfH = sign.h / 2 + GAP;
     const step = sign.h / FINE;
-    let best = sign;
-    let least = Infinity;
-    for (let i = -REACH; i <= REACH; i++) {
-      for (let j = -REACH; j <= REACH; j++) {
-        const x = Math.max(room.left + halfW, Math.min(sign.x + i * step, room.right - halfW));
-        const y = Math.max(room.top + halfH, Math.min(sign.y + j * step, room.bottom - halfH));
-        const far = Math.hypot(x - sign.x, y - sign.y) / sign.h;
-        if (far >= least) continue;
-        const at = { ...sign, x, y };
-        const string = (stringOf(at) / sign.h) ** 2;
-        const cost = far + string + RATHER * covering(at, rather) + NEVER * covering(at, taken);
-        if (cost < least) {
-          least = cost;
-          best = at;
+    let best: Settled = { at: sign, cost: Infinity };
+    for (let ring = 0; ring <= REACH && ring / FINE < best.cost; ring++) {
+      for (let i = -ring; i <= ring; i++) {
+        for (let j = -ring; j <= ring; j += Math.abs(i) === ring ? 1 : 2 * ring) {
+          const x = Math.max(room.left + halfW, Math.min(sign.x + i * step, room.right - halfW));
+          const y = Math.max(room.top + halfH, Math.min(sign.y + j * step, room.bottom - halfH));
+          const at = { ...sign, x, y };
+          const far = Math.hypot(x - sign.x, y - sign.y) / sign.h;
+          const near = far + (stringOf(at) / sign.h) ** 2;
+          if (near >= best.cost) continue;
+          const cost = near + RATHER * covering(at, rather) + NEVER * covering(at, taken);
+          if (cost < best.cost) best = { at, cost };
         }
       }
     }
-    taken.push({
-      left: best.x - sign.w / 2,
-      top: best.y - sign.h / 2,
-      right: best.x + sign.w / 2,
-      bottom: best.y + sign.h / 2,
-    });
     return best;
-  });
+  };
+
+  const placed: Settled[] = [];
+  for (const sign of signs) placed.push(settle(sign, placed));
+  // The first ones chose without knowing about the rest. Two of them may be quite better the other
+  // way round, instead of each one with its string across the other.
+  for (let i = 0; i < signs.length; i++) {
+    for (let j = i + 1; j < signs.length; j++) {
+      const others = placed.filter((_, k) => k !== i && k !== j);
+      const second = settle(signs[j], others);
+      const first = settle(signs[i], [...others, second]);
+      if (first.cost + second.cost + WORTH < placed[i].cost + placed[j].cost) {
+        placed[i] = first;
+        placed[j] = second;
+      }
+    }
+  }
+  return placed.map(({ at }) => at);
 }

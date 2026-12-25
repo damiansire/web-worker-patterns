@@ -181,6 +181,30 @@ describe('spreadOut', () => {
     expect(knotOf({ ...over, y: 210 })).toBe(foot);
   });
 
+  it('has two change places, instead of leaving their strings across each other', () => {
+    // On a phone, the finished box at the feet of main: his sign, that goes first, was taking the
+    // place of the other one, and there is another for him over his head.
+    const [feet, head] = [
+      { x: 102, y: 257 },
+      { x: 102, y: 182 },
+    ];
+    const [name, face, page] = [
+      { left: 83, top: 231, right: 128, bottom: 250 },
+      { left: 83, top: 187, right: 137, bottom: 219 },
+      { left: 0, top: 317, right: 344, bottom: 417 },
+    ];
+    const box = { ...sign(96, 282, 112, 34), knots: [{ x: 75, y: 282 }] };
+    const signs = spreadOut(
+      [{ ...sign(102, 274, 159, 34), knots: [feet, head] }, box],
+      { left: 0, top: 0, right: 344, bottom: 520 },
+      [],
+      [name, face, page],
+    );
+    expect(signs[1]).toMatchObject({ x: box.x, y: box.y });
+    expect(signs[0].y).toBeLessThan(face.top);
+    expect(knotOf(signs[0])).toBe(head);
+  });
+
   it('with no place left, covers as little as it can', () => {
     const wall = { left: 0, top: 0, right: 365, bottom: 440 };
     const [low] = spreadOut([sign(180, 200)], room, [wall]);
