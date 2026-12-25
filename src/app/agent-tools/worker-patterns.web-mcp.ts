@@ -9,7 +9,7 @@ import {
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import { EXAMPLES } from '../core/domain/examples/examples.registry';
+import type { EXAMPLES } from '../core/domain/examples/examples.registry';
 import { ThemeService } from '../theming/theme.service';
 import {
   PATTERN_CATEGORIES,
@@ -23,10 +23,14 @@ function loadContents(transloco: TranslocoService): Promise<PatternContents> {
   return firstValueFrom(transloco.selectTranslateObject<PatternContents>('examples'));
 }
 
-const unknownId = (id: string) =>
+/** Every lesson brings its code: it comes when an agent asks for it, not with the first load. */
+const loadExamples = async () =>
+  (await import('../core/domain/examples/examples.registry')).EXAMPLES;
+
+const unknownId = (id: string, examples: typeof EXAMPLES) =>
   JSON.stringify({
     error: `No existe el patrón "${id}".`,
-    validIds: EXAMPLES.map((e) => e.id),
+    validIds: examples.map((e) => e.id),
   });
 
 /**
@@ -64,7 +68,9 @@ export function provideWorkerPatternTools(): EnvironmentProviders {
         },
         annotations: { readOnlyHint: true },
         execute: async ({ category }) =>
-          JSON.stringify(patternCatalog(EXAMPLES, await loadContents(transloco), category)),
+          JSON.stringify(
+            patternCatalog(await loadExamples(), await loadContents(transloco), category),
+          ),
       }).catch(report);
 
       declareExperimentalWebMcpTool({
@@ -81,8 +87,9 @@ export function provideWorkerPatternTools(): EnvironmentProviders {
         },
         annotations: { readOnlyHint: true },
         execute: async ({ id }) => {
-          const detail = patternDetail(EXAMPLES, await loadContents(transloco), id);
-          return detail ? JSON.stringify(detail) : unknownId(id);
+          const examples = await loadExamples();
+          const detail = patternDetail(examples, await loadContents(transloco), id);
+          return detail ? JSON.stringify(detail) : unknownId(id, examples);
         },
       }).catch(report);
 
@@ -100,8 +107,9 @@ export function provideWorkerPatternTools(): EnvironmentProviders {
         },
         annotations: { readOnlyHint: false, consequentialHint: false },
         execute: async ({ id }) => {
-          if (!EXAMPLES.some((e) => e.id === id)) {
-            return unknownId(id);
+          const examples = await loadExamples();
+          if (!examples.some((e) => e.id === id)) {
+            return unknownId(id, examples);
           }
           const url = `/t/${theme.activeId()}/example/${id}`;
           const ok = await router.navigateByUrl(url);
