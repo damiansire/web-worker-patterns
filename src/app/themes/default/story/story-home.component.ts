@@ -53,7 +53,7 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
  * The home is played: main juggles under a box that hangs from a rope with a sign that says not
  * to pull it. Pulling it blocks the page for real for a bit over a second, and what stops
  * answering is what is on it. Nothing else here ever blocks the page. The list of levels is
- * always at the side when there is room; without it, it goes below.
+ * in its drawer; on a phone, below too.
  * Not encapsulated: the scene draws its SVG by code and its styles hang from `.jh`; the ones of
  * this screen, from `.hm`.
  */

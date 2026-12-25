@@ -497,9 +497,9 @@ El theme `default` presenta los ejemplos como un curso que se juega, por niveles
 reales, `ExampleLayoutController`, progreso de `core/domain/learning`). Adentro repite, en chico,
 la misma regla del repo: **la regla se escribe como lógica pura y la pantalla solo la dibuja**.
 
-Cómo se ve ("papel y tinta"): el shell pone al costado la lista de todo lo que hay para jugar
-(`story-list`), siempre a la vista desde 1080 px de ancho; más angosto es un cajón, que se abre desde la
-barra de arriba. Son cuatro grupos, sin candados: los niveles, las cuatro lecciones que alcanzan para usar
+Cómo se ve ("papel y tinta"): la pantalla es para lo que se juega, y la lista de todo lo que hay
+(`story-list`) vive en un cajón que se abre encima. Su botón está al costado, en una franja angosta,
+desde 1080 px de ancho; más angosto, en la barra de arriba. Son cuatro grupos, sin candados: los niveles, las cuatro lecciones que alcanzan para usar
 un worker, las que van más lejos y las de consulta. De cada cosa dice cuánto dura y en qué está, de una
 sola manera: hecha, a medias o «te toca esta». Cada nivel es una charla en una escena que
 sigue sola: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
@@ -585,13 +585,13 @@ themes/default/story/
 
 Cómo se reparten las responsabilidades en un nivel:
 
-| Pieza                       | Sabe                                                                                    | No sabe                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `scene/scene.ts`            | actuar: caer, abrazar la caja, atajar, festejar; avisa lo que pasa (`onCue`, `onTouch`) | qué nivel es, qué se calcula, si se ganó                                         |
-| `level/level.<nivel>.ts`    | qué se dice y en qué orden, y qué estrella se gana dónde                                | cómo se mide, cómo se dibuja ni dónde se guarda                                  |
-| `level/level.play.ts`       | correr el trabajo de verdad, medirlo y llevar la cuenta de los toques                   | qué dice cada nivel, cómo se dibuja                                              |
-| `story-stage.component.ts`  | cablear guion ↔ escena ↔ «tu página» ↔ barras ↔ código ↔ progreso                       | reglas (las pide a la lógica pura)                                               |
-| `story-progress.service.ts` | guardar y exponer como signals, también lo que se juega en otra pestaña                 | las reglas (son de `story.stars.ts` y `story.next-step.ts`)                      |
+| Pieza                       | Sabe                                                                                    | No sabe                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `scene/scene.ts`            | actuar: caer, abrazar la caja, atajar, festejar; avisa lo que pasa (`onCue`, `onTouch`) | qué nivel es, qué se calcula, si se ganó                    |
+| `level/level.<nivel>.ts`    | qué se dice y en qué orden, y qué estrella se gana dónde                                | cómo se mide, cómo se dibuja ni dónde se guarda             |
+| `level/level.play.ts`       | correr el trabajo de verdad, medirlo y llevar la cuenta de los toques                   | qué dice cada nivel, cómo se dibuja                         |
+| `story-stage.component.ts`  | cablear guion ↔ escena ↔ «tu página» ↔ barras ↔ código ↔ progreso                       | reglas (las pide a la lógica pura)                          |
+| `story-progress.service.ts` | guardar y exponer como signals, también lo que se juega en otra pestaña                 | las reglas (son de `story.stars.ts` y `story.next-step.ts`) |
 
 Reglas del juego que son tests, no prosa:
 
