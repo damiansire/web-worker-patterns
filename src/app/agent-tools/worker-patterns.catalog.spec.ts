@@ -38,9 +38,17 @@ describe('worker-patterns catalog (lo que ve un agente vía WebMCP)', () => {
   it('el detalle trae takeaways y snippets; id desconocido da null', () => {
     const detail = patternDetail(
       EXS,
-      { a: { title: 'Alfa', takeaways: { title: 't', items: ['uno'] }, whatToWatch: 'mirá' } },
+      {
+        a: {
+          title: 'Alfa',
+          mission: 'hacelo',
+          takeaways: { title: 't', items: ['uno'] },
+          whatToWatch: 'mirá',
+        },
+      },
       'a',
     );
+    expect(detail?.mission).toBe('hacelo');
     expect(detail?.takeaways).toEqual(['uno']);
     expect(detail?.whatToWatch).toBe('mirá');
     expect(detail?.snippets).toEqual([{ label: 'main.ts', code: '// a' }]);
