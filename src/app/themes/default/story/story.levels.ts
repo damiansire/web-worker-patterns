@@ -155,10 +155,10 @@ export const LEVELS: readonly Level[] = [
   {
     id: '11-backpressure-scheduling',
     chapter: 'more',
-    title: 'De a poco',
+    title: 'Solo la última',
     scene: null,
-    idea: 'si mando de a poco, lo urgente no espera a todos',
-    minutes: 3,
+    idea: 'mientras el worker trabaja, guardo solo el último pedido',
+    minutes: 2,
   },
   {
     id: '14-offscreen-canvas',
