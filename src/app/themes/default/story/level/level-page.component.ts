@@ -23,7 +23,7 @@ import {
 } from '../../../../core/domain/workers/lamps.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import { ScriptedScene } from '../story.levels';
-import { busyMs, Lane, Round, tapRows } from '../story.taps';
+import { Lane, longestMs, Round, secs, tapRows } from '../story.taps';
 import { LevelFace } from './level-face.component';
 import type { PageParts } from './level.page';
 import { LAMPS } from './level.play';
@@ -31,6 +31,8 @@ import { LAMPS } from './level.play';
 const TICK_MS = 500;
 /** The longest wait a bar has to show, if nothing took longer. */
 const FULL_BAR_MS = 2000;
+/** With a line that no touch should pass, the bars get this much of it: there it can be told. */
+const LINES_IN_A_BAR = 3;
 /** One turn of the clock that main moves. */
 const TURN_MS = 4000;
 
@@ -103,7 +105,17 @@ const TURN_MS = 4000;
 
     <!-- One bar per touch, as long as it waited. -->
     <ng-template #taps>
-      <ol class="taps" aria-label="Tus toques y lo que esperaron">
+      <ol
+        class="taps"
+        [attr.aria-label]="'Tus toques y lo que esperaron' + (line() ? '. La raya: ' + line() : '')"
+        [class.has-goal]="line()"
+        [style.--goal]="goalShare"
+      >
+        @if (line(); as text) {
+          <li class="goal" aria-hidden="true">
+            <b>{{ text }}</b>
+          </li>
+        }
         @for (row of rows().rows; track $index) {
           <li [style.--share]="row.share" [style.--i]="$index">
             <b class="n">{{ row.n }}</b>
@@ -127,6 +139,8 @@ export class LevelPage implements PageParts {
   readonly iced = input(false);
   /** The round whose touches are shown. */
   readonly round = input<Round | null>(null);
+  /** The line that no touch should pass, in ms. */
+  readonly goal = input<number | null>(null);
   /** Who moves each thing is written under it: not before finding it out. Until then, its name. */
   readonly named = input(false);
   /** Reduced motion: what turns, turns slowly. */
@@ -148,9 +162,17 @@ export class LevelPage implements PageParts {
   protected readonly rows = computed(() => {
     const round = this.round();
     if (!round) return { rows: [], more: 0 };
-    const longest = Math.max(FULL_BAR_MS, busyMs(round));
-    return tapRows(round, longest);
+    const goal = this.goal();
+    // What the line says takes the room of one.
+    if (goal) return tapRows(round, goal * LINES_IN_A_BAR, 4);
+    return tapRows(round, Math.max(FULL_BAR_MS, longestMs(round)));
   });
+  /** What the line says, and where it goes. */
+  protected readonly line = computed(() => {
+    const goal = this.goal();
+    return goal ? secs(goal) : null;
+  });
+  protected readonly goalShare = 1 / LINES_IN_A_BAR;
 
   /** How many workers came: more than one only if the first couldn't start. */
   protected readonly workers = signal(1);

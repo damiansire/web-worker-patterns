@@ -28,6 +28,16 @@ describe('scene box', () => {
     expect(g.textContent).toBe('235contarprimos');
   });
 
+  it('una cerrada lleva candado, y lo que dice queda arriba de él', () => {
+    const g = group();
+    drawBox(g, { words: ['contar', 'primos'] });
+    expect(g.querySelector('.jh-lock')).toBe(null);
+    drawBox(g, { words: ['contar', 'primos'], locked: true });
+    expect(g.querySelector('.jh-lock')).not.toBe(null);
+    const last = [...g.querySelectorAll('text')].at(-1)!;
+    expect(Number(last.getAttribute('y'))).toBeLessThan(-52); // the top of its loop
+  });
+
   it('un trabajo corto viene en una caja más chica', () => {
     const small = boxSize({ words: ['10'], small: true });
     expect(small.w).toBeLessThan(boxSize(PRIMES_BOX).w);

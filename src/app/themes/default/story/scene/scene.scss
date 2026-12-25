@@ -340,15 +340,72 @@
   stroke: var(--jh-ink);
   stroke-width: 5;
 }
-.jh-done circle {
+/* The air between the pieces of a box. */
+.jh-cut {
+  fill: none;
+  stroke: var(--pp-paper);
+  stroke-width: 1.5;
+}
+/* The padlock of one that can't be cut. */
+.jh-lock {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-lock-ink,
+.jh-lock-loop {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 13;
+}
+.jh-lock-loop {
+  stroke: var(--jh-white);
+  stroke-width: 6.5;
+}
+.jh-lock-hole {
+  stroke: var(--jh-ink);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.jh-scissors {
+  pointer-events: none;
+}
+.jh-scissors-ink,
+.jh-scissors-ring {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 15;
+}
+.jh-scissors-ring {
+  stroke: var(--pp-sand);
+  stroke-width: 7.5;
+}
+.jh-scissors-blade {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.jh-scissors-screw {
+  fill: var(--jh-ink);
+}
+.jh-done circle,
+.jh-stamp circle {
   fill: var(--pp-green-2);
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line);
 }
-.jh-done path {
+.jh-done path,
+.jh-stamp path {
   fill: none;
   stroke: var(--jh-ink);
   stroke-width: 5;
+}
+.jh-stamp circle {
+  stroke-width: var(--jh-line-thin);
+}
+.jh-stamp path {
+  stroke-width: 3.6;
 }
 .jh-letter-paper {
   fill: var(--jh-white);
@@ -382,6 +439,10 @@
 }
 .jh-card-text {
   font-size: 22px;
+
+  &.is-long {
+    font-size: 14px;
+  }
 }
 .jh-tick-face {
   fill: var(--jh-white);

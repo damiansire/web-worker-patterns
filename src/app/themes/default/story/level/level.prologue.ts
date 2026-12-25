@@ -1,6 +1,14 @@
 import { PRIMES_BOX } from '../scene/scene.box';
 import { comparedToMain, secs, times } from '../story.taps';
-import { callTheWorker, LevelScript, SHORT_MS, theBoxFalls, theWorkerDoesIt } from './level.beats';
+import {
+  callTheWorker,
+  heDoesIt,
+  LevelScript,
+  SHORT_MS,
+  theBoxFalls,
+  theWorkerDoesIt,
+  whoDoesIt,
+} from './level.beats';
 import { LevelPlay } from './level.play';
 
 /** "Main y su malabar": the same box, on main and on a worker. */
@@ -78,23 +86,8 @@ async function heavyAgain(play: LevelPlay, known: number): Promise<void> {
   let limit = Math.round((known || 4_500_000) * LIGHTER);
   for (;;) {
     play.hang(PRIMES_BOX);
-    play.show('main', 'Viene otra caja pesada. ¿Quién la hace?');
-    const who = await play.ask(
-      { id: 'main', label: 'Main', who: 'main' },
-      { id: 'worker', label: 'Un worker', who: 'worker' },
-    );
-    if (who === 'worker') {
-      await play.scene.workerEnter();
-      await play.hand();
-      play.win('knows');
-      // Main says it: over the worker's head there is a box, and no room for words.
-      const told = play.say('main', '¡Bien! Él cuenta y yo sigo libre.');
-      const work = await play.workerWorks(limit);
-      if ('ms' in work) {
-        await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);
-        play.scene.celebrate('worker');
-      } else await play.scene.fumble();
-      await told;
+    if ((await whoDoesIt(play, 'Viene otra caja pesada. ¿Quién la hace?')) === 'worker') {
+      await heDoesIt(play, { limit, bravo: '¡Bien! Él cuenta y yo sigo libre.' });
       await play.scene.workerLeave();
       return;
     }

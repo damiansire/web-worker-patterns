@@ -14,13 +14,13 @@ const REACHED: TimedCount = { limit: 90_001, count: 8713 };
 const RIGHT: Record<ScriptedScene, string> = {
   prologue: 'worker',
   counter: 'main',
-  queue: 'main',
+  queue: 'worker',
   fan: 'css',
 };
 const WRONG: Record<ScriptedScene, string> = {
   prologue: 'main',
   counter: 'worker',
-  queue: 'worker',
+  queue: 'main',
   fan: 'main',
 };
 const SCENES = Object.keys(RIGHT) as ScriptedScene[];
@@ -30,6 +30,12 @@ interface Player {
   taps: number[];
   /** How many times to give the last box to the wrong one. */
   mistakes: number;
+  /** In how many pieces to cut the box of the queue, each time it is asked; the last one repeats. */
+  cuts: string[];
+  /** Touches while main does it in pieces: one each time a piece starts, in the first ones. */
+  tapsInPieces: number;
+  /** What to do when there was nothing to see: `again` or `skip`. */
+  gaveUp: boolean;
   /** Whether to knock on the door, or to let main do it. */
   knocks: boolean;
   /** Stars from other days. */
@@ -44,7 +50,9 @@ interface Player {
 async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const { knocks = false, stars = [], workerBreaks = false, late = false } = player;
   const taps = [...(player.taps ?? [3])];
+  const cuts = [...(player.cuts ?? ['25'])];
   let mistakes = player.mistakes ?? 0;
+  let inPieces = 0;
   const lines: Line[] = [];
   const asked: string[][] = [];
   const won: StarId[] = [];
@@ -125,8 +133,16 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     scene,
     page,
     newWorker,
-    work: (ms) => {
+    work: (ms, from) => {
       expect(ms).toBeLessThanOrEqual(2500);
+      if (from !== undefined) {
+        // One piece: the clock moves and nothing else does. The touch comes in when it ends.
+        const at = performance.now();
+        blocked += ms;
+        if (from === 1) inPieces = player.tapsInPieces ?? 3;
+        if (inPieces-- > 0) setTimeout(() => play.touch(at));
+        return { limit: from + 100, count: 10 };
+      }
       const n = ms ? (taps.length > 1 ? taps.shift()! : taps[0]) : 0;
       // The clock of the test doesn't move meanwhile: the touches come from a little before.
       const now = performance.now();
@@ -154,7 +170,10 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     if (ids.length && (knocks || ids[0] !== 'knock')) {
       asked.push(ids);
       events.push(`ask ${ids.join('/')}`);
-      play.choose(ids.length === 1 ? ids[0] : mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
+      if (ids.length === 1) play.choose(ids[0]);
+      else if (ids.includes('skip')) play.choose(player.gaveUp ? 'skip' : 'again');
+      else if (ids.includes('100')) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
+      else play.choose(mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
     }
     await vi.advanceTimersByTimeAsync(100);
   }
@@ -171,9 +190,20 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   };
 }
 
+/** How long the page was blocked in a test: time that passed without any timer running. */
+let blocked = 0;
+
 describe('los guiones de los niveles', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    blocked = 0;
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + blocked);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   it.each(SCENES)('%s: se juega de punta a punta y da las tres estrellas, en orden', async (id) => {
     const { won, texts, goodbye, restarted } = await playThrough(id);
@@ -186,7 +216,10 @@ describe('los guiones de los niveles', () => {
     '%s: sólo espera a que sueltes la caja, y a tu respuesta del final',
     async (id) => {
       const { asked } = await playThrough(id);
-      expect(asked.map((ids) => ids.length > 1 || ids[0])).toEqual(['drop', true, 'again']);
+      const waits = asked.map((ids) => ids.length > 1 || ids[0]);
+      // In the queue the scissors are yours, too.
+      if (id === 'queue') expect(waits).toEqual(['drop', true, true, 'again']);
+      else expect(waits).toEqual(['drop', true, 'again']);
     },
   );
 
@@ -200,7 +233,8 @@ describe('los guiones de los niveles', () => {
     const goes = [
       await playThrough(id),
       await playThrough(id, { taps: [1], mistakes: 1 }),
-      await playThrough(id, { taps: [0, 4], knocks: true }),
+      await playThrough(id, { taps: [0, 4], knocks: true, tapsInPieces: 0, cuts: ['4', '100'] }),
+      await playThrough(id, { taps: [4], cuts: ['4', '25'] }),
     ];
     for (const line of new Set(goes.flatMap((go) => go.texts))) {
       expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
@@ -214,7 +248,7 @@ describe('los guiones de los niveles', () => {
     '%s: errar no cierra nada: pasa de verdad y se vuelve a preguntar',
     async (id) => {
       const { won, asked } = await playThrough(id, { mistakes: 2 });
-      expect(asked.filter((ids) => ids.length > 1)).toHaveLength(3);
+      expect(asked.filter((ids) => ids.includes(RIGHT[id]))).toHaveLength(3);
       expect(won).toEqual(['saw', 'fixed', 'knows']);
     },
   );
@@ -260,6 +294,41 @@ describe('los guiones de los niveles', () => {
     expect(texts.filter((t) => t.startsWith('No llegaste a tocarlo'))).toHaveLength(2);
     expect(texts).toContain('Volví. Tus 5 toques me esperaron en la bandeja.');
     expect(won).toEqual(['saw', 'fixed', 'knows']);
+  });
+
+  it('en la fila, a quien no quiere tocar no se lo encierra: ve el resto igual', async () => {
+    const { won, asked } = await playThrough('queue', {
+      taps: [0, 0, 2],
+      gaveUp: true,
+      tapsInPieces: 0,
+    });
+    expect(asked.slice(0, 3)).toEqual([['drop'], ['again', 'skip'], ['4', '25', '100']]);
+    expect(won).toEqual(['fixed', 'saw', 'knows']);
+  });
+
+  it('si los pedazos son muy largos la raya se pasa, y quedan los cortes más finos', async () => {
+    const { asked, texts, won } = await playThrough('queue', { cuts: ['4', '25'] });
+    expect(asked.filter((ids) => ids.includes('100'))).toEqual([
+      ['4', '25', '100'],
+      ['25', '100'],
+    ]);
+    expect(texts).toContain('El que más esperó: 0,6\xa0s. Pasó la raya.');
+    expect(texts).toContain('Ninguno pasó la raya. El peor esperó menos de 0,1\xa0s.');
+    expect(won).toEqual(['saw', 'fixed', 'knows']);
+  });
+
+  it('con pedazos largos no se gana por no haber tocado', async () => {
+    const { asked, texts } = await playThrough('queue', { cuts: ['4', '100'], tapsInPieces: 0 });
+    expect(texts).toContain('No tocaste. Habrías esperado hasta 0,6\xa0s.');
+    expect(asked.filter((ids) => ids.includes('100'))).toHaveLength(2);
+    expect(texts).toContain('Ni un toque. Habrías esperado menos de 0,1\xa0s.');
+  });
+
+  it('la caja cerrada no se corta: la tijera rebota y la pregunta es quién la hace', async () => {
+    const { events } = await playThrough('queue');
+    const last = events.lastIndexOf('ask main/worker');
+    expect(events.slice(0, last).filter((e) => e === 'cut')).toHaveLength(2); // the second, for nothing
+    expect(events.slice(last)).not.toContain('cut');
   });
 
   it.each(['prologue', 'queue', 'fan'] as const)(

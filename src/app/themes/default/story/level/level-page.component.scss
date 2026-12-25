@@ -57,6 +57,8 @@
 
 /* ─── The touches ─── */
 .taps {
+  /* What each row needs besides its bar: the number and the text. */
+  --beside: 6.6em;
   display: grid;
   gap: 0.42em;
   min-width: 0;
@@ -86,7 +88,7 @@
 }
 .wait {
   flex: none;
-  width: calc(var(--share) * (100% - 6.6em));
+  width: calc(var(--share) * (100% - var(--beside)));
   min-width: 0.35em;
   height: 0.62em;
   border: max(1.5px, 0.1em) solid var(--ink);
@@ -99,6 +101,53 @@
 @keyframes grow {
   from {
     transform: scaleX(0);
+  }
+}
+/* A line that no touch should pass. What each one waited goes to the other end: the shorter the
+   bar, the more it would be under the line. */
+.taps.has-goal {
+  position: relative;
+  align-content: center;
+  min-height: 7.6em;
+  padding-top: 1.35em;
+
+  .none {
+    padding-left: calc(2.4em + var(--goal) * (100% - var(--beside)));
+  }
+  .more {
+    justify-content: flex-end;
+  }
+}
+.taps .goal {
+  position: absolute;
+  top: 1.3em;
+  bottom: -0.2em;
+  left: calc(1.88em + var(--goal) * (100% - var(--beside)));
+  align-items: flex-start;
+  border-left: max(2px, 0.16em) dashed var(--ink);
+  transform-origin: 50% 0;
+  animation: drop 0.4s ease-out backwards;
+
+  b {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    padding-bottom: 0.1em;
+    font-size: 0.86em;
+    font-weight: 800;
+    transform: translateX(-50%);
+  }
+}
+@keyframes drop {
+  from {
+    transform: scaleY(0);
+  }
+}
+.has-goal .wait {
+  animation-delay: 0s;
+
+  & + span {
+    margin-left: auto;
   }
 }
 .taps .none,
@@ -285,6 +334,9 @@ figcaption {
   .taps li {
     font-size: 0.92em;
   }
+  .taps.has-goal {
+    min-height: 7em;
+  }
   .n {
     width: 1.35em;
     height: 1.35em;
@@ -319,9 +371,21 @@ figcaption {
       min-width: 0;
       padding-inline: 0.5em;
     }
-    /* The number says it. */
-    .body[data-scene='queue'] .wait {
+    /* There is no room for both. The number says it, unless there is a line not to pass. */
+    .body[data-scene='queue'] .taps:not(.has-goal) .wait,
+    .taps.has-goal .wait + span {
       display: none;
+    }
+    .taps.has-goal {
+      --beside: 2.6em;
+
+      .goal {
+        bottom: 0;
+      }
+      .more {
+        position: relative; // over the line, that ends there
+        background: var(--pp-well);
+      }
     }
     figcaption {
       max-width: 7em;
@@ -333,7 +397,8 @@ figcaption {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wait {
+  .wait,
+  .taps .goal {
     animation: none;
   }
   .blades,

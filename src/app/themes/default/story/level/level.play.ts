@@ -6,8 +6,9 @@ import type { Load, Scene, SceneTouch, Who } from '../scene/scene';
 import type { Mood } from '../story.music.logic';
 import { createPace } from '../story.pace';
 import type { StarId } from '../story.stars';
-import { Lane, Round, Tap, tappedAt } from '../story.taps';
+import { Lane, longestMs, Round, Tap, tappedAt, waitOf } from '../story.taps';
 import type { PageParts } from './level.page';
+import type { Sliced } from './level.slices';
 
 /** Who says a line. A note is said by nobody: main is busy, he can't talk. */
 export type Speaker = Who | 'note';
@@ -24,6 +25,8 @@ export interface Choice {
   /** Whose job it would be: the button wears their face and their color. */
   who?: Who;
   icon?: 'box' | 'door' | 'page' | 'again';
+  /** The box, cut into this many pieces. The button shows it. */
+  pieces?: number;
   /** There is a star to win there. */
   star?: boolean;
 }
@@ -34,8 +37,8 @@ export const AGAIN: Choice = { id: 'again', label: 'Otra vez', icon: 'again' };
 export interface PlayHost {
   scene: Scene;
   page: PageParts;
-  /** The heavy job, for a fixed time, on the thread that calls it. */
-  work: (ms: number) => TimedCount;
+  /** The heavy job, for a fixed time, on the thread that calls it. It can go on `from` a limit. */
+  work: (ms: number, from?: number) => TimedCount;
   /** A new worker that does that very job up to a given number (`primes.worker`). */
   newWorker: () => WorkerLike;
   has: (star: StarId) => boolean;
@@ -90,6 +93,8 @@ export class LevelPlay {
   /** The page doesn't answer: main has the box. */
   readonly iced = signal(false);
   readonly rounds = signal<readonly Round[]>([]);
+  /** The line that no touch should pass, in ms, once there is one. */
+  readonly goal = signal<number | null>(null);
   readonly paused = signal(false);
   /** The script said all it had to say: what is left is going on, or playing again. */
   readonly told = signal(false);
@@ -105,6 +110,11 @@ export class LevelPlay {
   /** Main has the box: touches wait. */
   private taken = false;
   private waiting: Tap[] = [];
+  /** He has it in pieces: he gets to them in between. */
+  private slicing = false;
+  /** How long a job in pieces was on pause: in its round, that time doesn't exist. */
+  private rested = 0;
+  private restedAt = 0;
 
   constructor(private readonly host: PlayHost) {}
 
@@ -288,6 +298,63 @@ export class LevelPlay {
     return { ...done, from, to, ms: to - from, taps };
   }
 
+  /**
+   * The same job, one piece at a time. After each one he stops for a moment and the browser brings
+   * him whatever came: a touch waits for one piece at most. Nothing gets iced, and everything is
+   * drawn as often as he stops.
+   */
+  async mainWorksInPieces({
+    ms,
+    pieces,
+    meanwhile,
+  }: {
+    ms: number;
+    pieces: number;
+    meanwhile: string;
+  }): Promise<Sliced & TimedCount> {
+    await this.scene.dropOnMain();
+    this.alive();
+    this.open({ pieces });
+    this.slicing = true;
+    this.rested = 0;
+    this.show('main', meanwhile);
+    await painted();
+    await painted();
+    this.alive();
+
+    const clock = () => performance.now() - this.rested;
+    const jobs: { lane: Lane; from: number; to: number }[] = [];
+    let { limit, count } = { limit: 1, count: 0 };
+    for (let i = 1; i <= pieces; i++) {
+      const from = clock();
+      const piece = this.host.work(ms / pieces, limit);
+      const to = clock();
+      limit = piece.limit;
+      count += piece.count;
+      jobs.push({ lane: 'main', from, to });
+      this.add({ jobs: [...jobs], start: jobs[0].from - LEAD_MS });
+      this.scene.piece(i);
+      await this.wait(0); // <- and here he looks at his tray
+    }
+    // The ones of the last piece come right after it.
+    await new Promise((flushed) => setTimeout(flushed, FLUSH_MS));
+    this.alive();
+    this.slicing = false;
+    this.rested = 0;
+    const end = jobs[jobs.length - 1].to;
+    const round = this.rounds()[this.rounds().length - 1];
+    const taps = round.taps.filter((tap) => tap.at < end);
+    this.add({ taps });
+    return {
+      limit,
+      count,
+      pieces,
+      longest: longestMs(round),
+      stops: jobs.slice(1).reduce((all, { from }, i) => all + from - jobs[i].to, 0),
+      waits: taps.map(waitOf),
+    };
+  }
+
   /** The worker takes a box. You were asked to touch main meanwhile: it counts from here. */
   async hand(load?: Load): Promise<void> {
     this.alive();
@@ -369,8 +436,10 @@ export class LevelPlay {
     if (!this.rounds().length) this.open();
     const { jobs, taps, ticks } = this.rounds()[this.rounds().length - 1];
     // Once the box is done the round is over, and what it left on the screen is being told.
-    if (ticks || jobs.some((job) => job.to !== null)) return;
-    this.add({ taps: [...taps, { at, handled, spot }] });
+    if (ticks || (!this.slicing && jobs.some((job) => job.to !== null))) return;
+    const tap = { at: at - this.rested, handled: handled - this.rested, spot };
+    this.add({ taps: [...taps, tap] });
+    if (this.slicing) this.host.scene.tray.pass(taps.length + 1);
   }
 
   onTouch({ who, at, x, y }: SceneTouch): void {
@@ -403,6 +472,7 @@ export class LevelPlay {
   pause(): void {
     if (this.paused() || this.over) return;
     this.paused.set(true);
+    this.restedAt = performance.now();
     this.pace.pause();
     this.host.scene.pause(true);
     this.host.page.pause(true);
@@ -411,6 +481,7 @@ export class LevelPlay {
   resume(): void {
     if (!this.paused() || this.over) return;
     this.paused.set(false);
+    if (this.slicing) this.rested += performance.now() - this.restedAt;
     this.host.scene.pause(false);
     this.host.page.pause(false);
     this.pace.resume();

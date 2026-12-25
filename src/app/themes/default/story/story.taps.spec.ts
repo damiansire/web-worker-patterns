@@ -1,7 +1,7 @@
 import {
-  busyMs,
   comparedToMain,
   lanesOf,
+  longestMs,
   Round,
   roundText,
   secs,
@@ -78,35 +78,35 @@ describe('story taps', () => {
 
   it('un trabajo cortito también llevó algo: nunca dice "0 s"', () => {
     const tiny: Round = { start: 0, jobs: [{ lane: 'worker', from: 10, to: 14 }], taps: [] };
-    const [, { jobs }] = lanesOf(tiny, spanOf([tiny]));
-    expect(jobs[0]).toMatchObject({ text: 'menos de 0,1\xa0s', textOut: true });
+    const [, { took }] = lanesOf(tiny, spanOf([tiny]));
+    expect(took).toMatchObject({ text: 'menos de 0,1\xa0s', out: true });
   });
 
   it('el tiempo de la caja no pisa los toques: si hay alguno al final, va afuera', () => {
     const outWithTapAt = (at: number) => {
       const jobs = [{ lane: 'main', from: 150, to: 2350 }] as const;
       const [main] = lanesOf({ start: 0, jobs, taps: [tap(at, 2350)] }, 3000);
-      return main.jobs[0].textOut;
+      return main.took?.out;
     };
     expect(outWithTapAt(400)).toBe(false);
     expect(outWithTapAt(2000)).toBe(true);
   });
 
   it('con los relojes, el tiempo de la caja no pisa los tics: o entra adentro o no va', () => {
-    const textWithTapAt = (at: number) => {
+    const tookWithTapAt = (at: number) => {
       const jobs = [{ lane: 'main', from: 2100, to: 4300 }] as const;
       const ticks = { main: [500, 1000, 1500, 2000, 4300, 4500, 5000, 5500], worker: [] };
-      return lanesOf({ start: 0, jobs, taps: [tap(at, 4310)], ticks }, 5700)[0].jobs[0];
+      return lanesOf({ start: 0, jobs, taps: [tap(at, 4310)], ticks }, 5700)[0].took;
     };
-    expect(textWithTapAt(2300)).toMatchObject({ text: '2,2\xa0s', textOut: false });
-    expect(textWithTapAt(3600).text).toBe('');
+    expect(tookWithTapAt(2300)).toMatchObject({ text: '2,2\xa0s', out: false });
+    expect(tookWithTapAt(3600)).toBe(null);
   });
 
   it('las barras de las dos vueltas van en la misma escala', () => {
     const span = spanOf([blocked, free]);
     const [main, worker] = lanesOf(blocked, span);
     expect(main.jobs).toHaveLength(1);
-    expect(main.jobs[0]).toMatchObject({ left: 0, text: '2\xa0s' });
+    expect(main.took).toMatchObject({ left: 0, text: '2\xa0s' });
     expect(main.taps.map((t) => t.n)).toEqual([1, 2, 3, 4]);
     expect(worker).toMatchObject({ jobs: [], taps: [] });
 
@@ -124,13 +124,25 @@ describe('story taps', () => {
     expect(spanOf([])).toBe(3400);
   });
 
+  it('en pedazos tarda más, y tocando hasta el final igual queda lugar para el tiempo', () => {
+    const jobs = Array.from({ length: 100 }, (_, i) => ({
+      lane: 'main' as const,
+      from: 100 + i * 27,
+      to: 122 + i * 27,
+    }));
+    const round: Round = { start: 0, pieces: 100, jobs, taps: [tap(2700, 2710)] };
+    const { took } = lanesOf(round, spanOf([blocked, round]))[0];
+    expect(took).toMatchObject({ text: '2,7\xa0s', out: true });
+    expect(took!.left + took!.width).toBeLessThan(75);
+  });
+
   it('la barra de lo que todavía no terminó crece con la hora, y no dice cuánto tardó', () => {
     const going: Round = { start: 0, jobs: [{ lane: 'worker', from: 0, to: null }], taps: [] };
-    const widthAt = (now: number) => lanesOf(going, spanOf([going], now), now)[1].jobs[0];
-    expect(widthAt(1500).width).toBeGreaterThan(widthAt(600).width);
-    expect(widthAt(1500).text).toBe('');
-    expect(widthAt(8000).width).toBeLessThanOrEqual(100);
-    expect(busyMs(going)).toBe(0);
+    const laneAt = (now: number) => lanesOf(going, spanOf([going], now), now)[1];
+    expect(laneAt(1500).jobs[0].width).toBeGreaterThan(laneAt(600).jobs[0].width);
+    expect(laneAt(1500).took).toBe(null);
+    expect(laneAt(8000).jobs[0].width).toBeLessThanOrEqual(100);
+    expect(longestMs(going)).toBe(0);
   });
 
   it('los tics de cada reloj van en su barra, y se resume lo que main dejó de marcar', () => {
@@ -149,7 +161,7 @@ describe('story taps', () => {
   });
 
   it('cada vuelta se resume en una frase que sale de lo medido', () => {
-    expect(busyMs(blocked)).toBe(2000);
+    expect(longestMs(blocked)).toBe(2000);
     expect(roundText(blocked)).toBe('2\xa0s sin contestarte');
     expect(roundText(free)).toBe('Te contestó siempre');
     expect(roundText({ ...free, taps: [] })).toBe('Main estuvo libre');
@@ -163,8 +175,48 @@ describe('story taps', () => {
   it('una caja chiquita en main también se cuenta, y no dice que te dejó esperando', () => {
     const tiny: Round = { start: 0, jobs: [{ lane: 'main', from: 150, to: 150.2 }], taps: [] };
     expect(roundText(tiny)).toBe('Ocupado un instante');
-    expect(lanesOf(tiny, spanOf([tiny]))[0].jobs[0].text).toBe('menos de 0,1\xa0s');
+    expect(lanesOf(tiny, spanOf([tiny]))[0].took?.text).toBe('menos de 0,1\xa0s');
     expect(tapRows({ ...tiny, taps: [tap(20, 21)] }, 2000).rows[0].text).toBe('al toque');
+  });
+
+  describe('con la caja en pedazos', () => {
+    /** Four pieces of half a second, with a moment to look in between. */
+    const cut = (done = 4, taps: Tap[] = []): Round => ({
+      start: 0,
+      pieces: 4,
+      jobs: Array.from({ length: done }, (_, i) => ({
+        lane: 'main' as const,
+        from: 100 + i * 510,
+        to: 600 + i * 510,
+      })),
+      taps,
+    });
+
+    it('lo que cuenta es lo más que estuvo sin mirar: un pedazo, no la suma', () => {
+      expect(longestMs(cut())).toBe(500);
+      expect(roundText(cut())).toBe('0,5\xa0s sin contestarte');
+      expect(waitText(cut())).toBe('0,5\xa0s');
+      const fine = { ...cut(), jobs: cut().jobs.map((j) => ({ ...j, to: j.from + 22 })) };
+      expect(roundText(fine)).toBe('Te contestó seguido');
+      expect(waitText(fine)).toBe('');
+    });
+
+    it('la barra dice cuánto llevó todo, con lo que costó parar, y recién al final', () => {
+      const lane = (round: Round) => lanesOf(round, spanOf([round]))[0];
+      expect(lane(cut(3)).jobs).toHaveLength(3);
+      expect(lane(cut(3)).took).toBe(null);
+      expect(lane(cut()).took).toMatchObject({ text: '2\xa0s' });
+      expect(lane(cut()).took!.width).toBeGreaterThan(4 * lane(cut()).jobs[0].width);
+    });
+
+    it('los que más esperaron no son los primeros: quedan a la vista igual, y en su orden', () => {
+      const waits = [40, 480, 20, 90, 300, 10, 410];
+      const taps = waits.map((ms, i) => tap(i * 250, i * 250 + ms));
+      const { rows, more } = tapRows(cut(4, taps), 600, 5);
+      expect(rows.map((r) => r.n)).toEqual([2, 4, 5, 7]);
+      expect(rows[1].text).toBe('menos de 0,1\xa0s'); // he was busy: it did wait
+      expect(more).toBe(3);
+    });
   });
 
   it('el worker sólo dice que tardó lo mismo si tardó lo mismo', () => {

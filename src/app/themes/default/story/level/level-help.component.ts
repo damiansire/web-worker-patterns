@@ -90,6 +90,14 @@ import { SCREEN_PARTS } from './level.parts';
         border-radius: 0.2em 0.2em 0.5em 0.5em;
         background: linear-gradient(#fff 45%, var(--ink) 45% 55%, var(--pp-peach) 55%);
       }
+      i[data-part='line'] {
+        border-block: 0;
+        border-inline: 0;
+        border-radius: 0;
+        background:
+          linear-gradient(var(--ink) 60%, transparent 0) 58% 0 / 3px 0.4em repeat-y,
+          linear-gradient(var(--thread-main) 0 0) 0 50% / 46% 0.5em no-repeat;
+      }
       i[data-part='bars'] {
         background: linear-gradient(#cfe4f5 42%, var(--ink) 42% 52%, var(--pp-violet-2) 52%);
       }

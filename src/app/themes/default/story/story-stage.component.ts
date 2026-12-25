@@ -33,12 +33,12 @@ import { LEVEL_SCRIPTS, playLevel } from './level/level.scripts';
 import { Piece, pieces } from './level/level.words';
 import { createScene, Scene } from './scene/scene';
 import { MAIN_AT } from './scene/scene.art';
+import { cutLines } from './scene/scene.cut';
 import { SETS } from './scene/scene.sets';
 import { StoryProgress } from './story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, ScriptedScene } from './story.levels';
 import { GOALS, countStars, StarId } from './story.stars';
-import { Lane } from './story.taps';
 
 /** The job of the box: the same worker the lessons use to count primes. */
 const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
@@ -203,6 +203,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
           [scene]="scene()"
           [iced]="play()?.iced() ?? false"
           [round]="rounds().at(-1) ?? null"
+          [goal]="play()?.goal() ?? null"
           [named]="stars()[0].earned"
           [calm]="calm"
           [attr.inert]="behind()"
@@ -240,6 +241,12 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
                 [class.is-plain]="!c.who"
                 (click)="choose(c, $event)"
               >
+                @if (c.pieces; as n) {
+                  <svg class="lv-cut" viewBox="-23 -33 46 36" aria-hidden="true">
+                    <rect x="-21" y="-32" width="42" height="32" rx="4" />
+                    <path [attr.d]="cutInto(n)" />
+                  </svg>
+                }
                 @switch (c.icon) {
                   @case ('box') {
                     <i class="lv-box" aria-hidden="true"></i>
@@ -262,6 +269,9 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
                   }
                 }
                 {{ c.label }}
+                @if (c.pieces) {
+                  <span class="lv-sr">pedazos</span>
+                }
                 @if (c.star) {
                   <default-level-star />
                 }
@@ -394,6 +404,9 @@ export class StoryStageComponent {
   /** The code has just come in. */
   protected readonly codeIsNew = signal(false);
 
+  /** The cut of a box, on its button. */
+  protected readonly cutInto = (pieces: number) => cutLines({ w: 42, h: 32, n: Math.sqrt(pieces) });
+
   /** Sound is off until someone asks for it, and then it is remembered. */
   protected readonly soundOn = signal(readStored(SOUND_KEY) === 'on');
   protected readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -482,7 +495,7 @@ export class StoryStageComponent {
     const play = new LevelPlay({
       scene,
       page,
-      work: countPrimesFor,
+      work: (ms, from) => countPrimesFor(ms, undefined, from),
       newWorker: PRIMES.workerFactory!,
       has: (star) => this.stars().some((s) => s.id === star && s.earned),
       win: (star) => this.win(star),
@@ -611,13 +624,15 @@ export class StoryStageComponent {
       return;
     }
     this.flying.update((stars) => new Set(stars).add(star));
-    const who: Lane = star === 'fixed' ? 'worker' : 'main';
     // Over main's crown, or at its side if he jumps for it; the worker's, in his hands: over his
     // head is what he is saying.
-    const from = this.stage.toScreen(
-      who === 'worker' ? SETS[this.view()].worker : MAIN_AT.x + (star === 'knows' ? 118 : 0),
-      MAIN_AT.y - { saw: 260, fixed: 70, knows: 285 }[star],
-    );
+    const his = star === 'fixed' && this.scene() !== 'queue';
+    const [x0, over] = his
+      ? [SETS[this.view()].worker, 70]
+      : star === 'knows'
+        ? [MAIN_AT.x + 118, 285]
+        : [MAIN_AT.x, 260];
+    const from = this.stage.toScreen(x0, MAIN_AT.y - over);
     const stage = this.sceneEl().nativeElement.getBoundingClientRect();
     const to = target.getBoundingClientRect();
     const ghost = target.cloneNode(true) as HTMLElement;

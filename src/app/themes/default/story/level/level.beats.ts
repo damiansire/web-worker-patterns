@@ -1,4 +1,4 @@
-import { PRIMES_BOX } from '../scene/scene.box';
+import { Box, PRIMES_BOX } from '../scene/scene.box';
 import { AGAIN, LevelPlay, MainWork, WorkerWork } from './level.play';
 
 /**
@@ -11,7 +11,7 @@ export interface LevelScript {
   opening?(play: LevelPlay): Promise<void>;
   /** The box falls on main. `again` goes straight to it. Gives the first star. */
   happens(play: LevelPlay, again: boolean): Promise<void>;
-  /** The same box, for a worker. Gives the second star. */
+  /** The same box, and a way out of waiting for it. Gives the second star. */
   solved(play: LevelPlay): Promise<void>;
   /** Another box: who should have it? Resolves with the right answer. Gives the third star. */
   chooses(play: LevelPlay): Promise<void>;
@@ -120,6 +120,34 @@ export async function theWorkerDoesIt(
     await play.scene.fumble();
     await tryAnother(play);
   }
+}
+
+/** Another box hangs over main: who does it? */
+export function whoDoesIt(play: LevelPlay, ask: string): Promise<string> {
+  play.show('main', ask);
+  return play.ask(
+    { id: 'main', label: 'Main', who: 'main' },
+    { id: 'worker', label: 'Un worker', who: 'worker' },
+  );
+}
+
+/** You gave it to the worker, and that was the right answer: the star comes before the work. */
+export async function heDoesIt(
+  play: LevelPlay,
+  { box, limit, bravo }: { box?: Box; limit: number; bravo: string },
+): Promise<WorkerWork> {
+  await play.scene.workerEnter();
+  await play.hand(box);
+  play.win('knows');
+  // Main says it: over the worker's head there is a box, and no room for words.
+  const told = play.say('main', bravo);
+  const work = await play.workerWorks(limit);
+  if ('ms' in work) {
+    await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);
+    play.scene.celebrate('worker');
+  } else await play.scene.fumble();
+  await told;
+  return work;
 }
 
 /** The script of the worker didn't arrive, or it broke. Nobody pretends that it did. */

@@ -2,7 +2,8 @@ import gsap from 'gsap';
 import { DOOR_X, LIGHT_Y, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
 import { Balls, createBalls } from './scene.balls';
 import { createBody } from './scene.body';
-import { ANSWER_W, Box, boxSize, drawAnswer, drawBox, PRIMES_BOX } from './scene.box';
+import { ANSWER_W, Box, boxSize, drawAnswer, drawBox, LOCK_Y, PRIMES_BOX } from './scene.box';
+import { createScissors, cutLines, Grid, piecesShape } from './scene.cut';
 import {
   clamp,
   HAND_X,
@@ -54,7 +55,12 @@ export type SceneCue =
         | 'catch'
         | 'deliver'
         | 'fumble'
-        | 'cheer';
+        | 'cheer'
+        /** The scissors close, or bounce off a padlock. */
+        | 'snip'
+        | 'clank'
+        /** One more piece of the box is done. */
+        | 'piece';
     };
 
 export interface Scene {
@@ -70,6 +76,15 @@ export interface Scene {
   dropOnMain(load?: Load): Promise<void>;
   /** The real work is over: main puts the box down, done. Resolves when it is on the floor. */
   thaw(): Promise<void>;
+  /** The scissors wait by the box that hangs, or go away. */
+  scissors(on: boolean): void;
+  /**
+   * They cut the box that hangs into `n` by `n` pieces. A locked one can't be: they bounce off it.
+   * From here on main puts it down a piece at a time (`piece`), and sees to you in between.
+   */
+  cut(n: number): Promise<void>;
+  /** This many pieces are done. Drawn right away: the next one is about to start. */
+  piece(done: number): void;
   /** El worker entra (si no estaba) y ataja el trabajo. Resuelve cuando lo tiene. */
   handToWorker(load?: Load): Promise<void>;
   /** The worker is done: the box turns into its answer, and he hands it over to main in a letter. */
@@ -177,6 +192,9 @@ const POKE_WORKER = ['¡a la orden!', '¡boing!', '¡ups!'];
 /** How much shorter and wider the weight makes them. */
 const SQUAT = 0.12;
 
+/** For the ids of what each scene draws with. */
+let scenes = 0;
+
 export function createScene(
   host: HTMLElement,
   calm: boolean,
@@ -254,8 +272,19 @@ export function createScene(
     pool: $(`.jh-pools .jh-light-${who}`),
   }));
 
+  /** What there is left of the box on main's head, and what is already at his side. */
+  const [leftClip, doneClip] = [main.heldBox, blockBox].map((place, i) => {
+    const id = `jh-c-pieces-${++scenes}-${i}`;
+    const shape = el(el($('defs'), 'clipPath', { id }), 'path');
+    return { place, shape, url: `url(#${id})` };
+  });
+  /** The box is cut like this, or it is whole. */
+  let grid: Grid | null = null;
+
   /** The box there is now: how wide it is, and how much it weighs on whoever has it. */
   let boxW = 0;
+  let boxH = 0;
+  let locked = false;
   let weight = 1;
   /** A small one, once it is down, doesn't get much smaller. */
   let downScale = 1;
@@ -265,6 +294,10 @@ export function createScene(
     for (const place of [blockBox, main.heldBox, worker.heldBox]) drawBox(place, box);
     const { w, h } = boxSize(box);
     boxW = w;
+    boxH = h;
+    locked = !!box.locked;
+    grid = null;
+    for (const { place } of [leftClip, doneClip]) place.removeAttribute('clip-path');
     weight = box.small ? 0.4 : 1;
     downScale = box.small ? 1.5 : 1;
     cord.setAttribute('transform', `translate(0 ${112 - h})`);
@@ -313,8 +346,8 @@ export function createScene(
   /** With something on his head, how he holds it. */
   let carries: Pose | null = null;
   let posed: Pose = REST.main;
-  /** The box: just got to him, or being worked on. He only answers in the first one. */
-  let busy: false | 'catching' | 'working' = false;
+  /** The box: just got to him, or being worked on. Whole, he doesn't answer; in pieces, he does. */
+  let busy: false | 'catching' | 'working' | 'pieces' = false;
   /** Everything is coming to rest before the page blocks: see `still`. */
   let settling = false;
   let faceLocked = 0;
@@ -395,7 +428,7 @@ export function createScene(
     const blink = () => {
       const lids = [...(faceLocked ? [] : main.lids), ...(workerBusy ? [] : worker.lids)];
       // Not while main is busy: the page could block with the worker's eyes closed.
-      if (lids.length && !busy) {
+      if (lids.length && (!busy || busy === 'pieces')) {
         add(() =>
           gsap
             .timeline()
@@ -582,9 +615,12 @@ export function createScene(
     posed = next;
     bodies.main.pose(next);
   };
+  /** With the box in pieces, he looks at his tray for a moment and goes on. */
+  let glance: gsap.core.Tween | null = null;
   const alReposo = () => {
     reaction?.kill();
-    reaction = null;
+    glance?.kill();
+    reaction = glance = null;
     faceLocked = 0;
     lookAt = null;
     busy = settling = taking = false;
@@ -659,7 +695,14 @@ export function createScene(
     if (busy === 'working') return;
     if (!calm) r.sq.v = Math.min(r.sq.v + 2.5, 5.5);
     cue({ kind: 'poke', who: 'main', angry: false });
-    balls.toss(from);
+    // With his hands taken there is nothing to toss: it gets stamped at his tray.
+    if (busy !== 'pieces') {
+      balls.toss(from);
+      return;
+    }
+    lookAt = { x: set.tray.x, y: set.tray.y - 40 };
+    glance?.kill();
+    glance = gsap.delayedCall(0.3, () => (lookAt = null));
   };
   const pokeWorker = (p: DOMPoint) => {
     const lx = p.x - set.worker;
@@ -696,6 +739,11 @@ export function createScene(
     }
   };
 
+  const answerBusy = (p: DOMPoint) => {
+    if (busy === 'catching') gasp(p);
+    else if (busy === 'pieces') attend(p);
+  };
+
   const touchListeners: ((touch: SceneTouch) => void)[] = [];
   const touch = (who: Who, at: number) => {
     const isMain = who === 'main';
@@ -703,7 +751,7 @@ export function createScene(
     for (const l of touchListeners) l({ who, at, x: p.x, y: p.y });
     if (!isMain) pokeWorker(p);
     else if (!busy) pokeMain(p);
-    else if (busy === 'catching') gasp(p);
+    else answerBusy(p);
   };
   const onDown = (e: PointerEvent) => {
     const p = toSvg(e);
@@ -715,7 +763,7 @@ export function createScene(
     if (target.closest('.jh-main-pose')) {
       touched('main');
       if (busy) {
-        if (busy === 'catching') gasp(p);
+        answerBusy(p);
         return;
       }
       pokeMain(p);
@@ -1081,7 +1129,7 @@ export function createScene(
           .timeline({
             onComplete: () =>
               void still().then(() => {
-                busy = 'working';
+                busy = grid ? 'pieces' : 'working';
                 resolve();
               }),
           })
@@ -1137,39 +1185,114 @@ export function createScene(
       });
     });
 
+  const scissors = createScissors($('.jh-block-layer'), calm, () => cue({ kind: 'snip' }));
+  const scissorsWait = (on: boolean) => {
+    if (!on || hanging === null) scissors.away();
+    else {
+      const { up, tilt } = set.scissors;
+      scissors.wait(MAIN_AT.x + boxW / 2 + 3, hanging - up, tilt);
+    }
+  };
+  const cut = async (n: number): Promise<void> => {
+    const foot = hanging ?? BLOCK_HANGING;
+    if (locked) {
+      await scissors.slip(MAIN_AT.x + 22, foot + LOCK_Y, () => {
+        cue({ kind: 'clank' });
+        pop(MAIN_AT.x + 104, foot - boxH + 6, '¡clonc!', '', 'cut');
+        if (calm) return;
+        gsap.fromTo(
+          block,
+          { rotation: 0 },
+          { rotation: 5, duration: 0.07, yoyo: true, repeat: 5, ease: 'sine.inOut' },
+        );
+      });
+      return;
+    }
+    const whole: Grid = { w: boxW, h: boxH, n };
+    const lines = [blockBox, main.heldBox].map((place) => el(place, 'path', { class: 'jh-cut' }));
+    gsap.set(lines, { strokeWidth: 1.5 });
+    await scissors.pass(MAIN_AT.x - boxW / 2, foot - boxH / 2, (x) => {
+      const gone = clamp((MAIN_AT.x + boxW / 2 - x) / boxW, 0, 1);
+      for (const line of lines) line.setAttribute('d', cutLines(whole, gone));
+    });
+    grid = whole;
+    for (const { place, shape, url } of [leftClip, doneClip]) {
+      shape.setAttribute('d', piecesShape(whole, 0, n * n));
+      place.setAttribute('clip-path', url);
+    }
+    // The pieces come apart, a little: the more there are, the less.
+    gsap.to(lines, { strokeWidth: 1 + 8 / n, duration: dur(0.2), ease: 'back.out(3)' });
+    if (!calm)
+      gsap.fromTo(block, { scale: 1.06 }, { scale: 1, duration: 0.28, ease: 'back.out(3)' });
+  };
+
+  /** Where a finished box stays, at his side. */
+  const doneAt = () => {
+    const { x, y, scale } = set.done;
+    return {
+      x: mainX() + x,
+      y: FLOOR_Y + y,
+      scale: Math.min(0.9, scale * downScale),
+      rotation: Math.sign(x) * 7,
+    };
+  };
+  const piece = (done: number) => {
+    if (!grid) return;
+    const all = grid.n ** 2;
+    if (done === 1) {
+      gsap.killTweensOf(block);
+      gsap.set(block, { ...doneAt(), autoAlpha: 1, rotation: 0 });
+      // It isn't so bad this way: he can look up from it.
+      lookAt = null;
+      gsap.to(main.brows, { y: 0, rotation: 0, duration: dur(0.15) });
+      mouthNormal();
+    }
+    leftClip.shape.setAttribute('d', piecesShape(grid, done, all));
+    doneClip.shape.setAttribute('d', piecesShape(grid, all - done, all));
+    // And lighter and lighter.
+    const heavy = weight * (Math.ceil((1 - done / all) * 5) / 5);
+    if (carries && carries.squat !== heavy) carries = carrying('main', boxW, heavy);
+    cue({ kind: 'piece' });
+  };
+
   const thaw = (): Promise<void> =>
     new Promise((resolve) => {
-      const x = mainX();
       const { done } = set;
       const from = carriedBy('main');
+      const to = doneAt();
       busy = false;
       hold('main', false);
       lookAt = null;
       mouthNormal();
       add(() => {
         gsap.killTweensOf(block);
-        reaction = gsap
-          .timeline()
-          .set(block, { autoAlpha: 1, ...from, rotation: 0, scale: 1 })
-          .to(main.brows, { y: 0, rotation: 0, duration: dur(0.15) }, 0)
-          // First down and then out of the way: right over his side there may be a window or a
-          // bubble, and it would pass behind.
-          .to(block, { x: x + done.x, duration: dur(0.48), ease: 'power2.in' }, 0)
-          .to(
-            block,
-            {
-              y: FLOOR_Y + done.y,
-              rotation: Math.sign(done.x) * 7,
-              scale: Math.min(0.9, done.scale * downScale),
-              duration: dur(0.48),
-              ease: 'power2.out',
-            },
-            0,
-          )
-          .call(() => {
-            dust(x + done.x, FLOOR_Y + done.y - 8, 6, 70);
-            impacto(x + done.x, FLOOR_Y, 0.25);
-          })
+        reaction = gsap.timeline().to(main.brows, { y: 0, rotation: 0, duration: dur(0.15) }, 0);
+        if (grid) {
+          // It is all there already.
+          reaction.to(block, { ...to, duration: dur(0.2), ease: 'back.out(3)' }, 0);
+        } else {
+          reaction
+            .set(block, { autoAlpha: 1, ...from, rotation: 0, scale: 1 }, 0)
+            // First down and then out of the way: right over his side there may be a window or a
+            // bubble, and it would pass behind.
+            .to(block, { x: to.x, duration: dur(0.48), ease: 'power2.in' }, 0)
+            .to(
+              block,
+              {
+                y: to.y,
+                rotation: to.rotation,
+                scale: to.scale,
+                duration: dur(0.48),
+                ease: 'power2.out',
+              },
+              0,
+            )
+            .call(() => {
+              dust(to.x, to.y - 8, 6, 70);
+              impacto(to.x, FLOOR_Y, 0.25);
+            });
+        }
+        reaction
           .set(doneMark, { autoAlpha: 1 })
           .fromTo(
             doneIn,
@@ -1496,6 +1619,7 @@ export function createScene(
 
   const reset = () => {
     stopWork();
+    scissors.away();
     for (const t of [workerTl, entering]) t?.kill();
     workerTl = entering = null;
     alReposo();
@@ -1603,6 +1727,9 @@ export function createScene(
     hang,
     dropOnMain,
     thaw,
+    scissors: scissorsWait,
+    cut,
+    piece,
     handToWorker,
     deliver,
     fumble,

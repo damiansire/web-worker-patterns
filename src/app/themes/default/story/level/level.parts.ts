@@ -6,7 +6,7 @@ import { ScriptedScene } from '../story.levels';
  */
 export interface ScreenPart {
   /** Also picks its drawing. */
-  id: 'main' | 'worker' | 'box' | 'page' | 'tray' | 'bars';
+  id: 'main' | 'worker' | 'box' | 'page' | 'tray' | 'line' | 'bars';
   name: string;
   what: string;
 }
@@ -36,6 +36,11 @@ const TRAY: ScreenPart = {
   name: 'La bandeja',
   what: 'Lo que espera a que main se desocupe.',
 };
+const LINE: ScreenPart = {
+  id: 'line',
+  name: 'La raya',
+  what: '0,2 segundos: hasta ahí, una página contesta bien.',
+};
 const BARS: ScreenPart = {
   id: 'bars',
   name: 'Las dos barras',
@@ -45,6 +50,6 @@ const BARS: ScreenPart = {
 export const SCREEN_PARTS: Readonly<Record<ScriptedScene, readonly ScreenPart[]>> = {
   prologue: [MAIN, WORKER, BOX, PAGE, BARS],
   counter: [MAIN, WORKER, BOX, PAGE, TRAY, BARS],
-  queue: [MAIN, WORKER, BOX, PAGE, TRAY, BARS],
+  queue: [MAIN, WORKER, BOX, PAGE, TRAY, LINE, BARS],
   fan: [MAIN, WORKER, BOX, PAGE, BARS],
 };

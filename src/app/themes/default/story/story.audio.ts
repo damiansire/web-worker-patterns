@@ -255,6 +255,18 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
           tone('sawtooth', midiToHz(m), t + i * 0.22, 0.1, 0.2, sfxBus, 0.3),
         );
         break;
+      case 'snip':
+        // Two blades that meet.
+        hiss(t, 0.16, 0.05, 'highpass', 4200);
+        tone('triangle', 2300, t + 0.02, 0.06, 0.05, sfxBus, -0.1, 1500);
+        break;
+      case 'clank':
+        for (const f of [1240, 1870]) tone('square', f, t, 0.07, 0.22, sfxBus, -0.1);
+        break;
+      case 'piece':
+        // As many as he makes: how often he stops can be heard.
+        tone('sine', 620, t, 0.09, 0.05, sfxBus, -0.2, 420);
+        break;
       case 'cheer':
         hiss(t, 0.15, 0.4, 'highpass', 5000);
         break;

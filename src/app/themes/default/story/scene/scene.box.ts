@@ -12,6 +12,8 @@ export interface Box {
   small?: boolean;
   /** From 1 to 1.5: the bigger the box, the longer the job. */
   size?: number;
+  /** With a padlock: it is done in one go or not at all. */
+  locked?: boolean;
 }
 
 /** The heavy job of the levels. */
@@ -25,6 +27,10 @@ const plainSize = (box: Box) => (box.small ? { w: 96, h: 76 } : { w: 148, h: 112
 
 /** Where the strap goes around it. */
 const STRAP_Y = -23;
+/** What the padlock takes over it. */
+const LOCK_H = 32;
+/** The middle of the padlock, from the foot of the box. */
+export const LOCK_Y = STRAP_Y - 8;
 
 /** The measures of a box, in units of the drawing. Its origin is the middle of its foot. */
 export function boxSize(box: Box): { w: number; h: number } {
@@ -85,9 +91,18 @@ export function drawBox(parent: SVGGElement, box: Box): void {
     text(tile, 'jh-tile-text', tile.length > 1 ? 17 : 21, cx, -h + 31);
   });
 
+  if (box.locked) {
+    const lock = svgEl(g, 'g', { transform: `translate(0 ${LOCK_Y})` });
+    for (const cls of ['jh-lock-ink', 'jh-lock-loop']) {
+      svgEl(lock, 'path', { class: cls, d: 'M-11 -4V-13A11 11 0 0 1 11 -13V-4' });
+    }
+    svgEl(lock, 'rect', { class: 'jh-lock', x: -20, y: -7, width: 40, height: 31, rx: 6 });
+    svgEl(lock, 'path', { class: 'jh-lock-hole', d: 'M0 5V13' });
+  }
+
   // The words share what is left between the tiles and the strap, with air for the tail of a "p".
   const top = -h + (tiles.length ? 38 : 6);
-  const line = (STRAP_Y - top) / box.words.length;
+  const line = (STRAP_Y - (box.locked ? LOCK_H : 0) - top) / box.words.length;
   const size = fitWords(box.words, w - 18, Math.min(line * 0.9, box.small ? 30 : 26));
   box.words.forEach((words, i) =>
     text(words, 'jh-block-words', size, 0, top + line * (i + 0.5) + size * 0.28),
