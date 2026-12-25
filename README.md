@@ -74,7 +74,7 @@ The 16 examples are organized into 5 categories by concept. The grouping below m
 
 | #   | Example                     | Description                                                                               |
 | --- | --------------------------- | ----------------------------------------------------------------------------------------- |
-| 05  | **Error handling**          | A worker error doesn't crash the page; the main thread catches it.                        |
+| 05  | **Error handling**          | A worker error reaches the main thread by itself; for a silent worker it needs a clock.   |
 | 06  | **Lifecycle & termination** | Create, run and `terminate()`: the in-flight step is lost and the worker can't be reused. |
 | 09  | **Limits of parallelism**   | `navigator.hardwareConcurrency` caps real parallelism; beyond it, workers share cores.    |
 

@@ -104,16 +104,16 @@
     },
     "05-error-handling": {
       "title": "Manejo de errores",
-      "mission": "Rompelo y seguí usándolo",
-      "summary": "Si algo falla dentro de un worker, la página no se cae: el error le llega a main, que decide qué hacer. Acá el worker lee un JSON. Con uno bien escrito cuenta sus claves; con uno roto, la lectura falla de verdad.",
+      "mission": "Probá las tres cajas",
+      "summary": "Main no ve lo que pasa adentro de un worker: solo se entera de lo que le llega. Si el worker falla, el error llega solo, y la página no se cae. Si se queda dando vueltas, no llega nada. Por eso main decide cuánto espera. Si pasa ese tiempo, lo despide y crea otro.",
       "terms": [
         {
           "term": "JSON",
           "meaning": "una forma de escribir datos como texto, por ejemplo {\"nombre\": \"Ana\"}."
         },
         {
-          "term": "Clave",
-          "meaning": "el nombre de cada dato. En ese ejemplo, la clave es «nombre»."
+          "term": "Bucle sin fin",
+          "meaning": "una vuelta que se repite y nunca llega a su final. El worker no falla: trabaja sin parar y no contesta."
         },
         {
           "term": "onerror",
@@ -128,9 +128,10 @@
       "takeaways": {
         "title": "Puntos clave",
         "items": [
-          "Un error que el worker no atrapa llega a main por worker.onerror.",
-          "Ni la página ni el worker se apagan: el mismo worker puede recibir la tarea siguiente.",
-          "¿Cuál uso? Si ya sabés qué puede fallar, atrapalo adentro con try / catch y mandá un mensaje: así main sabe qué tarea falló. onerror queda de red, para lo que no esperabas.",
+          "Un error que el worker no atrapa llega a main por worker.onerror. El worker sigue vivo: puede recibir la tarea siguiente.",
+          "El silencio no avisa. Para eso va un reloj en main: un setTimeout y, si llega al final, worker.terminate() y un worker nuevo.",
+          "¿La tarea es larga? Que el worker mande avances. Cada mensaje vuelve el reloj a cero, y nadie despide al que está trabajando.",
+          "¿Dónde lo atrapo? Si ya sabés qué puede fallar, adentro, con try / catch y un mensaje: así main sabe qué tarea falló. onerror queda de red, para lo que no esperabas.",
           "Una promesa rechazada dentro del worker no llega a onerror: hay que atraparla adentro."
         ],
         "tip": "En onerror, llamá a event.preventDefault() para avisar que ya te ocupaste. Si no, el navegador lo anota además como un error de la página."
