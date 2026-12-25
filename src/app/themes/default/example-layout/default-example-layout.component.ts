@@ -317,7 +317,9 @@ export class DefaultExampleLayoutComponent {
     this.side.set(side);
     this.afterDrawing(() => {
       this.find('.e-side-title')?.focus({ preventScroll: true });
-      this.find('.e-side')?.scrollIntoView({ block: 'nearest' }); // narrow, it opens below
+      // Narrow, it opens below what was pressed: if that is near the bottom, the page goes to it.
+      const panel = this.find('.e-side');
+      if (panel && panel.getBoundingClientRect().top > innerHeight / 3) panel.scrollIntoView();
     });
   }
 
