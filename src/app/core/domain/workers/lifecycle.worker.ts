@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { countPrimesFor } from './primes.worker.logic';
+import { busyWithAPhoto } from './photo.busy';
 
 /**
  * A long task in steps (example 06). Each step is a loop with no pause: in there this worker
@@ -14,7 +14,7 @@ const STEP_MS = 700;
 
 addEventListener('message', ({ data }: MessageEvent<{ steps: number }>) => {
   for (let step = 1; step <= data.steps; step++) {
-    countPrimesFor(STEP_MS);
+    busyWithAPhoto(STEP_MS);
     postMessage({ type: 'step', step });
   }
   postMessage({ type: 'done' });

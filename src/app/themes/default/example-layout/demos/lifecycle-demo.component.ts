@@ -85,6 +85,7 @@ export class LifecycleDemo {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.svc.reset());
     inject(LessonStage).play({
+      photo: 'beach',
       line: () => lifecycleLine({ status: this.svc.status(), births: this.svc.births() }),
       done: () => this.svc.status() === 'terminated',
       workers: () => {

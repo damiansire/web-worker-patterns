@@ -56,18 +56,14 @@ const EXTRAS: Record<Actor, { face: string; box: string }> = {
   },
 };
 
-/** The heavy job, as the levels draw it: a black box that shows on top what it carries. */
-const tile = (n: number, x: number) => `
-  <rect class="e-tile" x="${x - 16}" y="-103" width="32" height="29" rx="5"/>
-  <text class="e-tile-text" x="${x}" y="-81" text-anchor="middle">${n}</text>`;
+/** The heavy job, as the levels draw it: a black box with a photo to be fixed, or with a search. */
 const BOX = `
   <rect class="jh-block-side" x="-74" y="-112" width="148" height="112" rx="12"/>
   <rect class="jh-block-face" x="-74" y="-112" width="148" height="104" rx="12"/>
-  <rect class="jh-strap" x="-74" y="-26" width="148" height="9"/>
-  <g class="e-box-primes">
-    ${tile(2, -38)}${tile(3, 0)}${tile(5, 38)}
-    <text class="e-box-words" x="0" y="-54" text-anchor="middle">contar</text>
-    <text class="e-box-words" x="0" y="-32" text-anchor="middle">primos</text>
+  <rect class="jh-strap" x="-74" y="-23" width="148" height="9"/>
+  <g class="e-box-photo">
+    <rect class="jh-print" x="-65" y="-108" width="130" height="84" rx="5"/>
+    <image x="-60" y="-103.5" width="120" height="75"/>
   </g>
   <text class="e-box-words e-box-what" x="0" y="-78" text-anchor="middle">buscar</text>
   <text class="e-box-words e-box-search" x="0" y="-44" text-anchor="middle"></text>`;

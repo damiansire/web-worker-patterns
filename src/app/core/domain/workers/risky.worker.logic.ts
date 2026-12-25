@@ -1,4 +1,4 @@
-import { countPrimesFor } from './primes.worker.logic';
+import { busyWithAPhoto } from './photo.busy';
 
 /** What main asks of the worker in lesson 05, as it arrives. */
 export type Job = { box: 'heavy' } | { box: 'broken'; text: string } | { box: 'endless' };
@@ -27,9 +27,9 @@ export function openBox(
 ): void {
   switch (job.box) {
     case 'heavy':
-      countPrimesFor(HALF_MS, now);
+      busyWithAPhoto(HALF_MS, now);
       say('half');
-      countPrimesFor(HALF_MS, now);
+      busyWithAPhoto(HALF_MS, now);
       break;
     case 'broken':
       JSON.parse(job.text);

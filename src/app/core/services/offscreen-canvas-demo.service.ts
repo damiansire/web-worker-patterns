@@ -10,7 +10,7 @@ import {
   ClockPalette,
   realTime,
 } from '../domain/workers/offscreen-canvas.worker.logic';
-import { countPrimesFor } from '../domain/workers/primes.worker.logic';
+import { busyWithAPhoto } from '../domain/workers/photo.busy';
 import { WorkerHost } from '../domain/workers/worker-host';
 
 /** Where a clock is painted, and in which colors. */
@@ -27,7 +27,7 @@ export interface BridgeScene {
 
 type Told = { type: 'gap'; ms: number } | { type: 'walker'; news: News };
 
-/** How long main counts primes: enough to miss its clock, and to cross the whole bridge. */
+/** How long main fixes a photo: enough to miss its clock, and to cross the whole bridge. */
 const BUSY_MS = 2400;
 
 /**
@@ -40,7 +40,7 @@ const BUSY_MS = 2400;
 export class OffscreenCanvasDemoService {
   /** Injectable, so the tests do not wait nor compute for real. */
   defer: (run: () => void) => void = afterNextPaint;
-  work: () => void = () => void countPrimesFor(BUSY_MS);
+  work: () => void = () => busyWithAPhoto(BUSY_MS);
 
   private readonly host = new WorkerHost();
   private mainClock?: ClockPainter;
@@ -126,7 +126,7 @@ export class OffscreenCanvasDemoService {
   }
 
   /**
-   * Main counts primes. What says that it is busy has to be on screen by then: next paint. The
+   * Main fixes a photo. What says that it is busy has to be on screen by then: next paint. The
    * first time there are only the clocks to look at; after that, it also sends the worker to the
    * other side right before, so nobody has to be quick to catch it on the bridge.
    */

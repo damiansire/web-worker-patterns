@@ -108,7 +108,7 @@ export function lifecycleLine(s: { status: LifecycleStatus; births: number }): L
     case 'running':
       return s.births > 1
         ? worker('Soy otro worker. Empiezo de cero.')
-        : worker('Estoy contando. Si me cortás, se pierde.');
+        : worker('Estoy arreglando una foto. Si me cortás, se pierde.');
     case 'terminated':
       return sorry('Lo corté a la mitad. Lo que hacía se perdió.');
     case 'done':

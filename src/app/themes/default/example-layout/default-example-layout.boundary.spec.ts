@@ -29,6 +29,15 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
   let handler: RecordingErrorHandler;
 
   beforeEach(() => {
+    // The box of the worker brings a photo, and jsdom does not draw.
+    vi.stubGlobal(
+      'ImageData',
+      class {
+        readonly data = new Uint8ClampedArray(480 * 300 * 4);
+      },
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:,');
     handler = new RecordingErrorHandler();
     TestBed.configureTestingModule({
       providers: [
@@ -42,6 +51,11 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
         { provide: ErrorHandler, useValue: handler },
       ],
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('contiene el error de la demo, conserva el resto y se recupera con reintentar', async () => {

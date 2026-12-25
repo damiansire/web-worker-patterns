@@ -288,6 +288,7 @@ export class OffscreenDemo {
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.svc.run();
     });
     inject(LessonStage).play({
+      photo: 'beach',
       line: () =>
         offscreenLine({
           supported: this.svc.supported(),

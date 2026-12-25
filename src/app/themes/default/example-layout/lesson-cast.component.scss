@@ -109,26 +109,14 @@ default-lesson-cast {
   stroke: var(--jh-ink);
   stroke-width: 2.4;
 }
-.e-tile {
-  fill: var(--jh-white);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line-thin);
-}
-.e-tile-text,
 .e-box-words {
+  fill: var(--jh-white);
   font-family: var(--font-display);
+  font-size: 23px;
   font-weight: 800;
 }
-.e-tile-text {
-  fill: var(--jh-ink);
-  font-size: 21px;
-}
-.e-box-words {
-  fill: var(--jh-white);
-  font-size: 23px;
-}
 /* A search: the box says what for. */
-.e-actor.is-searching .e-box-primes,
+.e-actor.is-searching .e-box-photo,
 .e-actor:not(.is-searching) :is(.e-box-what, .e-box-search) {
   display: none;
 }

@@ -1,4 +1,5 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { Picture } from '../../../core/domain/workers/photo.pictures';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
 import { StoryProgress } from '../story/story-progress.service';
 import { Line } from './lesson-lines';
@@ -32,7 +33,9 @@ export interface LessonScript {
    * be true one painted frame BEFORE (`afterNextPaint`): later nobody can draw it.
    */
   stuck?: () => boolean;
-  /** What main works on while he is stuck, if it is not the job of the levels: counting primes. */
+  /** The photo that whoever works on one has in its box. */
+  photo?: Picture;
+  /** What main works on while he is stuck, if it is not a photo. */
   hands?: 'heap';
   workers?: () => readonly WorkerLook[];
   /** What main keeps to send later. Empty: nothing yet, but its hands are ready. */
@@ -77,6 +80,7 @@ export class LessonStage {
   readonly mission = computed(() => this.script()?.mission?.() ?? null);
   readonly line = computed(() => this.script()?.line() ?? null);
   readonly stuck = computed(() => this.script()?.stuck?.() ?? false);
+  readonly photo = computed(() => this.script()?.photo ?? null);
   readonly hands = computed(() => this.script()?.hands ?? null);
   readonly workers = computed(() => this.script()?.workers?.() ?? ONE_WORKER);
   readonly crowded = computed(() => this.script()?.crowd ?? false);

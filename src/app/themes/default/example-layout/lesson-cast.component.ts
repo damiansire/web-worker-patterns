@@ -12,6 +12,7 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
+import { printsOf } from '../story/photo/photo.print';
 import { Actor, actorDrawing } from './lesson-cast.art';
 import { LessonCarton } from './lesson-carton.directive';
 import { bubbleLetters, inLines } from './lesson-lines';
@@ -23,7 +24,7 @@ import { Flight, LessonStage } from './lesson-stage.service';
 export class LessonActor {
   /** What its badge says instead of its name. */
   readonly badge = input<string | null>(null);
-  /** What it is looking for: its box says that, and not that it counts primes. */
+  /** What it is looking for: its box says that, instead of having the photo of the lesson. */
   readonly search = input<string | null>(null);
 
   constructor() {
@@ -33,6 +34,12 @@ export class LessonActor {
     const name = label.textContent;
     effect(() => {
       label.textContent = this.badge() ?? name;
+    });
+    const stage = inject(LessonStage);
+    const print = svg.querySelector('.e-box-photo image')!;
+    effect(() => {
+      const photo = stage.photo();
+      if (photo) print.setAttribute('href', printsOf(photo).old);
     });
     const what = svg.querySelector<SVGTextElement>('.e-box-search')!;
     effect(() => {
