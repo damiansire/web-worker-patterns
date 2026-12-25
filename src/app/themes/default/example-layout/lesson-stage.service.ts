@@ -2,6 +2,7 @@ import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } f
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
 import { StoryProgress } from '../story/story-progress.service';
 import { Line } from './lesson-lines';
+import { Paper } from './lesson-papers.component';
 
 /** How a worker of the lesson is right now. `gone`: there is only the place where it was. */
 export interface WorkerLook {
@@ -10,6 +11,10 @@ export interface WorkerLook {
   brush?: boolean;
   /** Which one it is, when there are several: a number on its badge and a color on its helmet. */
   n?: number;
+  /** What it is looking for, written on the box it holds while it works. */
+  search?: string;
+  /** What was sent to it and it did not start yet. */
+  pile?: readonly Paper[];
 }
 
 /** What a demo tells the page about itself. Every function is read as a signal. */
@@ -24,6 +29,8 @@ export interface LessonScript {
    */
   stuck?: () => boolean;
   workers?: () => readonly WorkerLook[];
+  /** What main keeps to send later. Empty: nothing yet, but its hands are ready. */
+  keeps?: () => readonly Paper[] | null;
   /** At some point it is a whole team: small from the start, so nobody moves when they arrive. */
   crowd?: boolean;
 }
@@ -58,6 +65,7 @@ export class LessonStage {
   readonly stuck = computed(() => this.script()?.stuck?.() ?? false);
   readonly workers = computed(() => this.script()?.workers?.() ?? ONE_WORKER);
   readonly crowded = computed(() => this.script()?.crowd ?? false);
+  readonly keeps = computed(() => this.script()?.keeps?.() ?? null);
 
   /** While something is in the air nobody talks: the eyes follow one thing at a time. */
   readonly flying = signal(false);

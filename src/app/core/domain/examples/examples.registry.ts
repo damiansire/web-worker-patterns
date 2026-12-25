@@ -8,7 +8,7 @@ import { TRANSFER_SNIPPETS } from './snippets/transfer.snippets';
 import { SHARED_WORKER_SNIPPETS } from './snippets/shared-worker.snippets';
 import { WORKER_LIMITS_SNIPPETS } from './snippets/worker-limits.snippets';
 import { WORKER_POOL_SNIPPETS } from './snippets/worker-pool.snippets';
-import { BACKPRESSURE_SNIPPETS } from './snippets/backpressure.snippets';
+import { SEARCH_SNIPPETS } from './snippets/search.snippets';
 import { SHARED_MEMORY_SNIPPETS } from './snippets/shared-memory.snippets';
 import { DEGRADATION_SNIPPETS } from './snippets/degradation.snippets';
 import { OFFSCREEN_CANVAS_SNIPPETS } from './snippets/offscreen-canvas.snippets';
@@ -134,11 +134,10 @@ export const EXAMPLES: WorkerExample[] = [
     order: 11,
     category: 'advanced',
     i18nKey: 'examples.11-backpressure-scheduling',
-    demo: 'backpressure',
-    // Reusa el worker de primos como consumidor que procesa de a uno.
+    demo: 'search',
     workerFactory: () =>
-      new Worker(new URL('../workers/primes.worker', import.meta.url), { type: 'module' }),
-    snippets: BACKPRESSURE_SNIPPETS,
+      new Worker(new URL('../workers/search.worker', import.meta.url), { type: 'module' }),
+    snippets: SEARCH_SNIPPETS,
   },
   {
     id: '12-shared-array-buffer',

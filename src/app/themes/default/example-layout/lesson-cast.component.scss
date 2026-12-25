@@ -115,6 +115,14 @@ default-lesson-cast {
   fill: var(--jh-white);
   font-size: 23px;
 }
+/* A search: the box says what for. */
+.e-actor.is-searching .e-box-primes,
+.e-actor:not(.is-searching) :is(.e-box-what, .e-box-search) {
+  display: none;
+}
+.e-box-what {
+  fill: var(--pp-sand);
+}
 .e-main .jh-pupil {
   transform: translate(3px, 3px);
 }
@@ -204,6 +212,28 @@ default-lesson-cast {
     transform: rotate(8deg);
   }
 }
+/* What waits. Main has it in its hands, and can still change it. */
+.e-main .e-papers {
+  --e-paper-from: scale(0.8);
+  transform: translate(4px, -4px) scale(1.35);
+}
+.e-main.is-keeping {
+  .jh-main-arm-l {
+    transform: rotate(-38deg) scale(1.3);
+  }
+  .jh-main-arm-r {
+    transform: rotate(32deg) scale(1.3);
+  }
+  .jh-pupil {
+    transform: translate(1px, 6px);
+  }
+}
+/* The worker has it on its side; with the bubble there, on its helmet. */
+.e-worker .e-papers {
+  --e-paper-from: translateY(-26px);
+  transform: translate(-150px, 6px) scale(1.3);
+}
+
 /* The brush goes up, and it swings while it paints. */
 .e-worker.has-brush {
   .e-brush {
@@ -407,6 +437,9 @@ default-lesson-cast {
 @container e-stage (min-width: 1000px) {
   .e-ledge:not(.is-crowded) {
     @include beside;
+  }
+  .e-worker .e-papers {
+    transform: translate(8px, -183px);
   }
 }
 /* With a team there is less wall left for the bubble: it has to fit some twenty letters. */

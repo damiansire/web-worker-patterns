@@ -1,4 +1,4 @@
-import type { Pace, Round } from '../../../core/services/backpressure-demo.service';
+import { Keep, Round, waitOf } from '../../../core/domain/search-round';
 import type { LifecycleStatus } from '../../../core/services/lifecycle-demo.service';
 import type { Handing } from '../../../core/services/transfer-demo.service';
 import { formatTime } from '../../../core/utils/format-time';
@@ -152,34 +152,31 @@ export function poolLine(s: { team: number; one: number | null; four: number | n
   return main('Hay 24 cajas. ¿Uno solo o cuatro?');
 }
 
-/** Lesson 11: the same requests at two paces. `urgent`: the urgent one already came. */
-export function backpressureLine(
-  s: { pace: Pace | null; urgent: boolean } & Partial<Record<Pace, Round>>,
-): Line {
-  if (s.pace === 'all') {
-    return s.urgent
-      ? main('Llegó algo urgente. Va al final de la fila.')
-      : worker('¡Uf, todo junto! Hago de a uno.');
+/** Lesson 11: a search for every letter, or only for the last one. Each round, when it is over. */
+export function searchLine(s: {
+  running: Keep | null;
+  all: Round | null;
+  last: Round | null;
+}): Line {
+  if (s.running === 'all') return worker('Las hago en orden. La tuya es la última.');
+  if (s.running === 'last') return main('Mientras busca, guardo una sola: la más nueva.');
+  const [all, last] = [s.all, s.last].map((round) => round && waitOf(round));
+  if (all && last) {
+    return all > last * CLEARLY_MORE
+      ? main('Las del medio ni salieron. Esperar un poco también sirve.')
+      : main('Esta vez esperaste parecido. Probá de nuevo.');
   }
-  if (s.pace === 'few') {
-    return s.urgent
-      ? main('Llegó algo urgente. Lo tengo yo y va primero.')
-      : main('Le mando tres. Contesta uno y sale otro.');
+  if (last) return main(`La tuya tardó ${formatTime(last)}. ¿Y si pido una por letra?`);
+  if (s.all) {
+    return cameOld(s.all)
+      ? main('Primero llegaron las viejas. ¿Y si guardo solo la última?')
+      : main('Escribiste despacio y no se juntó nada. ¿La escribo yo?');
   }
-  const waited = ({ urgentFrom, urgentTo }: Round) => urgentTo - urgentFrom;
-  if (s.all && s.few) {
-    if (waited(s.all) < waited(s.few) * CLEARLY_MORE) {
-      return main('Esta vez lo urgente esperó parecido. Probá de nuevo.');
-    }
-    const [short, long] = [s.all.totalMs, s.few.totalMs].sort((a, b) => a - b);
-    return long > short * CLEARLY_MORE
-      ? main('De a tres, lo urgente ya no queda último.')
-      : main('Todo tarda lo mismo. Lo urgente ya no queda último.');
-  }
-  if (s.all) return main(`Lo urgente esperó ${formatTime(waited(s.all))}. ¿Y si mandás de a tres?`);
-  if (s.few)
-    return main(`Lo urgente esperó ${formatTime(waited(s.few))}. ¿Y si mandás todo junto?`);
-  return main('Tengo un montón de pedidos. ¿Se los mando todos juntos?');
+  return main('Buscá «naranja». ¿Una búsqueda por letra, o solo la última?');
+}
+/** After the last letter, some answers came that nobody wanted any more. */
+function cameOld({ typed, done }: Round): boolean {
+  return done.filter(({ to }) => to > typed.at(-1)!.at).length > 1;
 }
 
 /**

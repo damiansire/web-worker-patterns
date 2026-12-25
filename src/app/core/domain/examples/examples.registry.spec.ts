@@ -46,7 +46,7 @@ describe('EXAMPLES registry', () => {
       'shared-worker',
       'worker-limits',
       'worker-pool',
-      'backpressure',
+      'search',
       'shared-memory',
       'offscreen-canvas',
       'clone-cost',

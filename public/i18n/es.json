@@ -292,32 +292,32 @@
     },
     "11-backpressure-scheduling": {
       "title": "No inundar al worker",
-      "mission": "Que lo urgente no espere",
-      "summary": "postMessage nunca dice «pará»: si mandás más rápido de lo que el worker trabaja, los mensajes se amontonan en su fila. Y de esa fila no se puede sacar nada ni cambiarlo de orden: lo urgente espera a todo lo demás. La solución es mandar de a poco: unos pocos, esperar una respuesta y recién ahí mandar otro. A eso se lo llama backpressure.",
+      "mission": "Que tu búsqueda llegue ya",
+      "summary": "En un buscador, cada letra es un pedido. Buscar tarda más que escribir una letra, así que los pedidos se juntan en la fila del worker. De esa fila no se puede sacar nada: el worker los hace todos, en orden, y lo que querés llega último. La solución es que main guarde uno solo, el más nuevo, hasta que el worker se libere.",
       "terms": [
+        {
+          "term": "Fila del worker",
+          "meaning": "los mensajes que ya le llegaron y todavía no atendió. Los hace en orden, y no se pueden sacar."
+        },
+        {
+          "term": "Debounce",
+          "meaning": "esperar a que dejes de escribir para recién ahí pedir."
+        },
         {
           "term": "Backpressure",
           "meaning": "frenar al que manda para que no tape al que recibe."
-        },
-        {
-          "term": "Fila del worker",
-          "meaning": "los mensajes que ya le llegaron y todavía no atendió."
-        },
-        {
-          "term": "Ventana",
-          "meaning": "cuántos mensajes puede haber sin contestar a la vez. Acá son 3."
         }
       ],
-      "note": "La respuesta que avisa «ya terminé esta» se suele llamar ack, de acknowledgement. Es la misma idea que usa internet para no saturar una conexión.",
+      "note": "Con «solo la última» a veces igual sale una búsqueda vieja: la que ya estaba en marcha cuando seguiste escribiendo. Por eso conviene mirar para qué texto es cada respuesta antes de mostrarla. Si no se puede tirar ningún pedido, hay otra forma: mandar de a pocos, y uno más cada vez que vuelve una respuesta.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
           "postMessage acepta todo lo que le mandes, aunque el worker no dé abasto.",
-          "Si mandás todo junto, la fila crece, ocupa memoria y lo último que llega espera a todo lo anterior.",
-          "Con una ventana, la fila nunca pasa de ese número.",
-          "El trabajo total tarda más o menos lo mismo. Pero lo que todavía no mandaste lo podés cancelar o cambiar de orden."
+          "Lo que ya está en la fila del worker no se puede sacar ni cambiar de orden. Lo que main todavía no mandó, sí.",
+          "Si solo importa lo último, guardá un solo pedido: el nuevo ocupa el lugar del anterior.",
+          "Esperar a que termines de escribir también sirve, y se pueden usar las dos cosas juntas."
         ],
-        "tip": "Si tus datos ya llegan de a partes, mirá ReadableStream: trae este control incluido."
+        "tip": "Que el worker te devuelva también el texto que buscó: así sabés si la respuesta es vieja."
       }
     },
     "12-shared-array-buffer": {

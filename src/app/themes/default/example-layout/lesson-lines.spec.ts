@@ -1,3 +1,4 @@
+import { finish, Keep, NEW_ROUND, Round, typeIn } from '../../../core/domain/search-round';
 import * as lines from './lesson-lines';
 
 const words = (text: string) => text.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
@@ -11,6 +12,22 @@ function every<T extends object>(facts: { [K in keyof T]: readonly T[K][] }): T[
   ) as T[];
 }
 const either = [false, true] as const;
+
+/** A word of seven letters, typed with `pace` ms between them, to a worker that takes 500. */
+function typedIn(keep: Keep, pace: number): Round {
+  let round = NEW_ROUND;
+  const work = (time: number) => {
+    while (round.doing !== null && round.since + 500 <= time) {
+      round = finish(round, ['naranja'], round.since + 500);
+    }
+  };
+  for (let i = 0; i < 7; i++) {
+    work(i * pace);
+    round = typeIn(round, 'naranja'.slice(0, i + 1), i * pace, keep);
+  }
+  work(Infinity);
+  return round;
+}
 
 /** Everything that can be said, lesson by lesson. */
 const SAID: Record<string, lines.Line[]> = {
@@ -55,17 +72,11 @@ const SAID: Record<string, lines.Line[]> = {
     one: [null, 1400, 5200],
     four: [null, 1300],
   }).map(lines.poolLine),
-  '11': every<Parameters<typeof lines.backpressureLine>[0]>({
-    pace: [null, 'all', 'few'],
-    urgent: either,
-    all: [undefined, { totalMs: 3600, urgentFrom: 1260, urgentTo: 3600 }],
-    few: [
-      undefined,
-      { totalMs: 3700, urgentFrom: 1260, urgentTo: 1620 },
-      { totalMs: 9000, urgentFrom: 1260, urgentTo: 1620 },
-      { totalMs: 3700, urgentFrom: 1260, urgentTo: 3700 },
-    ],
-  }).map(lines.backpressureLine),
+  '11': every<Parameters<typeof lines.searchLine>[0]>({
+    running: [null, 'all', 'last'],
+    all: [null, typedIn('all', 150), typedIn('all', 600)],
+    last: [null, typedIn('last', 150), typedIn('last', 600)],
+  }).map(lines.searchLine),
   '12': every<Parameters<typeof lines.wallLine>[0]>({
     painting: either,
     turns: either,
@@ -148,6 +159,16 @@ describe('lesson lines', () => {
     expect(said(cut, whole)).toContain('en pedacitos me cuesta más');
     expect(said(whole, cut)).toContain('en pedacitos me cuesta más');
     expect(said({ ...cut, ms: 2.1 }, whole)).toContain('parecido');
+  });
+
+  it('11: it says that the old ones came first only if they did', () => {
+    const said = (all: Round | null, last: Round | null) =>
+      lines.searchLine({ running: null, all, last }).text;
+    expect(said(typedIn('all', 150), null)).toContain('Primero llegaron las viejas');
+    expect(said(typedIn('all', 600), null)).toContain('no se juntó nada');
+    expect(said(typedIn('all', 150), typedIn('last', 150))).toContain('ni salieron');
+    expect(said(typedIn('all', 600), typedIn('last', 600))).toContain('parecido');
+    expect(said(null, typedIn('last', 150))).toContain('¿Y si pido una por letra?');
   });
 
   it('03: it asks for something to send, and the worker answers', () => {

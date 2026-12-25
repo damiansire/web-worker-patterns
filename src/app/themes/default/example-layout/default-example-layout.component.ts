@@ -22,7 +22,6 @@ import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../primitives/default-code-flavor.component';
 import { findLevel, levelCrumb, previousLesson } from '../story/story.levels';
-import { BackpressureDemo } from './demos/backpressure-demo.component';
 import { CloneCostDemo } from './demos/clone-cost-demo.component';
 import { ErrorDemo } from './demos/error-demo.component';
 import { FallbackDemo } from './demos/fallback-demo.component';
@@ -32,6 +31,7 @@ import { MessageDemo } from './demos/message-demo.component';
 import { OffloadDemo } from './demos/offload-demo.component';
 import { OffscreenDemo } from './demos/offscreen-demo.component';
 import { PoolDemo } from './demos/pool-demo.component';
+import { SearchDemo } from './demos/search-demo.component';
 import { SharedMemoryDemo } from './demos/shared-memory-demo.component';
 import { SharedWorkerDemo } from './demos/shared-worker-demo.component';
 import { TransferDemo } from './demos/transfer-demo.component';
@@ -70,7 +70,6 @@ const WHICH_CODE: Readonly<Record<CodeFlavor, string>> = {
     LessonCast,
     LessonNotes,
     LessonWords,
-    BackpressureDemo,
     CloneCostDemo,
     ErrorDemo,
     FallbackDemo,
@@ -80,6 +79,7 @@ const WHICH_CODE: Readonly<Record<CodeFlavor, string>> = {
     OffloadDemo,
     OffscreenDemo,
     PoolDemo,
+    SearchDemo,
     SharedMemoryDemo,
     SharedWorkerDemo,
     TransferDemo,
@@ -148,8 +148,8 @@ const WHICH_CODE: Readonly<Record<CodeFlavor, string>> = {
                   @case ('worker-pool') {
                     <default-pool-demo />
                   }
-                  @case ('backpressure') {
-                    <default-backpressure-demo />
+                  @case ('search') {
+                    <default-search-demo />
                   }
                   @case ('shared-memory') {
                     <default-shared-memory-demo />

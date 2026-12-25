@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { Actor, actorDrawing } from './lesson-cast.art';
 import { bubbleLetters, inLines } from './lesson-lines';
+import { fontFor, LessonPapers } from './lesson-papers.component';
 import { Flight, LessonStage } from './lesson-stage.service';
 
 /** Draws a character of the levels inside an `<svg>`: `<svg eActor="main">`. */
@@ -21,6 +22,8 @@ import { Flight, LessonStage } from './lesson-stage.service';
 export class LessonActor {
   /** What its badge says instead of its name. */
   readonly badge = input<string | null>(null);
+  /** What it is looking for: its box says that, and not that it counts primes. */
+  readonly search = input<string | null>(null);
 
   constructor() {
     const svg = inject<ElementRef<SVGSVGElement>>(ElementRef).nativeElement;
@@ -29,6 +32,13 @@ export class LessonActor {
     const name = label.textContent;
     effect(() => {
       label.textContent = this.badge() ?? name;
+    });
+    const what = svg.querySelector<SVGTextElement>('.e-box-search')!;
+    effect(() => {
+      const text = this.search();
+      svg.classList.toggle('is-searching', text !== null);
+      what.textContent = text;
+      what.style.fontSize = `${fontFor(text ?? '', 30, 124)}px`;
     });
   }
 }
@@ -53,7 +63,7 @@ const LETTER_MAX = 9;
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-lesson-cast',
-  imports: [LessonActor],
+  imports: [LessonActor, LessonPapers],
   template: `
     <div
       class="jh e-ledge"
@@ -68,7 +78,10 @@ const LETTER_MAX = 9;
         viewBox="-132 -254 264 302"
         aria-hidden="true"
         [attr.data-mood]="mood()"
-      ></svg>
+        [class.is-keeping]="stage.keeps()"
+      >
+        <g ePapers [papers]="stage.keeps() ?? []" />
+      </svg>
       <div class="e-says">
         @if (stage.line(); as line) {
           <div
@@ -94,10 +107,13 @@ const LETTER_MAX = 9;
             viewBox="-84 -192 168 200"
             aria-hidden="true"
             [badge]="w.n ? '' + w.n : null"
+            [search]="w.search ?? null"
             [attr.data-mood]="w.mood"
             [attr.data-hat]="hatOf(w.n)"
             [class.has-brush]="w.brush"
-          ></svg>
+          >
+            <g ePapers [papers]="w.pile ?? []" />
+          </svg>
         }
         @if (stage.workers().length > SHOWN) {
           <span class="e-rest">y {{ stage.workers().length - SHOWN }} más</span>

@@ -7,7 +7,7 @@ import { TRANSFER_ANGULAR } from './snippets/transfer.angular';
 import { SHARED_WORKER_ANGULAR } from './snippets/shared-worker.angular';
 import { WORKER_LIMITS_ANGULAR } from './snippets/worker-limits.angular';
 import { WORKER_POOL_ANGULAR } from './snippets/worker-pool.angular';
-import { BACKPRESSURE_ANGULAR } from './snippets/backpressure.angular';
+import { SEARCH_ANGULAR } from './snippets/search.angular';
 import { SHARED_MEMORY_ANGULAR } from './snippets/shared-memory.angular';
 import { DEGRADATION_ANGULAR } from './snippets/degradation.angular';
 import { OFFSCREEN_CANVAS_ANGULAR } from './snippets/offscreen-canvas.angular';
@@ -27,7 +27,7 @@ export const ANGULAR_CODE: Readonly<Record<string, Readonly<Record<string, InAng
   '08-shared-worker': SHARED_WORKER_ANGULAR,
   '09-worker-limits': WORKER_LIMITS_ANGULAR,
   '10-worker-pool': WORKER_POOL_ANGULAR,
-  '11-backpressure-scheduling': BACKPRESSURE_ANGULAR,
+  '11-backpressure-scheduling': SEARCH_ANGULAR,
   '12-shared-array-buffer': SHARED_MEMORY_ANGULAR,
   '13-graceful-degradation': DEGRADATION_ANGULAR,
   '14-offscreen-canvas': OFFSCREEN_CANVAS_ANGULAR,

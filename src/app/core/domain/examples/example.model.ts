@@ -22,7 +22,7 @@ export type Category =
  *   - shared-worker:    un SharedWorker compartido por varias conexiones: un solo estado, N clientes (ej. 08)
  *   - worker-limits:    correr K workers a la vez: el paralelismo se aplana al pasar los núcleos del CPU (ej. 09)
  *   - worker-pool:      un pool fijo de N workers que se reusan para drenar una cola de M tareas (ej. 10)
- *   - backpressure:     productor más rápido que el worker: sin control de flujo la cola se infla; con ack queda acotada (ej. 11)
+ *   - search:           un buscador que pide una búsqueda por letra: todas (la cola se infla y llega lo viejo) o solo la última (ej. 11)
  *   - shared-memory:    SharedArrayBuffer + Atomics: main y worker comparten la MISMA memoria, sin postMessage (ej. 12)
  *   - degradation:      feature-detect de Worker: corre off-thread si hay, o en el main si no (mismo resultado) (ej. 13)
  *   - offscreen-canvas: transferControlToOffscreen: el worker dibuja/anima un canvas con su propio
@@ -42,7 +42,7 @@ export type DemoKind =
   | 'shared-worker'
   | 'worker-limits'
   | 'worker-pool'
-  | 'backpressure'
+  | 'search'
   | 'shared-memory'
   | 'degradation'
   | 'offscreen-canvas'

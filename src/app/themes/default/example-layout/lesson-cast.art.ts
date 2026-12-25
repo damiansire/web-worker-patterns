@@ -51,9 +51,13 @@ const BOX = `
   <rect class="jh-block-side" x="-74" y="-112" width="148" height="112" rx="12"/>
   <rect class="jh-block-face" x="-74" y="-112" width="148" height="104" rx="12"/>
   <rect class="jh-strap" x="-74" y="-26" width="148" height="9"/>
-  ${tile(2, -38)}${tile(3, 0)}${tile(5, 38)}
-  <text class="e-box-words" x="0" y="-54" text-anchor="middle">contar</text>
-  <text class="e-box-words" x="0" y="-32" text-anchor="middle">primos</text>`;
+  <g class="e-box-primes">
+    ${tile(2, -38)}${tile(3, 0)}${tile(5, 38)}
+    <text class="e-box-words" x="0" y="-54" text-anchor="middle">contar</text>
+    <text class="e-box-words" x="0" y="-32" text-anchor="middle">primos</text>
+  </g>
+  <text class="e-box-words e-box-what" x="0" y="-78" text-anchor="middle">buscar</text>
+  <text class="e-box-words e-box-search" x="0" y="-44" text-anchor="middle"></text>`;
 
 const SVG = 'http://www.w3.org/2000/svg';
 const parse = (markup: string): Element =>
