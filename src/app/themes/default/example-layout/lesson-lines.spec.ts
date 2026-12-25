@@ -43,8 +43,12 @@ const SAID: Record<string, lines.Line[]> = {
     together: either,
   }).map(lines.sharedTabsLine),
   '05': every<Parameters<typeof lines.errorLine>[0]>({
-    last: [null, false, true],
-    survived: either,
+    waiting: either,
+    half: either,
+    late: either,
+    how: [null, 'done', 'failed', 'fired'],
+    heavy: either,
+    all: either,
   }).map(lines.errorLine),
   '06': every<Parameters<typeof lines.lifecycleLine>[0]>({
     status: ['idle', 'running', 'terminated', 'done'],

@@ -63,13 +63,38 @@ export function messageLine(s: { empty: boolean; failed: boolean; answered: bool
   return s.answered ? worker('Te lo devuelvo en mayúsculas.') : main('Mandale algo al worker.');
 }
 
-/** Lesson 05: a text that cannot be read, and the same worker right after. */
-export function errorLine(s: { last: boolean | null; survived: boolean }): Line {
-  if (s.last === false) return main('Falló él, no yo. ¿Seguirá andando?');
-  if (s.survived) return worker('Acá estoy. Un error no me apaga.');
-  return s.last
-    ? worker('Este lo leí bien. Probá con el roto.')
-    : main('Mandale el roto. A ver qué me pasa a mí.');
+/** Lesson 05: main only knows what reaches him. An error does; silence is a clock that ends. */
+export function errorLine(s: {
+  waiting: boolean;
+  /** The worker said that it was halfway. */
+  half: boolean;
+  /** Main has not heard from it for as long as he can wait. */
+  late: boolean;
+  /** How the last box ended. */
+  how: 'done' | 'failed' | 'fired' | null;
+  /** It was the heavy one: whoever was ended had been working. */
+  heavy: boolean;
+  /** The three of them were tried. */
+  all: boolean;
+}): Line {
+  if (s.waiting && s.late) {
+    return main(`Esperé y no me dijo ${s.half ? 'más ' : ''}nada. ¿Lo despido?`);
+  }
+  if (s.waiting) {
+    return s.half ? worker('Voy por la mitad.') : main('Solo sé lo que él me cuenta. Espero.');
+  }
+  if (s.how === 'fired' && s.heavy) return main('Estaba trabajando. Lo que hizo se perdió.');
+  if (s.all) return main('Un error avisa. El silencio, no: para eso es el reloj.');
+  switch (s.how) {
+    case 'done':
+      return main('Tardó más que mi reloj, pero me iba avisando.');
+    case 'failed':
+      return main('Falló, y lo supe en el acto. Él sigue ahí.');
+    case 'fired':
+      return main('Se fue, y este es otro. Mandale una caja.');
+    case null:
+      return main('Mandale una caja. Espero lo que da el reloj.');
+  }
 }
 
 /** Lesson 06: a worker is born with its task and can be cut in the middle. */

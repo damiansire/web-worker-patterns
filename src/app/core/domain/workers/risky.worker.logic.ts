@@ -1,17 +1,42 @@
+import { countPrimesFor } from './primes.worker.logic';
+
+/** What main asks of the worker in lesson 05, as it arrives. */
+export type Job = { box: 'heavy' } | { box: 'broken'; text: string } | { box: 'endless' };
+export type Box = Job['box'];
+
+/** The only two things the worker says: that it is halfway and that it finished. */
+export type News = 'half' | 'done';
+
+/** Half of the heavy box: the same wait on any device, because it is about waiting. */
+const HALF_MS = 1800;
 /**
- * Lógica pura de la "tarea riesgosa" del ejemplo 05 (manejo de errores).
- *
- * Parsea un payload JSON y devuelve cuántas claves de primer nivel tiene el
- * objeto. Si el payload no es JSON válido, `JSON.parse` lanza un `SyntaxError`
- * REAL (no un error artificial): ese es justamente el error que el worker deja
- * propagar para que el main lo capture con `onerror`.
- *
- * Al ser una función pura se testea sin worker ni interfaz (Vitest).
+ * The loop would take a whole core until somebody ends this worker. If nobody does, it is let go
+ * after this, without a word: main, which only knows what it is told, cannot tell.
  */
-export function riskyTask(payload: string): number {
-  const parsed: unknown = JSON.parse(payload); // lanza SyntaxError si el JSON está roto
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('El payload no es un objeto JSON');
+const LOOP_MS = 5000;
+
+/**
+ * Three boxes for the same worker. The heavy one takes a while and says how it goes. The broken
+ * one is a text cut short: reading it fails for real, and on purpose nobody catches it in here.
+ * The endless one goes round and round and never says a thing.
+ */
+export function openBox(
+  job: Job,
+  say: (news: News) => void,
+  now: () => number = () => performance.now(),
+): void {
+  switch (job.box) {
+    case 'heavy':
+      countPrimesFor(HALF_MS, now);
+      say('half');
+      countPrimesFor(HALF_MS, now);
+      break;
+    case 'broken':
+      JSON.parse(job.text);
+      break;
+    case 'endless':
+      for (const from = now(); now() - from < LOOP_MS;);
+      return;
   }
-  return Object.keys(parsed).length;
+  say('done');
 }
