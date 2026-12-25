@@ -59,7 +59,7 @@ export class Foto {
     },
   },
   {
-    note: 'Él la arregla en su hilo, y manda franja por franja.',
+    note: 'La arreglo en mi hilo, y mando franja por franja.',
     file: 'worker.js',
     code: `addEventListener('message', ({ data }) => {
   for (const franja of cortar(data)) {
@@ -164,7 +164,7 @@ worker.postMessage({ canvas }, [canvas]);`,
     },
   },
   {
-    note: 'El mismo reloj, en su hilo: no me espera.',
+    note: 'El mismo reloj, en mi hilo: no espero a main.',
     file: 'worker.js',
     code: `addEventListener('message', ({ data }) => {
   const suyo = data.canvas;
@@ -173,7 +173,7 @@ worker.postMessage({ canvas }, [canvas]);`,
     angular: 'same',
   },
   {
-    note: 'Pero la página no la ve: eso es solo mío.',
+    note: 'Pero la página no la veo: es solo de main.',
     file: 'worker.js',
     code: `document.title = 'Tic, tac';
 // ReferenceError:
