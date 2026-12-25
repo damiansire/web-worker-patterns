@@ -62,7 +62,7 @@ export const EXAMPLES: WorkerExample[] = [
     i18nKey: 'examples.04-offloading-computation',
     demo: 'offload',
     workerFactory: () =>
-      new Worker(new URL('../workers/primes.worker', import.meta.url), { type: 'module' }),
+      new Worker(new URL('../workers/photo.worker', import.meta.url), { type: 'module' }),
     snippets: PHOTO_SNIPPETS,
   },
   {
