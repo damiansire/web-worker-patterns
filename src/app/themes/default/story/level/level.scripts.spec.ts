@@ -500,12 +500,18 @@ describe('los guiones de los niveles', () => {
     ['prologue', 2],
     ['queue', 1],
   ] as const)(
-    '%s: si no arranca con la última caja lo dice, y el nivel sigue',
+    '%s: si no arranca con la última caja, la estrella ya está: viene otro, o queda así',
     async (id, order) => {
-      const { texts, won, goodbye } = await playThrough(id, { workerBreaks: order });
-      expect(texts).toContain('Uy, no pude arrancar. Pero era para mí.');
-      expect(won).toEqual(['saw', 'fixed', 'knows']);
-      expect(texts.at(-1)).toBe(goodbye);
+      const go = (gaveUp: boolean) => playThrough(id, { workerBreaks: order, gaveUp });
+      const [again, skip] = [await go(false), await go(true)];
+      for (const { texts, won, asked, goodbye } of [again, skip]) {
+        expect(texts).toContain('Uy, no pude arrancar. ¿Probamos de nuevo?');
+        expect(won).toEqual(['saw', 'fixed', 'knows']);
+        expect(asked.filter((ids) => ids.includes('skip'))).toEqual([['again', 'skip']]);
+        expect(texts.at(-1)).toBe(goodbye);
+      }
+      const dones = [again, skip].map(({ events }) => events.filter((e) => e === 'deliver').length);
+      expect(dones[0]).toBe(dones[1] + 1);
     },
   );
 

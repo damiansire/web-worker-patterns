@@ -190,24 +190,29 @@ export const WHO: readonly Choice[] = [
 /** Time to see what main left done, before another box comes. */
 export const LOOK_MS = 1100;
 
-/** You gave it to the worker, and that was the right answer: the star comes before the work. */
+/**
+ * You gave it to the worker, and that was the right answer: the star comes before the work. So if he
+ * breaks nobody has to call another one, and the box can also be left like that.
+ */
 export async function heDoesIt(play: LevelPlay, bravo: string): Promise<WorkerWork> {
   await play.scene.workerEnter();
-  await play.hand();
-  play.win('knows');
-  // Main says it: over the worker's head there is a box, and no room for words.
-  const told = play.say('main', bravo);
-  const work = await play.workerWorks(SHORT_MS);
-  if ('ms' in work) {
-    await play.scene.deliver(work.answer);
-    play.scene.celebrate('worker');
-    await told;
-  } else {
+  for (;;) {
+    await play.hand();
+    play.win('knows');
+    // Main says it: over the worker's head there is a box, and no room for words.
+    const told = play.say('main', bravo);
+    const work = await play.workerWorks(SHORT_MS);
+    if ('ms' in work) {
+      await play.scene.deliver(work.answer);
+      play.scene.celebrate('worker');
+      await told;
+      return work;
+    }
     await play.scene.fumble();
     await told;
-    await play.say('worker', 'Uy, no pude arrancar. Pero era para mí.');
+    play.show('worker', 'Uy, no pude arrancar. ¿Probamos de nuevo?');
+    if ((await play.ask(AGAIN, { id: 'skip', label: 'Seguir' })) === 'skip') return work;
   }
-  return work;
 }
 
 /** It is over: the worker goes back in while main is still telling it. */
