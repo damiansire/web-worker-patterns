@@ -2,8 +2,8 @@ import { Snippet } from '../../../../core/domain/examples/code-flavor';
 import { ScriptedScene } from '../story.levels';
 
 /**
- * The code of each level: what has just happened in the scene, in the order it happened, told by
- * main in one line per piece. It comes in whole and still, when the play is over.
+ * The code of each level: what has just happened in the scene, in the order it happened, told in
+ * one line per piece by whoever does it. It comes in whole and still, when the play is over.
  */
 export interface CodeStep extends Snippet {
   note: string;
@@ -213,7 +213,40 @@ export class LaFila {
     angular: 'same',
   },
   {
-    note: 'Con un worker, la bandeja queda vacía.',
+    note: 'De a pedazos: entre uno y otro, miro la bandeja.',
+    file: 'de-a-pedazos.js',
+    code: `const pausa = () =>
+  new Promise((r) => setTimeout(r));
+
+async function contarTodo(pedazos) {
+  let total = 0;
+  for (const pedazo of pedazos) {
+    total += contarPrimos(pedazo);
+    await pausa(); // acá miro la bandeja
+  }
+  return total;
+}`,
+    angular: {
+      file: 'primos.ts',
+      code: `const pausa = () =>
+  new Promise((r) => setTimeout(r));
+
+@Injectable({ providedIn: 'root' })
+export class Primos {
+  readonly total = signal(0);
+
+  async contarTodo(pedazos: Pedazo[]) {
+    for (const pedazo of pedazos) {
+      const mas = contarPrimos(pedazo);
+      this.total.update((t) => t + mas);
+      await pausa(); // acá miro la bandeja
+    }
+  }
+}`,
+    },
+  },
+  {
+    note: 'Si no se puede cortar, a un worker: bandeja vacía.',
     file: 'main.js',
     code: `const worker = new Worker(
   new URL('./worker.js', import.meta.url),
@@ -240,39 +273,6 @@ export class Primos {
       this.total.set(data);
       worker.terminate();
     };
-  }
-}`,
-    },
-  },
-  {
-    note: 'La otra salida: hacer la caja de a pedazos.',
-    file: 'de-a-pedazos.js',
-    code: `const pausa = () =>
-  new Promise((r) => setTimeout(r));
-
-async function procesar(cosas) {
-  for (const [i, c] of cosas.entries()) {
-    hacer(c);
-    // cada 500 miro la bandeja
-    if (i % 500 === 0) await pausa();
-  }
-}`,
-    angular: {
-      file: 'procesador.ts',
-      code: `const pausa = () =>
-  new Promise((r) => setTimeout(r));
-
-@Injectable({ providedIn: 'root' })
-export class Procesador {
-  readonly hechas = signal(0);
-
-  async procesar(cosas: Cosa[]) {
-    for (const [i, c] of cosas.entries()) {
-      hacer(c);
-      this.hechas.set(i + 1);
-      // cada 500 miro la bandeja
-      if (i % 500 === 0) await pausa();
-    }
   }
 }`,
     },
@@ -320,17 +320,20 @@ export class Reloj {
     },
   },
   {
-    note: 'El ventilador, con CSS: el compositor no me pregunta nada.',
-    file: 'ventilador.css',
+    note: 'El ventilador y la tira los muevo yo, con CSS.',
+    file: 'pagina.css',
     code: `.ventilador {
   animation: girar 0.9s linear infinite;
 }
-
-/* transform: lo mueve el compositor */
 @keyframes girar {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* más alta que su caja: se desliza */
+.tira {
+  overflow-y: auto;
 }`,
     angular: 'same',
   },

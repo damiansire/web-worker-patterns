@@ -1,5 +1,5 @@
-import { PRIMES_BOX } from '../scene/scene.box';
-import { AGAIN, LevelPlay, MainWork, WorkerWork } from './level.play';
+import { Box, PRIMES_BOX } from '../scene/scene.box';
+import { AGAIN, Choice, LevelPlay, MainWork, WorkerWork } from './level.play';
 
 /**
  * What the levels have in common: it happens to you, you see the way out, and then another box
@@ -11,7 +11,7 @@ export interface LevelScript {
   opening?(play: LevelPlay): Promise<void>;
   /** The box falls on main. `again` goes straight to it. Gives the first star. */
   happens(play: LevelPlay, again: boolean): Promise<void>;
-  /** The same box, for a worker. Gives the second star. */
+  /** The same box, and a way out of waiting for it. Gives the second star. */
   solved(play: LevelPlay): Promise<void>;
   /** Another box: who should have it? Resolves with the right answer. Gives the third star. */
   chooses(play: LevelPlay): Promise<void>;
@@ -19,6 +19,8 @@ export interface LevelScript {
   missing: string;
   /** What is left of the level. */
   goodbye: string;
+  /** How everything is for whoever comes back once it was all found out. */
+  known?(play: LevelPlay): void;
 }
 
 /** How long main has the box. Long enough to notice, and never more than 2.5 s. */
@@ -27,6 +29,8 @@ export const LONG_MS = 2200;
 export const SHORT_MS = 1200;
 /** If nobody knocks on the door by then, main does. */
 const KNOCK_MS = 7000;
+/** Lets the box go. Touching the box itself does the same. */
+const DROP: Choice = { id: 'drop', label: 'Soltar la caja', icon: 'box', who: 'main' };
 
 /** Plays a level. Whoever had already fixed it goes straight to what is missing. */
 export async function playLevel(
@@ -36,6 +40,7 @@ export async function playLevel(
 ): Promise<void> {
   const known = !fromTheTop && play.has('fixed');
   let chose = known && play.has('knows');
+  if (known && play.has('saw')) level.known?.(play);
   if (!known) {
     await level.opening?.(play);
     await level.happens(play, false);
@@ -58,33 +63,41 @@ export async function playLevel(
 
 /**
  * The box hangs over main until you let it go, and then it is his. This is the only wait of the
- * level: `again` skips it, because the button that brought you here was already it.
+ * level: `again` skips it, because the button that brought you here was already it. Resolves with
+ * what was answered, too.
  */
 export async function theBoxFalls(
   play: LevelPlay,
   {
     ask,
+    choices = [DROP],
     ready = '¡Ahí va! Prepará el dedo.',
     note,
     before,
     again,
+    silent,
   }: {
     ask: string;
+    /** Any of them lets the box go. */
+    choices?: readonly Choice[];
     ready?: string;
     note: string;
     /** What has to be going when it falls. */
     before?: () => Promise<void>;
     again: boolean;
+    /** Nothing at all moves meanwhile. */
+    silent?: boolean;
   },
-): Promise<MainWork> {
+): Promise<MainWork & { answer: string }> {
   play.hang(PRIMES_BOX);
+  let answer = DROP.id;
   if (!again) {
     play.show('main', ask);
-    await play.ask({ id: 'drop', label: 'Soltar la caja', icon: 'box', who: 'main' });
+    answer = await play.ask(...choices);
   }
   play.show('main', ready);
   await (before?.() ?? play.wait(again ? 1400 : 1000));
-  return play.mainWorks({ ms: LONG_MS, note });
+  return { ...(await play.mainWorks({ ms: LONG_MS, note, silent })), answer };
 }
 
 /** The worker is called. You can knock on the door; if you don't, main does. */
@@ -120,6 +133,34 @@ export async function theWorkerDoesIt(
     await play.scene.fumble();
     await tryAnother(play);
   }
+}
+
+/** Another box hangs over main: who does it? */
+export function whoDoesIt(play: LevelPlay, ask: string): Promise<string> {
+  play.show('main', ask);
+  return play.ask(
+    { id: 'main', label: 'Main', who: 'main' },
+    { id: 'worker', label: 'Un worker', who: 'worker' },
+  );
+}
+
+/** You gave it to the worker, and that was the right answer: the star comes before the work. */
+export async function heDoesIt(
+  play: LevelPlay,
+  { box, limit, bravo }: { box?: Box; limit: number; bravo: string },
+): Promise<WorkerWork> {
+  await play.scene.workerEnter();
+  await play.hand(box);
+  play.win('knows');
+  // Main says it: over the worker's head there is a box, and no room for words.
+  const told = play.say('main', bravo);
+  const work = await play.workerWorks(limit);
+  if ('ms' in work) {
+    await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);
+    play.scene.celebrate('worker');
+  } else await play.scene.fumble();
+  await told;
+  return work;
 }
 
 /** The script of the worker didn't arrive, or it broke. Nobody pretends that it did. */

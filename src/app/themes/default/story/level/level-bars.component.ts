@@ -18,17 +18,22 @@ import { LevelFace } from './level-face.component';
           <default-level-face [who]="lane.lane" />
           <div class="track" [class.is-off]="lane.lane === 'worker' && !workerIn()">
             @for (job of lane.jobs; track $index) {
-              <span class="job" [style.left.%]="job.left" [style.width.%]="job.width"></span>
-              @if (job.text) {
-                <span
-                  class="took"
-                  [class.is-out]="job.textOut"
-                  [style.left.%]="job.left + (job.textOut ? job.width : 0)"
-                  [style.width.%]="job.textOut ? null : job.width"
-                >
-                  <i class="box"></i>{{ job.text }}
-                </span>
-              }
+              <span
+                class="job"
+                [class.is-piece]="inPieces()"
+                [style.left.%]="job.left"
+                [style.width.%]="job.width"
+              ></span>
+            }
+            @if (lane.took; as took) {
+              <span
+                class="took"
+                [class.is-out]="took.out"
+                [style.left.%]="took.left + (took.out ? took.width : 0)"
+                [style.width.%]="took.out ? null : took.width"
+              >
+                <i class="box"></i>{{ took.text }}
+              </span>
             }
             @for (left of lane.ticks; track $index) {
               <i class="tick" [style.left.%]="left"></i>
@@ -59,6 +64,7 @@ export class LevelBars {
   readonly worker = input(false);
 
   private readonly round = computed(() => this.rounds().at(-1) ?? null);
+  protected readonly inPieces = computed(() => !!this.round()?.pieces);
   /** A bar is still growing. */
   private readonly going = computed(
     () => this.round()?.jobs.some((job) => job.to === null) ?? false,
@@ -71,6 +77,7 @@ export class LevelBars {
       return (['main', 'worker'] as Lane[]).map((lane) => ({
         lane,
         jobs: [],
+        took: null,
         taps: [],
         ticks: [],
       }));
@@ -83,7 +90,7 @@ export class LevelBars {
   );
   protected readonly text = computed(() => {
     const round = this.round();
-    if (!round?.jobs.length || this.going()) return '';
+    if (!round || round.jobs.length < (round.pieces ?? 1) || this.going()) return '';
     return roundText(round);
   });
   protected readonly before = computed(() => {

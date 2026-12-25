@@ -6,11 +6,15 @@ import type { Load, Scene, SceneTouch, Who } from '../scene/scene';
 import type { Mood } from '../story.music.logic';
 import { createPace } from '../story.pace';
 import type { StarId } from '../story.stars';
-import { Lane, Round, Tap, tappedAt } from '../story.taps';
-import type { PageParts } from './level.page';
+import { Lane, longestMs, Round, Tap, tappedAt, waitOf } from '../story.taps';
+import type { PageParts, Thing } from './level.page';
+import type { Sliced } from './level.slices';
+
+/** The compositor isn't in the scene with the other two: he is under the page. */
+export type Cast = Who | 'compositor';
 
 /** Who says a line. A note is said by nobody: main is busy, he can't talk. */
-export type Speaker = Who | 'note';
+export type Speaker = Cast | 'note';
 
 export interface Line {
   who: Speaker;
@@ -22,8 +26,12 @@ export interface Choice {
   id: string;
   label: string;
   /** Whose job it would be: the button wears their face and their color. */
-  who?: Who;
+  who?: Cast;
+  /** It has no button of its own: it is answered by touching that thing of the page. */
+  thing?: Thing;
   icon?: 'box' | 'door' | 'page' | 'again';
+  /** The box, cut into this many pieces. The button shows it. */
+  pieces?: number;
   /** There is a star to win there. */
   star?: boolean;
 }
@@ -34,21 +42,28 @@ export const AGAIN: Choice = { id: 'again', label: 'Otra vez', icon: 'again' };
 export interface PlayHost {
   scene: Scene;
   page: PageParts;
-  /** The heavy job, for a fixed time, on the thread that calls it. */
-  work: (ms: number) => TimedCount;
+  /** The heavy job, for a fixed time, on the thread that calls it. It can go on `from` a limit. */
+  work: (ms: number, from?: number) => TimedCount;
   /** A new worker that does that very job up to a given number (`primes.worker`). */
   newWorker: () => WorkerLike;
   has: (star: StarId) => boolean;
   /** Saves the star and takes it to the title. */
   win: (star: StarId) => void;
   mood: (mood: Mood) => void;
+  /** How many times the music was cut, because main came late to it. Null if nobody hears it. */
+  musicCuts: () => number | null;
   /** The ice of the page breaks: main is back. */
   iceBreaks: () => void;
+  /** The lid under the page: the compositor comes out. */
+  hatchOpens: () => void;
   /** The code of the level comes in, whole and still. */
   showCode: () => void;
   /** The level starts again, from its first line. */
   restart: () => void;
 }
+
+/** What main's music did while he worked. Null with the sound off. */
+export type Music = 'cut' | 'whole' | null;
 
 /** How main's go at the box went. All measured. */
 export interface MainWork extends TimedCount {
@@ -58,6 +73,7 @@ export interface MainWork extends TimedCount {
   to: number;
   /** What was touched meanwhile. */
   taps: Tap[];
+  music: Music;
 }
 
 export type WorkerWork = { ms: number; count: number; taps: readonly Tap[] } | { error: string };
@@ -89,7 +105,15 @@ export class LevelPlay {
   readonly choices = signal<readonly Choice[]>([]);
   /** The page doesn't answer: main has the box. */
   readonly iced = signal(false);
+  /** Meanwhile, how long he is going to be away, in ms: a ring in the corner empties in that time. */
+  readonly ring = signal<number | null>(null);
+  /** Until somebody asks for him, all that is seen of the compositor is his hand. */
+  readonly compositor = signal<'hidden' | 'out'>('hidden');
+  /** Something of his is moving: he turns the crank. */
+  readonly cranks = signal(true);
   readonly rounds = signal<readonly Round[]>([]);
+  /** The line that no touch should pass, in ms, once there is one. */
+  readonly goal = signal<number | null>(null);
   readonly paused = signal(false);
   /** The script said all it had to say: what is left is going on, or playing again. */
   readonly told = signal(false);
@@ -105,6 +129,11 @@ export class LevelPlay {
   /** Main has the box: touches wait. */
   private taken = false;
   private waiting: Tap[] = [];
+  /** He has it in pieces: he gets to them in between. */
+  private slicing = false;
+  /** How long a job in pieces was on pause: in its round, that time doesn't exist. */
+  private rested = 0;
+  private restedAt = 0;
 
   constructor(private readonly host: PlayHost) {}
 
@@ -162,8 +191,12 @@ export class LevelPlay {
   async ask(...choices: Choice[]): Promise<string> {
     this.alive();
     this.choices.set(choices);
+    // Whoever asks waits for you. After the last line, nobody does.
+    const his = this.line()?.who === 'main' && !this.told();
+    if (his) this.scene.listen(true);
     const id = await new Promise<string>((answer) => (this.answer = answer));
     this.alive();
+    if (his) this.scene.listen(false);
     return id;
   }
 
@@ -179,6 +212,7 @@ export class LevelPlay {
   async invite(choice: Choice, ms: number): Promise<void> {
     this.inviting = true;
     await Promise.race([this.ask(choice), this.wait(ms)]);
+    this.scene.listen(false);
     this.inviting = false;
     this.answer = null;
     this.choices.set([]);
@@ -220,6 +254,12 @@ export class LevelPlay {
     ]);
   }
 
+  /** Somebody asked for the compositor: the lid opens, and there he is. */
+  meetCompositor(): void {
+    this.compositor.set('out');
+    this.host.hatchOpens();
+  }
+
   /** The last round, with something new in it. */
   private add(news: Partial<Round>): void {
     this.rounds.update((rounds) => [
@@ -229,20 +269,33 @@ export class LevelPlay {
   }
 
   // ── The work ──
+  /** From here on, what does the music do? Whether it was cut is counted by whoever plays it. */
+  private listenToMusic(): () => Music {
+    const before = this.host.musicCuts();
+    return () => {
+      const after = this.host.musicCuts();
+      if (before === null || after === null) return null;
+      return after > before ? 'cut' : 'whole';
+    };
+  }
+
   /**
    * Main does the job himself. With a `note` it is a heavy one: the page gets iced and stops for
    * real, for about `ms`. Everything that has to be seen meanwhile is on the screen before that,
    * because nobody draws until it ends. When this resolves the ice is off, and whatever is said
    * right after changes together with it. A light one doesn't take the bars from the two clocks.
+   * A `silent` one leaves nothing at all moving, not even the ring.
    */
   async mainWorks({
     ms,
     note,
     load,
+    silent = false,
   }: {
     ms: number;
     note?: string;
     load?: Load;
+    silent?: boolean;
   }): Promise<MainWork> {
     await this.scene.dropOnMain(load);
     this.alive();
@@ -256,11 +309,13 @@ export class LevelPlay {
     if (counts && (!last?.ticks || last.jobs.length)) this.open();
     if (note) {
       this.iced.set(true);
+      if (!silent) this.ring.set(ms);
       this.show('note', note);
     }
     await painted();
     await painted();
     this.alive();
+    const music = this.listenToMusic();
     const from = performance.now();
     const done = this.host.work(ms); // <- the page stops here
     const to = performance.now();
@@ -273,6 +328,7 @@ export class LevelPlay {
       .map((tap) => ({ ...tap, handled: Math.max(tap.handled, to) }));
     this.taken = false;
     this.iced.set(false);
+    this.ring.set(null);
     if (note) this.host.iceBreaks();
     if (counts) {
       this.add({ jobs: [{ lane: 'main', from, to }], taps });
@@ -280,7 +336,67 @@ export class LevelPlay {
         this.add({ start: Math.min(from, ...taps.map((tap) => tap.at)) - LEAD_MS });
       }
     }
-    return { ...done, from, to, ms: to - from, taps };
+    return { ...done, from, to, ms: to - from, taps, music: music() };
+  }
+
+  /**
+   * The same job, one piece at a time. After each one he stops for a moment and the browser brings
+   * him whatever came: a touch waits for one piece at most. Nothing gets iced, and everything is
+   * drawn as often as he stops.
+   */
+  async mainWorksInPieces({
+    ms,
+    pieces,
+    meanwhile,
+  }: {
+    ms: number;
+    pieces: number;
+    meanwhile: string;
+  }): Promise<Sliced & TimedCount & { music: Music }> {
+    await this.scene.dropOnMain();
+    this.alive();
+    this.open({ pieces });
+    this.slicing = true;
+    this.rested = 0;
+    this.show('main', meanwhile);
+    await painted();
+    await painted();
+    this.alive();
+
+    const music = this.listenToMusic();
+    const clock = () => performance.now() - this.rested;
+    const jobs: { lane: Lane; from: number; to: number }[] = [];
+    let { limit, count } = { limit: 1, count: 0 };
+    for (let i = 1; i <= pieces; i++) {
+      const from = clock();
+      const piece = this.host.work(ms / pieces, limit);
+      const to = clock();
+      limit = piece.limit;
+      count += piece.count;
+      jobs.push({ lane: 'main', from, to });
+      this.add({ jobs: [...jobs], start: jobs[0].from - LEAD_MS });
+      this.scene.piece(i);
+      // <- And here he looks at his tray. With 0, the timers that are due would wait for the next one.
+      await this.wait(1);
+    }
+    // The ones of the last piece come right after it.
+    await new Promise((flushed) => setTimeout(flushed, FLUSH_MS));
+    this.alive();
+    this.slicing = false;
+    this.rested = 0;
+    const end = jobs[jobs.length - 1].to;
+    const round = this.rounds()[this.rounds().length - 1];
+    const taps = round.taps.filter((tap) => tap.at < end);
+    this.add({ taps });
+    return {
+      limit,
+      count,
+      pieces,
+      longest: longestMs(round),
+      stops: jobs.slice(1).reduce((all, { from }, i) => all + from - jobs[i].to, 0),
+      waits: taps.map(waitOf),
+      music: music(),
+    };
   }
 
   /** The worker takes a box. You were asked to touch main meanwhile: it counts from here. */
@@ -303,6 +419,8 @@ export class LevelPlay {
       start: Math.min(from, ...early) - LEAD_MS,
       jobs: [{ lane: 'worker', from, to: null }],
     });
+    // Main has nothing to do but wait for your touches.
+    this.scene.listen(true);
     const worker = this.host.newWorker();
     this.owned.add(worker);
     const result = await new Promise<{ count: number } | { error: string }>((resolve) => {
@@ -316,7 +434,7 @@ export class LevelPlay {
       worker.postMessage({ command: 'compute', limit });
     });
     const to = performance.now();
-    this.alive();
+    this.scene.listen(false);
     this.add({ jobs: [{ lane: 'worker', from, to }] });
     worker.terminate();
     this.owned.delete(worker);
@@ -362,8 +480,10 @@ export class LevelPlay {
     if (!this.rounds().length) this.open();
     const { jobs, taps, ticks } = this.rounds()[this.rounds().length - 1];
     // Once the box is done the round is over, and what it left on the screen is being told.
-    if (ticks || jobs.some((job) => job.to !== null)) return;
-    this.add({ taps: [...taps, { at, handled, spot }] });
+    if (ticks || (!this.slicing && jobs.some((job) => job.to !== null))) return;
+    const tap = { at: at - this.rested, handled: handled - this.rested, spot };
+    this.add({ taps: [...taps, tap] });
+    if (this.slicing) this.host.scene.tray.pass(taps.length + 1);
   }
 
   onTouch({ who, at, x, y }: SceneTouch): void {
@@ -396,6 +516,7 @@ export class LevelPlay {
   pause(): void {
     if (this.paused() || this.over) return;
     this.paused.set(true);
+    this.restedAt = performance.now();
     this.pace.pause();
     this.host.scene.pause(true);
     this.host.page.pause(true);
@@ -404,6 +525,7 @@ export class LevelPlay {
   resume(): void {
     if (!this.paused() || this.over) return;
     this.paused.set(false);
+    if (this.slicing) this.rested += performance.now() - this.restedAt;
     this.host.scene.pause(false);
     this.host.page.pause(false);
     this.pace.resume();

@@ -14,22 +14,30 @@ const REACHED: TimedCount = { limit: 90_001, count: 8713 };
 const RIGHT: Record<ScriptedScene, string> = {
   prologue: 'worker',
   counter: 'main',
-  queue: 'main',
+  queue: 'worker',
   fan: 'css',
 };
 const WRONG: Record<ScriptedScene, string> = {
   prologue: 'main',
   counter: 'worker',
-  queue: 'worker',
+  queue: 'main',
   fan: 'main',
 };
 const SCENES = Object.keys(RIGHT) as ScriptedScene[];
+/** Who moves each thing of the page in "Lo que no se congela". */
+const WHOSE = ['clock: main', 'fan: compositor', 'strip: compositor'];
 
 interface Player {
   /** Touches each time main has the box; the last one repeats. */
   taps: number[];
   /** How many times to give the last box to the wrong one. */
   mistakes: number;
+  /** In how many pieces to cut the box of the queue, each time it is asked; the last one repeats. */
+  cuts: string[];
+  /** Touches while main does it in pieces: one each time a piece starts, in the first ones. */
+  tapsInPieces: number;
+  /** What to do when there was nothing to see: `again` or `skip`. */
+  gaveUp: boolean;
   /** Whether to knock on the door, or to let main do it. */
   knocks: boolean;
   /** Stars from other days. */
@@ -38,13 +46,25 @@ interface Player {
   workerBreaks: boolean;
   /** Another touch comes when main has just finished. */
   late: boolean;
+  /** What is going to stop in "Lo que no se congela", or `drop` for "No sé". */
+  bet: string;
+  /** Slides the strip while main is busy. */
+  slides: boolean;
+  /** Plays with the sound on. */
+  sound: boolean;
 }
+
+/** Main schedules the music this far ahead: away for longer than that, and it is cut. */
+const MUSIC_AHEAD_MS = 160;
 
 /** Plays a level until its goodbye, with everything around it made of paper. */
 async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const { knocks = false, stars = [], workerBreaks = false, late = false } = player;
   const taps = [...(player.taps ?? [3])];
+  const cuts = [...(player.cuts ?? ['25'])];
   let mistakes = player.mistakes ?? 0;
+  let inPieces = 0;
+  let musicCuts = 0;
   const lines: Line[] = [];
   const asked: string[][] = [];
   const won: StarId[] = [];
@@ -52,6 +72,10 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const limits: number[] = [];
   let breaks = workerBreaks;
   let restarted = false;
+  /** Each time the page got stuck: the ring of the corner, and whether the crank was turning. */
+  const stuck: { ms: number; ring: number | null; cranks: boolean }[] = [];
+  /** What had just been said when the compositor came out. */
+  let cameOut: string | undefined;
 
   const page: PageParts = {
     workerReady: () => {
@@ -79,13 +103,21 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       return Promise.resolve('ReferenceError: document is not defined');
     },
     spin: (by) => events.push(`spin ${by}`),
+    credit: (thing, by) => events.push(`${thing}: ${by}`),
+    forgetBet: () => undefined,
+    slid: () => player.slides ?? false,
   };
 
   const tray = new Proxy({}, { get: () => () => Promise.resolve() });
+  const balls = {
+    fill: (spots: readonly unknown[]) => events.push(`${spots.length} balls`),
+    take: () => events.push('takes them'),
+  };
   // Whatever the scene is asked to do is just written down.
   const scene = new Proxy({} as Scene, {
     get: (_, name: string) => {
       if (name === 'tray') return tray;
+      if (name === 'balls') return balls;
       return () => {
         events.push(name);
         // While the box comes down he still answers: these don't count as waiting.
@@ -120,8 +152,18 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     scene,
     page,
     newWorker,
-    work: (ms) => {
+    work: (ms, from) => {
       expect(ms).toBeLessThanOrEqual(2500);
+      if (ms > MUSIC_AHEAD_MS) musicCuts++;
+      if (from !== undefined) {
+        // One piece: the clock moves and nothing else does. The touch comes in when it ends.
+        const at = performance.now();
+        blocked += ms;
+        if (from === 1) inPieces = player.tapsInPieces ?? 3;
+        if (inPieces-- > 0) setTimeout(() => play.touch(at));
+        return { limit: from + 100, count: 10 };
+      }
+      if (play.iced()) stuck.push({ ms, ring: play.ring(), cranks: play.cranks() });
       const n = ms ? (taps.length > 1 ? taps.shift()! : taps[0]) : 0;
       // The clock of the test doesn't move meanwhile: the touches come from a little before.
       const now = performance.now();
@@ -133,7 +175,9 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     has: (star) => stars.includes(star) || won.includes(star),
     win: (star) => won.push(star),
     mood: () => undefined,
+    musicCuts: () => (player.sound ? musicCuts : null),
     iceBreaks: () => events.push('ice breaks'),
+    hatchOpens: () => events.push('hatch'),
     showCode: () => events.push('code'),
     restart: () => (restarted = true),
   });
@@ -145,11 +189,16 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   for (let i = 0; i < 3000 && !over; i++) {
     const line = play.line();
     if (line && lines.at(-1) !== line) lines.push(line);
+    if (play.compositor() === 'out') cameOut ??= line?.text ?? '';
     const ids = play.choices().map((c) => c.id);
     if (ids.length && (knocks || ids[0] !== 'knock')) {
       asked.push(ids);
       events.push(`ask ${ids.join('/')}`);
-      play.choose(ids.length === 1 ? ids[0] : mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
+      if (ids.length === 1) play.choose(ids[0]);
+      else if (ids.includes('skip')) play.choose(player.gaveUp ? 'skip' : 'again');
+      else if (ids.includes('100')) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
+      else if (ids.includes('strip')) play.choose(player.bet ?? 'clock');
+      else play.choose(mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
     }
     await vi.advanceTimersByTimeAsync(100);
   }
@@ -161,14 +210,27 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     events,
     limits,
     restarted,
+    stuck,
+    cameOut,
     goodbye: level.goodbye,
     missing: level.missing,
   };
 }
 
+/** How long the page was blocked in a test: time that passed without any timer running. */
+let blocked = 0;
+
 describe('los guiones de los niveles', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    blocked = 0;
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + blocked);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   it.each(SCENES)('%s: se juega de punta a punta y da las tres estrellas, en orden', async (id) => {
     const { won, texts, goodbye, restarted } = await playThrough(id);
@@ -181,7 +243,11 @@ describe('los guiones de los niveles', () => {
     '%s: sólo espera a que sueltes la caja, y a tu respuesta del final',
     async (id) => {
       const { asked } = await playThrough(id);
-      expect(asked.map((ids) => ids.length > 1 || ids[0])).toEqual(['drop', true, 'again']);
+      const waits = asked.map((ids) => ids.length > 1 || ids[0]);
+      // In the queue the scissors are yours, too; and with the fan, a bet lets the box go.
+      if (id === 'queue') expect(waits).toEqual(['drop', true, true, 'again']);
+      else if (id === 'fan') expect(waits).toEqual([true, true, 'again']);
+      else expect(waits).toEqual(['drop', true, 'again']);
     },
   );
 
@@ -195,7 +261,13 @@ describe('los guiones de los niveles', () => {
     const goes = [
       await playThrough(id),
       await playThrough(id, { taps: [1], mistakes: 1 }),
-      await playThrough(id, { taps: [0, 4], knocks: true }),
+      await playThrough(id, { taps: [0, 4], knocks: true, tapsInPieces: 0, cuts: ['4', '100'] }),
+      await playThrough(id, { taps: [4], cuts: ['4', '25'] }),
+      await playThrough(id, { bet: 'fan', slides: true }),
+      await playThrough(id, { bet: 'strip' }),
+      await playThrough(id, { bet: 'drop' }),
+      await playThrough(id, { sound: true }),
+      await playThrough(id, { sound: true, slides: true }),
     ];
     for (const line of new Set(goes.flatMap((go) => go.texts))) {
       expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
@@ -209,7 +281,7 @@ describe('los guiones de los niveles', () => {
     '%s: errar no cierra nada: pasa de verdad y se vuelve a preguntar',
     async (id) => {
       const { won, asked } = await playThrough(id, { mistakes: 2 });
-      expect(asked.filter((ids) => ids.length > 1)).toHaveLength(3);
+      expect(asked.filter((ids) => ids.includes(RIGHT[id]))).toHaveLength(3);
       expect(won).toEqual(['saw', 'fixed', 'knows']);
     },
   );
@@ -219,7 +291,9 @@ describe('los guiones de los niveles', () => {
     async (id) => {
       const back = await playThrough(id, { stars: ['saw', 'fixed', 'knows'] });
       expect(back.texts).toEqual([back.goodbye]);
-      expect(back.events).toEqual(['code', 'ask again']);
+      expect(back.events.slice(-2)).toEqual(['code', 'ask again']);
+      // Nothing happens again: at most, who moves each thing is already there.
+      expect(back.events.slice(0, -2)).toEqual(id === 'fan' ? WHOSE : []);
       expect(back.won).toEqual([]);
     },
   );
@@ -257,6 +331,41 @@ describe('los guiones de los niveles', () => {
     expect(won).toEqual(['saw', 'fixed', 'knows']);
   });
 
+  it('en la fila, a quien no quiere tocar no se lo encierra: ve el resto igual', async () => {
+    const { won, asked } = await playThrough('queue', {
+      taps: [0, 0, 2],
+      gaveUp: true,
+      tapsInPieces: 0,
+    });
+    expect(asked.slice(0, 3)).toEqual([['drop'], ['again', 'skip'], ['4', '25', '100']]);
+    expect(won).toEqual(['fixed', 'saw', 'knows']);
+  });
+
+  it('si los pedazos son muy largos la raya se pasa, y quedan los cortes más finos', async () => {
+    const { asked, texts, won } = await playThrough('queue', { cuts: ['4', '25'] });
+    expect(asked.filter((ids) => ids.includes('100'))).toEqual([
+      ['4', '25', '100'],
+      ['25', '100'],
+    ]);
+    expect(texts).toContain('El que más esperó: 0,6\xa0s. Pasó la raya.');
+    expect(texts).toContain('Ninguno pasó la raya. El peor esperó menos de 0,1\xa0s.');
+    expect(won).toEqual(['saw', 'fixed', 'knows']);
+  });
+
+  it('con pedazos largos no se gana por no haber tocado', async () => {
+    const { asked, texts } = await playThrough('queue', { cuts: ['4', '100'], tapsInPieces: 0 });
+    expect(texts).toContain('No tocaste. Habrías esperado hasta 0,6\xa0s.');
+    expect(asked.filter((ids) => ids.includes('100'))).toHaveLength(2);
+    expect(texts).toContain('Ni un toque. Habrías esperado menos de 0,1\xa0s.');
+  });
+
+  it('la caja cerrada no se corta: la tijera rebota y la pregunta es quién la hace', async () => {
+    const { events } = await playThrough('queue');
+    const last = events.lastIndexOf('ask main/worker');
+    expect(events.slice(0, last).filter((e) => e === 'cut')).toHaveLength(2); // the second, for nothing
+    expect(events.slice(last)).not.toContain('cut');
+  });
+
   it.each(['prologue', 'queue', 'fan'] as const)(
     '%s: el worker cuenta hasta el mismo número al que llegó main',
     async (id) => {
@@ -275,6 +384,12 @@ describe('los guiones de los niveles', () => {
     const { texts } = await playThrough('prologue', { taps: [0, 2], late: true });
     expect(texts).toContain('Volví. Con la caja puesta no me tocaste.');
     expect(texts).toContain('Volví. Me tocaste 2 veces y no te contesté.');
+  });
+
+  it('los toques que esperaron vuelven como pelotas, y main las levanta: ninguno se pierde', async () => {
+    const { events } = await playThrough('prologue', { taps: [4] });
+    expect(events.indexOf('4 balls')).toBeGreaterThan(events.indexOf('ice breaks'));
+    expect(events.indexOf('takes them')).toBeGreaterThan(events.indexOf('thaw'));
   });
 
   it('los toques que se dicen son los que se hicieron', async () => {
@@ -296,6 +411,83 @@ describe('los guiones de los niveles', () => {
     expect(texts).toContain('Uy, no pude arrancar. Probemos de nuevo.');
     expect(asked.slice(0, 2)).toEqual([['again'], ['drop']]);
     expect(won).toEqual(['saw', 'fixed', 'knows']);
+  });
+
+  it('la primera vez que la página se traba no se mueve nada; desde la segunda, un aro', async () => {
+    const [first, ...later] = (await playThrough('prologue', { mistakes: 1 })).stuck;
+    expect(first.ring).toBeNull();
+    expect(later).toHaveLength(1);
+    for (const id of SCENES.slice(1)) later.push(...(await playThrough(id)).stuck);
+    for (const { ms, ring } of later) expect(ring).toBe(ms);
+  });
+
+  it.each([
+    ['clock', '¡Le diste! Se frenó mi reloj: lo muevo con JavaScript.'],
+    ['fan', 'El ventilador siguió. Se frenó mi reloj: lo muevo con JavaScript.'],
+    ['strip', 'La tira siguió. Se frenó mi reloj: lo muevo con JavaScript.'],
+    ['drop', 'Volví. Se frenó mi reloj: lo muevo con JavaScript.'],
+  ])('se apuesta antes de verlo, y errar no saca nada: %s', async (bet, told) => {
+    const { texts, asked, won } = await playThrough('fan', { bet });
+    expect(asked[0]).toEqual(['clock', 'fan', 'strip', 'drop']);
+    expect(texts).toContain(told);
+    expect(won).toEqual(['saw', 'fixed', 'knows']);
+  });
+
+  it('el compositor sale recién cuando main pregunta quién movía lo que no se frenó', async () => {
+    const still = await playThrough('fan');
+    expect(still.cameOut).toBe('¿Y quién movía el ventilador, si yo estaba ocupado?');
+    expect(still.events.filter((event) => event.includes(': '))).toEqual(WHOSE);
+    expect(still.events.filter((event) => event === 'hatch')).toHaveLength(1);
+    // Only to whoever slid it with main busy: it followed them.
+    const slid = await playThrough('fan', { slides: true });
+    expect(slid.cameOut).toBe('La tira te siguió. ¿Quién la movía, si yo estaba ocupado?');
+    for (const id of SCENES.slice(0, -1)) {
+      expect((await playThrough(id)).cameOut, id).toBeUndefined();
+    }
+  });
+
+  it('su manivela gira mientras algo suyo se mueve, y nada más', async () => {
+    const { stuck } = await playThrough('fan', { mistakes: 1 });
+    expect(stuck.map(({ cranks }) => cranks)).toEqual([true, false, true]);
+  });
+
+  it('a quien vuelve por la última estrella, el compositor ya lo espera afuera', async () => {
+    const { cameOut, events, asked } = await playThrough('fan', { stars: ['saw', 'fixed'] });
+    expect(cameOut).toBeDefined();
+    expect(events).not.toContain('hatch'); // he was already there: nothing opens
+    expect(events.slice(0, 3)).toEqual(WHOSE);
+    expect(asked[0]).toEqual(['main', 'css']);
+  });
+
+  it.each([
+    ['prologue', ['¿Oíste? La música también se cortó: la toco yo.']],
+    ['counter', ['Mi música también se cortó: va con un reloj mío.']],
+    ['queue', ['¿Oíste? En pedazos, mi música no se corta.']],
+    [
+      'fan',
+      [
+        '¿Oíste? Mi música se cortó y el tambor no. ¿Quién más hay?',
+        'El tambor no: ese lo toca el hilo de audio.',
+      ],
+    ],
+  ] as const)(
+    '%s: de la música se habla con el sonido prendido, y sin él nadie la nombra',
+    async (id, told) => {
+      const about = ({ texts }: { texts: string[] }) =>
+        texts.filter((text) => /oíste|música|tambor/i.test(text));
+      expect(about(await playThrough(id, { sound: true }))).toEqual(told);
+      expect(about(await playThrough(id))).toEqual([]);
+    },
+  );
+
+  it('en la fila, main dice que la música no se corta sólo cuando fue así', async () => {
+    const LINE = '¿Oíste? En pedazos, mi música no se corta.';
+    const { texts } = await playThrough('queue', { sound: true, cuts: ['4', '25'] });
+    expect(texts.filter((text) => text === LINE)).toHaveLength(1);
+    // Not after the four long ones: those did cut it.
+    expect(texts.indexOf(LINE)).toBeGreaterThan(
+      texts.indexOf('En más pedazos, miro más seguido. ¿En cuántos?'),
+    );
   });
 
   it('si golpeás la puerta entra enseguida; si no, golpea main', async () => {

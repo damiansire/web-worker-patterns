@@ -1,3 +1,6 @@
+/** What moves in the page of "Lo que no se congela". One of them is main's. */
+export type Thing = 'clock' | 'fan' | 'strip';
+
 /**
  * What a script can do with the "tu página" window. The window is a component
  * (`level-page.component.ts`); the tests of the scripts bring their own. The two clocks tell
@@ -19,6 +22,12 @@ export interface PageParts {
   workerRetitles(title: string): Promise<string>;
   /** The "cargando" sign turns, moved by main with JavaScript or by the browser with CSS. */
   spin(by: 'main' | 'css' | null): void;
+  /** It is known by now who moves this thing: his face goes under it. */
+  credit(thing: Thing, by: 'main' | 'compositor'): void;
+  /** What was bet was already answered: its mark goes away. */
+  forgetBet(): void;
+  /** Whether the strip was slid while the page was iced, the last time it was. */
+  slid(): boolean;
   /** Everything that moves in it stops where it is, or goes on. */
   pause(on: boolean): void;
 }

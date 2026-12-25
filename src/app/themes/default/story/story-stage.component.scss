@@ -94,7 +94,7 @@
 .lv-tight {
   display: none !important;
 }
-@media (max-width: 620px) {
+@media (max-width: 620px), (max-height: 460px) {
   .lv-roomy {
     display: none !important;
   }
@@ -109,6 +109,47 @@
   40% {
     transform: scale(1.12);
   }
+}
+
+/* ─── The room: each level has its own wall, and the light goes to whoever acts ─── */
+.lv[data-scene] {
+  --floor: #f6ebdb;
+
+  .jh-lamp,
+  .jh-paper,
+  .jh-pool,
+  .jh-slab {
+    display: none;
+  }
+  .jh-light {
+    display: inline;
+    transition: opacity 0.35s;
+  }
+  /* Straight on the wall, the grey of the paper can't be read. */
+  .lv-before {
+    color: var(--ink);
+  }
+}
+.lv[data-scene='prologue'] {
+  --wall: #c98a6e;
+  --wall-lit: #e3b89f;
+}
+.lv[data-scene='counter'] {
+  --wall: #c4a15c;
+  --wall-lit: #e2ca94;
+}
+.lv[data-scene='queue'] {
+  --wall: #8fa88a;
+  --wall-lit: #bccdb7;
+}
+.lv[data-scene='fan'] {
+  --wall: #7f8fb0;
+  --wall-lit: #b3bfd6;
+}
+.lv[data-lit='main'] .jh-svg:not(.jh-worker-acts) .jh-light-worker,
+.lv[data-lit='worker'] .jh-light-main,
+.lv[data-lit='compositor'] .jh-light {
+  opacity: 0;
 }
 
 /* ─── The stage: main under the keyboard, and the pause ─── */
@@ -298,6 +339,135 @@
   .lv .lv-code-btn {
     padding-inline: 9px;
     font-size: 14px;
+  }
+}
+
+/* ─── A phone lying down: the title goes over the scene, which needs all the height ─── */
+@media (max-height: 460px) {
+  .lv[data-view='wide'] {
+    position: relative;
+    row-gap: 0;
+    min-height: 286px;
+
+    .lv-head {
+      position: absolute;
+      z-index: 9;
+      inset: 4px 6px auto;
+      gap: 6px;
+      min-height: 0;
+      padding: 0;
+      /* What is under it can still be touched. */
+      pointer-events: none;
+
+      > * {
+        pointer-events: auto;
+      }
+    }
+    .lv-title {
+      font-size: 17px;
+      white-space: nowrap;
+    }
+    .lv-stars {
+      margin-left: auto;
+      font-size: 19px;
+    }
+    .lv-tools {
+      margin-left: 0;
+    }
+    .lv-set {
+      --talk: 17px;
+      gap: 6px;
+    }
+
+    .lv-bubble {
+      min-height: 3.6em;
+      padding: 0.45em 1.15em 0.45em 0.8em;
+    }
+    /* It would end up over the title. */
+    .lv-before {
+      display: none;
+    }
+    /* Low and wide: over him is what is at hand. */
+    .lv-talk[data-who='worker'] {
+      bottom: calc(100% - var(--y0) - var(--u) * 298);
+      left: calc(var(--x0) + var(--u) * 740);
+      width: min(var(--u) * 576 + 12px, 100% - var(--x0) - var(--u) * 740 - 4px);
+      font-size: 15px;
+
+      .lv-tail {
+        left: calc(var(--u) * 378);
+      }
+    }
+    /* Next to him there is no room for words: they go where main talks, with his face on them. */
+    .lv-talk[data-who='compositor'] {
+      right: calc(100% - var(--x0) - var(--u) * 336);
+      left: auto;
+      top: auto;
+      bottom: calc(100% - var(--y0) - var(--u) * 424);
+      width: min(max(var(--u) * 428, 250px), var(--x0) + var(--u) * 336 - 12px);
+
+      .lv-tail {
+        display: none;
+      }
+      .lv-who {
+        position: absolute;
+        bottom: calc(100% - 4px);
+        left: 0.9em;
+        display: block;
+        width: 2em;
+      }
+    }
+    .lv-page {
+      left: calc(var(--x0) + var(--u) * 596);
+      top: calc(var(--y0) + var(--u) * 114);
+      width: calc(var(--u) * 420);
+      height: calc(var(--u) * 300);
+    }
+    .lv-actions {
+      gap: 5px;
+    }
+    .lv-act {
+      min-height: 44px;
+      padding-block: 0.15em;
+      line-height: 1.15;
+    }
+    .lv-meaning {
+      width: 47cqw;
+      padding: 0.4em 0.7em;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .lv-bars {
+      --track: 1.3em;
+    }
+    /* The second button goes over them. */
+    &:has(.lv-act + .lv-act, .lv-meaning) .lv-bars {
+      visibility: hidden;
+    }
+    .lv-stopped {
+      grid-template-columns: auto auto;
+
+      h2 {
+        grid-column: 1 / -1;
+      }
+    }
+    /* Over the title, too: its own button closes it. */
+    .lv-side {
+      z-index: 10;
+    }
+  }
+}
+@media (max-width: 760px) and (max-height: 460px) {
+  .lv[data-view='wide'] .lv-set {
+    --talk: 16px;
+  }
+  .lv[data-view='wide'] .lv-act {
+    padding-inline: 0.7em;
+  }
+}
+@media (max-width: 700px) and (max-height: 460px) {
+  .lv[data-view='wide'] .lv-set {
+    --talk: 15px;
   }
 }
 

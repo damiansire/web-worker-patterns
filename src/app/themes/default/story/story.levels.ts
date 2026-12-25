@@ -75,7 +75,7 @@ export const LEVELS: readonly Level[] = [
     chapter: 'play',
     title: 'La fila de main',
     scene: 'queue',
-    idea: 'lo cortito lo hago yo; lo largo, un worker',
+    idea: 'si se puede cortar, puedo yo; si no, un worker',
     minutes: 2,
   },
   {

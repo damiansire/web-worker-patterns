@@ -3,7 +3,7 @@ import { ScriptedScene } from '../story.levels';
 import { Star } from '../story.stars';
 import { LevelFace } from './level-face.component';
 import { LevelStar } from './level-star.component';
-import { SCREEN_PARTS } from './level.parts';
+import { partsOf } from './level.parts';
 
 /** The three stars of the level and how each one is won, and what each thing on the screen is. */
 @Component({
@@ -27,7 +27,7 @@ import { SCREEN_PARTS } from './level.parts';
     <ul>
       @for (part of parts(); track part.id) {
         <li>
-          @if (part.id === 'main' || part.id === 'worker') {
+          @if (part.id === 'main' || part.id === 'worker' || part.id === 'compositor') {
             <default-level-face [who]="part.id" />
           } @else {
             <i [attr.data-part]="part.id" aria-hidden="true"></i>
@@ -86,9 +86,26 @@ import { SCREEN_PARTS } from './level.parts';
       i[data-part='page'] {
         background: linear-gradient(var(--pp-sand) 32%, var(--ink) 32% 42%, #fff 42%);
       }
+      i[data-part='ring'] {
+        width: 1.7em;
+        height: 1.7em;
+        margin-inline: 0.15em;
+        border-radius: 50%;
+        background:
+          radial-gradient(var(--pp-sand) 0 0.26em, var(--ink) 0.27em 0.36em, transparent 0.37em),
+          conic-gradient(#fff 0 35%, #6cc3ba 35%);
+      }
       i[data-part='tray'] {
         border-radius: 0.2em 0.2em 0.5em 0.5em;
         background: linear-gradient(#fff 45%, var(--ink) 45% 55%, var(--pp-peach) 55%);
+      }
+      i[data-part='line'] {
+        border-block: 0;
+        border-inline: 0;
+        border-radius: 0;
+        background:
+          linear-gradient(var(--ink) 60%, transparent 0) 58% 0 / 3px 0.4em repeat-y,
+          linear-gradient(var(--thread-main) 0 0) 0 50% / 46% 0.5em no-repeat;
       }
       i[data-part='bars'] {
         background: linear-gradient(#cfe4f5 42%, var(--ink) 42% 52%, var(--pp-violet-2) 52%);
@@ -99,5 +116,12 @@ import { SCREEN_PARTS } from './level.parts';
 export class LevelHelp {
   readonly scene = input.required<ScriptedScene>();
   readonly stars = input.required<readonly Star[]>();
-  protected readonly parts = computed(() => SCREEN_PARTS[this.scene()]);
+  protected readonly parts = computed(() =>
+    partsOf(
+      this.scene(),
+      this.stars()
+        .filter((star) => star.earned)
+        .map((star) => star.id),
+    ),
+  );
 }

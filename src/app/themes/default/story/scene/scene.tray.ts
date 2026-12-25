@@ -17,6 +17,8 @@ export interface Tray {
   fill(n: number): void;
   /** Main takes the first card. Resolves when he has it. */
   take(): Promise<void>;
+  /** The `n`th one came while he looks at the tray: in, stamped and out. */
+  pass(n: number): void;
   /** `due` ticks fall: one stays in the slot and the others bounce off. */
   ticks(due: number): Promise<void>;
 }
@@ -65,6 +67,16 @@ export function createTray(
   };
   const dur = (s: number) => (calm ? 0.001 : s);
 
+  const cardWith = (text: string) => {
+    const card = svgEl(inside, 'g');
+    svgEl(card, 'rect', { class: 'jh-card', x: -15, y: -44, width: 30, height: 44, rx: 5 });
+    svgEl(card, 'text', {
+      class: text.length > 2 ? 'jh-card-text is-long' : 'jh-card-text',
+      y: -21,
+      'text-anchor': 'middle',
+    }).textContent = text;
+    return card;
+  };
   const clockFace = (parent: SVGGElement) => {
     const tick = svgEl(parent, 'g');
     svgEl(tick, 'circle', { class: 'jh-tick-face', r: 16 });
@@ -86,14 +98,8 @@ export function createTray(
       clear();
       const shown = Math.min(n, MAX_CARDS);
       cards = Array.from({ length: shown }, (_, i) => {
-        const card = svgEl(inside, 'g');
-        svgEl(card, 'rect', { class: 'jh-card', x: -15, y: -44, width: 30, height: 44, rx: 5 });
-        const t = svgEl(card, 'text', {
-          class: 'jh-card-text',
-          y: -21,
-          'text-anchor': 'middle',
-        });
-        t.textContent = i === shown - 1 && n > shown ? `+${n - shown + 1}` : String(i + 1);
+        const last = i === shown - 1 && n > shown;
+        const card = cardWith(last ? `+${n - shown + 1}` : String(i + 1));
         const x = (i - (shown - 1) / 2) * CARD_STEP;
         gsap.fromTo(
           card,
@@ -133,6 +139,28 @@ export function createTray(
           }),
         );
       }),
+    pass(n) {
+      const card = cardWith(String(n));
+      const stamp = svgEl(card, 'g', { class: 'jh-stamp' });
+      svgEl(stamp, 'circle', { r: 10 });
+      svgEl(stamp, 'path', { d: 'M-4.6 0L-1.2 3.8L5 -3.8' });
+      // One next to the other: they come faster than they go.
+      const x = (((n - 1) % MAX_CARDS) - (MAX_CARDS - 1) / 2) * CARD_STEP;
+      gsap.set(stamp, { x: 13, y: -45, scale: 0, transformOrigin: '50% 50%' });
+      gsap
+        .timeline({ onComplete: () => card.remove() })
+        .fromTo(
+          card,
+          { x, y: calm ? -22 : -70, opacity: 0 },
+          { y: -22, opacity: 1, duration: dur(0.12), ease: 'power2.in' },
+        )
+        .to(stamp, { scale: 1, duration: dur(0.12), ease: 'back.out(3)' })
+        .to(
+          card,
+          { y: calm ? -22 : -80, opacity: 0, duration: dur(0.22), ease: 'power1.in' },
+          '+=0.4',
+        );
+    },
     ticks: (due) =>
       new Promise((done) => {
         clear();

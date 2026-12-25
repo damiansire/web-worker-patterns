@@ -1,0 +1,268 @@
+/*
+ * Everything in units of the scene (`--k` is how much one measures here), over the drawing. What has
+ * to move with main busy are the `div`s: they only turn.
+ */
+:host {
+  --k: calc(var(--u) * var(--size, 1));
+  --teal: #8fd3cd;
+  --teal-2: #57aea6;
+  position: absolute;
+  left: calc(var(--x0) + var(--u) * var(--cx) - var(--k) * 110);
+  top: calc(var(--y0) + var(--u) * var(--cy) - var(--k) * 140);
+  width: calc(var(--k) * 270);
+  height: calc(var(--k) * 190);
+  pointer-events: none;
+}
+.all {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+svg {
+  display: block;
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* ─── What is there ─── */
+.light {
+  fill: #fffdf8;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+:host(.is-talking) .light {
+  opacity: 1;
+}
+.wood,
+.edge,
+.disc,
+.handle,
+.skin,
+.dark,
+.cap,
+.visor {
+  stroke: var(--ink);
+  stroke-width: 3.2;
+}
+.wood {
+  fill: var(--pp-sand);
+}
+.edge {
+  fill: #d8c199;
+}
+.hole {
+  fill: var(--pp-ink-2);
+  stroke: var(--ink);
+  stroke-width: 3.2;
+}
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+}
+.belt-ink,
+.arm-ink {
+  fill: none;
+  stroke: var(--ink);
+}
+.belt-in,
+.arm-in {
+  fill: none;
+  stroke: var(--teal);
+}
+/* It goes to the page: over him, or under the scene. */
+:host-context([data-view='tall']) .belt {
+  transform: scaleY(-1);
+  transform-origin: 0 53.685%;
+}
+.belt-ink {
+  stroke-width: 7;
+}
+.belt-in {
+  stroke: #d5efec;
+  stroke-width: 2.6;
+}
+.disc {
+  fill: #fffdf8;
+}
+.hub {
+  fill: var(--ink);
+}
+.handle {
+  fill: #f3c24f;
+}
+
+/* ─── The crank ─── */
+.turns {
+  position: absolute;
+  left: calc(var(--k) * 168);
+  top: calc(var(--k) * 68);
+  width: calc(var(--k) * 68);
+  height: calc(var(--k) * 68);
+}
+.turns,
+.arm,
+.bob {
+  will-change: transform;
+  animation: turn 1.4s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* His hand goes around and doesn't turn: what the crank turns, this turns back. */
+.arm {
+  position: absolute;
+  left: calc(var(--k) * -28);
+  top: calc(var(--k) * 14);
+  width: calc(var(--k) * 100);
+  height: calc(var(--k) * 130);
+  transform-origin: 80% 15.385%;
+  animation-direction: reverse;
+}
+.arm-ink {
+  stroke-width: 17.5;
+}
+.arm-in {
+  stroke-width: 11;
+}
+.dark {
+  fill: var(--teal-2);
+}
+/* What is under the floor can't be seen. */
+.under {
+  clip-path: inset(-100% -100% 19.5% -100%);
+}
+:host(:not(.is-out)) .his-arm,
+:host(.is-out) .hidden-arm {
+  visibility: hidden;
+}
+:host(.is-resting) :is(.turns, .arm, .bob),
+:host(.is-paused) :is(.turns, .arm, .bob) {
+  animation-play-state: paused;
+}
+
+/* ─── He comes out ─── */
+.lid {
+  transform: scaleY(0);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.him {
+  visibility: hidden;
+  transform: translateY(80%);
+}
+.name {
+  opacity: 0;
+}
+:host(.is-out) {
+  .ajar {
+    visibility: hidden;
+  }
+  .lid {
+    transform: none;
+    transition: transform 0.28s cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+  .him {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) 0.12s;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .name {
+    opacity: 1;
+    transition: opacity 0.25s 0.5s;
+  }
+}
+.bob {
+  animation-name: bob;
+  animation-timing-function: ease-in-out;
+}
+@keyframes bob {
+  25% {
+    transform: translateY(1.6%) rotate(1.2deg);
+  }
+  75% {
+    transform: translateY(-1.2%) rotate(-1deg);
+  }
+}
+
+/* ─── Himself ─── */
+.skin {
+  fill: var(--teal);
+}
+.belly {
+  fill: #c3e7e3;
+}
+.white {
+  fill: #fffdf8;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.ink {
+  fill: var(--ink);
+}
+/* He keeps an eye on main; when he talks, it is to you. */
+.pupil {
+  transform: translate(-3px, -1.5px);
+  transition: transform 0.2s;
+}
+:host(.is-talking) .pupil {
+  transform: none;
+}
+.cheek {
+  fill: #f08d7c;
+  opacity: 0.5;
+}
+.mouth {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4.2;
+}
+:host(.is-talking) .mouth {
+  fill: var(--ink);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: talk 0.17s ease-in-out infinite alternate;
+}
+:host(.is-paused) .mouth {
+  animation-play-state: paused;
+}
+@keyframes talk {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1.3);
+  }
+}
+.cap {
+  fill: var(--teal-2);
+}
+.visor {
+  fill: var(--pp-sand);
+}
+.name rect {
+  fill: var(--pp-well);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.name text {
+  fill: var(--ink);
+  font: 700 20px var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turns,
+  .arm,
+  .bob {
+    animation-duration: 6s;
+  }
+  :host(.is-out) :is(.lid, .him, .name) {
+    transition: none;
+  }
+}

@@ -3,10 +3,10 @@ import { inFlavor } from '../../../../core/domain/examples/code-flavor';
 import { CodeFlavorService } from '../../../../core/services/code-flavor.service';
 import { DefaultCodeBlock } from '../../primitives/default-code-block.component';
 import { DefaultCodeFlavor } from '../../primitives/default-code-flavor.component';
-import type { Who } from '../scene/scene';
 import { ScriptedScene } from '../story.levels';
 import { LevelFace } from './level-face.component';
 import { LEVEL_CODE } from './level.code';
+import type { Cast } from './level.play';
 
 /**
  * The code of what happened in the scene, in the order it happened. It doesn't write itself nor
@@ -78,10 +78,16 @@ export class LevelCode {
   protected readonly steps = computed(() =>
     LEVEL_CODE[this.scene()].map((step) => {
       const shown = inFlavor(step, this.flavor());
-      const who: Who = step.file === 'worker.js' ? 'worker' : 'main';
+      const who = tellerOf(step.file);
       return { ...shown, note: step.note, who, badge: badgeOf(shown, step.waits) };
     }),
   );
+}
+
+/** Each piece is told by whoever is going to do what it says. */
+function tellerOf(file: string): Cast {
+  if (file.endsWith('.css')) return 'compositor';
+  return file === 'worker.js' ? 'worker' : 'main';
 }
 
 function badgeOf({ file, same }: { file: string; same: boolean }, waits?: boolean): string | null {

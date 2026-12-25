@@ -7,6 +7,7 @@ describe('level layout', () => {
     ['una laptop', 1367, 875, 'wide', 'beside'],
     ['una laptop chica', 1062, 768, 'wide', 'over'],
     ['un celular acostado', 828, 390, 'wide', 'over'],
+    ['un celular chico acostado', 614, 360, 'wide', 'over'],
     ['un celular', 374, 844, 'tall', 'below'],
     ['una tableta parada', 804, 1180, 'tall', 'below'],
   ] as const)('en %s la charla y el código van donde entran', (_, width, height, view, place) => {

@@ -9,7 +9,10 @@
 //   04  corriendo el worker y después main, el resultado de main no se veía nunca
 //   --  la lección siguiente se abría con el scroll de la anterior
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
+//   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
+//   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
+//   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
 //   12  un solo worker sumaba y nadie pisaba a nadie: ahora son dos sobre la misma memoria
@@ -374,6 +377,140 @@ await check('01 · con main ocupado, los tics del worker no paran', async (page)
   assert(main.gap > worker.gap * 2.5, 'el reloj de main no se frenó, o el del worker también');
 });
 
+await check('02 · con la caja en pedazos, main contesta entre uno y otro', async (page) => {
+  await openExample(page, '02-main-thread');
+  const level = await playerOf(page);
+  // Asked now: with main busy, the page wouldn't answer where it is.
+  const { x, y } = await page.getByRole('button', { name: 'Tocame', exact: true }).boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const tap = async (times, everyMs) => {
+    for (let i = 0; i < times; i++) {
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        const at = { x: x + 20, y: y + 20, button: 'left', clickCount: 1 };
+        void cdp.send('Input.dispatchMouseEvent', { type, ...at });
+      }
+      await page.waitForTimeout(everyMs);
+    }
+  };
+  const wholeMs = await watchFreezes(page);
+  await level.press('Soltar la caja');
+  await tap(14, 300);
+  await level.says('me esperaron en la bandeja');
+  const whole = await wholeMs();
+  assert(whole > 1500, `la caja entera trabó a main solo ${whole}ms`);
+
+  await level.press('En 25 pedazos');
+  await level.says('Un pedazo, un vistazo');
+  const longestMs = await watchFreezes(page);
+  await tap(12, 170);
+  await level.says('Ninguno pasó la raya'); // measured by the level, touch by touch
+  const longest = await longestMs();
+  assert(longest < 200, `el pedazo más largo trabó a main ${longest}ms`);
+
+  // The one that comes closed can't be cut: that is what the worker is for.
+  await level.press('Un worker');
+  await page
+    .getByRole('link', { name: /^Seguir:/ })
+    .first()
+    .waitFor({ timeout: 30_000 });
+  const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
+  assert(await stars.isVisible(), 'faltan estrellas al final');
+  return `entera ${whole}ms · el pedazo más largo ${longest || 'menos de 50'}ms`;
+});
+
+await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo movía', async (page) => {
+  await openExample(page, '16-compositor-vs-main');
+  const level = await playerOf(page);
+  await page.evaluate(() => {
+    const probe = { drawnAt: null, longTasks: [] };
+    window.__probe = probe;
+    new MutationObserver(() => {
+      const ring = document.querySelector('.lv-page .ring');
+      if (!ring || probe.watched) return;
+      probe.watched = true;
+      // Like in 04: it tells when the browser got to draw it. With main busy, nobody would.
+      new ResizeObserver(() => (probe.drawnAt ??= performance.now())).observe(ring);
+    }).observe(document.body, { subtree: true, childList: true });
+    new PerformanceObserver((list) => {
+      for (const { startTime, duration } of list.getEntries()) {
+        probe.longTasks.push({ startTime, duration });
+      }
+    }).observe({ entryTypes: ['longtask'] });
+  });
+
+  // The bet is on the page itself: its things are the buttons.
+  await level.press('tira');
+  await level.says('La tira siguió. Se frenó mi reloj');
+  const { drawnAt, longTasks } = await page.evaluate(() => window.__probe);
+  const freeze = longTasks.reduce((a, b) => (b.duration > a.duration ? b : a));
+  assert(freeze.duration > 1500, `la caja trabó a main solo ${freeze.duration}ms`);
+  assert(
+    drawnAt !== null && drawnAt <= freeze.startTime,
+    'el aro no llegó a verse antes de la traba',
+  );
+  const his = page.getByText('tira: de eso se ocupa el compositor');
+  assert((await his.count()) === 0, 'la respuesta estaba a la vista antes de la pregunta');
+  await level.says('Yo, el compositor');
+  await his.waitFor({ state: 'attached', timeout: 5_000 });
+
+  await level.press('Main, con JavaScript');
+  await level.says('Se frenó conmigo');
+  await level.press('El compositor, con CSS');
+  await level.says('Siguió girando sin mí');
+  const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
+  await stars.waitFor({ timeout: 30_000 });
+});
+
+await check('sonido · la música se corta con main, y el tambor sigue sin él', async (page) => {
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode) {
+        // It keeps the last 0.7 s that sounded. Read as soon as main is back, all of it is from
+        // when he was busy.
+        const ear = new AnalyserNode(this.context, { fftSize: 32768 });
+        const wave = new Float32Array(ear.fftSize);
+        connect.call(this, ear);
+        window.__heard = { audio: this.context, whileBusy: null };
+        let last = performance.now();
+        setInterval(() => {
+          const now = performance.now();
+          if (now - last > 1500) {
+            ear.getFloatTimeDomainData(wave);
+            window.__heard.whileBusy = wave.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+          }
+          last = now;
+        }, 20);
+      }
+      return connect.call(this, to, ...rest);
+    };
+  });
+  const audioIs = (state) =>
+    page.waitForFunction((s) => window.__heard?.audio.state === s, state, { timeout: 5_000 });
+  const whileBusy = () => page.evaluate(() => window.__heard.whileBusy);
+
+  await openExample(page, 'prologo');
+  let level = await playerOf(page);
+  await level.press('Música y sonidos');
+  await audioIs('running');
+  await level.press('Pausa');
+  await audioIs('suspended');
+  await level.press('Seguir');
+  await audioIs('running');
+  await level.press('Soltar la caja');
+  await level.says('la toco yo');
+  const alone = await whileBusy();
+  assert(alone !== null && alone < 0.001, `con main ocupado seguía sonando algo: ${alone}`);
+
+  // The speaker stays as it was left, and here there is a drum that main gave away whole.
+  await openExample(page, '16-compositor-vs-main');
+  level = await playerOf(page);
+  await level.press('No sé');
+  await level.says('Mi música se cortó y el tambor no');
+  const drum = await whileBusy();
+  assert(drum > 0.01, `con main ocupado el tambor no se escuchó: ${drum}`);
+});
+
 await check('01 · salir a mitad de la jugada no deja nada corriendo', async (page) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -592,7 +729,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 20;
+const EXPECTED_CHECKS = 23;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

@@ -1,0 +1,108 @@
+/* In `em`, like the window it is in, and no wider than its place there. */
+:host {
+  --hole: #fffdf8;
+  display: block;
+  width: 4.7em;
+  height: 100%;
+  min-height: 0;
+  font-size: min(1em, 100cqw / 4.7);
+  border: max(2px, 0.16em) solid var(--ink);
+  border-radius: 0.4em;
+  overflow: hidden auto;
+  /* At its end it stays there: the page doesn't go with it. */
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  /* Its own layer, and nothing seen through it: the compositor slides it without asking anybody. */
+  will-change: transform;
+  background: #8fd3cd;
+}
+.film {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.18em 0;
+  /* The holes: a dashed line at each side. */
+  background:
+    linear-gradient(var(--hole) 55%, transparent 0) 0.2em 0.2em / 0.42em 0.82em repeat-y,
+    linear-gradient(var(--hole) 55%, transparent 0) calc(100% - 0.2em) 0.2em / 0.42em 0.82em
+      repeat-y;
+  /* At first sight it is still: it shows by itself that there is more. */
+  animation: peek 1s ease-in-out 0.7s 2;
+}
+@keyframes peek {
+  45% {
+    transform: translateY(-0.9em);
+  }
+}
+svg {
+  flex: none;
+  width: 2.9em;
+  height: 2.9em;
+  border: max(1.5px, 0.11em) solid var(--ink);
+  border-radius: 0.35em;
+  background: #fffdf8;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-fill='main'] {
+  fill: var(--pp-peach-2);
+}
+[data-fill='worker'] {
+  fill: var(--pp-violet-2);
+}
+[data-fill='job'] {
+  fill: var(--pp-ink-2);
+}
+[data-fill='paper'] {
+  fill: var(--pp-well);
+}
+[data-fill='sand'] {
+  fill: var(--pp-sand);
+}
+[data-fill='gold'] {
+  fill: #f3c24f;
+}
+[data-fill='mint'] {
+  fill: var(--pp-green-2);
+}
+[data-fill='line'] {
+  fill: none;
+}
+
+/* The same film, lying down. A wheel only goes up and down: this one is for the finger. */
+@media (pointer: coarse) {
+  :host-context([data-view='tall']) {
+    width: 100%;
+    height: 4.4em;
+    font-size: min(1em, 100cqh / 4.4);
+    overflow: auto hidden;
+    touch-action: pan-x;
+
+    .film {
+      flex-direction: row;
+      width: max-content;
+      height: 100%;
+      padding: 0 0.18em;
+      background:
+        linear-gradient(90deg, var(--hole) 55%, transparent 0) 0.2em 0.16em / 0.82em 0.42em repeat-x,
+        linear-gradient(90deg, var(--hole) 55%, transparent 0) 0.2em calc(100% - 0.16em) / 0.82em
+          0.42em repeat-x;
+      animation-name: peek-aside;
+    }
+  }
+}
+@keyframes peek-aside {
+  45% {
+    transform: translateX(-0.9em);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film {
+    animation: none;
+  }
+}

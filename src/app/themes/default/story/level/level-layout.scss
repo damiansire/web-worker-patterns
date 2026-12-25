@@ -19,7 +19,7 @@
   position: relative;
   min-height: 0;
   overflow: hidden;
-  background: #faf3e9;
+  background: var(--wall, #faf3e9);
 }
 .lv-scene,
 .lv-scene .jh-stage {
@@ -66,6 +66,7 @@
 /* What was said before, for whoever was still reading it. */
 .lv-before {
   overflow: hidden;
+  text-wrap: balance;
   color: var(--ink-muted);
   font-size: 0.72em;
   font-weight: 600;
@@ -115,6 +116,14 @@
   }
 }
 
+.lv-talk[data-who='compositor'] .lv-bubble {
+  --bubble: #d5efec;
+}
+/* Only where the bubble can't be next to him. */
+.lv-bubble .lv-who {
+  display: none;
+}
+
 /* ─── What you can do ─── */
 .lv .lv-act {
   gap: 0.6em;
@@ -131,6 +140,12 @@
 }
 .lv .lv-act.is-plain:hover {
   background: #fff;
+}
+.lv .lv-act.is-compositor {
+  background: #c3e7e3;
+}
+.lv .lv-act.is-compositor:hover {
+  background: #a9dcd6;
 }
 .lv-act default-level-face {
   width: 1.9em;
@@ -171,6 +186,22 @@
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+/* The box of a button, cut in as many pieces as the button says. */
+.lv-cut {
+  flex: none;
+  width: 2.7em;
+
+  rect {
+    fill: var(--pp-ink-2);
+    stroke: var(--ink);
+    stroke-width: 2.4;
+  }
+  path {
+    fill: none;
+    stroke: var(--pp-paper);
+    stroke-width: 1.4;
+  }
 }
 .lv-meaning {
   display: flex;
@@ -235,6 +266,18 @@
     gap: 0.6em;
     justify-items: stretch;
   }
+  /* The cuts, side by side: the finer the more to the right. */
+  .lv-actions:has(.lv-cut) {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  .lv-act:has(.lv-cut) {
+    flex-direction: column;
+    gap: 0.3em;
+    padding-inline: 0;
+    font-size: 0.92em;
+    white-space: nowrap;
+  }
   .lv-page {
     position: absolute;
     z-index: 1;
@@ -264,6 +307,31 @@
       display: none;
     }
   }
+  /* Under the hatch, in front of "tu página". */
+  .lv-compositor {
+    --cx: 764;
+    --cy: 520;
+    --size: 0.94;
+  }
+  /* The compositor's: at his side, on the floor, past the crank. */
+  .lv-talk[data-who='compositor'] {
+    right: auto;
+    left: calc(var(--x0) + var(--u) * 916);
+    top: calc(var(--y0) + var(--u) * 442);
+    bottom: auto;
+    width: min(var(--u) * 400, 100% - var(--x0) - var(--u) * 916 - 12px);
+
+    .lv-tail {
+      top: max(1em, var(--u) * 28);
+      bottom: auto;
+      left: auto;
+      right: calc(100% - 0.02em);
+      transform: scaleX(-1);
+    }
+    .lv-before {
+      display: none;
+    }
+  }
 }
 
 /* ═══ Tall ═══ */
@@ -281,6 +349,14 @@
   }
   .lv-talk[data-who='worker'] {
     --who-x: 762;
+  }
+  .lv-talk[data-who='compositor'] {
+    --who-x: 632;
+  }
+  .lv-compositor {
+    --cx: 632;
+    --cy: 530;
+    --size: 0.86;
   }
   .lv-bubble {
     /* Room for the longest line: nothing below moves with each one. */
@@ -343,6 +419,15 @@
     .lv-window {
       width: 1.4em;
       height: 1.2em;
+    }
+  }
+  /* Three in a row. */
+  .lv-act:has(.lv-cut) {
+    padding-inline: 0.4em;
+    white-space: nowrap;
+
+    .lv-cut {
+      width: 2.3em;
     }
   }
   .lv-stopped {

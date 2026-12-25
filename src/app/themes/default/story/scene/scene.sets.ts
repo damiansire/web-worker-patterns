@@ -10,12 +10,17 @@ export interface SceneSet {
   worker: number;
   door: number;
   /**
-   * Where main leaves a finished box, from his feet: on the side where nothing is said. If that is
-   * where the tray is, on the other one, and then it doesn't stay.
+   * Where main leaves a finished box, from his feet: small, where nothing covers it and it covers
+   * nothing. With no room for it there, it doesn't stay.
    */
   done: { x: number; y: number; scale: number; stays: boolean };
-  /** How low the worker's words come out at his side: where nothing covers the scene. */
-  says: number;
+  /** Where a box that slips from the worker ends, from his feet: on the side where it is seen. */
+  slips: number;
+  /**
+   * Where the scissors wait, by the right side of the box that hangs: how far over its foot, and
+   * how much they turn. With a window at that side, high and pointing down.
+   */
+  scissors: { up: number; tilt: number };
   /** Where the tray goes: its middle, its foot and its size. */
   tray: { x: number; y: number; scale: number };
   /** What always has to be in sight, in units of the drawing. */
@@ -36,16 +41,18 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
   home: {
     worker: WORKER_AT.x,
     door: DOOR_X,
-    done: { x: -186, y: 28, scale: 0.86, stays: false },
-    says: 358,
+    done: { x: -132, y: 26, scale: 0.6, stays: false },
+    slips: 74,
+    scissors: { up: 52, tilt: 14 },
     tray: { x: 690, y: 520, scale: 1 },
     content: CONTENT,
   },
   wide: {
     worker: 1130,
     door: 1222,
-    done: { x: 196, y: 28, scale: 0.86, stays: true },
-    says: 440,
+    done: { x: 150, y: 52, scale: 0.55, stays: true },
+    slips: 74,
+    scissors: { up: 88, tilt: -24 },
     tray: { x: 800, y: 518, scale: 1 },
     content: { x: -92, y: 44, w: 1408, h: 516 },
   },
@@ -53,7 +60,8 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
     worker: 762,
     door: 818,
     done: { x: -82, y: 58, scale: 0.5, stays: true },
-    says: 358,
+    slips: -74,
+    scissors: { up: 52, tilt: 14 },
     tray: { x: 616, y: 558, scale: 0.95 },
     content: { x: 338, y: 86, w: 564, h: 482 },
   },

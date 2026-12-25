@@ -36,14 +36,16 @@ export interface TimedCount {
  * Counts primes for `durationMs` and says how far it got. It is how the levels give main and
  * the worker the SAME job on any device: main works for a fixed time, which feels the same on a
  * fast laptop and on a slow phone, and then the worker is asked for that very `limit` with
- * `countPrimesUpTo`. `now` can be injected so the tests do not spin for real.
+ * `countPrimesUpTo`. The same job can be done in pieces: each one goes on `from` the limit of the
+ * one before. `now` can be injected so the tests do not spin for real.
  */
 export function countPrimesFor(
   durationMs: number,
   now: () => number = () => performance.now(),
+  from = 1,
 ): TimedCount {
   const start = now();
-  let limit = 1;
+  let limit = from;
   let count = 0;
   do {
     for (let i = 0; i < CHECK_EVERY; i++) {

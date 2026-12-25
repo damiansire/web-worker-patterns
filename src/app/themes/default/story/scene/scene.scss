@@ -3,6 +3,9 @@
  * SVG por código), así que todo cuelga de `.jh`. Todo es relleno plano pastel
  * con borde de tinta (`--jh-ink`); los colores salen de los tokens del theme.
  * Los únicos fijos son de la escena: el blanco de los ojos y el dorado de la corona.
+ *
+ * The room is of paper unless whoever uses it says the color of its wall: `--wall` and
+ * `--wall-lit`, where the light falls.
  */
 .jh {
   --jh-ink: var(--ink);
@@ -19,7 +22,6 @@
   --jh-worker: #d9cbf4;
   --jh-worker-light: #ebe2fa;
   --jh-worker-dark: #b9a3ea;
-  --jh-pulse: #3fa456; // el verde de las líneas finas: el pastel no se lee
 
   width: 100%;
 }
@@ -30,7 +32,7 @@
   width: 100%;
   aspect-ratio: 1200 / 560;
   overflow: hidden;
-  background: #faf3e9;
+  background: var(--wall, #faf3e9);
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -62,7 +64,7 @@
 
 /* ── Fondo: papel con grilla, piso de baldosas ── */
 .jh-wall {
-  fill: #faf3e9;
+  fill: var(--wall, #faf3e9);
 }
 .jh-grid-wall,
 .jh-grid-floor {
@@ -71,7 +73,7 @@
   stroke-width: 1.2;
 }
 .jh-floor {
-  fill: #f3eadd;
+  fill: var(--floor, #f3eadd);
 }
 .jh-grid-floor {
   stroke: rgba(80, 60, 35, 0.16);
@@ -87,24 +89,17 @@
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line);
 }
-.jh-slab-main .jh-slab-top {
+.jh-slab-top {
   fill: #fbf6ef;
 }
-.jh-slab-main .jh-slab-side {
+.jh-slab-side {
   fill: var(--pp-peach);
-}
-.jh-slab-worker .jh-slab-top {
-  fill: #fbf6ef;
-}
-.jh-slab-worker .jh-slab-side {
-  fill: var(--pp-violet);
 }
 .jh-trim {
   fill: var(--pp-sand);
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line);
 }
-.jh-trim-line,
 .jh-cord {
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line-thin);
@@ -116,14 +111,6 @@
 .jh-shade {
   fill: var(--jh-ink);
 }
-.jh-red {
-  fill: var(--thread-blocked);
-}
-.jh-tick {
-  stroke: var(--jh-ink);
-  stroke-width: 3;
-}
-.jh-screen-label,
 .jh-plaque-text,
 .jh-badge-text {
   font-family: var(--font-mono);
@@ -141,48 +128,6 @@
   transform: scale(var(--jh-label, 1));
   transform-box: fill-box;
   transform-origin: center;
-}
-.jh-clock .jh-white {
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line-thin);
-}
-.jh-bezel {
-  fill: var(--pp-well);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line);
-}
-.jh-screen {
-  fill: var(--pp-green-tile);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line-thin);
-}
-.jh-grid-line {
-  stroke: var(--jh-ink);
-  stroke-opacity: 0.09;
-  stroke-width: 1;
-}
-.jh-ecg-live,
-.jh-ecg-dead {
-  fill: none;
-  stroke-width: 3;
-}
-.jh-ecg-live {
-  stroke: var(--jh-pulse);
-}
-.jh-ecg-dead {
-  stroke: var(--thread-blocked);
-}
-.jh-screen-label {
-  fill: var(--pp-ink-2);
-  font-size: 10px;
-}
-.jh-led {
-  fill: var(--pp-green-3);
-  stroke: var(--jh-ink);
-  stroke-width: 1.6;
-}
-.jh-led.is-dead {
-  fill: var(--thread-blocked);
 }
 .jh-door-wrap {
   cursor: pointer;
@@ -243,6 +188,17 @@
   fill: #fde3a7;
   opacity: 0.45;
 }
+/* A wall with a color: like on a stage, the light is a flat piece of a lighter one, and a pool on
+   the floor. */
+.jh-light {
+  display: none;
+}
+.jh-beams .jh-light {
+  fill: var(--wall-lit);
+}
+.jh-pools .jh-light {
+  fill: var(--jh-white);
+}
 
 /* A box hangs from where the lamp was: only its light stays. */
 :is(.jh-cord, .jh-lampshade, .jh-bulb) {
@@ -290,8 +246,7 @@
 }
 /* El brillo era del dibujo con volumen: en tinta plana no va. */
 .jh-shine,
-.jh-hat-hi,
-.jh-ball-hi {
+.jh-hat-hi {
   display: none;
 }
 .jh-arm,
@@ -367,7 +322,7 @@
 .jh-tile-text,
 .jh-card-text,
 .jh-tray-label,
-.jh-mark-text {
+.jh-ball-text {
   font-family: var(--font-display);
   font-weight: 800;
   fill: var(--jh-ink);
@@ -385,15 +340,72 @@
   stroke: var(--jh-ink);
   stroke-width: 5;
 }
-.jh-done circle {
+/* The air between the pieces of a box. */
+.jh-cut {
+  fill: none;
+  stroke: var(--pp-paper);
+  stroke-width: 1.5;
+}
+/* The padlock of one that can't be cut. */
+.jh-lock {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line);
+}
+.jh-lock-ink,
+.jh-lock-loop {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 13;
+}
+.jh-lock-loop {
+  stroke: var(--jh-white);
+  stroke-width: 6.5;
+}
+.jh-lock-hole {
+  stroke: var(--jh-ink);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.jh-scissors {
+  pointer-events: none;
+}
+.jh-scissors-ink,
+.jh-scissors-ring {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 15;
+}
+.jh-scissors-ring {
+  stroke: var(--pp-sand);
+  stroke-width: 7.5;
+}
+.jh-scissors-blade {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.jh-scissors-screw {
+  fill: var(--jh-ink);
+}
+.jh-done circle,
+.jh-stamp circle {
   fill: var(--pp-green-2);
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line);
 }
-.jh-done path {
+.jh-done path,
+.jh-stamp path {
   fill: none;
   stroke: var(--jh-ink);
   stroke-width: 5;
+}
+.jh-stamp circle {
+  stroke-width: var(--jh-line-thin);
+}
+.jh-stamp path {
+  stroke-width: 3.6;
 }
 .jh-letter-paper {
   fill: var(--jh-white);
@@ -427,6 +439,10 @@
 }
 .jh-card-text {
   font-size: 22px;
+
+  &.is-long {
+    font-size: 14px;
+  }
 }
 .jh-tick-face {
   fill: var(--jh-white);
@@ -438,44 +454,20 @@
   stroke: var(--jh-ink);
   stroke-width: 3;
 }
-.jh-marks {
+/* Your touches. They are for main, so they are in his color. */
+.jh-ball {
   pointer-events: none;
 }
-.jh-mark {
-  fill: var(--jh-main);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line);
-}
-.jh-mark-text {
-  font-size: 20px;
-}
-/* His, so in his color: the drawing says which one is which. */
 .jh-ball-fill {
   fill: var(--jh-main-dark);
   stroke: var(--jh-ink);
-  stroke-width: var(--jh-line-thin);
+  stroke-width: var(--jh-line);
 }
 .jh-ball-glyph {
   fill: var(--jh-ink);
-  stroke: none;
 }
-.jh-ball-glyph-line {
-  fill: none;
-  stroke: var(--jh-ink);
-  stroke-width: 2.4;
-}
-.jh-leaf {
-  fill: var(--pp-green-2);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line);
-}
-.jh-leaf-light {
-  fill: var(--pp-green);
-}
-.jh-pot {
-  fill: var(--jh-main-dark);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line);
+.jh-ball-text {
+  font-size: 20px;
 }
 .jh-dust {
   fill: var(--pp-line-soft);
@@ -510,9 +502,4 @@
 .jh-pop-strong {
   font-size: 34px;
   fill: var(--jh-gold);
-}
-
-/* Only what the level uses. */
-.jh-bare :is(.jh-clock, .jh-monitor, .jh-front) {
-  display: none;
 }

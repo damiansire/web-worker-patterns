@@ -42,6 +42,12 @@
   border-inline: 1.5px solid var(--ink);
   background: #c9b8ec;
 }
+/* One of the pieces of a box: the air in between is where he looked at his tray. */
+.job.is-piece {
+  min-width: 1px;
+  border-left-width: 0;
+  border-right-width: 1px;
+}
 /* How long it took: at the end of the job, over the touches (they are usually at the start). */
 .took {
   z-index: 1;
