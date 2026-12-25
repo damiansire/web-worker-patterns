@@ -9,6 +9,8 @@ export interface Box {
   tiles?: readonly string[];
   /** One or two lines. */
   words: readonly string[];
+  /** The photo inside, on its face: it doesn't need any words. */
+  print?: Print;
   small?: boolean;
   /** From 1 to 1.5: the bigger the box, the longer the job. */
   size?: number;
@@ -16,7 +18,16 @@ export interface Box {
   locked?: boolean;
 }
 
-/** The heavy job of the levels. */
+/** A photo in small, as it came and once it is fixed: where each image is. */
+export interface Print {
+  old: string;
+  fixed: string;
+}
+
+/** What a job gave: a number and what it counts, a photo, or how a list starts. */
+export type Answer = string | { print: Print } | { list: readonly string[] };
+
+/** The heavy job of the lessons that still count. */
 export const PRIMES_BOX: Box = { tiles: ['2', '3', '5'], words: ['contar', 'primos'] };
 
 /** Room a letter takes, out of its size (the font is monospaced). */
@@ -48,26 +59,38 @@ export function fitWords(words: readonly string[], width: number, max: number): 
 /** How wide the paper with an answer is. */
 export const ANSWER_W = 150;
 
-/** What a job gave, on a sheet of paper: the number, big, and what it counts. */
-export function drawAnswer(parent: SVGGElement, answer: string): void {
+/** What a job gave, on a sheet of paper. */
+export function drawAnswer(parent: SVGGElement, answer: Answer): void {
   parent.replaceChildren();
-  const [, number, what] = /^(\S+)\s*(.*)$/.exec(answer) ?? [, answer, ''];
-  svgEl(parent, 'rect', {
-    class: 'jh-letter-paper',
-    x: -ANSWER_W / 2,
-    y: -76,
-    width: ANSWER_W,
-    height: 76,
-    rx: 8,
-  });
+  const paper = (height: number) =>
+    svgEl(parent, 'rect', {
+      class: 'jh-letter-paper',
+      x: -ANSWER_W / 2,
+      y: -height,
+      width: ANSWER_W,
+      height,
+      rx: 8,
+    });
   const line = (words: string, size: number, y: number) => {
     const t = svgEl(parent, 'text', { class: 'jh-card-text', x: 0, y, 'text-anchor': 'middle' });
     t.style.fontSize = `${size.toFixed(1)}px`;
     t.textContent = words;
   };
+  if (typeof answer !== 'string') {
+    paper(98);
+    if ('print' in answer) photo(parent, answer.print.fixed, -69, -92, 138);
+    else answer.list.forEach((words, i) => line(words, fitWords([words], 126, 23), -70 + i * 27));
+    return;
+  }
+  paper(76);
+  const [, number, what] = /^(\S+)\s*(.*)$/.exec(answer) ?? [, answer, ''];
   line(number!, fitWords([number!], ANSWER_W - 22, 38), what ? -38 : -26);
   if (what) line(what, 21, -14);
 }
+
+/** A photo, `width` wide, with its corner there. */
+const photo = (parent: SVGElement, href: string, x: number, y: number, width: number) =>
+  svgEl(parent, 'image', { href, x, y, width, height: (width * 5) / 8 });
 
 /** Draws the box inside `parent`, instead of whatever was there. */
 export function drawBox(parent: SVGGElement, box: Box): void {
@@ -84,6 +107,13 @@ export function drawBox(parent: SVGGElement, box: Box): void {
     t.style.fontSize = `${size.toFixed(1)}px`;
     t.textContent = words;
   };
+  if (box.print) {
+    svgEl(g, 'rect', { class: 'jh-print', x: -65, y: -h + 4, width: 130, height: 84, rx: 5 });
+    // The old one goes over the other: when it is taken away, the other had been there all along.
+    photo(g, box.print.fixed, -60, -h + 8.5, 120);
+    photo(g, box.print.old, -60, -h + 8.5, 120).classList.add('jh-print-old');
+    return;
+  }
   const tiles = box.tiles ?? [];
   tiles.forEach((tile, i) => {
     const cx = (i - (tiles.length - 1) / 2) * 38;

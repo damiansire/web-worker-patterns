@@ -81,7 +81,7 @@ export function queue(): LevelScript {
         play.show('main', ask);
         const pieces = Number(await play.ask(...cuts.map(cutInto)));
         play.show('main', '¡Ahí va! Tocá «Tocame» todo el tiempo.');
-        await play.scene.cut(Math.sqrt(pieces));
+        await play.scene.cut(pieces);
         await play.wait(900);
         const work = await play.mainWorksInPieces({
           ms: LONG_MS,

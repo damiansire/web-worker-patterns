@@ -335,6 +335,16 @@
   stroke: var(--jh-ink);
   stroke-width: var(--jh-line-thin);
 }
+/* A photo inside, with its white edge. The old one goes away once it is fixed. */
+.jh-print {
+  fill: var(--jh-white);
+}
+.jh-print-old {
+  transition: opacity 0.3s;
+}
+.is-fixed .jh-print-old {
+  opacity: 0;
+}
 .jh-block-cord {
   fill: none;
   stroke: var(--jh-ink);

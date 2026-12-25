@@ -6,8 +6,8 @@ import { svgEl } from './scene.svg';
  * scissors that make it. What the pieces are for is up to the scene.
  */
 
-/** A box cut into `n` by `n`. As in `drawBox`, its origin is the middle of its foot. */
-export interface Grid {
+/** A box cut in `n` strips. As in `drawBox`, its origin is the middle of its foot. */
+export interface Strips {
   w: number;
   h: number;
   n: number;
@@ -22,33 +22,24 @@ const n2 = (x: number) => String(+x.toFixed(2));
  * The lines of the cut. They come from the right, with the scissors: `gone` is how much of the box
  * they went over, from 0 to 1.
  */
-export function cutLines({ w, h, n }: Grid, gone = 1): string {
+export function cutLines({ w, h, n }: Strips, gone = 1): string {
   if (gone <= 0) return '';
-  const from = w / 2 - w * gone;
-  const at = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n);
-  const across = at.map((k) => `M${n2(w / 2)} ${n2(-h * k)}H${n2(from)}`);
-  const down = at
-    .map((k) => w * (k - 0.5))
-    .filter((x) => x >= from)
-    .map((x) => `M${n2(x)} ${n2(-h)}V0`);
-  return [...across, ...down].join('');
+  const lines = Array.from({ length: n - 1 }, (_, i) => n2((-h * (i + 1)) / n));
+  return lines.map((y) => `M${n2(w / 2)} ${y}H${n2(w / 2 - w * gone)}`).join('');
 }
 
+/** How thick those lines can be: up to `max`, and never so much that the box can't be seen. */
+export const cutWidth = ({ h, n }: Strips, max: number): number => Math.min(max, (h / n) * 0.4);
+
 /**
- * Some of the pieces as one shape, to clip the box with: from the `from`th one to right before the
- * `to`th, counted from the top left, row by row.
+ * Some of the strips as one shape, to clip the box with: from the `from`th one to right before the
+ * `to`th, counted from above.
  */
-export function piecesShape({ w, h, n }: Grid, from: number, to: number): string {
+export function stripsShape({ w, h, n }: Strips, from: number, to: number): string {
   if (to <= from) return '';
-  const x = (col: number) => n2((col / n - 0.5) * w + (col === 0 ? -EDGE : col === n ? EDGE : 0));
   const y = (row: number) => n2((row / n - 1) * h + (row === 0 ? -EDGE : row === n ? EDGE : 0));
-  let shape = '';
-  for (let row = Math.floor(from / n); row * n < to; row++) {
-    const left = x(Math.max(0, from - row * n));
-    const right = x(Math.min(n, to - row * n));
-    shape += `M${left} ${y(row)}H${right}V${y(row + 1)}H${left}Z`;
-  }
-  return shape;
+  const side = n2(w / 2 + EDGE);
+  return `M-${side} ${y(from)}H${side}V${y(to)}H-${side}Z`;
 }
 
 export interface Scissors {
