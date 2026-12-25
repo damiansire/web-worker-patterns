@@ -8,6 +8,7 @@
 //       hoy es el hielo sobre la demo, y tiene que verse antes de la traba
 //   04  corriendo el worker y después main, el resultado de main no se veía nunca
 //   --  la lección siguiente se abría con el scroll de la anterior
+//   --  en un teléfono chico, o acostado, «Seguir» quedaba abajo de todo
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
 //   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
@@ -26,7 +27,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { serveDist } from './serve-dist.mjs';
+import { readExampleIds, serveDist } from './serve-dist.mjs';
 import { paintWallWithTurns } from './shared-wall.mjs';
 
 const site = await serveDist('e2e-demos', process.argv[2]);
@@ -180,6 +181,41 @@ await check(
   },
   // A phone: on a bigger screen the whole lesson is in sight and there is nothing to scroll.
   { viewport: { width: 390, height: 700 } },
+);
+
+/** The smallest ones that are still around, and a common one lying. */
+const PHONES = [
+  { width: 360, height: 640 },
+  { width: 640, height: 360 },
+  { width: 844, height: 390 },
+];
+
+await check(
+  'lecciones · en un teléfono, parado o acostado, entran enteras sin bajar',
+  async (page) => {
+    const tight = [];
+    let lessons = 0;
+    for (const id of readExampleIds('e2e-demos')) {
+      await openExample(page, id);
+      // The levels of the story are not lessons: they have their own way of fitting.
+      if ((await page.locator('.e-demo').count()) === 0) continue;
+      await page.waitForSelector('.e-mission', { timeout: 10_000 });
+      lessons += 1;
+      for (const phone of PHONES) {
+        await page.setViewportSize(phone);
+        await page.waitForTimeout(150);
+        const over = await page.evaluate(() => {
+          const card = document.querySelector('.e-demo').getBoundingClientRect();
+          return Math.round(Math.max(card.bottom - innerHeight, card.right - innerWidth));
+        });
+        if (over > 0) tight.push(`${id} se pasa ${over}px en ${phone.width}x${phone.height}`);
+      }
+    }
+    assert(lessons >= 13, `medí ${lessons} lecciones, y son 13`);
+    assert(tight.length === 0, tight.join(' · '));
+    return `${lessons} lecciones en ${PHONES.length} tamaños`;
+  },
+  { viewport: PHONES[0] },
 );
 
 await check('portada · la página se traba de verdad, y sólo si tirás de la soga', async (page) => {
@@ -767,7 +803,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 24;
+const EXPECTED_CHECKS = 25;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
