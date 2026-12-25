@@ -501,6 +501,13 @@
   }
 }
 
+/* On a low phone "Listo" would be over the bars, and they have a sign: the cross closes it too. */
+@media (max-height: 780px) {
+  .lv[data-view='tall'].is-asking .lv-actions {
+    visibility: hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lv-stars .is-new,
   .lv-code-btn.is-new,

@@ -558,7 +558,7 @@ await check(
     }
     const count = told.length - 1;
     assert(count >= 4, `había ${count} carteles`);
-    await level.press('Listo');
+    await page.getByRole('button', { name: 'Qué es cada cosa', exact: true }).tap();
     await signs.first().waitFor({ state: 'detached', timeout: 3_000 });
     await level.press('Soltar la caja');
     await level.says('Main está ocupado');
