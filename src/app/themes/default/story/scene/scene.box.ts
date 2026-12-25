@@ -23,6 +23,9 @@ const LETTER = 0.61;
 /** Its measures at size 1. */
 const plainSize = (box: Box) => (box.small ? { w: 96, h: 76 } : { w: 148, h: 112 });
 
+/** Where the strap goes around it. */
+const STRAP_Y = -23;
+
 /** The measures of a box, in units of the drawing. Its origin is the middle of its foot. */
 export function boxSize(box: Box): { w: number; h: number } {
   const { w, h } = plainSize(box);
@@ -44,7 +47,7 @@ export function drawBox(parent: SVGGElement, box: Box): void {
   const x = -w / 2;
   svgEl(g, 'rect', { class: 'jh-block-side', x, y: -h, width: w, height: h, rx: 12 });
   svgEl(g, 'rect', { class: 'jh-block-face', x, y: -h, width: w, height: h - 8, rx: 12 });
-  svgEl(g, 'rect', { class: 'jh-strap', x, y: -26, width: w, height: 9 });
+  svgEl(g, 'rect', { class: 'jh-strap', x, y: STRAP_Y, width: w, height: 9 });
 
   const text = (words: string, cls: string, size: number, cx: number, y: number) => {
     const t = svgEl(g, 'text', { class: cls, x: cx, y, 'text-anchor': 'middle' });
@@ -58,11 +61,11 @@ export function drawBox(parent: SVGGElement, box: Box): void {
     text(tile, 'jh-tile-text', tile.length > 1 ? 17 : 21, cx, -h + 31);
   });
 
-  // The words share what is left between the tiles and the strap.
-  const top = -h + (tiles.length ? 38 : 0);
-  const line = (-26 - top) / box.words.length;
-  const size = fitWords(box.words, w - 18, Math.min(line * 0.98, box.small ? 30 : 26));
+  // The words share what is left between the tiles and the strap, with air for the tail of a "p".
+  const top = -h + (tiles.length ? 38 : 6);
+  const line = (STRAP_Y - top) / box.words.length;
+  const size = fitWords(box.words, w - 18, Math.min(line * 0.9, box.small ? 30 : 26));
   box.words.forEach((words, i) =>
-    text(words, 'jh-block-words', size, 0, top + line * (i + 0.5) + size * 0.34),
+    text(words, 'jh-block-words', size, 0, top + line * (i + 0.5) + size * 0.28),
   );
 }
