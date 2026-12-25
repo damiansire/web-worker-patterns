@@ -108,9 +108,11 @@ export interface Scene {
   /**
    * Encuadra la escena en su contenedor: lo importante (el `content` de su set) entra
    * entero en el hueco que dejan libre los bordes (`insets`, en px) y la sala sigue
-   * hasta los bordes. Se recalcula al cambiar el tamaño. With `pan`, the camera travels.
+   * hasta los bordes. Se recalcula al cambiar el tamaño.
    */
-  frame(insets: FrameInsets, options?: { pan?: boolean; set?: SetName }): void;
+  frame(insets: FrameInsets, options?: { set?: SetName }): void;
+  /** Something is about to come in at its side, or to leave: the camera travels to the new size. */
+  travel(): void;
   destroy(): void;
 }
 
@@ -505,6 +507,13 @@ export function createScene(
   const pop = (x: number, y: number, text: string, cls = '', key?: string, stay = 0.7) => {
     const t = el(fx, 'text', { class: `jh-pop ${cls}`, x, y, 'text-anchor': 'middle' });
     t.textContent = text;
+    // A long one at the side of the room would be cut by the edge.
+    const { content } = set;
+    const half = t.getComputedTextLength() / 2 + 8;
+    t.setAttribute(
+      'x',
+      String(Math.max(content.x + half, Math.min(x, content.x + content.w - half))),
+    );
     trim(fx);
     if (key) {
       const prev = lastPop.get(key);
@@ -1750,6 +1759,9 @@ export function createScene(
 
   let insets: FrameInsets | null = null;
   let camera: gsap.core.Tween | undefined;
+  let travels = false;
+  /** How wide the container was the last time. */
+  let width = 0;
   const viewListeners: (() => void)[] = [];
   const viewChanged = () => {
     for (const l of viewListeners) l();
@@ -1773,7 +1785,7 @@ export function createScene(
     tray.place(set.tray);
   };
   furnish();
-  const fit = (pan = false) => {
+  const fit = () => {
     if (!insets) return;
     const w = host.clientWidth;
     const h = host.clientHeight;
@@ -1792,15 +1804,22 @@ export function createScene(
       .map((n) => n.toFixed(2))
       .join(' ');
     camera?.kill();
-    if (!pan || calm) {
+    const seen = svg.viewBox.baseVal;
+    const unit = width / seen.width;
+    width = w;
+    if (!travels) {
       svg.setAttribute('viewBox', viewBox);
       viewChanged();
       return;
     }
-    // La cámara viaja (no salta), y lo que va encima la sigue cuadro a cuadro.
+    // La cámara viaja (no salta), y lo que va encima la sigue cuadro a cuadro. It starts from what
+    // was in sight, just as big and in the same place.
+    travels = false;
+    svg.setAttribute('viewBox', `${seen.x} ${seen.y} ${w / unit} ${h / unit}`);
+    viewChanged();
     camera = gsap.to(svg, {
       attr: { viewBox },
-      duration: 0.8,
+      duration: 0.6,
       ease: 'power2.inOut',
       onUpdate: viewChanged,
     });
@@ -1834,13 +1853,16 @@ export function createScene(
     toScreen,
     onView: (listener) => viewListeners.push(listener),
     onCue: (listener) => cueListeners.push(listener),
-    frame: (next, { pan = false, set: name = 'home' } = {}) => {
+    frame: (next, { set: name = 'home' } = {}) => {
       insets = next;
       if (set !== SETS[name]) {
         set = SETS[name];
         furnish();
       }
-      fit(pan);
+      fit();
+    },
+    travel: () => {
+      travels = running && !calm;
     },
     destroy: () => {
       stop();

@@ -228,7 +228,15 @@
     'set side' minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 29%, 760px);
 
   .lv-side {
+    z-index: 3; /* what is over the scene passes behind while the camera travels */
     overflow-y: auto;
+    animation: lv-side-in 0.35s ease-out;
+  }
+}
+@keyframes lv-side-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
   }
 }
 /* Or over its right side: main and what he says stay in sight. */
@@ -240,6 +248,7 @@
     width: clamp(340px, 29%, 760px);
     box-shadow: -8px 0 28px rgba(60, 40, 20, 0.24);
     overflow-y: auto;
+    animation: lv-side-in 0.35s ease-out;
   }
 }
 /* Below it: the code goes on the page. The help goes over the bottom, and leaves the scene in sight. */
@@ -290,7 +299,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lv-stars .is-new,
-  .lv-code-btn.is-new {
+  .lv-code-btn.is-new,
+  .lv .lv-side {
     animation: none;
   }
 }

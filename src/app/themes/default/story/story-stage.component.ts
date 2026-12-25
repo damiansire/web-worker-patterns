@@ -293,7 +293,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
               class="pp-btn pp-btn--icon"
               aria-label="Cerrar"
               title="Cerrar"
-              (click)="panel.set(null)"
+              (click)="show(null)"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
@@ -464,7 +464,7 @@ export class StoryStageComponent {
     const page = this.page();
     this.play()?.end();
     this.word.set(null);
-    this.panel.set(null); // nothing at the side while it is played
+    this.show(null); // nothing at the side while it is played
     scene.pause(false);
     scene.reset();
     page.reset();
@@ -543,15 +543,21 @@ export class StoryStageComponent {
     this.hush();
   }
 
+  /** Beside the scene, it takes room from it or gives it back. */
+  protected show(what: 'code' | 'help' | null): void {
+    if (!what !== !this.panel() && this.place() === 'beside') this.stage?.travel();
+    this.panel.set(what);
+  }
+
   protected open(what: 'code' | 'help'): void {
     this.codeIsNew.set(false);
     const isOpen = this.panel() === what;
     // Below the scene, the button takes you to it; at its side, it also puts it away.
     if (isOpen && (this.place() !== 'below' || what === 'help')) {
-      this.panel.set(null);
+      this.show(null);
       return;
     }
-    this.panel.set(what);
+    this.show(what);
     afterNextRender(
       () => {
         const side = this.sideEl()?.nativeElement;
@@ -564,7 +570,7 @@ export class StoryStageComponent {
 
   protected escape(): void {
     if (this.word()) this.closeWord();
-    else this.panel.set(null);
+    else this.show(null);
   }
 
   // ── What the level does ──
@@ -575,7 +581,7 @@ export class StoryStageComponent {
 
   private showCode(): void {
     if (this.panel()) return;
-    this.panel.set('code');
+    this.show('code');
     this.codeIsNew.set(true);
   }
 
