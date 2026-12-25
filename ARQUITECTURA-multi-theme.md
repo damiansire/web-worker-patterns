@@ -496,8 +496,11 @@ El theme `default` presenta los ejemplos como un curso que se juega, por niveles
 reales, `ExampleLayoutController`, progreso de `core/domain/learning`). Adentro repite, en chico,
 la misma regla del repo: **la regla se escribe como lógica pura y la pantalla solo la dibuja**.
 
-Cómo se ve ("papel y tinta"): el shell pone la barra de arriba y el índice de niveles al costado
-(los capítulos como carpetas; reemplazó al mapa el 2026-11-20). Cada nivel es una charla en una escena que
+Cómo se ve ("papel y tinta"): el shell pone al costado la lista de todo lo que hay para jugar
+(`story-list`), siempre a la vista desde 1080 px de ancho; más angosto es un cajón, que se abre desde la
+barra de arriba. Son cuatro grupos, sin candados: los niveles, las cuatro lecciones que alcanzan para usar
+un worker, las que van más lejos y las de consulta. De cada cosa dice cuánto dura y en qué está, de una
+sola manera: hecha, a medias o «te toca esta». Cada nivel es una charla en una escena que
 sigue sola: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
 se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede
 hablar el que avisa es un cartel. Al volver, cada toque dice cuánto esperó. Después entra un worker, hace
@@ -508,9 +511,20 @@ rojo lo que salió mal. Las piezas (tarjeta,
 botón, etiqueta, aviso, casilla) son clases globales `pp-*` de `themes/default/styles/_theme.scss`;
 los dibujos son relleno plano con borde de tinta, sin degradados.
 
-El nivel de entrada («Conocé a main», `story-intro`) no tiene código ni estrellas: es solo la charla, y
-cada respuesta hace algo en la escena. Cuando main termina, lo resume y la charla sigue sola; los números sirven para volver o saltar.
-Los textos y las respuestas de cada paso son datos (`INTRO_STEPS`).
+La portada (`story-home`) también se juega: main hace malabares debajo de una caja que cuelga de una soga
+con un cartel, «no tirar». Quien tira traba la página de verdad: poco más de un segundo la primera vez, y
+hasta dos y medio si después la tiene agarrada. Nada más la traba.
+«Seguir» lleva a lo que falta, al paso donde quedó.
+
+El nivel de entrada («Conocé a main», `story-intro`) no tiene código ni estrellas: es una charla de cinco
+pasos. Cada respuesta hace algo en la escena y, si nadie contesta, la charla sigue sola; espera un solo
+toque, el que se hace con main ocupado. «Tu página» muestra solo lo que main ya hizo: lo demás está en su
+bandeja, una tarjeta por toque. La traba de esta charla es actuada, y un cartel lo dice.
+
+El final (`story-finale`) llega con las doce estrellas: lo que hizo quien jugó, en números; una cosa más,
+donde main se traba de verdad copiando miles de cositas para el worker (se mide en el aparato, con tope de
+tiempo y de memoria), y un archivo para llevarse, `public/mi-primer-worker.html`, con un worker que anda
+al abrirlo con doble clic.
 
 Los que no tienen escena son **lecciones** (`example-layout/`): se prueban en cualquier orden, sin
 estrellas ni candado. Empiezan por lo que se toca: la demo, con main sentado en el borde, una frase suya
@@ -527,23 +541,32 @@ registry (`angular-code.ts`) para no pesar en la carga inicial.
 
 ```
 themes/default/story/
-├── story.levels.ts          # qué niveles hay, en qué orden, cuál destraba a cuál
+├── story.levels.ts          # qué hay para jugar, en qué orden y en qué grupo, y cuánto dura
+├── story.next-step.ts       # adónde lleva «Seguir» desde cada pantalla
 ├── story.stars.ts           # las tres estrellas, las mismas en todos los niveles
 ├── story.save.ts            # el guardado propio del juego (lee sin confiar, nunca tira)
+├── story.tally.ts           # los toques y las trabas de verdad de toda la partida
+├── story.home.ts            # la portada: cómo saluda main, la soga y el encuadre
+├── story.finale.ts          # el final: cómo se cuenta lo que hiciste
 ├── story.taps.ts            # tus toques, lo que esperó cada uno y las dos barras de hilos
 ├── story.pace.ts            # el ritmo de la charla, con una pausa que le para el reloj
-├── story.intro.logic.ts     # el nivel de entrada: la charla con main, su fila, pintar
 ├── story.music.logic.ts     # la música como partitura
 │      └─ todo lo de arriba: sin Angular ni DOM, con su `*.spec.ts` sin TestBed
+├── intro/                   # «Conocé a main»
+│   ├── intro.script.ts      # qué se dice y qué pasa; se lee como una obra
+│   ├── intro.desk.ts        # la bandeja: qué espera, qué está haciendo y qué muestra la página
+│   ├── intro.play.ts        # el motor: espera, repite, pausa y retoma
+│   ├── intro.props.ts       # lo que se agrega al dibujo: el ovillo, la hoja, las tarjetas, el sello
+│   └── intro-page.component.ts # «tu página»: el corazón y el campo
 ├── level/                   # un nivel con guion
 │   ├── level.play.ts        # el motor: la charla, las rondas y el trabajo de verdad
 │   ├── level.beats.ts       # lo que tienen en común: te pasa, se arregla, elegís
 │   ├── level.<nivel>.ts     # el guion de cada uno; se lee como una obra
 │   ├── level.words|code|parts.ts # las palabras que se explican, el código y la ayuda
 │   └── level-*.component.ts # «tu página», las barras, el código, la ayuda: solo dibujan
-├── story-progress.service.ts# signals + localStorage sobre levels/stars/save; arma el índice
+├── story-progress.service.ts# signals + localStorage sobre todo eso; arma la lista
 ├── scene/                   # el motor de la escena (SVG + GSAP + resortes): solo actúa
-└── story-*.component.ts     # portada, nivel, intro: solo dibujan
+└── story-*.component.ts     # portada, lista, intro, nivel, final: solo dibujan
 ```
 
 Cómo se reparten las responsabilidades en un nivel:
@@ -554,12 +577,14 @@ Cómo se reparten las responsabilidades en un nivel:
 | `level/level.<nivel>.ts`    | qué se dice y en qué orden, y qué estrella se gana dónde                                | cómo se mide, cómo se dibuja ni dónde se guarda                                  |
 | `level/level.play.ts`       | correr el trabajo de verdad, medirlo y llevar la cuenta de los toques                   | qué dice cada nivel, cómo se dibuja                                              |
 | `story-stage.component.ts`  | cablear guion ↔ escena ↔ «tu página» ↔ barras ↔ código ↔ progreso                       | reglas (las pide a la lógica pura)                                               |
-| `story-progress.service.ts` | guardar y exponer como signals                                                          | las reglas de estrellas y destrabe (son de `story.stars.ts` / `story.levels.ts`) |
+| `story-progress.service.ts` | guardar y exponer como signals, también lo que se juega en otra pestaña                 | las reglas (son de `story.stars.ts` y `story.next-step.ts`)                      |
 
 Reglas del juego que son tests, no prosa:
 
-- Un nivel se supera recorriendo su camino `pattern`; eso destraba el siguiente con escena
-  (`story.levels.spec.ts`).
+- Nada está bloqueado. «Seguir» va siempre a algo que falta: primero lo nuevo, después las estrellas
+  sueltas y, sin ninguna suelta, el final (`story.next-step.spec.ts`).
+- Algo queda hecho por hacerlo, no por abrirlo: abrirlo lo deja a medias
+  (`story-progress.service.spec.ts`).
 - Todos los niveles con guion dan las mismas tres estrellas: lo viste, lo arreglaste y sabés cuándo
   usarlo. Ninguna premia ser rápido. Un guardado viejo no pierde ninguna (`story.stars.spec.ts`).
 - Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): sólo esperan a quien juega
@@ -568,8 +593,8 @@ Reglas del juego que son tests, no prosa:
   reconoce se descarta (`story.save.spec.ts`), igual que el progreso neutral.
 
 Sumar un nivel con escena: su guion en `level/` (y en `LEVEL_SCRIPTS`), su código en `level.code.ts`,
-su entrada en `SCENES` (`story.levels.ts`) y sus metas en `GOALS` (`story.stars.ts`). El índice, el progreso y las
-estrellas lo toman solos.
+su entrada en `LEVELS` (`story.levels.ts`), su dibujo en `story.pictures.ts` y sus metas en `GOALS`
+(`story.stars.ts`). La lista, el progreso y las estrellas lo toman solos.
 
 ---
 

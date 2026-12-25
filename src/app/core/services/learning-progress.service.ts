@@ -1,4 +1,4 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { Category } from '../domain/examples/example.model';
 import { findMission, MISSIONS } from '../domain/learning/missions';
 import { morph, Segment } from '../domain/learning/morph';
@@ -17,7 +17,7 @@ import {
   stamp,
 } from '../domain/learning/progress';
 import { TermId } from '../domain/learning/vocabulary';
-import { readStored, writeStored } from '../utils/safe-storage';
+import { onStoredElsewhere, readStored, writeStored } from '../utils/safe-storage';
 
 const PROGRESS_STORAGE_KEY = 'wwp-progress';
 
@@ -35,6 +35,13 @@ export class LearningProgressService {
   readonly doneCount = computed(() => doneCount(this.progress()));
   readonly stamps = computed(() => this.progress().stamps);
   readonly total = MISSIONS.length;
+
+  constructor() {
+    const stop = onStoredElsewhere(PROGRESS_STORAGE_KEY, () =>
+      this.progress.set(parse(readStored(PROGRESS_STORAGE_KEY))),
+    );
+    inject(DestroyRef).onDestroy(stop);
+  }
 
   /** Registra un camino recorrido. Devuelve los términos que entraron recién ahora. */
   completePath(exampleId: string, pathId: string): TermId[] {

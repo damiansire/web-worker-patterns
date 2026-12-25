@@ -1,52 +1,43 @@
 /* Solo para la captura de la tarjeta social (ver capturar.mjs). En una miniatura
-   de 500 px el índice, los pasos y los capítulos son ruido: queda la parte de
-   arriba de la portada (el título, la frase, el botón y main), y el texto va más
-   grande que en pantalla para que se lea. */
+   de 500 px la lista, la frase de main y para quién es son ruido: quedan el título,
+   el botón, main y la caja que cuelga con su cartel, y el título va más grande que
+   en pantalla para que se lea. */
 .sh {
   grid-template-rows: minmax(0, 1fr) !important;
 }
 .sh-top,
 .sh-side,
 .sh-scrim,
-.hm-how,
-.hm-kicker,
-.hm-chapters,
-.hm-crumb,
-.hm-pitch,
-.hm-hint {
+.hm-list,
+.hm-talk,
+.hm-for {
   display: none !important;
 }
 .sh-body {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 .sh-main {
+  grid-column: 1 !important;
   padding: 14px !important;
   overflow: hidden !important;
 }
-.hm,
-.hm-sheet,
-.hm-top {
-  height: 100%;
+.hm {
+  grid-template-rows: 100% !important;
 }
-.hm-sheet {
-  max-width: none !important;
-  padding: 26px 30px !important;
+.hm-left {
+  inset: 0 auto 0 0 !important;
+  align-content: center !important;
+  padding-left: 40px !important;
 }
-.hm-top {
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) !important;
-  gap: 30px !important;
-}
-.hm-head {
-  gap: 18px !important;
+.hm-card {
+  gap: 26px !important;
+  padding: 26px 34px 34px !important;
 }
 .hm-title {
-  font-size: 66px !important;
+  font-size: 76px !important;
 }
-.hm-sub {
-  font-size: 25px !important;
-}
-.hm-play {
-  min-height: 60px !important;
-  padding-inline: 24px !important;
-  font-size: 21px !important;
+.hm a.hm-play {
+  min-height: 66px !important;
+  padding-inline: 32px !important;
+  font-size: 26px !important;
 }

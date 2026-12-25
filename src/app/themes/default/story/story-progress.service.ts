@@ -1,34 +1,40 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { LearningProgressService } from '../../../core/services/learning-progress.service';
-import { readStored, writeStored } from '../../../core/utils/safe-storage';
+import { onStoredElsewhere, readStored, writeStored } from '../../../core/utils/safe-storage';
 import {
-  chapterCount,
   Chapter,
-  chapterLabel,
   CHAPTERS,
-  currentLevel,
+  findLevel,
   INTRO_ID,
+  INTRO_STEP_IDS,
   Level,
   LEVELS,
-  LevelState,
-  levelState,
-  nextLevel,
+  levelsOf,
   PROLOGUE_ID,
   ScriptedScene,
 } from './story.levels';
+import { NextStep, nextStep, PlayerFacts } from './story.next-step';
 import {
   EMPTY_SAVE,
   hasPath,
   isEmpty,
+  Milestone,
   parseSave,
   SaveShape,
   serializeSave,
   StorySave,
   withChallenge,
+  withFreeze,
+  withLearned,
   withLesson,
   withPath,
+  withTold,
+  withTouch,
+  withVisit,
 } from './story.save';
 import { countStars, GOALS, LevelGoals, Star, STAR_IDS, starsOf } from './story.stars';
+
+export type { NextStep } from './story.next-step';
 
 const SAVE_KEY = 'wwp-story';
 /** Las marcas sueltas de antes del guardado único: se leen una vez, para no perder lo jugado. */
@@ -37,14 +43,22 @@ const LEGACY_KEYS: Record<string, string> = {
   [INTRO_ID]: 'wwp-story-intro',
 };
 
+interface OwnLevel {
+  paths: readonly string[];
+  /** El camino que cuenta para superarlo. */
+  goal: string;
+  /** A level told in steps is done once every one of them is. */
+  steps?: readonly string[];
+}
+
 /**
- * Los niveles que no son ejemplos del registry guardan sus caminos acá. `goal`
- * es el que cuenta para superarlo: el del worker en el prólogo; verlo entero
- * en el de entrada.
+ * Los niveles que no son ejemplos del registry guardan sus caminos acá: el del
+ * worker supera el prólogo; el de entrada, todos sus pasos (o `seen`, la marca
+ * con la que lo guardaban las versiones de antes).
  */
-const OWN: Record<string, { paths: readonly string[]; goal: string }> = {
+const OWN: Record<string, OwnLevel> = {
   [PROLOGUE_ID]: { paths: GOALS.prologue.paths, goal: 'worker' },
-  [INTRO_ID]: { paths: ['seen'], goal: 'seen' },
+  [INTRO_ID]: { paths: [...INTRO_STEP_IDS, 'seen'], goal: 'seen', steps: INTRO_STEP_IDS },
 };
 
 /** The goals (paths and challenge) of a level, if it has a script; the entry one and lessons have none. */
@@ -56,34 +70,34 @@ export function goalsOf(level: Level): LevelGoals | null {
 const SCORED = LEVELS.filter((l) => goalsOf(l));
 
 const SHAPE: SaveShape = {
-  paths: Object.fromEntries(Object.entries(OWN).map(([id, own]) => [id, own.paths])),
+  // The stars of a level can ask for paths its mission doesn't know: those are kept here too.
+  paths: {
+    ...Object.fromEntries(SCORED.map((l) => [l.id, goalsOf(l)!.paths])),
+    ...Object.fromEntries(Object.entries(OWN).map(([id, own]) => [id, own.paths])),
+  },
   challenges: SCORED.map((l) => l.id),
   lessons: LEVELS.filter((l) => !l.scene).map((l) => l.id),
+  places: LEVELS.map((l) => l.id),
 };
 
-/** Adónde lleva «Seguir». Con `id` en null, a la portada. */
-export interface NextStep {
-  id: string | null;
-  label: string;
-}
+/** The only marks there are: done, half done (opened and left), or not started. */
+export type LevelState = 'done' | 'half' | 'todo';
 
-/** Un nivel como lo muestra el índice: con su estado y sus estrellas ganadas. */
+/** A level or a lesson as the list shows it. */
 export interface IndexLevel {
   id: string;
   title: string;
+  minutes: number;
   state: LevelState;
-  /** Estrellas ganadas (de 3), o null si el nivel no da estrellas. */
+  /** Whether it is the one to do now: only one is. */
+  isNext: boolean;
+  /** Stars won (out of 3), or null if it gives none. */
   stars: number | null;
 }
 
-/** Un capítulo del índice, con sus niveles. */
-export interface IndexChapter {
-  key: Chapter['key'];
-  /** "01. Entender". */
-  label: string;
+/** A group of the list, with what is in it. */
+export interface IndexChapter extends Chapter {
   levels: IndexLevel[];
-  /** What the index says next to the name: "1 de 3 niveles" played, or "5 lecciones" to read. */
-  count: string;
 }
 
 function load(): StorySave {
@@ -95,16 +109,15 @@ function load(): StorySave {
 }
 
 /**
- * El progreso de la historia: qué niveles están superados, qué caminos se
- * recorrieron y cuántas estrellas hay. Se guarda en el navegador, así el índice
- * espera como se lo dejó; `reset` lo borra para jugar de cero.
+ * El progreso de la historia: qué está hecho, qué quedó por la mitad, cuántas
+ * estrellas hay y adónde se sigue. Se guarda en el navegador, así todo espera
+ * como se lo dejó; `reset` lo borra para jugar de cero.
  *
  * Los niveles del registry usan el progreso neutral (`LearningProgressService`:
  * una misión se cumple al recorrer sus caminos `pattern`). Lo que es propio de
- * este juego (los caminos del prólogo y del nivel de entrada, y los retos) va
- * en su guardado (`story.save.ts`). Las reglas son lógica pura; acá solo se
- * guarda el valor y se lo expone como signals: el índice y la pantalla de nivel
- * se actualizan solos.
+ * este juego va en su guardado (`story.save.ts`). Las reglas son lógica pura;
+ * acá solo se guarda el valor y se lo expone como signals: la lista, la portada y
+ * la pantalla de cada nivel se actualizan solas.
  */
 @Injectable({ providedIn: 'root' })
 export class StoryProgress {
@@ -122,48 +135,82 @@ export class StoryProgress {
       !isEmpty(this.save()) ||
       SCORED.some((level) => goalsOf(level)!.paths.some((id) => this.isPathDone(level.id, id))),
   );
+  /** What the player did to main, for the ending. */
+  readonly tally = computed(() => this.save().tally);
+  /** How many lessons are not done yet. */
+  readonly lessonsLeft = computed(
+    () => LEVELS.filter((l) => !l.scene && !this.isDone(l.id)).length,
+  );
 
-  /** El nivel que toca jugar ahora: el que sigue al último superado. */
-  readonly current = computed(() => currentLevel((id) => this.isDone(id)));
+  /** Where the big button of the home goes: what was left half done, or the first thing missing. */
+  readonly next = computed(() => nextStep(null, this.facts()));
 
-  /** El índice del curso: cada capítulo con sus niveles, su estado y sus estrellas. */
-  readonly chapters = computed<IndexChapter[]>(() => {
-    const isDone = (id: string) => this.isDone(id);
-    return CHAPTERS.map((ch) => {
-      const levels = LEVELS.filter((l) => l.chapter === ch.key).map((l) => {
+  /** The freshest idea: the one of the last thing finished. */
+  readonly lastIdea = computed(() => {
+    const { learned } = this.save();
+    const last = learned
+      ? findLevel(learned)
+      : [...LEVELS].reverse().find((l) => this.isDone(l.id));
+    return last?.idea ?? null;
+  });
+
+  /** The list: each group with its levels or lessons, and how each one is going. */
+  readonly chapters = computed<IndexChapter[]>(() =>
+    CHAPTERS.map((chapter) => ({
+      ...chapter,
+      levels: levelsOf(chapter.key).map((l) => {
         const stars = this.starsOf(l);
         return {
           id: l.id,
           title: l.title,
-          state: levelState(l, isDone),
+          minutes: l.minutes,
+          state: this.stateOf(l.id),
+          isNext: l.id === this.next().id,
           stars: stars ? countStars(stars) : null,
         };
-      });
-      return {
-        key: ch.key,
-        label: chapterLabel(ch),
-        levels,
-        count: chapterCount(levels.map((l) => l.state)),
-      };
-    });
-  });
+      }),
+    })),
+  );
 
-  isDone(levelId: string): boolean {
-    const own = OWN[levelId];
-    return own ? hasPath(this.save(), levelId, own.goal) : this.learning.isMissionDone(levelId);
+  constructor() {
+    const stop = onStoredElsewhere(SAVE_KEY, () => this.save.set(load()));
+    inject(DestroyRef).onDestroy(stop);
+  }
+
+  /** Whether a level is cleared or a lesson is done. */
+  isDone(id: string): boolean {
+    const own = OWN[id];
+    if (own) {
+      return (
+        hasPath(this.save(), id, own.goal) ||
+        !!own.steps?.every((step) => hasPath(this.save(), id, step))
+      );
+    }
+    return this.isLessonDone(id) || this.learning.isMissionDone(id);
+  }
+
+  stateOf(id: string): LevelState {
+    if (this.isDone(id)) return 'done';
+    const { visited, paths } = this.save();
+    const begun =
+      visited.includes(id) ||
+      !!paths[id]?.length ||
+      SCORED.some((l) => l.id === id && this.starsOf(l)!.some((star) => star.earned));
+    return begun ? 'half' : 'todo';
   }
 
   isPathDone(levelId: string, pathId: string): boolean {
-    return levelId in OWN
-      ? hasPath(this.save(), levelId, pathId)
-      : this.learning.isPathDone(levelId, pathId);
+    return hasPath(this.save(), levelId, pathId) || this.learning.isPathDone(levelId, pathId);
   }
 
-  /** Registra un camino recorrido. En los niveles propios solo valen sus caminos. */
+  /** Registra un camino recorrido, si es uno de los del nivel. */
   completePath(levelId: string, pathId: string): void {
-    const own = OWN[levelId];
-    if (!own) this.learning.completePath(levelId, pathId);
-    else if (own.paths.includes(pathId)) this.store(withPath(this.save(), levelId, pathId));
+    const wasDone = this.isDone(levelId);
+    if (!(levelId in OWN)) this.learning.completePath(levelId, pathId);
+    if (SHAPE.paths[levelId]?.includes(pathId)) {
+      this.store(withPath(this.save(), levelId, pathId));
+    }
+    if (!wasDone && this.isDone(levelId)) this.store(withLearned(this.save(), levelId));
   }
 
   isChallengeDone(levelId: string): boolean {
@@ -184,16 +231,49 @@ export class StoryProgress {
   /** Marca una lección como hecha. Devuelve si se cumplió recién ahora. */
   completeLesson(lessonId: string): boolean {
     if (!SHAPE.lessons.includes(lessonId) || this.isLessonDone(lessonId)) return false;
-    this.store(withLesson(this.save(), lessonId));
+    this.store(withLearned(withLesson(this.save(), lessonId), lessonId));
     return true;
+  }
+
+  /** The player opened this level or lesson: that's where they are. */
+  visit(id: string): void {
+    if (SHAPE.places.includes(id)) this.store(withVisit(this.save(), id));
   }
 
   /** Adónde se sigue desde una pantalla: una sola regla para los niveles y las lecciones. */
   nextStep(fromId: string): NextStep {
-    const next = nextLevel(fromId);
-    return next
-      ? { id: next.id, label: `Seguir: ${next.title}` }
-      : { id: null, label: 'Volver al inicio' };
+    return nextStep(fromId, this.facts());
+  }
+
+  private facts(): PlayerFacts {
+    return {
+      isDone: (id) => this.isDone(id),
+      starsLeft: (id) => {
+        const stars = this.starsOf(findLevel(id)!);
+        return stars ? stars.length - countStars(stars) : 0;
+      },
+      isTold: (milestone) => this.isTold(milestone),
+      at: this.save().at,
+    };
+  }
+
+  isTold(milestone: Milestone): boolean {
+    return this.save().told.includes(milestone);
+  }
+
+  /** The game already stopped to say this: it doesn't say it again. */
+  tell(milestone: Milestone): void {
+    this.store(withTold(this.save(), milestone));
+  }
+
+  /** A touch on main, on any screen. */
+  countTouch(): void {
+    this.store(withTouch(this.save()));
+  }
+
+  /** The page blocked for real, for `ms`. */
+  countFreeze(ms: number): void {
+    this.store(withFreeze(this.save(), ms));
   }
 
   /** Las tres estrellas de un nivel (ganadas o no), o null si el nivel no da estrellas. */

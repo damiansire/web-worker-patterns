@@ -1,0 +1,167 @@
+/* The list of levels and lessons. The same one goes in the menu and in the home. */
+:host {
+  display: grid;
+  gap: 0.7em;
+  font-size: var(--fs-label);
+}
+.ls-head {
+  padding: 0 8px;
+  font-size: 1em;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.ls-note {
+  padding: 0 8px 0.25em;
+  color: var(--ink-muted);
+  font-size: 0.93em;
+  line-height: 1.25;
+}
+.ls-items {
+  display: grid;
+  gap: 1px;
+  list-style: none;
+}
+
+.ls-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 2.1em;
+  padding: 2px 8px;
+  border: 1.5px solid transparent;
+  border-radius: 9px;
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.ls-item:hover {
+  background: rgba(80, 60, 35, 0.07);
+}
+.ls-item[data-state='done'] {
+  color: var(--pp-ink-2);
+}
+/* Green is "go on": the one to do now. */
+.ls-item.is-next {
+  border-color: var(--ink);
+  background: var(--pp-green-tile);
+  font-weight: 700;
+}
+.ls-item.is-next:hover {
+  background: var(--pp-green);
+}
+/* Where you are: the sheet on top of the others. */
+.ls-item[aria-current] {
+  border-color: var(--ink);
+  background: var(--pp-well);
+  box-shadow: var(--pp-pop);
+  font-weight: 700;
+}
+
+.ls-name {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: -0.02em;
+}
+.ls-name small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.93em;
+  font-weight: 600;
+}
+.is-next .ls-name small {
+  color: var(--accent-ink);
+}
+
+.ls-pic {
+  flex: none;
+  width: 1.75em;
+  height: 1.75em;
+  overflow: visible;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ls-pic [data-fill='main'] {
+  fill: var(--pp-peach-2);
+}
+.ls-pic [data-fill='worker'] {
+  fill: var(--pp-violet-2);
+}
+.ls-pic [data-fill='job'] {
+  fill: var(--pp-ink-2);
+}
+.ls-pic [data-fill='paper'] {
+  fill: var(--pp-well);
+}
+.ls-pic [data-fill='sand'] {
+  fill: var(--pp-sand);
+}
+.ls-pic [data-fill='gold'] {
+  fill: #f3c24f;
+}
+.ls-pic [data-fill='mint'] {
+  fill: var(--pp-green-2);
+}
+.ls-pic [data-fill='line'] {
+  fill: none;
+}
+.ls-mark {
+  fill: var(--pp-green-2);
+}
+.ls-mark-ink {
+  fill: none;
+  stroke-width: 2;
+}
+[data-state='half'] .ls-mark {
+  fill: var(--pp-well);
+}
+[data-state='half'] .ls-mark-ink {
+  fill: var(--pp-gold);
+  stroke: none;
+}
+
+.ls-time {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 0.93em;
+}
+.ls-stars {
+  flex: none;
+  width: 3.6em;
+  height: 1.1em;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.ls-stars path {
+  fill: none;
+  stroke-opacity: 0.4;
+}
+.ls-stars .is-won {
+  fill: #f3c24f;
+  stroke-opacity: 1;
+}
+.ls-play {
+  flex: none;
+  padding: 0.2em 0.7em;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  background: var(--pp-green-2);
+  box-shadow: 1px 1.5px 0 var(--ink);
+}
+.ls-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A finger needs 44 px. */
+@media (max-width: 1079.98px), (pointer: coarse) {
+  .ls-item {
+    min-height: 46px;
+  }
+}

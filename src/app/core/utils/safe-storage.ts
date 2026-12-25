@@ -23,3 +23,16 @@ export function writeStored(key: string, value: string): void {
     // Sin almacenamiento (bloqueado, lleno o inexistente): la preferencia no persiste.
   }
 }
+
+/**
+ * Tells when ANOTHER tab of the site writes that key: whoever keeps the value in memory has to
+ * read it again, or the next thing it saves wipes what that tab did. Returns how to stop it.
+ */
+export function onStoredElsewhere(key: string, changed: () => void): () => void {
+  const listener = (event: StorageEvent) => {
+    // Without a key, the whole storage was emptied.
+    if (event.key === key || event.key === null) changed();
+  };
+  addEventListener('storage', listener);
+  return () => removeEventListener('storage', listener);
+}

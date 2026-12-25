@@ -1,483 +1,637 @@
 /*
- * The entry level, "Conocé a main", as a talk in paper and ink. The pieces (card, button, tag)
- * are the theme's `pp-*` kit; here goes the layout, the bubble, main's line and the timeline
- * of the steps. The drawing (the SVG) is in `story-intro.scene.scss`.
- *
- * A single sheet, as wide as the screen. `data-shape` (set by the component) says where the
- * talk goes: with room to spare (`talk`), inside the stage, next to main and in the same units
- * as the drawing, so that it grows with it; otherwise right below the stage, with the bubble's
- * tail pointing up at him.
+ * The entry level: its title with the step you are in, and what is only in it (the thread, the
+ * sheet of code, the cards, the stamp). Where everything goes is in `level/level-layout.scss`.
  */
-:host {
-  display: block;
-  height: 100%;
-}
-
 .in {
-  /* Los colores fijos del dibujo: los ojos, la corona, las cajas que se pintan. */
-  --in-line: 3.2px; /* el borde de las piezas grandes (unidades del viewBox) */
-  --in-line-thin: 2.4px;
-  --in-white: #fffdf8;
-  --in-gold: #f3c24f;
-  --in-coral: var(--pp-peach-2);
-  --in-sky: #a9c8ee;
-  --in-leaf: var(--pp-green-2);
-  --in-heart: #f08d7c;
-  --in-ice: #dcebfa;
-  --in-timer: #fde9b8;
-
-  height: 100%;
+  display: grid;
+  grid-template:
+    'head' auto
+    'set' minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 10px;
+  min-height: 100%;
   color: var(--ink);
 }
-:host:has([data-shape='wide'], [data-shape='tall']) {
-  height: auto;
+.in[data-view='wide'] {
+  height: 100%;
+  min-height: 420px;
 }
 
-/* ─── The sheet: header, stage and talk, main's line, steps ─── */
-.in-sheet {
-  height: 100%;
+/* ─── The title, the step and the pause ─── */
+.in-head {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  min-height: 0;
-  padding: 14px 16px 16px;
-  border: 1px solid var(--pp-line);
-  border-radius: 14px;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 220px), var(--pp-sheet);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 1px 0 rgba(80, 60, 35, 0.05),
-    0 18px 40px -30px rgba(80, 60, 35, 0.45);
-}
-.in-crumb {
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-.in-title-row {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 6px 16px;
+  min-height: 48px;
+  padding-inline: 6px;
 }
 .in-title {
-  font-size: clamp(22px, 2.3vw, 30px);
+  font-size: var(--fs-title);
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
-}
-.in-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-}
-.in-sub {
-  margin-top: 2px;
-  color: var(--ink-muted);
-  font-size: 13px;
-}
-
-/* ─── La línea de main: cada cosa que hace es un tramo tan largo como lo que
-   tardó. Corre con `--lane-now` (ms desde que se armó), que el componente
-   pone en cada cuadro: los tramos no se vuelven a dibujar. 6000 ms entran a
-   lo ancho (TRACE_SPAN_MS) y "ahora" está al 80 % (TRACE_NOW_AT). ─── */
-.in-tape {
-  flex: none;
-  padding: 10px 14px 12px;
-}
-.in-tape-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.in-tape-scale {
-  margin-left: auto;
-  color: var(--ink-muted);
-  font-size: 11px;
-}
-.in-lane {
-  --lane-span: 6000;
-  --lane-at: 80%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.in-lane-track {
-  position: relative;
-  flex: 1;
-  height: 38px;
-  overflow: hidden;
-  border: 1px solid var(--pp-line-strong);
-  border-radius: 8px;
-  background: var(--pp-well);
-  container-type: inline-size;
-}
-/* Una raya por segundo, que corre con la línea. */
-.in-lane-grid {
-  position: absolute;
-  inset: 0;
-  background-image: linear-gradient(to right, var(--pp-line-soft) 1px, transparent 1px);
-  background-size: calc(100cqw * 1000 / var(--lane-span)) 100%;
-  background-position-x: calc(100cqw * (0.8 - var(--lane-now, 0) / var(--lane-span)));
-}
-.in-lane-tape {
-  position: absolute;
-  inset: 0;
-  transform: translateX(calc(var(--lane-now, 0) / var(--lane-span) * -100%));
-}
-.in-span {
-  --w: calc((var(--e, var(--lane-now, 0)) - var(--s)) / var(--lane-span) * 100%);
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: calc(var(--s) / var(--lane-span) * 100% + var(--lane-at));
-  width: max(3px, var(--w));
-  display: grid;
-  align-content: center;
-  padding: 0 6px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--span-fill, var(--pp-peach));
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-  white-space: nowrap;
-  line-height: 1.15;
-  container-type: inline-size;
-}
-/* Tramo angosto: el nombre no entra; queda el tiempo, que es lo que importa,
-   con la unidad en un segundo renglón. Más angosto todavía, solo el color. */
-@container (max-width: 52px) {
-  .in-span b {
-    display: none;
-  }
-  .in-span i {
-    margin-inline: -4px;
-    text-align: center;
-    white-space: normal;
-  }
-}
-@container (max-width: 14px) {
-  .in-span i {
-    display: none;
-  }
-}
-.in-span b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 700;
-  font-size: 11px;
-}
-.in-span i {
-  overflow: hidden;
-  font-style: normal;
-  font-weight: 600;
-  font-size: 10px;
-  color: var(--pp-ink-2);
-}
-.in-span[data-kind='timer'] {
-  --span-fill: var(--in-timer);
-}
-.in-span[data-kind='code'] {
-  --span-fill: var(--pp-sand);
-}
-.in-span[data-kind='key'] {
-  --span-fill: var(--pp-sky);
-}
-.in-span[data-kind='message'],
-.in-span[data-kind='style'] {
-  --span-fill: var(--pp-mint);
-}
-.in-span[data-kind='layout'] {
-  --span-fill: var(--pp-green);
-}
-.in-span[data-kind='paint'] {
-  --span-fill: var(--pp-green-2);
-}
-/* La tarea larga: rayada y roja, como las "Long task" de las DevTools. */
-.in-span[data-kind='long'] {
-  --span-fill: repeating-linear-gradient(-45deg, #f6b9b0 0 8px, var(--pp-red) 8px 16px);
-}
-.in-span.is-running {
-  box-shadow:
-    inset 0 0 0 1.5px var(--ink),
-    inset -3px 0 0 var(--ink);
-}
-.in-lane-now {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--lane-at);
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink);
-  opacity: 0.7;
-}
-.in-lane-now b {
-  position: absolute;
-  top: 1px;
-  left: 5px;
-  font-weight: 700;
-  font-size: 9.5px;
-}
-.in-lane-idle {
-  position: absolute;
-  top: 50%;
-  right: calc(100% - var(--lane-at) + 10px);
-  translate: 0 -50%;
-  color: var(--ink-muted);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-
-/* ─── Los pasos, como línea de tiempo: círculos numerados sobre un riel, cada
-   uno con su título debajo. Es la única forma de ir de un paso a otro. La
-   tarjeta es un contenedor: los títulos se ven solo si entran en dos renglones. ─── */
-.in-path {
-  flex: none;
-  display: grid;
-  gap: 8px;
-  padding: 10px 14px;
-  container: in-path / inline-size;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 .in-steps {
-  --step: 26px; /* el diámetro del círculo */
+  position: relative;
+  z-index: 9;
+}
+.in .in-count {
+  gap: 0.5em;
+  min-height: 44px;
+  padding: 0 0.8em;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  white-space: nowrap;
+
+  svg {
+    width: 1.1em;
+    height: 1.1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+.in-dots {
   display: flex;
-  list-style: none;
+  gap: 0.28em;
+
+  i {
+    width: 0.62em;
+    height: 0.62em;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: #fff;
+  }
+  .is-done {
+    background: var(--ink);
+  }
+  .is-here {
+    background: var(--pp-peach-2);
+    box-shadow: 0 0 0 2px var(--ink);
+  }
 }
-.in-steps li {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-/* El riel: medio tramo a cada lado del círculo; lo recorrido, en tinta. */
-.in-steps li::before,
-.in-steps li::after {
-  content: '';
+.in-list {
   position: absolute;
-  top: calc(var(--step) / 2 - 0.75px);
-  width: 50%;
-  height: 1.5px;
-  background: var(--pp-line-strong);
-}
-.in-steps li::before {
+  z-index: 20;
+  top: calc(100% + 8px);
   left: 0;
+  width: max-content;
+  padding: 8px;
+  background: #fff;
+  font-size: var(--fs-body);
+  list-style: none;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 1em 0 0.5em;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--pp-well);
+    }
+    &:focus-visible {
+      outline: 2px dashed var(--ink);
+      outline-offset: -2px;
+    }
+    &[aria-current] {
+      font-weight: 800;
+    }
+  }
+  i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.7em;
+    height: 1.7em;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    font-size: 0.86em;
+    font-style: normal;
+    font-weight: 800;
+  }
+  .is-done {
+    background: var(--pp-green);
+  }
+  .is-here {
+    background: var(--pp-peach-2);
+  }
 }
-.in-steps li::after {
-  right: 0;
+.in .in-pause {
+  width: 2.7em;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  font-size: var(--fs-body);
+
+  svg {
+    width: 1.35em;
+    height: 1.35em;
+    stroke-width: 2.4;
+  }
+  &[aria-pressed='true'] {
+    background: var(--pp-sand);
+  }
 }
-.in-steps li:first-child::before,
-.in-steps li:last-child::after {
-  content: none;
-}
-.in-steps li.is-seen::before,
-.in-steps li.is-seen::after,
-.in-steps li.is-here::before {
-  background: var(--pp-ink-2);
-}
-/* El botón es la columna entera: se toca el número o su título. */
-.in-step {
-  position: relative;
-  z-index: 1;
+.in-stopped {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
   display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 5px;
-  width: 100%;
-  border: 0;
-  background: none;
-  color: var(--pp-ink-2);
-  font: 500 clamp(10.5px, 0.26vw + 6.2px, 15px) / 1.25 var(--font-body);
-  cursor: pointer;
+  place-content: center;
+  gap: 12px;
+  background: rgba(250, 243, 233, 0.86);
+  text-align: center;
+
+  h2 {
+    font-size: var(--fs-title);
+    font-weight: 800;
+  }
+  .pp-btn {
+    min-width: 13em;
+    min-height: 52px;
+    font-size: var(--fs-body);
+  }
 }
-.in-step-n {
+
+/* What is acted, or told slower than it is, says so. */
+.in-slow {
+  position: absolute;
+  z-index: 2;
   display: grid;
   place-items: center;
-  width: var(--step);
-  height: var(--step);
-  border: 1px solid var(--pp-ink-2);
-  border-radius: 50%;
-  background: var(--pp-well);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
-  font-weight: 700;
-  font-size: 11px;
-  line-height: 1;
-  transition:
-    transform 0.12s ease,
-    background-color 0.12s ease;
+  font: 700 var(--fs-label) / 1 var(--font-mono);
+  cursor: help;
+
+  span {
+    padding: 0.45em 0.8em;
+    border: 1.5px dashed var(--ink);
+    border-radius: 99px;
+    background: var(--pp-well);
+    white-space: nowrap;
+  }
 }
-.in-step:hover .in-step-n {
-  background: #fff;
-  transform: translateY(-1px);
+/* Over "tu página", or over where it was. */
+.in[data-view='wide'] .in-slow {
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  font-size: clamp(13px, var(--u) * 13, 32px);
 }
-.in-steps li.is-seen .in-step-n {
-  background: var(--pp-green-tile);
+.in[data-view='wide'] .lv-stage > .in-slow {
+  left: calc(var(--x0) + var(--u) * 808);
+  bottom: calc(100% - var(--y0) - var(--u) * 138);
 }
-.in-steps li.is-here .in-step-n {
-  border: 1.5px solid var(--ink);
-  background: var(--pp-green);
-  box-shadow: 1px 1.5px 0 var(--ink);
+/* Upright there is no wall for it: on the title bar, where there is nothing. */
+.in[data-view='tall'] .lv-page {
+  position: relative;
+
+  > .in-slow {
+    top: 0;
+    right: 0.5em;
+    min-height: 2.35em;
+    font-size: 1em;
+
+    span {
+      padding: 0.3em 0.7em;
+      font-size: 0.85em;
+    }
+    /* For the finger. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+    }
+  }
 }
-.in-step-name {
-  display: none;
-  text-align: center;
-  /* Renglones parejos: dos títulos vecinos no se leen como una sola frase. */
-  text-wrap: balance;
+.in[data-view='tall'] .lv-stage > .in-slow {
+  top: 0;
+  right: 8px;
+  font-size: clamp(13px, 2.9vw, 22px);
 }
-.in-steps li.is-here .in-step-name {
-  color: var(--ink);
-  font-weight: 700;
+
+/* Talking: the mouth opens and closes in place. */
+.in[data-talking='main'] .jh-main-head .jh-mouth {
+  fill: var(--jh-ink);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: in-talking 0.17s ease-in-out infinite alternate;
 }
-/* El título más largo ocupa 95px por renglón: siete columnas así, o nada. */
-@container in-path (min-width: 665px) {
-  .in-step-name {
-    display: block;
+@keyframes in-talking {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1.3);
   }
 }
 
-/* ─── The stage and the talk ─── */
-.in-set {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  /* One unit of the drawing, in px: the bubble is placed and sized with it. */
-  --u: min(100cqw / 1300, 100cqh / 540);
-  container-type: size;
+/* ─── In the drawing ─── */
+/* Nobody works here but main. */
+.in :is(.jh-slab-worker, .jh-worker-pose) {
+  visibility: hidden;
 }
-.in-talk {
-  position: absolute;
-  top: calc(50cqh - 258 * var(--u));
-  left: calc(50cqw - 622 * var(--u));
-  display: grid;
-  /* The bubble grows upwards from its foot, so the tail always points at main's mouth. */
-  grid-template-rows: calc(334 * var(--u)) auto;
-  row-gap: calc(26 * var(--u));
-  width: calc(446 * var(--u));
-  font-size: clamp(14px, 19.5 * var(--u), 30px);
-  /* The empty part lets touches through to the scene. */
+.in-armed :is(.jh-main-arm-l, .jh-main-arm-r) {
+  visibility: hidden;
+}
+.in .jh-hanging .jh-block {
+  cursor: pointer;
+}
+.in .jh-block-layer {
+  transition: opacity 0.4s;
+}
+/* The box is over: the turn of main and his tray need the floor. */
+.in[data-step='recap'] .jh-block-layer {
+  opacity: 0;
+}
+.in-back,
+.in-front,
+.in-waiting,
+.in-bench,
+.in-air {
+  font-family: var(--font-mono);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Only what can be grabbed takes the touches; the rest is just to look at. */
+.in-back > g,
+.in-way,
+.in-seal,
+.in-waiting,
+.in-bench,
+.in-air {
   pointer-events: none;
 }
-.in-bubble,
-.in-reply {
+
+.in-thread,
+.in-thread-ink,
+.in-leader {
+  fill: none;
+}
+.in-thread {
+  stroke: var(--pp-peach-2);
+  stroke-width: 5;
+}
+.in-thread-ink {
+  stroke: var(--ink);
+  stroke-width: 10;
+}
+.in-leader {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 2 7;
+}
+.in-back .in-yarn {
+  cursor: pointer;
   pointer-events: auto;
 }
-.in-bubble {
-  align-self: end;
+.in-hit {
+  fill: transparent;
 }
-.in-tail {
-  bottom: 1.1em;
-  left: 100%;
-  width: 4em;
-  height: 2em;
+.in-yarn-ball {
+  fill: var(--pp-peach-2);
+  stroke: var(--ink);
+  stroke-width: 3.2;
 }
-.in-words {
-  display: grid;
-  gap: 0.45em;
-  font-weight: 600;
-  line-height: 1.45;
-  animation: in-line-in 0.28s ease-out;
+.in-yarn-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
 }
-@keyframes in-line-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+.in-plate {
+  fill: var(--pp-well);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.in-plate-text {
+  fill: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+[data-view='tall'] .in-plate-text {
+  font-size: 23px;
+}
+
+/* A `<g>` is `inline`, and `touch-action` does nothing on it: without `block` the browser
+   takes the finger to scroll the page and the sheet can't be dragged. */
+.in-code {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.in-code.is-taken {
+  cursor: default;
+  pointer-events: none;
+}
+.in-hard {
+  fill: var(--ink);
+}
+.in-paper {
+  fill: var(--pp-well);
+  stroke: var(--ink);
+  stroke-width: 3.2;
+}
+.in-paper-tab {
+  fill: var(--pp-sand);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.in-paper-title {
+  fill: var(--pp-ink-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+.in-code-line {
+  fill: var(--ink);
+  font-size: 18px;
+  font-weight: 500;
+  white-space: pre;
+  transition: opacity 0.2s;
+}
+.in-code-line.is-read {
+  opacity: 0.5;
+}
+/* The line main is on, in his color. */
+.in-code-mark {
+  fill: var(--pp-peach);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+/* The colors of the code: the ones of the code blocks of the theme. */
+.in-tok-kw {
+  fill: #5a43a6;
+  font-weight: 700;
+}
+.in-tok-num {
+  fill: #a5650c;
+  font-weight: 700;
+}
+.in-tok-obj {
+  fill: #1d7066;
+}
+.in-tok-prop {
+  fill: #a83a58;
+}
+.in-tok-fn {
+  fill: #1f63a0;
+}
+.in-tok-str {
+  fill: #2a7a3d;
+}
+.in-tok-op {
+  fill: var(--ink-muted);
+}
+
+/* The cards, and what main does with them. */
+.in-air {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+
+  .jh-card {
+    fill: #fffdf8;
+    stroke: var(--ink);
+    stroke-width: 2.4;
   }
 }
-/* The last thing he said in the previous step. */
-.in-before {
-  margin-bottom: 0.7em;
-  padding-bottom: 0.7em;
-  border-bottom: 1.5px dashed var(--pp-line-strong);
-  color: var(--ink-muted);
-  font-size: 0.84em;
-  line-height: 1.4;
+.in-card-heart {
+  fill: #f08d7c;
+  stroke: var(--ink);
+  stroke-width: 3;
 }
-.in-replies {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: start;
-  gap: 0.7em;
+.in-card-finger {
+  fill: #fffdf8;
+  stroke: var(--ink);
+  stroke-width: 3;
 }
-.in-replies .in-reply {
-  min-height: 2.7em;
-  padding: 0.4em 1.1em;
-  border-radius: 0.7em;
-  font-size: 0.92em;
+.in-card-text {
+  fill: var(--ink);
+  font-size: 26px;
+  font-weight: 800;
+  dominant-baseline: central;
 }
-.in-replies .in-reply.is-heavy {
-  background: var(--pp-red);
+.in-card-text.is-small {
+  font-size: 14px;
 }
-.in-reply b {
+.in-more {
+  fill: var(--ink);
+  font-size: 22px;
   font-weight: 800;
 }
+.in-stamp-wood {
+  fill: var(--pp-sand);
+  stroke: var(--ink);
+  stroke-width: 2.8;
+}
+.in-stamp-base {
+  fill: var(--pp-ink-2);
+  stroke: var(--ink);
+  stroke-width: 2.8;
+}
+.in-stamp-ink {
+  fill: var(--pp-green-3);
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+.in-tick circle {
+  fill: var(--pp-green-2);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.in-tick path,
+.in-flat-check {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3.4;
+}
+.in-flat,
+.in-flat-side {
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+.in-flat {
+  fill: #fffdf8;
+}
+.in-flat-side {
+  fill: var(--pp-sand);
+}
+.in-flat-check {
+  stroke: var(--pp-green-3);
+}
 
-/* ─── The talk below the stage ─── */
-.in:is([data-shape='wide'], [data-shape='tall']) {
-  --stage-h: clamp(240px, 42vh, 420px);
-  height: auto;
+.in-seal-disc {
+  fill: var(--pp-green-2);
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+.in-seal-ring {
+  fill: var(--pp-green);
+  stroke: var(--ink);
+  stroke-width: 2.6;
+}
+.in-seal-check {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 13;
+}
+.in-seal-text {
+  fill: var(--ink);
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
 
-  .in-sheet {
+/* ─── A phone: the title and the rest share one line ─── */
+.in[data-view='tall'] {
+  gap: 6px;
+
+  .in-head {
+    gap: 4px 10px;
+    min-height: 44px;
+    padding-inline: 2px;
+  }
+  .in-title {
+    font-size: clamp(16px, 4.4vw, 30px);
+  }
+  .in-count,
+  .in-list {
+    font-size: clamp(14px, 3.8vw, 24px);
+  }
+  /* The room changes its size from one step to the next; the letters don't. */
+  .lv-set {
+    --talk: clamp(17px, 2.7vw, 32px);
+  }
+  /* Without "tu página" under it, the room takes its place. */
+  .lv-stage {
+    transition: height 0.35s ease-in-out;
+  }
+  .lv-stage:not(:has(~ .lv-page)) {
+    height: clamp(220px, min(150cqw, 100dvh - 300px), 1000px);
+  }
+  .lv-page {
     height: auto;
   }
-  .in-set {
-    flex: none;
-    container-type: normal;
-  }
-  .in-talk {
-    position: static;
-    grid-template-rows: auto;
-    row-gap: 14px;
-    align-content: start;
-    width: auto;
-    max-width: 680px;
-    margin-inline: auto;
-    /* Room for the longest thing he says: what comes below doesn't jump. */
-    min-height: 238px;
-    margin-top: 24px;
-    font-size: 15.5px;
-  }
-  .in-tail {
-    /* On top of the bubble, under main's feet, turned to point up. */
-    bottom: 100%;
-    left: calc(50% - 230 * var(--stage-h) / 560 - 16px);
-    width: 26px;
-    height: 32px;
-    transform: translateY(5px) rotate(-90deg);
-  }
 }
-.in[data-shape='wide'] .in-talk {
-  min-height: 196px;
-}
-.in[data-shape='tall'] {
-  .in-sheet {
-    padding: 12px;
-  }
-  .in-tail {
-    left: calc(50% - 164 * var(--stage-h) / 600 - 13px);
-  }
-  .in-title-row {
-    flex-wrap: nowrap;
-  }
-  .in-tags li:not(:first-child),
-  .in-tape-scale {
-    display: none;
-  }
-  /* For the finger: big circles with no titles. */
-  .in-steps {
-    --step: 34px;
-  }
-  .in-step-n {
-    font-size: 13px;
+
+/* A phone lying down: the title goes over the scene, which needs all the height. */
+@media (max-height: 460px) {
+  .in[data-view='wide'] {
+    position: relative;
+    grid-template: 'set' minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 300px;
+
+    .lv-set {
+      row-gap: 0;
+    }
+
+    .in-head {
+      position: absolute;
+      z-index: 9;
+      inset: 4px 6px auto;
+      /* What is under it can still be touched. */
+      pointer-events: none;
+
+      > * {
+        pointer-events: auto;
+      }
+    }
+    /* Not over the box that hangs from the ceiling. */
+    .in-steps {
+      margin-left: auto;
+    }
+    .in-pause {
+      margin-left: 0;
+    }
+    .in-list {
+      right: 0;
+      left: auto;
+    }
+    .in-slow {
+      left: 0;
+      transform: none;
+    }
+    .lv-stage > .in-slow {
+      left: calc(var(--x0) + var(--u) * 622);
+    }
+    /* It would end up over the title. */
+    .lv-before {
+      display: none;
+    }
+    .lv-meaning {
+      width: 47cqw;
+      padding: 0.4em 0.7em;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .lv-act {
+      min-height: 44px;
+      padding-block: 0.2em;
+      line-height: 1.15;
+    }
+    /* One under the other, the second would hang out of the room. */
+    .lv-actions:has(.lv-act + .lv-act) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      .lv-act {
+        padding-inline: 0.3em;
+        font-size: 14px;
+      }
+      .lv-again {
+        display: none;
+      }
+    }
+    .lv-actions:has(.lv-again) {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
   }
 }
 
-/* ─── Calma: la información queda, sin viajes ─── */
+/* The number says it; the title in one line, too. */
+@media (max-width: 380px), (max-width: 760px) and (max-height: 460px) {
+  .in-dots {
+    display: none;
+  }
+}
+/* A small one lying down: the talk doesn't reach the title, nor the count what is said to be slow. */
+@media (max-width: 760px) and (max-height: 460px) {
+  .in[data-view='wide'] {
+    .in-head {
+      column-gap: 8px;
+    }
+    .in-count {
+      padding-inline: 0.5em;
+    }
+    .lv-set {
+      --talk: 16px;
+    }
+    .lv-bubble {
+      padding-inline: 0.8em;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .in *,
-  .in *::before {
-    animation: none !important;
-    transition: none !important;
+  .in-code-line,
+  .in[data-view='tall'] .lv-stage {
+    transition: none;
   }
 }
