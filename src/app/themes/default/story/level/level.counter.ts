@@ -75,6 +75,7 @@ export function counter(): LevelScript {
     encore: {
       label: 'Otra vez, sin frenar relojes',
       marks: MARKS.counter,
+      unmeasured: 'Con la pausa en el medio, no pude medir los relojes.',
       plays: (play, last) => withoutStopping(play, photo(last?.goes ?? 1)),
     },
   };

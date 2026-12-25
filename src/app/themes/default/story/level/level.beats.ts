@@ -41,6 +41,8 @@ export interface Encore {
   marks: Marks;
   /** Resolves with how it went, or with null if there is nothing to write down. */
   plays(play: LevelPlay, last: Mark | null): Promise<number | null>;
+  /** What main says when that is because it couldn't be measured. */
+  unmeasured?: string;
 }
 
 /** From what is missing, whole again, or the short one for whoever has it all. */
@@ -100,7 +102,9 @@ async function playAgain(play: LevelPlay, encore: Encore, goodbye: string): Prom
   const mark = await encore.plays(play, last);
   if (mark !== null) play.leaveMark(mark);
   play.mood('won');
-  await play.goodbye(mark === null ? goodbye : encore.marks.compare(mark, last?.last ?? null));
+  await play.goodbye(
+    mark === null ? (encore.unmeasured ?? goodbye) : encore.marks.compare(mark, last?.last ?? null),
+  );
 }
 
 /**
