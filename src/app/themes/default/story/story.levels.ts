@@ -27,7 +27,10 @@ export interface Level {
   scene: SceneId | null;
   /** What you take with you, as main says it when he closes it and when you come back another day. */
   idea: string;
-  /** How long it takes, in whole minutes (see `scripts/measure-minutes.mjs`). */
+  /**
+   * How long it takes, in whole minutes: played with the talk at its own pace, and everything there
+   * is to read in it, code included, read once at that same pace (`story.pace.ts`).
+   */
   minutes: number;
 }
 
@@ -49,7 +52,7 @@ export const LEVELS: readonly Level[] = [
     title: 'Conocé a main',
     scene: 'intro',
     idea: 'hago una cosa por vez; el resto espera',
-    minutes: 2,
+    minutes: 1,
   },
   {
     id: PROLOGUE_ID,
@@ -65,7 +68,7 @@ export const LEVELS: readonly Level[] = [
     title: 'Tic, tac',
     scene: 'counter',
     idea: 'un reloj parejo, en un worker',
-    minutes: 2,
+    minutes: 1,
   },
   {
     id: '02-main-thread',
@@ -155,7 +158,7 @@ export const LEVELS: readonly Level[] = [
     title: 'De a poco',
     scene: null,
     idea: 'si mando de a poco, lo urgente no espera a todos',
-    minutes: 2,
+    minutes: 3,
   },
   {
     id: '14-offscreen-canvas',
