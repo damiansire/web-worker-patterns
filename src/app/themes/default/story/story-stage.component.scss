@@ -441,8 +441,21 @@
       --track: 1.3em;
     }
     /* The second button goes over them. */
-    &:has(.lv-act + .lv-act, .lv-meaning) .lv-bars {
+    &:has(.lv-act:nth-child(2):last-child, .lv-meaning) .lv-bars {
       visibility: hidden;
+    }
+    /* And a third one would end up out of the screen: they go side by side. */
+    .lv-actions:has(.lv-act:nth-child(3)) {
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+
+      .lv-act:not(:has(.lv-cut)) {
+        padding-inline: 0.2em;
+        font-size: 14px;
+      }
+      default-level-face {
+        display: none;
+      }
     }
     .lv-stopped {
       grid-template-columns: auto auto;

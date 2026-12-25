@@ -3,6 +3,15 @@ import type { Strip } from '../../../../core/domain/workers/photo.worker.logic';
 /** What moves in the page of "Lo que no se congela". One of them is main's. */
 export type Thing = 'clock' | 'fan' | 'strip';
 
+/** How the clock and the fan are moved: main on every frame, or the browser by itself. */
+export type Movers = Readonly<Record<'clock' | 'fan', 'JavaScript' | 'CSS'>>;
+
+/**
+ * What an animation of CSS can change. With `transform` and `opacity` what was painted is enough,
+ * and the compositor does it; the other two are laid out and painted again, by main.
+ */
+export type Animated = 'width' | 'left' | 'transform' | 'opacity';
+
 /**
  * What a script can do with the "tu página" window. The window is a component
  * (`level-page.component.ts`); the tests of the scripts bring their own. The two clocks tell
@@ -31,6 +40,10 @@ export interface PageParts {
   workerRetitles(title: string): Promise<string>;
   /** The "cargando" sign turns, moved by main with JavaScript or by the browser with CSS. */
   spin(by: 'main' | 'css' | null): void;
+  /** The clock and the fan are moved like this, and it is written under them. */
+  drive(movers: Movers): void;
+  /** Two bars that fill up, both with CSS: what changes in each one is its name. */
+  load(bars: readonly Animated[]): void;
   /** It is known by now who moves this thing: his face goes under it. */
   credit(thing: Thing, by: 'main' | 'compositor'): void;
   /** What was bet was already answered: its mark goes away. */

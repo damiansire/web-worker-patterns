@@ -31,7 +31,7 @@ import { ScriptedScene } from '../story.levels';
 import { Lane, longestMs, Round, secs, tapRows } from '../story.taps';
 import { LevelFace } from './level-face.component';
 import { LevelStrip, SLID_PX } from './level-strip.component';
-import type { PageParts, Thing } from './level.page';
+import type { Animated, Movers, PageParts, Thing } from './level.page';
 import { Choice, LAMPS, Sheet } from './level.play';
 
 const TICK_MS = 500;
@@ -84,7 +84,16 @@ const FINGER =
             </div>
           }
           @case ('fan') {
-            @if (sign() !== undefined) {
+            @if (bars(); as bars) {
+              <div class="bars">
+                @for (bar of bars; track bar) {
+                  <div class="bar" [class.alive]="bar === 'transform' || bar === 'opacity'">
+                    <code>{{ bar }}</code>
+                    <div class="fills" [attr.data-by]="bar"><i></i></div>
+                  </div>
+                }
+              </div>
+            } @else if (sign() !== undefined) {
               <div class="sign" [class.alive]="sign() === 'css'">
                 <i #spinner class="spinner" [class.by-css]="sign() === 'css'"></i>
                 <span>cargando</span>
@@ -93,7 +102,7 @@ const FINGER =
               @for (thing of things; track thing.id) {
                 <figure
                   class="thing"
-                  [class.alive]="thing.id !== 'clock'"
+                  [class.alive]="!isMains(thing.id)"
                   [class.is-pick]="pickOf(thing.id)"
                   [class.is-bet]="bet() === thing.id"
                   [attr.data-thing]="thing.id"
@@ -101,11 +110,15 @@ const FINGER =
                   <div class="shows">
                     @switch (thing.id) {
                       @case ('clock') {
-                        <div class="clock"><i #hand></i></div>
+                        <div class="clock">
+                          <i #hand [class.by-css]="!isMains('clock')"></i>
+                        </div>
                       }
                       @case ('fan') {
                         <div class="fan">
-                          <div class="blades"><i></i><i></i><i></i></div>
+                          <div #blades class="blades" [class.by-css]="!isMains('fan')">
+                            <i></i><i></i><i></i>
+                          </div>
                         </div>
                       }
                       @case ('strip') {
@@ -121,13 +134,21 @@ const FINGER =
                   </div>
                   <figcaption>
                     @if (pickOf(thing.id)) {
-                      <button type="button" class="says">{{ thing.name }}</button>
+                      @if (moverOf(thing.id); as mover) {
+                        <button type="button" class="mover">
+                          <span class="lv-sr">{{ thing.name }}, con</span> {{ mover }}
+                        </button>
+                      } @else {
+                        <button type="button" class="says">{{ thing.name }}</button>
+                      }
                     } @else if (credits()[thing.id]; as who) {
                       <default-level-face [who]="who" />
                       <span class="lv-sr">
                         {{ thing.name }}: de eso se ocupa
                         {{ who === 'main' ? 'main' : 'el compositor' }}
                       </span>
+                    } @else if (moverOf(thing.id); as mover) {
+                      <span class="mover">{{ mover }}</span>
                     } @else {
                       <span class="says">{{ bet() === thing.id ? 'tu apuesta' : thing.name }}</span>
                     }
@@ -228,6 +249,7 @@ export class LevelPage implements PageParts {
   private readonly mainLamps = viewChild<ElementRef<HTMLCanvasElement>>('mainLamps');
   private readonly workerLamps = viewChild<ElementRef<HTMLCanvasElement>>('workerLamps');
   private readonly hand = viewChild<ElementRef<HTMLElement>>('hand');
+  private readonly blades = viewChild<ElementRef<HTMLElement>>('blades');
   private readonly spinner = viewChild<ElementRef<HTMLElement>>('spinner');
   private readonly touchMe = viewChild<ElementRef<HTMLButtonElement>>('touchMe');
   private readonly strip = viewChild(LevelStrip);
@@ -260,6 +282,9 @@ export class LevelPage implements PageParts {
     { id: 'fan', name: 'ventilador' },
     { id: 'strip', name: 'tira' },
   ];
+  /** How the first two are moved, once it is told: the clock is main's until then. */
+  private readonly movers = signal<Movers | null>(null);
+  protected readonly bars = signal<readonly Animated[] | null>(null);
   /** The one you said was going to stop. */
   protected readonly bet = signal<Thing | null>(null);
   /** Who moves each one. Until it is found out, all there is under it is its name. */
@@ -317,6 +342,8 @@ export class LevelPage implements PageParts {
   reset(): void {
     this.title.set(null);
     this.sign.set(undefined);
+    this.movers.set(null);
+    this.bars.set(null);
     this.bet.set(null);
     this.credits.set({});
     this.strip()?.rewind();
@@ -486,7 +513,23 @@ export class LevelPage implements PageParts {
     this.sign.set(by);
   }
 
-  /** What main moves: a turn of the hand (and of the sign, if it is his) on every frame. */
+  drive(movers: Movers): void {
+    this.movers.set(movers);
+  }
+
+  load(bars: readonly Animated[]): void {
+    this.bars.set(bars);
+  }
+
+  protected moverOf(thing: Thing): string | undefined {
+    return thing === 'strip' ? undefined : this.movers()?.[thing];
+  }
+
+  protected isMains(thing: Thing): boolean {
+    return (this.moverOf(thing) ?? (thing === 'clock' ? 'JavaScript' : 'CSS')) === 'JavaScript';
+  }
+
+  /** What main moves, on every frame: the hand of the clock, or whatever is his by now. */
   private turn(): void {
     let last = performance.now();
     const step = (now: number) => {
@@ -495,13 +538,14 @@ export class LevelPage implements PageParts {
       last = now;
       const degrees = (this.turned / TURN_MS) * 360;
       const angle = this.calm() ? Math.floor(degrees / 30) * 30 : degrees;
-      this.hand()?.nativeElement.style.setProperty('transform', `rotate(${angle.toFixed(1)}deg)`);
-      if (this.sign() === 'main') {
-        this.spinner()?.nativeElement.style.setProperty(
+      const rotate = (what: ElementRef<HTMLElement> | undefined, times: number) =>
+        what?.nativeElement.style.setProperty(
           'transform',
-          `rotate(${(angle * (this.calm() ? 1 : 3)).toFixed(1)}deg)`,
+          `rotate(${(angle * (this.calm() ? 1 : times)).toFixed(1)}deg)`,
         );
-      }
+      if (this.isMains('clock')) rotate(this.hand(), 1);
+      if (this.isMains('fan')) rotate(this.blades(), 3);
+      if (this.sign() === 'main') rotate(this.spinner(), 3);
       this.frame = requestAnimationFrame(step);
     };
     cancelAnimationFrame(this.frame);

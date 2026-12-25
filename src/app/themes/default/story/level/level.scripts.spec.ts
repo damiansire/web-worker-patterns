@@ -57,6 +57,8 @@ interface Player {
   slides: boolean;
   /** Plays with the sound on. */
   sound: boolean;
+  /** Which of the two animations of CSS is going to stop. */
+  pick: string;
   /** Whole, or the short one for whoever has it all; and how it went the last time. */
   way: Way;
   last: Mark | null;
@@ -115,6 +117,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       return Promise.resolve('ReferenceError: document is not defined');
     },
     spin: (by) => events.push(`spin ${by}`),
+    drive: ({ clock, fan }) => events.push(`clock ${clock}, fan ${fan}`),
+    load: (bars) => events.push(bars.join(' or ')),
     credit: (thing, by) => events.push(`${thing}: ${by}`),
     forgetBet: () => undefined,
     slid: () => player.slides ?? false,
@@ -234,6 +238,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       else if (ids.includes('skip')) play.choose(player.gaveUp ? 'skip' : 'again');
       else if (ids.every(Number)) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
       else if (ids.includes('strip')) play.choose(player.bet ?? 'clock');
+      else if (ids.includes('none')) play.choose(player.pick ?? 'none');
       else play.choose(mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
     }
     await vi.advanceTimersByTimeAsync(100);
@@ -587,6 +592,27 @@ describe('los guiones de los niveles', () => {
           expect(line, line).toMatch(/^[«¡¿\p{Lu}\d].*[.!?…]$/u);
         }
       }
+    });
+
+    it('en lo que no se congela, cada vez los mueve otro, y se cuentan los aciertos', async () => {
+      const go = (goes: number, bet: string, pick: string) =>
+        encore('fan', { last: 1, goes }, { bet, pick });
+      const [one, two, three] = [
+        await go(1, 'fan', 'width'),
+        await go(2, 'drop', 'opacity'),
+        await go(3, 'fan', 'none'),
+      ];
+      expect([one, two, three].map(({ marks }) => marks[0])).toEqual([2, 1, 0]);
+      expect(one.events).toContain('clock CSS, fan JavaScript');
+      expect(two.events).toContain('clock CSS, fan CSS');
+      expect(three.events).toContain('clock JavaScript, fan JavaScript');
+      expect(one.events).toContain('width or transform');
+      expect(two.events).toContain('opacity or left');
+      expect(one.texts.at(-1)).toBe('Acertaste las dos. La vez pasada, una.');
+      expect(three.texts.at(-1)).toBe('No acertaste ninguna. La vez pasada, una.');
+      // And the first time counts the same: what was bet, and who moves the sign.
+      expect((await playThrough('fan', { bet: 'clock' })).marks).toEqual([2]);
+      expect((await playThrough('fan', { bet: 'fan', mistakes: 1 })).marks).toEqual([0]);
     });
 
     it('en la fila se busca el corte más grueso que sostiene la raya', async () => {
