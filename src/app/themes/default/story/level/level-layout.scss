@@ -503,6 +503,15 @@
   filter: brightness(0.87);
 }
 
+/* On a narrow phone, the longest answer in two lines as well: with a third one it goes over the page. */
+@media (max-width: 380px) {
+  .lv[data-view='tall'] .lv-act:not(:only-child, :has(.lv-cut)) {
+    gap: 0.3em;
+    padding-inline: 0.45em;
+    letter-spacing: -0.04em;
+  }
+}
+
 /* A phone, once its browser took its share: the two bars still have to be in sight. */
 @media (max-height: 720px) {
   .lv[data-view='tall'] {

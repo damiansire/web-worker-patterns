@@ -88,7 +88,7 @@ export function fan(): LevelScript {
     mark: () => hits,
 
     missing: 'Te falta la primera estrella: mirá qué se frena.',
-    goodbye: 'Listo. Lo que no puede frenarse, lo mueve el compositor.',
+    goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
 
     known: everythingIsKnown,
 
