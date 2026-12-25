@@ -620,6 +620,23 @@ rect.six-thin[fill] {
   left: calc(var(--u) * 132 - 0.75em);
 }
 
+/* Talking: the mouth opens and closes in place. */
+.six[data-talking='main'] .six-room--main .jh-main-head .jh-mouth,
+.six[data-talking='worker'] .six-room--worker .jh-worker-head .jh-mouth {
+  fill: var(--jh-ink);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: six-talking 0.17s ease-in-out infinite alternate;
+}
+@keyframes six-talking {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1.3);
+  }
+}
+
 /* ─── How to: a hand that grabs it, and the places that call one after the other ─── */
 .is-hinting :is([data-place='main'], [data-place='worker'])::before {
   border-color: var(--ring);

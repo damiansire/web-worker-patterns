@@ -21,7 +21,7 @@ import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
 import { SixArtComponent } from './six-art.component';
 import { SixPageComponent } from './six-page.component';
 import { bestFor, Given, Place, PLACES, wellPlaced } from './six.deal';
-import { SixPlay } from './six.play';
+import { Line, SixPlay } from './six.play';
 import { SixStage } from './six.stage';
 import { BOX_WORDS, BUSY_NOTE, results } from './six.words';
 import { SixWorks } from './six.works';
@@ -45,12 +45,16 @@ const readSound = () => {
   encapsulation: ViewEncapsulation.None,
   selector: 'default-six-boxes',
   imports: [LevelFace, NgTemplateOutlet, RouterLink, SixArtComponent, SixPageComponent],
-  host: { '(document:keydown.escape)': 'unpick()' },
+  host: {
+    '(document:keydown.escape)': 'unpick()',
+    '(document:visibilitychange)': 'hush()',
+  },
   template: `
     <article
       class="six"
       [attr.data-view]="view()"
       [attr.data-phase]="play.phase()"
+      [attr.data-talking]="talking()"
       [class.is-picking]="picking()"
       [class.is-hinting]="hinting()"
     >
@@ -314,21 +318,37 @@ export class SixBoxesComponent {
     [...this.play.given()].sort((a, b) => a.job.id - b.job.id),
   );
   protected readonly isWell = wellPlaced;
+  protected readonly talking = signal<Line['who'] | null>(null);
 
   // ── Sound: off until somebody asks for it, and then it is remembered ──
   protected readonly soundOn = signal(readSound());
   private audio: LevelAudio | null = null;
+  /** The worker has a box: his part joins the music. */
+  private readonly loaded = signal(false);
+  private readonly mood = computed(() => {
+    if (this.play.phase() === 'over') return 'won';
+    return this.loaded() ? 'worker' : 'main';
+  });
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     effect(() => {
-      const phase = this.play.phase();
-      if (phase === 'over') this.audio?.mood('won');
-      else this.audio?.mood('main');
-      if (phase === 'over' && this.byKeyboard) {
+      if (this.play.phase() === 'over' && this.byKeyboard) {
         afterNextRender(() => this.again()?.nativeElement.focus(), { injector: this.injector });
       }
+    });
+    effect(() => this.audio?.mood(this.mood()));
+    // Whoever talks moves their mouth for as long as the line takes to say.
+    effect((onCleanup) => {
+      const line = calm ? null : this.play.line();
+      this.talking.set(line?.who ?? null);
+      if (!line) return;
+      const timer = setTimeout(
+        () => this.talking.set(null),
+        Math.min(2400, 400 + line.text.length * 26),
+      );
+      onCleanup(() => clearTimeout(timer));
     });
 
     afterNextRender(() => {
@@ -352,10 +372,14 @@ export class SixBoxesComponent {
         calm,
         this.view(),
       );
-      this.stage.onCue((cue) => this.audio?.cue(cue));
+      this.stage.onCue((cue) => {
+        this.audio?.cue(cue);
+        if (cue.kind === 'catch') this.loaded.set(true);
+        else if (cue.kind === 'deliver' || cue.kind === 'fumble') this.loaded.set(false);
+      });
       this.stage.onTouch(() => this.callForTheBox());
       this.stage.onCheer = () => this.party.set(true);
-      if (this.soundOn()) this.audio = createLevelAudio(false);
+      if (this.soundOn()) this.startAudio();
       const resize = new ResizeObserver(() => {
         this.view.set(viewFor(innerWidth, innerHeight));
         afterNextRender(() => this.stage.arrange(this.view()), { injector: this.injector });
@@ -449,6 +473,16 @@ export class SixBoxesComponent {
     return bestFor(given.job)[0];
   }
 
+  private startAudio(): void {
+    this.audio = createLevelAudio(false);
+    this.audio?.mood(this.mood());
+  }
+
+  /** Nobody is watching: the music waits. */
+  protected hush(): void {
+    this.audio?.hold(document.hidden);
+  }
+
   protected toggleSound(): void {
     const on = !this.soundOn();
     this.soundOn.set(on);
@@ -457,8 +491,7 @@ export class SixBoxesComponent {
     } catch {
       // Without storage it is only remembered here.
     }
-    if (on && !this.audio) this.audio = createLevelAudio(false);
+    if (on && !this.audio) this.startAudio();
     this.audio?.setMuted(!on);
-    if (on) this.audio?.mood(this.play.phase() === 'over' ? 'won' : 'main');
   }
 }
