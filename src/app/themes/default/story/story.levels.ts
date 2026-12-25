@@ -108,8 +108,8 @@ export const LEVELS: readonly Level[] = [
     chapter: 'enough',
     title: 'Hacelo fallar',
     scene: null,
-    idea: 'si el worker falla, me entero y la página sigue',
-    minutes: 2,
+    idea: 'un worker que falla avisa; si se calla, miro el reloj',
+    minutes: 3,
   },
   {
     id: '06-lifecycle-termination',
