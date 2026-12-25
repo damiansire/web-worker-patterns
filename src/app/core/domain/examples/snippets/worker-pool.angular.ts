@@ -38,30 +38,34 @@ export class EquipoDeWorkers {
 }`,
   },
 
-  'primos.worker.js': PRIMES_WORKER_ANGULAR,
-
-  'sin-pool.js': {
-    file: 'sin-equipo.ts',
-    note: 'El mismo problema: 24 cajas abren 24 hilos.',
+  'a-mano.js': {
+    file: 'reparto-a-mano.ts',
+    note: 'Lo que conviene evitar: el que termina antes no puede ayudar a los demás.',
     code: `import { Injectable, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
-export class SinEquipo {
+export class RepartoAMano {
   readonly hechas = signal(0);
+  private readonly equipo = [1, 2, 3, 4].map(() => {
+    const worker = new Worker(
+      new URL('./primos.worker', import.meta.url),
+      { type: 'module' },
+    );
+    worker.onmessage = () =>
+      this.hechas.update((n) => n + 1);
+    return worker;
+  });
 
+  /** De antemano: al 1, al 2, al 3, al 4 y al 1. */
   repartir(cajas: number[]) {
-    for (const caja of cajas) {
-      const worker = new Worker(
-        new URL('./primos.worker', import.meta.url),
-        { type: 'module' },
-      );
-      worker.onmessage = () => {
-        this.hechas.update((n) => n + 1);
-        worker.terminate();
-      };
-      worker.postMessage(caja);
-    }
+    this.hechas.set(0);
+    cajas.forEach((caja, i) => {
+      // Si está ocupado, la caja lo espera a él.
+      this.equipo[i % 4].postMessage(caja);
+    });
   }
 }`,
   },
+
+  'primos.worker.js': PRIMES_WORKER_ANGULAR,
 };

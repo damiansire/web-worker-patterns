@@ -1,15 +1,15 @@
 import { PRIMES_WORKER } from './count-primes.snippet';
 
 /**
- * Lesson 09, not enough hands: the same pile for one worker, for as many as fit and for twice.
+ * Lesson 09, not enough hands: the same truck for one worker, for as many as fit and for twice.
  */
 export const WORKER_LIMITS_SNIPPETS: Record<string, string> = {
   'medir.js': `// Cuántos hilos entran a la vez. Es una pista: el
 // navegador puede informar menos.
 const lugar = navigator.hardwareConcurrency;
 
-// La pila de cajas es siempre la misma: cambia
-// cuántos workers la hacen.
+// El camión trae siempre las mismas cajas: cambia
+// cuántos workers lo descargan.
 const CAJAS = Math.max(32, lugar * 2);
 
 async function medir(workers) {

@@ -235,7 +235,7 @@
     "09-worker-limits": {
       "title": "Límites del paralelismo",
       "mission": "Encontrá cuántas manos alcanzan",
-      "summary": "Los workers trabajan al mismo tiempo de verdad, pero solo hasta donde da tu aparato. Adentro tiene varios núcleos, y cada uno corre un hilo por vez: si hay más workers que núcleos, se turnan. Acá la pila de cajas es siempre la misma y lo que cambia es cuántos la hacen.",
+      "summary": "Los workers trabajan al mismo tiempo de verdad, pero solo hasta donde da tu aparato. Adentro tiene varios núcleos, y cada uno corre un hilo por vez: si hay más workers que núcleos, se turnan. Acá los tres camiones traen las mismas cajas, y lo que cambia es cuántos workers los descargan.",
       "terms": [
         {
           "term": "Núcleo",
@@ -263,8 +263,8 @@
     },
     "10-worker-pool": {
       "title": "Pool de workers",
-      "mission": "Que cuatro hagan las 24",
-      "summary": "Cada caja es una tarea. Si tenés muchas, no conviene crear un worker para cada una: mejor un equipo fijo, donde el que termina agarra la siguiente. A ese equipo se lo llama pool.",
+      "mission": "Repartí vos, y después la fila",
+      "summary": "Cada caja es una tarea, y hasta abrirla nadie sabe cuánto trabajo trae. Si las repartís de antemano, a uno le pueden tocar las pesadas mientras otro se queda sin nada que hacer. Con una fila, el que termina agarra la que sigue y el trabajo se reparte solo. A un equipo fijo de workers que comparte una fila se lo llama pool.",
       "terms": [
         {
           "term": "Pool",
@@ -272,20 +272,20 @@
         },
         {
           "term": "Cola",
-          "meaning": "las tareas que esperan su turno, en orden."
+          "meaning": "la fila: las tareas que esperan su turno, en orden."
         },
         {
           "term": "Reutilizar",
           "meaning": "darle otra tarea al mismo worker en vez de crear uno nuevo."
         }
       ],
-      "note": "Main lleva la cuenta de qué workers están libres y qué cajas faltan. Cuando uno contesta, le manda la próxima en el mismo momento. Así nunca hay más de 4 haciéndose a la vez, por larga que sea la cola. Las cuentas son de verdad y no hay ninguna demora puesta: ves lo que tardan en tu aparato.",
+      "note": "Main lleva la cuenta de qué workers están libres y qué cajas faltan. Cuando uno contesta, le manda la próxima en el mismo momento. Así nunca hay más de 4 haciéndose a la vez, por larga que sea la cola. No siempre sale perfecto: si la más pesada queda para el final, los demás terminan y la esperan. Las cuentas son de verdad y no hay ninguna demora puesta: ves lo que tardan en tu aparato.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
           "Pocos workers pueden hacer muchas tareas, una detrás de otra.",
           "Crear un worker cuesta tiempo y memoria: con un pool se paga una sola vez.",
-          "El que reparte es main. Como cada uno agarra otra al terminar, nadie se queda sin hacer nada mientras haya cajas."
+          "El que reparte es main. Como cada uno agarra otra al terminar, nadie se queda sin hacer nada mientras quede algo en la fila."
         ],
         "tip": "¿Cuántos workers poner? Para cálculos, los que entren en el aparato: eso se prueba en «¿Cuántas manos?». Para esperar respuestas de internet no hace falta un equipo: un solo hilo puede esperar muchas a la vez."
       }

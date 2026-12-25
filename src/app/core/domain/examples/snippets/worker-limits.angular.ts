@@ -12,7 +12,7 @@ export const WORKER_LIMITS_ANGULAR: Record<string, InAngular> = {
 export class Medidor {
   /** Cuántos hilos entran a la vez (una pista). */
   readonly lugar = navigator.hardwareConcurrency;
-  /** La pila de cajas es siempre la misma. */
+  /** El camión trae siempre las mismas cajas. */
   private readonly cajas = Math.max(32, this.lugar * 2);
 
   async medir(workers: number): Promise<number> {
