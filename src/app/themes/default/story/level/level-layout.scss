@@ -1,0 +1,361 @@
+/*
+ * Where everything goes on a screen with a scene. Without encapsulation, like the scene.
+ *
+ * Wide: the stage takes all the room and the rest goes over it, in units of the drawing, so it
+ * grows with it: `--x0` and `--y0` are where the origin of the drawing is and `--u` is how much
+ * one of its units measures (`level.layout.ts`). Main's bubble is at his left, with the button
+ * under it; "tu página" at his right; the worker's bubble, above him.
+ *
+ * Tall: one thing below the other, and the buttons at the bottom, always in the same place.
+ */
+.lv-set {
+  --talk: clamp(17px, calc(var(--u, 1px) * 17.5), 40px);
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+.lv-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #faf3e9;
+}
+.lv-scene,
+.lv-scene .jh-stage {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+}
+.lv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ─── The talk ─── */
+.lv-talk {
+  font-size: var(--talk);
+}
+.lv-bubble {
+  display: grid;
+  align-content: center;
+  padding: 0.75em 1.1em;
+}
+.lv-line {
+  font-weight: 700;
+  line-height: 1.36;
+  text-wrap: balance;
+  animation: lv-line-in 0.25s ease-out;
+}
+@keyframes lv-line-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Main is about to stop for real: an entrance would be left halfway. */
+.pp-bubble--ice .lv-line {
+  animation: none;
+}
+/* What was said before, for whoever was still reading it. */
+.lv-before {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+/* A word that can be explained, with its punctuation: a button alone would let it go. */
+.lv-keep {
+  white-space: nowrap;
+}
+.lv-word {
+  display: inline;
+  padding: 0.15em 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+/* The line stays the time it takes to read it; whoever is done can go on. */
+.lv-read {
+  position: absolute;
+  right: 0.3em;
+  bottom: 0.25em;
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (1.5em - 44px) / 2);
+  }
+  svg {
+    width: 0.95em;
+    height: 0.95em;
+    fill: var(--ink-muted);
+  }
+  &:hover svg {
+    fill: var(--ink);
+  }
+}
+
+/* ─── What you can do ─── */
+.lv .lv-act {
+  gap: 0.6em;
+  min-height: 52px;
+  padding: 0.5em 1em;
+  border-radius: 0.7em;
+  font-size: calc(var(--talk) * 0.94);
+  font-weight: 800;
+  text-align: center;
+  text-wrap: balance;
+}
+.lv .lv-act.is-plain {
+  background: var(--pp-well);
+}
+.lv .lv-act.is-plain:hover {
+  background: #fff;
+}
+.lv-act default-level-face {
+  width: 1.9em;
+  margin-block: -0.2em;
+}
+.lv-act default-level-star {
+  width: 1.15em;
+}
+.lv-box,
+.lv-door,
+.lv-window {
+  flex: none;
+  width: 1.35em;
+  height: 1.2em;
+  border: 2px solid var(--ink);
+  border-radius: 0.25em;
+}
+.lv-box {
+  background: linear-gradient(var(--pp-ink-2) 62%, #f3c24f 62% 78%, var(--pp-ink-2) 78%);
+}
+.lv-door {
+  width: 1em;
+  height: 1.4em;
+  border-radius: 0.15em;
+  background: radial-gradient(circle at 76% 55%, var(--ink) 0 0.1em, transparent 0.12em), #fff;
+}
+.lv-window {
+  width: 1.7em;
+  height: 1.4em;
+  background: linear-gradient(var(--pp-sand) 34%, var(--ink) 34% 46%, #fff 46%);
+}
+.lv-again {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lv-meaning {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.7em 0.9em;
+  background: #fff;
+  font-size: calc(var(--talk) * 0.86);
+  line-height: 1.35;
+
+  b {
+    font-weight: 800;
+  }
+  .pp-btn {
+    flex: none;
+    min-height: 44px;
+    font-size: 0.9em;
+  }
+}
+
+/* ═══ Wide ═══ */
+.lv[data-view='wide'] {
+  .lv-set {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .lv-stage {
+    grid-row: 1;
+  }
+  .lv-bars {
+    grid-row: 2;
+  }
+  .lv-talk {
+    position: absolute;
+    z-index: 2;
+    right: calc(100% - var(--x0) - var(--u) * 336);
+    bottom: calc(100% - var(--y0) - var(--u) * 424);
+    display: grid;
+    gap: 0.45em;
+    width: min(max(var(--u) * 428, 250px), var(--x0) + var(--u) * 336 - 12px);
+  }
+  .lv-bubble {
+    min-height: 4.2em;
+  }
+  .lv-before {
+    padding-inline: 1.5em;
+  }
+  .lv-tail {
+    bottom: 0.9em;
+    left: calc(100% - 0.02em);
+    width: 2.3em;
+    height: 1.15em;
+  }
+  .lv-actions {
+    position: absolute;
+    z-index: 2;
+    right: calc(100% - var(--x0) - var(--u) * 336);
+    top: calc(var(--y0) + var(--u) * 442);
+    width: min(max(var(--u) * 428, 250px), var(--x0) + var(--u) * 336 - 12px);
+    display: grid;
+    gap: 0.6em;
+    justify-items: stretch;
+  }
+  .lv-page {
+    position: absolute;
+    z-index: 1;
+    left: calc(var(--x0) + var(--u) * 622);
+    top: calc(var(--y0) + var(--u) * 138);
+    width: calc(var(--u) * 372);
+    height: calc(var(--u) * 262);
+    font-size: clamp(13px, var(--u) * 16.5, 40px);
+  }
+  /* The worker's: above him, with the tail down. */
+  .lv-talk[data-who='worker'] {
+    right: auto;
+    left: calc(var(--x0) + var(--u) * 1006);
+    bottom: calc(100% - var(--y0) - var(--u) * 282);
+    width: min(var(--u) * 312, 100% - var(--x0) - var(--u) * 1006 - 12px);
+
+    .lv-tail {
+      bottom: auto;
+      top: calc(100% - 0.02em);
+      left: calc(var(--u) * 112);
+      width: 1.9em;
+      height: 0.95em;
+      transform: rotate(90deg);
+      transform-origin: 0 0;
+    }
+    .lv-before {
+      display: none;
+    }
+  }
+}
+
+/* ═══ Tall ═══ */
+.lv[data-view='tall'] {
+  .lv-set {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .lv-talk {
+    --who-x: 470; /* where they stand, in units of the drawing */
+    position: relative;
+    z-index: 2;
+    flex: none;
+  }
+  .lv-talk[data-who='worker'] {
+    --who-x: 762;
+  }
+  .lv-bubble {
+    /* Room for the longest line: nothing below moves with each one. */
+    min-height: 4.4em;
+    padding: 0.55em 0.9em;
+  }
+  .lv-before {
+    display: none;
+  }
+  /* It comes down next to whatever hangs over them, and leans towards their mouth. */
+  .lv-tail {
+    top: calc(100% - 0.02em);
+    left: calc(var(--x0) + var(--u) * (var(--who-x) + 124));
+    width: 1.9em;
+    height: 1em;
+    transform: rotate(90deg) skewY(26deg);
+    transform-origin: 0 0;
+  }
+  .lv-stage {
+    flex: none;
+    /* All the drawing if there is room for it, once the rest (590px) has had its own. */
+    height: clamp(220px, min(100cqw * 482 / 564, max(38dvh, 100dvh - 590px)), 900px);
+  }
+  .lv-page {
+    flex: none;
+    height: 9.4em;
+    font-size: clamp(14px, 4.1cqw, 21px);
+  }
+  .lv-bars {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.3em;
+  }
+  .lv-actions {
+    position: sticky;
+    z-index: 4;
+    bottom: 0;
+    display: flex;
+    gap: 10px;
+    min-height: 68px;
+    margin-top: auto;
+    padding: 6px 2px calc(8px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--pp-paper) 8px);
+  }
+  .lv-act,
+  .lv-meaning {
+    flex: 1;
+  }
+  /* Two answers side by side, each in two lines. */
+  .lv-act:not(:only-child) {
+    gap: 0.4em;
+    padding-inline: 0.7em;
+    font-size: calc(var(--talk) * 0.86);
+
+    .lv-window {
+      width: 1.4em;
+      height: 1.2em;
+    }
+  }
+  .lv-stopped {
+    align-content: start;
+    padding-top: 12dvh;
+  }
+  /* What a word means takes more room than a button: better to hide the phrase than half of it. */
+  &:has(.lv-meaning) .lv-bars .sum {
+    visibility: hidden;
+  }
+  /* With nothing to press, what is under it can be seen. */
+  .lv-actions:empty {
+    background: none;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-line {
+    animation: none;
+  }
+}
