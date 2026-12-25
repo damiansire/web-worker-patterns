@@ -21,6 +21,15 @@ describe('primes worker logic', () => {
     expect(long.limit).toBeGreaterThan(short.limit);
   });
 
+  it('goes on from where the piece before ended: no number is counted twice or skipped', () => {
+    let t = 0;
+    const clock = () => (t += 5);
+    const first = countPrimesFor(10, clock);
+    const second = countPrimesFor(10, clock, first.limit);
+    expect(second.limit).toBeGreaterThan(first.limit);
+    expect(first.count + second.count).toBe(countPrimesUpTo(second.limit));
+  });
+
   it('asks for the same job on the other side: same limit, same primes', () => {
     let t = 0;
     const timed = countPrimesFor(30, () => (t += 5));
