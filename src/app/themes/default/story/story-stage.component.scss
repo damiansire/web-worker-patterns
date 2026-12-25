@@ -300,7 +300,7 @@
 @media (prefers-reduced-motion: reduce) {
   .lv-stars .is-new,
   .lv-code-btn.is-new,
-  .lv .lv-side {
+  .lv[data-panel] .lv-side {
     animation: none;
   }
 }
