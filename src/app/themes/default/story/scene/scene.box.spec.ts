@@ -1,6 +1,10 @@
-import { boxSize, drawBox, fitWords, PRIMES_BOX } from './scene.box';
+import { Box, boxSize, drawAnswer, drawBox, fitWords, PRIMES_BOX } from './scene.box';
 
 const group = () => document.createElementNS('http://www.w3.org/2000/svg', 'g');
+const PRINT = { old: 'data:old', fixed: 'data:fixed' };
+const PHOTO_BOX: Box = { words: [], print: PRINT };
+const images = (g: SVGElement) =>
+  [...g.querySelectorAll('image')].map((image) => image.getAttribute('href'));
 
 describe('scene box', () => {
   it('las palabras entran a lo ancho, y una palabra corta no crece sin límite', () => {
@@ -16,6 +20,31 @@ describe('scene box', () => {
     expect(g.textContent).toBe('235contarprimos');
     drawBox(g, { words: ['10'], small: true });
     expect(g.textContent).toBe('10');
+  });
+
+  it('la de una foto la muestra gastada, encima de cómo va a quedar, y no dice nada', () => {
+    const g = group();
+    drawBox(g, PHOTO_BOX);
+    expect(images(g)).toEqual([PRINT.fixed, PRINT.old]);
+    expect(g.querySelectorAll('.jh-print-old')).toHaveLength(1);
+    expect(g.textContent).toBe('');
+    drawBox(g, PRIMES_BOX);
+    expect(images(g)).toEqual([]);
+  });
+
+  it('lo que dio un trabajo es un número, la foto arreglada o cómo empieza una lista', () => {
+    const g = group();
+    drawAnswer(g, '348.513 primos');
+    expect([...g.querySelectorAll('text')].map((t) => t.textContent)).toEqual([
+      '348.513',
+      'primos',
+    ]);
+    drawAnswer(g, { print: PRINT });
+    expect(images(g)).toEqual([PRINT.fixed]);
+    expect(g.textContent).toBe('');
+    drawAnswer(g, { list: ['Acosta', 'Álvarez'] });
+    expect(images(g)).toEqual([]);
+    expect(g.textContent).toBe('AcostaÁlvarez');
   });
 
   it('una caja más grande crece entera, con lo que dice', () => {

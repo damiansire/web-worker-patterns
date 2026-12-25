@@ -6,7 +6,7 @@ import { secs, tookText } from '../story.taps';
  * Pure logic: every number in what is said was measured.
  */
 
-/** How many pieces it can be cut into. Each cut is a square grid. */
+/** How many strips it can be cut into. */
 export const CUTS: readonly number[] = [4, 25, 100];
 
 /** The line that no touch should pass. Up to here, a page responds well (web.dev/articles/inp). */

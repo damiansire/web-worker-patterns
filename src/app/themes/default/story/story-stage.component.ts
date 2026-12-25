@@ -34,7 +34,7 @@ import { LEVEL_SCRIPTS, playLevel } from './level/level.scripts';
 import { Piece, pieces } from './level/level.words';
 import { createScene, Scene } from './scene/scene';
 import { MAIN_AT } from './scene/scene.art';
-import { cutLines } from './scene/scene.cut';
+import { cutLines, cutWidth } from './scene/scene.cut';
 import { SETS } from './scene/scene.sets';
 import { StoryProgress } from './story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
@@ -263,10 +263,11 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
                 [class.is-plain]="!c.who"
                 (click)="choose(c, $event)"
               >
-                @if (c.pieces; as n) {
+                @if (c.pieces) {
+                  @let cut = cutInto(c.pieces);
                   <svg class="lv-cut" viewBox="-23 -33 46 36" aria-hidden="true">
                     <rect x="-21" y="-32" width="42" height="32" rx="4" />
-                    <path [attr.d]="cutInto(n)" />
+                    <path [attr.d]="cut.lines" [attr.stroke-width]="cut.width" />
                   </svg>
                 }
                 @switch (c.icon) {
@@ -432,7 +433,10 @@ export class StoryStageComponent {
   protected readonly codeIsNew = signal(false);
 
   /** The cut of a box, on its button. */
-  protected readonly cutInto = (pieces: number) => cutLines({ w: 42, h: 32, n: Math.sqrt(pieces) });
+  protected readonly cutInto = (pieces: number) => {
+    const strips = { w: 42, h: 32, n: pieces };
+    return { lines: cutLines(strips), width: cutWidth(strips, 2) };
+  };
 
   /** Sound is off until someone asks for it, and then it is remembered. */
   protected readonly soundOn = signal(readStored(SOUND_KEY) === 'on');
