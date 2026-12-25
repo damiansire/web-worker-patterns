@@ -143,6 +143,12 @@
     font-weight: 600;
   }
 }
+/* With room for the longest one, how it went the last time goes in one line. */
+@media (min-width: 1080px) {
+  .sum {
+    width: 19.5em;
+  }
+}
 /* One below the other: the phrase goes under the bars, in one line. */
 :host-context([data-view='tall']) .sum {
   display: flex;
