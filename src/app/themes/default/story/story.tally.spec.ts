@@ -1,4 +1,4 @@
-import { BEAT_MS, Heartbeat, stuckFor } from './story.tally';
+import { BEAT_MS, Heartbeat, isStory, stuckFor } from './story.tally';
 
 /** A beat that came `late` ms late, right after touching something. */
 const beat = (late: number, more: Partial<Heartbeat> = {}): Heartbeat => ({
@@ -31,5 +31,13 @@ describe('how long the page was stuck', () => {
   it('is zero if the player had not touched anything', () => {
     expect(stuckFor(beat(900, { touchedAt: 1_000 }))).toBe(0);
     expect(stuckFor(beat(900, { touchedAt: -Infinity }))).toBe(0);
+  });
+});
+
+describe('what counts for the story', () => {
+  it('is everything but the trials', () => {
+    expect(isStory('/t/default')).toBe(true);
+    expect(isStory('/t/default/nivel/1')).toBe(true);
+    expect(isStory('/t/default/prueba/seis-cajas')).toBe(false);
   });
 });

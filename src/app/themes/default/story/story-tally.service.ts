@@ -1,7 +1,7 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { StoryProgress } from './story-progress.service';
-import { BEAT_MS, stuckFor } from './story.tally';
+import { BEAT_MS, isStory, stuckFor } from './story.tally';
 
 /** What a touch on main lands on: his drawing in the scene, or anything that says it is him. */
 const MAIN = '.jh-main-pose, [data-main]';
@@ -23,9 +23,12 @@ export class StoryTally {
     let touchedAt = -Infinity;
     let loadingUntil = last + SETTLE_MS;
 
+    const counts = () => isStory(this.router.url);
+
     const onTouch = (event: Event) => {
       touchedAt = performance.now();
-      if ((event.target as Element | null)?.closest?.(MAIN)) this.progress.countTouch();
+      const onMain = (event.target as Element | null)?.closest?.(MAIN);
+      if (onMain && counts()) this.progress.countTouch();
     };
     const onKey = () => (touchedAt = performance.now());
     // Away from the tab, the browser slows the beat down: start over when it is back.
@@ -41,7 +44,7 @@ export class StoryTally {
     const timer = setInterval(() => {
       const now = performance.now();
       const stuck = document.hidden ? 0 : stuckFor({ last, now, touchedAt, loadingUntil });
-      if (stuck) this.progress.countFreeze(stuck);
+      if (stuck && counts()) this.progress.countFreeze(stuck);
       last = now;
     }, BEAT_MS);
 
