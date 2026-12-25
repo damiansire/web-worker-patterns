@@ -55,6 +55,17 @@ const SAID: Record<string, lines.Line[]> = {
     one: [null, 1400, 5200],
     four: [null, 1300],
   }).map(lines.poolLine),
+  '11': every<Parameters<typeof lines.backpressureLine>[0]>({
+    pace: [null, 'all', 'few'],
+    urgent: either,
+    all: [undefined, { totalMs: 3600, urgentFrom: 1260, urgentTo: 3600 }],
+    few: [
+      undefined,
+      { totalMs: 3700, urgentFrom: 1260, urgentTo: 1620 },
+      { totalMs: 9000, urgentFrom: 1260, urgentTo: 1620 },
+      { totalMs: 3700, urgentFrom: 1260, urgentTo: 3700 },
+    ],
+  }).map(lines.backpressureLine),
   '14': every<Parameters<typeof lines.offscreenLine>[0]>({
     supported: either,
     running: either,

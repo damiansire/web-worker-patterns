@@ -9,7 +9,6 @@ import { formatNumber } from '../utils/format-number';
 import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
-import { BackpressureDemoService } from '../services/backpressure-demo.service';
 import { SharedMemoryDemoService } from '../services/shared-memory-demo.service';
 import { DegradationDemoService } from '../services/degradation-demo.service';
 import { CompositorDemoService } from '../services/compositor-demo.service';
@@ -37,15 +36,12 @@ import { ThreadLane } from '../domain/thread-lane';
 export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
-  private readonly backpressure = inject(BackpressureDemoService);
   private readonly sharedMem = inject(SharedMemoryDemoService);
   private readonly degradation = inject(DegradationDemoService);
   private readonly compositor = inject(CompositorDemoService);
   private readonly contentSvc = inject(ExampleContentService);
   private readonly codeFlavor = inject(CodeFlavorService);
 
-  /** Trabajo por mensaje del ejemplo 11 (consumidor algo lento). */
-  private readonly BP_WORK = 150_000;
   /** Trabajo del ejemplo 13: si cae al main, debe notarse el freeze. */
   private readonly DEG_WORK = 2_000_000;
   /** Trabajo del ejemplo 16: pesado para que el bloqueo dure ~2-3s y se note el jank. */
@@ -92,17 +88,6 @@ export class ExampleLayoutController {
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
 
-  // backpressure (11)
-  readonly bpMode = this.backpressure.mode;
-  readonly bpPending = this.backpressure.pending;
-  readonly naivePeak = this.backpressure.naivePeak;
-  readonly bpPeak = this.backpressure.bpPeak;
-  readonly naiveMaxLatency = this.backpressure.naiveMaxLatency;
-  readonly bpMaxLatency = this.backpressure.bpMaxLatency;
-  readonly bpTotal = this.backpressure.total;
-  readonly bpWindow = this.backpressure.windowSize;
-  readonly bpError = this.backpressure.error;
-
   // shared-memory (12)
   readonly smValue = this.sharedMem.value;
   readonly smRunning = this.sharedMem.running;
@@ -125,7 +110,6 @@ export class ExampleLayoutController {
     inject(DestroyRef).onDestroy(() => {
       // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
-      this.backpressure.reset();
       this.sharedMem.reset();
       this.degradation.reset();
       this.compositor.reset();
@@ -157,24 +141,6 @@ export class ExampleLayoutController {
 
   runMain(): void {
     this.runner.runMainBlockingDemo();
-  }
-
-  runNaive(): void {
-    const ex = this.example();
-    if (ex) {
-      this.backpressure.runNaive(ex, this.BP_WORK);
-    }
-  }
-
-  runBackpressure(): void {
-    const ex = this.example();
-    if (ex) {
-      this.backpressure.runBackpressure(ex, this.BP_WORK);
-    }
-  }
-
-  bpPctOf(peak: number): number {
-    return Math.max(4, Math.round((peak / this.bpTotal) * 100));
   }
 
   startSm(): void {

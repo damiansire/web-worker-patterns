@@ -1,32 +1,51 @@
+import { PRIMES_WORKER } from './count-primes.snippet';
+
 /**
  * Lesson 11, not flooding the worker: sending everything at once against a small window.
  */
 export const BACKPRESSURE_SNIPPETS: Record<string, string> = {
-  'todo-junto.js': `// Mandar todo junto. postMessage no espera ni avisa si el worker
-// no da abasto: los mensajes se amontonan en SU fila.
-for (const tarea of tareas) {
-  worker.postMessage({ command: 'compute', limit: tarea.limit });
-}
-// El worker hace de a una: las otras 39 esperan adentro, y desde
-// main ya no se pueden cancelar ni cambiar de orden.`,
+  'todo-junto.js': `const worker = new Worker(
+  new URL('./primos.worker.js', import.meta.url),
+  { type: 'module' },
+);
+worker.onmessage = ({ data }) => console.log('Hay', data, 'primos');
 
-  'de-a-poco.js': `// De a poco (backpressure): como mucho 3 tareas mandadas y sin
-// contestar. Llega una respuesta, sale la próxima.
+// Cada pedido es una cuenta: primos hasta ese número.
+const pedidos = Array.from({ length: 39 }, () => 400_000);
+
+// postMessage no espera ni avisa que el worker no da abasto: los
+// mensajes se amontonan en SU fila.
+for (const hasta of pedidos) worker.postMessage(hasta);
+
+// Esto es urgente, y va último: lo que ya se mandó no se puede
+// sacar de la fila ni cambiar de orden.
+worker.postMessage(100);`,
+
+  'de-a-poco.js': `// De a poco (backpressure): como mucho 3 pedidos sin contestar.
 const MAXIMO = 3;
-let mandadas = 0;
-let i = 0;
+const pedidos = Array.from({ length: 39 }, () => 400_000);
+let sinContestar = 0;
+
+const worker = new Worker(
+  new URL('./primos.worker.js', import.meta.url),
+  { type: 'module' },
+);
+worker.onmessage = ({ data }) => {
+  console.log('Hay', data, 'primos');
+  sinContestar--;
+  mandar(); // contestó uno: sale el próximo
+};
 
 function mandar() {
-  while (mandadas < MAXIMO && i < tareas.length) {
-    worker.postMessage({ command: 'compute', limit: tareas[i++].limit });
-    mandadas++;
+  while (sinContestar < MAXIMO && pedidos.length > 0) {
+    worker.postMessage(pedidos.shift());
+    sinContestar++;
   }
 }
-
-worker.onmessage = () => {
-  mandadas--;
-  mandar();
-};
 mandar();
-// Lo que falta espera en main, donde todavía se puede descartar.`,
+
+// Lo que falta todavía lo tiene main: esto es urgente y va primero.
+pedidos.unshift(100);`,
+
+  'primos.worker.js': PRIMES_WORKER,
 };

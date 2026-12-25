@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 /**
  * How much one way of doing it took, next to the others: the bars of a demo share their scale,
- * so they can be compared. The color is `--bar`, and the room for the text `--bar-text`.
+ * so they can be compared. The color is `--bar`, and the room for the text `--bar-text`. What
+ * goes inside is drawn over the bar.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -12,6 +13,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       @if (value(); as value) {
         <span class="b-fill" [style.width.%]="percent()"></span>
       }
+      <ng-content />
     </span>
     <span class="b-text">{{ text() }}</span>
   `,
@@ -23,6 +25,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       min-width: 0;
     }
     .b-track {
+      position: relative;
       flex: 1;
       min-width: 0;
       height: 2.2em;
@@ -41,6 +44,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
     }
     .b-text {
       min-width: var(--bar-text, 3.6em);
+      line-height: 1.35;
+      white-space: pre-line;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
     }

@@ -291,9 +291,9 @@
       }
     },
     "11-backpressure-scheduling": {
-      "title": "Backpressure",
+      "title": "No inundar al worker",
       "mission": "Que lo urgente no espere",
-      "summary": "postMessage nunca dice «pará»: si mandás más rápido de lo que el worker trabaja, los mensajes se amontonan en su fila. La solución es mandar de a poco: unos pocos, esperar una respuesta y recién ahí mandar otro. A eso se lo llama backpressure.",
+      "summary": "postMessage nunca dice «pará»: si mandás más rápido de lo que el worker trabaja, los mensajes se amontonan en su fila. Y de esa fila no se puede sacar nada ni cambiarlo de orden: lo urgente espera a todo lo demás. La solución es mandar de a poco: unos pocos, esperar una respuesta y recién ahí mandar otro. A eso se lo llama backpressure.",
       "terms": [
         {
           "term": "Backpressure",
@@ -313,9 +313,9 @@
         "title": "Puntos clave",
         "items": [
           "postMessage acepta todo lo que le mandes, aunque el worker no dé abasto.",
-          "Si mandás todo junto, la fila crece, ocupa memoria y cada respuesta tarda más en volver.",
+          "Si mandás todo junto, la fila crece, ocupa memoria y lo último que llega espera a todo lo anterior.",
           "Con una ventana, la fila nunca pasa de ese número.",
-          "El trabajo total tarda más o menos lo mismo, pero lo que no mandaste todavía lo podés cancelar o cambiar de orden."
+          "El trabajo total tarda más o menos lo mismo. Pero lo que todavía no mandaste lo podés cancelar o cambiar de orden."
         ],
         "tip": "Si tus datos ya llegan de a partes, mirá ReadableStream: trae este control incluido."
       }

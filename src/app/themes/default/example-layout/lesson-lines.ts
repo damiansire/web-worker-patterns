@@ -1,3 +1,4 @@
+import type { Pace, Round } from '../../../core/services/backpressure-demo.service';
 import type { LifecycleStatus } from '../../../core/services/lifecycle-demo.service';
 import type { Handing } from '../../../core/services/transfer-demo.service';
 import { formatTime } from '../../../core/utils/format-time';
@@ -149,6 +150,36 @@ export function poolLine(s: { team: number; one: number | null; four: number | n
   if (s.four !== null) return main(`Cuatro tardaron ${formatTime(s.four)}. ¿Y uno solo?`);
   if (s.one !== null) return main(`Uno tardó ${formatTime(s.one)}. ¿Y entre cuatro?`);
   return main('Hay 24 cajas. ¿Uno solo o cuatro?');
+}
+
+/** Lesson 11: the same requests at two paces. `urgent`: the urgent one already came. */
+export function backpressureLine(
+  s: { pace: Pace | null; urgent: boolean } & Partial<Record<Pace, Round>>,
+): Line {
+  if (s.pace === 'all') {
+    return s.urgent
+      ? main('Llegó algo urgente. Va al final de la fila.')
+      : worker('¡Uf, todo junto! Hago de a uno.');
+  }
+  if (s.pace === 'few') {
+    return s.urgent
+      ? main('Llegó algo urgente. Lo tengo yo y va primero.')
+      : main('Le mando tres. Contesta uno y sale otro.');
+  }
+  const waited = ({ urgentFrom, urgentTo }: Round) => urgentTo - urgentFrom;
+  if (s.all && s.few) {
+    if (waited(s.all) < waited(s.few) * CLEARLY_MORE) {
+      return main('Esta vez lo urgente esperó parecido. Probá de nuevo.');
+    }
+    const [short, long] = [s.all.totalMs, s.few.totalMs].sort((a, b) => a - b);
+    return long > short * CLEARLY_MORE
+      ? main('De a tres, lo urgente ya no queda último.')
+      : main('Todo tarda lo mismo. Lo urgente ya no queda último.');
+  }
+  if (s.all) return main(`Lo urgente esperó ${formatTime(waited(s.all))}. ¿Y si mandás de a tres?`);
+  if (s.few)
+    return main(`Lo urgente esperó ${formatTime(waited(s.few))}. ¿Y si mandás todo junto?`);
+  return main('Tengo un montón de pedidos. ¿Se los mando todos juntos?');
 }
 
 /** Lesson 14: two clocks. `kept`: the one of the worker went on painting while main was busy. */

@@ -1,168 +1,112 @@
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { WorkerExample } from '../domain/examples/example.model';
-import { WorkerLike } from '../domain/workers/worker-like';
+import { addUrgent, answerFirst, lineOf, PendingRequest, sendUpTo } from '../domain/request-line';
+import { WorkerHost } from '../domain/workers/worker-host';
+import { JobSize } from './job-size.service';
 
-export type BackpressureMode = 'idle' | 'naive' | 'backpressure';
+/** All at once, or a few without an answer at the same time. */
+export type Pace = 'all' | 'few';
+
+/** How a round went, in ms from its start. */
+export interface Round {
+  totalMs: number;
+  /** When the urgent one came, and when it was answered. */
+  urgentFrom: number;
+  urgentTo: number;
+}
+
+export const REQUESTS = 40;
+/** How many can be without an answer when they go a few at a time. */
+export const FEW = 3;
+const JOB_MS = 90;
+/** The urgent one comes with this many already answered, whichever the pace is. */
+const URGENT_AFTER = 14;
 
 /**
- * Demo de backpressure (ejemplo 11). El productor (main) genera más mensajes de
- * los que el worker alcanza a procesar. Lo corre de dos formas:
- *   - naive (sin control de flujo): dispara las M tareas de una. La cola del
- *     worker se infla hasta M: memoria y latencia sin techo.
- *   - backpressure: sólo manda mientras haya "crédito" (una ventana chica) y
- *     espera el ack del worker antes de mandar la próxima. La cola nunca pasa
- *     de la ventana.
- * La métrica que enseña: el PICO de mensajes en cola (pending) de cada modo.
- * Estado en signals root para que sobreviva el cambio de theme.
+ * Backpressure (example 11): the same requests for one worker, all at once or a few at a time,
+ * and an urgent one that comes halfway. The rule is the same in both: it goes ahead of what
+ * main still has. Whether that is of any use depends on how much was already sent.
  */
 @Injectable({ providedIn: 'root' })
 export class BackpressureDemoService {
-  /** Reloj inyectable para tests deterministas. */
-  clock: () => number = () => (typeof performance !== 'undefined' ? performance.now() : 0);
+  /** Injectable, so the tests do not depend on the machine. */
+  clock: () => number = () => performance.now();
+  private readonly jobs = inject(JobSize);
+  private readonly host = new WorkerHost();
+  private answered?: (ok: boolean) => void;
 
-  /** Total de mensajes que produce el productor. */
-  readonly total = 40;
-  /** Ventana de crédito del modo con backpressure (cuántos en vuelo permite). */
-  readonly windowSize = 3;
-
-  /** Mensajes en vuelo ahora (enviados - confirmados, desde la óptica del productor). */
-  readonly pending = signal(0);
-  readonly mode = signal<BackpressureMode>('idle');
-  /** Pico de mensajes en vuelo (sin confirmar) en cada modo. */
-  readonly naivePeak = signal<number | null>(null);
-  readonly bpPeak = signal<number | null>(null);
-  /**
-   * Latencia de cola (tail): cuánto tardó en volver la PEOR respuesta de la tanda, en ms.
-   * Es la consecuencia física de la cola sin techo: sin control de flujo, la última espera
-   * detrás de todas; con backpressure queda acotada a la ventana. La lección de verdad.
-   */
-  readonly naiveMaxLatency = signal<number | null>(null);
-  readonly bpMaxLatency = signal<number | null>(null);
-  /** Mensaje del último fallo de worker (null = ninguno). Lo muestra la UI. */
+  readonly line = signal<readonly PendingRequest[]>(lineOf(REQUESTS - 1));
+  readonly pace = signal<Pace | null>(null);
+  readonly rounds = signal<Partial<Record<Pace, Round>>>({});
   readonly error = signal<string | null>(null);
 
-  private worker?: WorkerLike;
-  private sent = 0;
-  private acked = 0;
-  private peak = 0;
-  private current: 'naive' | 'backpressure' = 'naive';
-  private limit = 0;
-  /** Marca de tiempo de cada mensaje enviado, en orden FIFO (el worker responde en orden). */
-  private sendTimes: number[] = [];
-  private maxLatency = 0;
-
-  runNaive(example: WorkerExample, limit: number): void {
-    this.run(example, limit, 'naive');
-  }
-
-  runBackpressure(example: WorkerExample, limit: number): void {
-    this.run(example, limit, 'backpressure');
-  }
-
-  private run(example: WorkerExample, limit: number, mode: 'naive' | 'backpressure'): void {
-    if (this.mode() !== 'idle' || !example.workerFactory) {
-      return;
-    }
-    this.worker?.terminate();
+  async run(example: WorkerExample, pace: Pace): Promise<void> {
+    if (this.pace()) return;
+    this.pace.set(pace);
     this.error.set(null);
-    this.worker = example.workerFactory();
-    this.worker.onmessage = () => this.onAck();
-    this.worker.onerror = (event) => this.onError(event);
-    this.sent = 0;
-    this.acked = 0;
-    this.peak = 0;
-    this.maxLatency = 0;
-    this.sendTimes = [];
-    this.limit = limit;
-    this.current = mode;
-    this.pending.set(0);
-    this.mode.set(mode);
-
-    // naive dispara TODO; backpressure sólo la ventana de crédito.
-    const burst = mode === 'naive' ? this.total : this.windowSize;
-    for (let i = 0; i < burst; i++) {
-      this.post();
-    }
-  }
-
-  private post(): void {
-    if (this.sent >= this.total || !this.worker) {
-      return;
-    }
-    this.sent += 1;
-    this.sendTimes.push(this.clock());
-    const inFlight = this.sent - this.acked;
-    this.pending.set(inFlight);
-    if (inFlight > this.peak) {
-      this.peak = inFlight;
-    }
-    this.worker.postMessage({ command: 'compute', limit: this.limit });
-  }
-
-  private onAck(): void {
-    this.acked += 1;
-    this.pending.set(this.sent - this.acked);
-    // El worker responde FIFO: este ack es del mensaje más viejo sin confirmar. Su latencia
-    // (ahora - cuándo se envió) es lo que esa respuesta esperó en la cola + el procesado.
-    const startedAt = this.sendTimes.shift();
-    if (startedAt != null) {
-      const latency = this.clock() - startedAt;
-      if (latency > this.maxLatency) {
-        this.maxLatency = latency;
-      }
-    }
-    // Con backpressure, recién ahora (al liberar crédito) mandamos la próxima.
-    if (this.current === 'backpressure') {
-      this.post();
-    }
-    if (this.acked >= this.total) {
-      this.finish();
-    }
-  }
-
-  /**
-   * El worker de primos falló (onerror). Sin esto, mode() quedaría fijo en 'naive'/
-   * 'backpressure' para siempre (running == true), bloqueando toda re-corrida y dejando
-   * pending con un valor viejo. Registramos el error y liberamos el estado a 'idle'.
-   */
-  private onError(event: unknown): void {
-    (event as { preventDefault?: () => void })?.preventDefault?.();
-    const message = (event as { message?: string })?.message;
-    this.error.set(message ?? 'El worker falló durante la tanda');
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.pending.set(0);
-    this.mode.set('idle');
-  }
-
-  private finish(): void {
-    if (this.current === 'naive') {
-      this.naivePeak.set(this.peak);
-      this.naiveMaxLatency.set(Math.round(this.maxLatency));
-    } else {
-      this.bpPeak.set(this.peak);
-      this.bpMaxLatency.set(Math.round(this.maxLatency));
-    }
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.pending.set(0);
-    this.mode.set('idle');
+    this.line.set(lineOf(REQUESTS - 1));
+    const round = await this.round(example, pace);
+    if (round) this.rounds.update((rounds) => ({ ...rounds, [pace]: round }));
+    this.pace.set(null);
   }
 
   reset(): void {
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.sent = 0;
-    this.acked = 0;
-    this.peak = 0;
-    this.maxLatency = 0;
-    this.sendTimes = [];
-    this.pending.set(0);
-    this.naivePeak.set(null);
-    this.bpPeak.set(null);
-    this.naiveMaxLatency.set(null);
-    this.bpMaxLatency.set(null);
+    this.host.close();
+    this.answered?.(false);
+    this.line.set(lineOf(REQUESTS - 1));
+    this.rounds.set({});
     this.error.set(null);
-    this.mode.set('idle');
+    this.pace.set(null);
+  }
+
+  /** Null if the worker failed or the page was left. */
+  private async round(example: WorkerExample, pace: Pace): Promise<Round | null> {
+    const limit = this.jobs.limitFor(JOB_MS); // before the clock: the first time it takes a while
+    if (!(await this.isBorn(example))) return null;
+    const room = pace === 'all' ? Infinity : FEW;
+    const start = this.clock();
+    let urgentFrom = 0;
+    let urgentTo = 0;
+    this.send(room, limit);
+    for (let answers = 1; answers <= REQUESTS; answers++) {
+      if (!(await this.nextAnswer())) return null;
+      const urgent = this.line().find(({ at }) => at === 'worker')?.urgent;
+      if (urgent) urgentTo = this.clock() - start;
+      this.line.update(answerFirst);
+      this.send(room, limit);
+      if (answers === URGENT_AFTER) {
+        urgentFrom = this.clock() - start;
+        this.line.update(addUrgent);
+        this.send(room, limit);
+      }
+    }
+    return { totalMs: this.clock() - start, urgentFrom, urgentTo };
+  }
+
+  private send(room: number, limit: number): void {
+    const before = this.line().filter(({ at }) => at === 'main').length;
+    this.line.update((line) => sendUpTo(line, room));
+    const after = this.line().filter(({ at }) => at === 'main').length;
+    for (let i = after; i < before; i++) this.host.post({ command: 'compute', limit });
+  }
+
+  /** It is born once and stays: the first round does not pay for it. */
+  private isBorn(example: WorkerExample): Promise<boolean> | true {
+    if (this.host.isOpen) return true;
+    this.host.open(example, {
+      onMessage: () => this.answered?.(true),
+      onError: (message) => {
+        this.error.set(message);
+        this.host.close();
+        this.answered?.(false);
+      },
+    });
+    const born = this.nextAnswer();
+    this.host.post({ command: 'compute', limit: 1 });
+    return born;
+  }
+
+  private nextAnswer(): Promise<boolean> {
+    return new Promise((answered) => (this.answered = answered));
   }
 }
