@@ -9,25 +9,11 @@ import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
 import { CompositorDemoService } from '../services/compositor-demo.service';
-import { ThreadLane } from '../domain/thread-lane';
 
 /**
- * Orquestación neutral del example-layout, compartida por los 5 themes.
- *
- * Antes vivía copiada byte-a-byte en cada `*-example-layout.component.ts`
- * (~2100 líneas x5): inyectaba los ~20 demo-services, exponía las signals y
- * los handlers, y armaba los effects de ciclo de vida. Un bug de wiring (un
- * teardown, un onerror) obligaba a tocar 5 archivos sin que nada lo forzara.
- *
- * Ahora la lógica vive UNA sola vez acá. Cada theme-layout se queda con su
- * template + estilos y `inject(ExampleLayoutController)` (scoped a la instancia
- * del componente vía `providers`), leyendo de él todas las signals y handlers.
- * Las piezas atadas al DOM del theme (canvas de OffscreenCanvas, caja JS del
- * compositor) las sigue resolviendo el componente por `viewChild` y se las pasa
- * a los métodos del controller (`startOffscreen`, `setCompositorJsBox`).
- *
- * Boundary: vive en `core/` e inyecta sólo servicios de `core/`: la regla de
- * oro (core ⇏ themes) queda intacta; los themes dependen de core, no al revés.
+ * Which example is open, with its texts and its code. Provided by the component of the page, so
+ * whatever it draws inside can ask for it. Every demo of a lesson drives its own service; from
+ * here only come the two that the levels ask for (the counter and the compositor).
  */
 @Injectable()
 export class ExampleLayoutController {
@@ -37,15 +23,9 @@ export class ExampleLayoutController {
   private readonly contentSvc = inject(ExampleContentService);
   private readonly codeFlavor = inject(CodeFlavorService);
 
-  /** Trabajo del ejemplo 16: pesado para que el bloqueo dure ~2-3s y se note el jank. */
+  /** Work for the compositor level: heavy enough for the page to be stuck for a couple of seconds. */
   private readonly COMPOSITOR_WORK = 4_000_000;
 
-  /**
-   * Ejemplo a controlar. Por defecto sale de la ruta (`/t/:theme/example/:id`),
-   * pero una parada del viaje (journey) puede fijarlo por input vía `useExample`;
-   * en ese caso el override manda y el controller deja de mirar la ruta. Así el
-   * mismo controller sirve para la página single y para cada parada del scroll.
-   */
   private readonly routeId = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), {
     initialValue: '',
   });
@@ -53,11 +33,10 @@ export class ExampleLayoutController {
   private readonly id = computed(() => this.idOverride() ?? this.routeId());
   readonly example = computed(() => findExample(this.id()));
 
-  /** Fija el ejemplo por input (paradas del viaje), ignorando la ruta. */
+  /** Whoever draws the page says which example it is, instead of the route. */
   useExample(id: string): void {
     this.idOverride.set(id);
   }
-  /** Contenido educativo neutral (i18n), reactivo al idioma activo. */
   readonly content = this.contentSvc.contentFor(this.id);
   /** The code of the example, in the flavor the person chose (plain JavaScript or Angular). */
   readonly snippets = computed(() => {
@@ -69,33 +48,20 @@ export class ExampleLayoutController {
   });
 
   // thread-block (01)
-  readonly workerLanes = this.runner.workerLanes;
-  readonly mainLanes = this.runner.mainLanes;
   readonly workerTicks = this.runner.workerTicks;
-  readonly mainTicks = this.runner.mainTicks;
   readonly phase = this.runner.phase;
-  // Reloj 'elapsed' que el ThreadVisualizer muestra: el fin de la última actividad
-  // (mayor endMs de los segmentos). Antes el template pasaba la constante 0, así el
-  // demo 01 (el primero que ve el usuario) siempre imprimía 'elapsed · 0 ms' aunque
-  // los lanes tuvieran segmentos reales. Se deriva del mismo dato ya mostrado.
-  readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
-  readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
 
   // compositor-jank (16)
-  readonly mainFps = this.compositor.mainFps;
   readonly compMode = this.compositor.mode;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
-      // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
       this.compositor.reset();
     });
 
-    // compositor-jank (16): arranca el medidor al entrar y lo frena al salir.
-    // `untracked` es CLAVE: startMeter() lee el signal `metering` en su guarda, y
-    // sin untracked el effect quedaría suscripto a un signal que él mismo escribe
-    // → bucle infinito. Así el effect depende SOLO de example().
+    // The meter of the compositor runs only while its example is open. `untracked`: startMeter()
+    // reads a signal that it also writes, and tracked it would start this effect over and over.
     effect((onCleanup) => {
       if (this.example()?.demo === 'compositor-jank') {
         untracked(() => this.compositor.startMeter());
@@ -104,20 +70,11 @@ export class ExampleLayoutController {
     });
   }
 
-  /** compositor-jank (16): el componente registra la caja JS (viewChild) acá. */
-  setCompositorJsBox(el: HTMLElement | undefined): void {
-    this.compositor.setJsBox(el);
-  }
-
   runWorker(): void {
     const ex = this.example();
     if (ex) {
       this.runner.runWorkerDemo(ex);
     }
-  }
-
-  runMain(): void {
-    this.runner.runMainBlockingDemo();
   }
 
   blockMainComp(): void {
@@ -130,17 +87,4 @@ export class ExampleLayoutController {
       this.compositor.blockWorker(ex, this.COMPOSITOR_WORK);
     }
   }
-}
-
-/** ms transcurridos = fin de la última actividad (mayor endMs de los segmentos). */
-export function laneElapsed(lanes: ThreadLane[] | null): number {
-  let max = 0;
-  for (const lane of lanes ?? []) {
-    for (const segment of lane.segments) {
-      if (segment.endMs > max) {
-        max = segment.endMs;
-      }
-    }
-  }
-  return max;
 }

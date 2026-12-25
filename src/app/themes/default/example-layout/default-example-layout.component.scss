@@ -17,9 +17,6 @@ default-example-layout {
   /* What fits depends on the width of the sheet, not of the window: the list of levels may
      be there or not. */
   container: e-ex / inline-size;
-  /* El durazno de main, aclarado para fondo de panel. */
-  --e-main-tile: color-mix(in srgb, var(--pp-peach) 40%, var(--pp-well));
-  --e-main-line: color-mix(in srgb, var(--pp-peach-2) 50%, var(--pp-line));
   --e-red-line: color-mix(in srgb, var(--thread-blocked) 45%, var(--pp-red));
 }
 
@@ -125,7 +122,7 @@ default-example-layout {
 }
 .e-demo {
   display: grid;
-  /* minmax(0, 1fr): sin esto el track es auto y crece al ancho de la línea más larga. */
+  /* minmax(0, 1fr): an auto column would grow to fit the longest line. */
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
@@ -136,7 +133,7 @@ default-example-layout {
   box-shadow: 3px 5px 0 var(--ink);
   font-size: var(--fs-body);
   line-height: 1.45;
-  /* Las piezas de la demo se acomodan al ancho de su tarjeta. */
+  /* The pieces of a demo follow the width of its card. */
   container: e-demo / inline-size;
 
   .pp-btn {
@@ -257,51 +254,20 @@ default-example-layout {
   }
 }
 
-/* ─── Piezas que comparten las demos ─── */
+/* ─── Pieces the demos share ─── */
 /* The host of a demo is not a box: its pieces are laid out by the card. */
 .e-demo-body {
   display: contents;
-}
-/* Dos paneles lado a lado (worker contra main, una forma contra la otra). */
-.e-cmp {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.e-col {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 9px;
-  padding: 12px;
-  border: 1px solid var(--pp-line);
-  border-radius: 10px;
-  background: var(--pp-card);
-}
-.e-col--worker {
-  border-color: var(--pp-violet-line);
-  background: var(--pp-violet-tile);
-}
-.e-col--main {
-  border-color: var(--e-main-line);
-  background: var(--e-main-tile);
-}
-.e-col h3 {
-  font-size: 1em;
-  font-weight: 800;
-  line-height: 1.25;
 }
 .e-sub {
   color: var(--ink-muted);
   font-size: var(--fs-label);
   line-height: 1.4;
 }
-.e-col > default-button,
 .e-demo-body > default-button {
   justify-self: start;
 }
 .e-send,
-.e-oc-ctl,
 .e-two {
   display: flex;
   flex-wrap: wrap;
@@ -311,22 +277,7 @@ default-example-layout {
 .e-two default-button {
   flex: 1 1 190px;
 }
-.e-group,
-.e-meter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-}
-/* Qué hacer, antes de tocar nada. */
-.e-hint {
-  padding: 8px 10px;
-  border: 1px dashed var(--pp-line-strong);
-  border-radius: 8px;
-  color: var(--ink-muted);
-  font-size: var(--fs-label);
-  line-height: 1.5;
-}
-/* La caja de resultado: neutra, verde si anduvo, roja si se trabó o falló. */
+/* What happened: plain, green if it went well, red if something really went wrong. */
 .pp-callout.e-foot {
   border-color: var(--pp-line-strong);
   background: var(--pp-well);
@@ -378,48 +329,6 @@ default-example-layout {
   color: var(--ink);
   font: 600 1em/1.25 var(--font-body);
 }
-/* Barras: de progreso, de pico, de tiempo. Relleno plano con su borde de tinta. */
-.e-bar,
-.e-bp-bar,
-.e-lim-bar {
-  height: 14px;
-  border: 1px solid var(--pp-ink-2);
-  border-radius: 7px;
-  background: var(--pp-well);
-  overflow: hidden;
-}
-.e-bar-fill,
-.e-bp-fill,
-.e-lim-fill {
-  height: 100%;
-  background: var(--pp-violet-2);
-  box-shadow: 1px 0 0 var(--pp-ink-2);
-  transition: width 0.25s ease-out;
-}
-.e-bar-fill {
-  width: 0;
-}
-.e-bar[data-status='done'] .e-bar-fill,
-.e-bp-bar[data-kind='bp'] .e-bp-fill {
-  background: var(--pp-green-2);
-}
-.e-bar[data-status='terminated'] .e-bar-fill,
-.e-bp-bar[data-kind='naive'] .e-bp-fill,
-.e-lim-row[data-over='true'] .e-lim-fill {
-  background: var(--thread-blocked);
-}
-.e-bar-label {
-  color: var(--ink-muted);
-  font-size: var(--fs-label);
-  line-height: 1.5;
-}
-/* Rótulo de un dato de la demo ("Tu CPU: 8 núcleos", "La cola: 3 / 24"). */
-.e-lim-cpu {
-  color: var(--pp-ink-2);
-  font-size: var(--fs-label);
-  font-weight: 700;
-}
-
 /* Several ways of doing the same: the button of each one and, next to it, what it took. */
 .e-runs {
   display: grid;
@@ -439,18 +348,11 @@ default-example-layout {
   }
 }
 
-/* A narrow demo card (a phone, or half a sheet): the panels are stacked. */
-@container e-demo (max-width: 420px) {
-  .e-cmp {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* ─── La demo: foco, entrada y el aviso de que se rompió ─── */
+/* ─── The demo: the focus, coming in, and the notice that it broke ─── */
 .e-demo:focus {
   outline: none;
 }
-/* Entrada suave del fallback y de la demo al reintentar (no en la carga inicial). */
+/* The notice, and the demo on trying again, come in softly (not on the first load). */
 .e-crash,
 .e-demo--back {
   animation: e-fade-in 200ms ease-out;
