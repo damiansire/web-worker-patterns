@@ -1,4 +1,4 @@
-import { hasFloor, nearest, nextStop, pointAt, WAY, wayLength } from './bridge';
+import { furtherOn, hasFloor, nearest, nextStop, pointAt, WAY, wayLength } from './bridge';
 
 const [LEFT, FIRST_TURN, SECOND_TURN, RIGHT] = WAY;
 
@@ -32,6 +32,14 @@ describe('the bridge of lesson 14', () => {
     }
     expect(hasFloor(WAY, { x: 250 + 40, y: 214 })).toBe(false);
     expect(hasFloor(WAY, { x: 250, y: 112 - 40 })).toBe(false);
+  });
+
+  it('further on is around the turns, and never past the ends', () => {
+    expect(furtherOn(WAY, LEFT, 60)).toEqual({ x: 122, y: 214 });
+    expect(furtherOn(WAY, { x: 240, y: 214 }, 60)).toEqual({ x: 250, y: 164 });
+    expect(furtherOn(WAY, RIGHT, -60)).toEqual({ x: 438, y: 112 });
+    expect(furtherOn(WAY, SECOND_TURN, Infinity)).toEqual(RIGHT);
+    expect(furtherOn(WAY, SECOND_TURN, -Infinity)).toEqual(LEFT);
   });
 
   it('a finger outside the bridge means the closest part of it', () => {

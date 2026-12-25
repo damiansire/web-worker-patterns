@@ -16,6 +16,7 @@ class Talk {
   private toMain: News[] = [];
   private toWalker: Order[] = [];
   private lastSaid = 'stand';
+  private toldAt = 0;
   private time = 0;
   private busy: [number, number] = [-1, -1];
 
@@ -25,6 +26,7 @@ class Talk {
     const order = orderFor(next);
     if (!order) return;
     this.main = { ...next, told: order.toward };
+    if (order.toward) this.toldAt = this.time;
     this.said.push(order);
     this.toWalker.push(order);
   }
@@ -48,7 +50,7 @@ class Talk {
   private listens(): void {
     for (const news of this.toMain.splice(0)) {
       const busy = news.time >= this.busy[0] && news.time <= this.busy[1];
-      this.do(hear(this.main, news, busy));
+      this.do(hear(this.main, news, busy, news.time < this.toldAt));
     }
   }
 }
@@ -99,6 +101,16 @@ describe('crossing the bridge of lesson 14', () => {
     crossing();
     talk.runs(2600);
     expect(talk.main.ending).toBe('mapped');
+  });
+
+  it('with the map and no turn left, main busy proves nothing either', () => {
+    talk.walker.hasMap = true;
+    talk.main = { ...talk.main, hasMap: true };
+    crossing();
+    talk.runs(1450);
+    talk.runs(2400, 'busy');
+    talk.runs(100);
+    expect(talk.main).toMatchObject({ ending: 'straight', home: RIGHT });
   });
 
   it('it can be crossed back, and he falls there too', () => {
@@ -161,6 +173,33 @@ describe('crossing the bridge of lesson 14', () => {
     talk.do(lead(talk.main, { x: 10, y: 200 }));
     talk.runs(1500);
     expect(talk.main).toMatchObject({ doing: 'stand', home: LEFT, ending: null });
+  });
+
+  it('touched with main busy: he goes there late, from wherever he got to by himself', () => {
+    talk.walker.hasMap = true;
+    talk.main = { ...talk.main, hasMap: true };
+    crossing();
+    talk.runs(2400, 'busy');
+    // The finger is heard before the news that were waiting too.
+    talk.do(lead(talk.main, { x: 330, y: 112 }, true));
+    talk.runs(16);
+    expect(talk.main).toMatchObject({ ending: 'alone', home: RIGHT, late: true });
+    expect(talk.main.goal).toMatchObject({ x: 330 });
+    talk.runs(1500);
+    expect(talk.main).toMatchObject({ doing: 'stand', goal: null, byFinger: true, late: true });
+    expect(Math.abs(talk.walker.at.x - 330)).toBeLessThan(4);
+    // Being called late is over with the next thing he is asked.
+    crossing();
+    expect(talk.main.late).toBe(false);
+  });
+
+  it('touched late, but he had fallen: that is what there is to talk about', () => {
+    crossing();
+    talk.runs(2400, 'busy');
+    talk.do(lead(talk.main, { x: 330, y: 112 }, true));
+    talk.runs(3000);
+    expect(talk.main).toMatchObject({ ending: 'fell', late: false, goal: null, doing: 'stand' });
+    expect(talk.walker.at).toEqual(LEFT);
   });
 
   it('called while he swims, he comes out and goes', () => {

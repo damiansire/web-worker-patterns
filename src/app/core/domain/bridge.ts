@@ -60,6 +60,10 @@ export function nearest(way: Way, p: Point): { point: Point; along: number; off:
   return best;
 }
 
+/** The point of the way that is `by` further along than `at`. */
+export const furtherOn = (way: Way, at: Point, by: number) =>
+  pointAt(way, nearest(way, at).along + by);
+
 export const hasFloor = (way: Way, p: Point) => nearest(way, p).off <= FLOOR;
 
 /** Towards where to walk now to get to `goal`: the next turn or, if none is left, the goal. */

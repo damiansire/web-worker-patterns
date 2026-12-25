@@ -146,6 +146,17 @@ describe('OffscreenCanvasDemoService', () => {
     expect(svc.crossing()).toMatchObject({ ending: 'alone', goal: null });
   });
 
+  it('a touch from when main was busy is known to be late, and one from now is not', async () => {
+    svc.open(example, face(), face(), bridge());
+    let during = 0;
+    svc.work = () => void (during = realTime.now());
+    await svc.block();
+    svc.lead({ x: 180, y: 214 }, during);
+    expect(svc.crossing()).toMatchObject({ byFinger: true, late: true });
+    svc.lead({ x: 150, y: 214 });
+    expect(svc.crossing()).toMatchObject({ byFinger: true, late: false });
+  });
+
   it('taking the map back is starting over: who told him matters again', async () => {
     svc.open(example, face(), face(), bridge());
     svc.giveMap(true);

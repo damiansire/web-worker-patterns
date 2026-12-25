@@ -5,7 +5,7 @@ import { Doing, News, Order } from './workers/bridge.worker.logic';
  * How a trip over the bridge ended:
  * - `led`: main told him where to turn.
  * - `fell`: main was busy and nobody told him.
- * - `straight`: main was busy, but there was no turn left.
+ * - `straight`: main was busy, but there was no turn in that part.
  * - `mapped`: he had the map and turned by himself, with main free.
  * - `alone`: the same, and main was busy when he did it.
  */
@@ -25,6 +25,8 @@ export interface Crossing {
   hasMap: boolean;
   /** He is where he is because of the finger, on the bridge or on his way. */
   byFinger: boolean;
+  /** That finger touched while main was busy: main only found out when it was free. */
+  late: boolean;
   /** Main was busy at some moment of this trip. */
   wasBusy: boolean;
   /** He took a turn by himself while main was busy. */
@@ -47,6 +49,7 @@ export const START: Crossing = {
   goal: null,
   hasMap: false,
   byFinger: false,
+  late: false,
   wasBusy: false,
   turnedAlone: false,
   ending: null,
@@ -57,23 +60,30 @@ const landAt = (p: Point) => [LEFT, RIGHT].find((land) => distance(land, p) < 1)
 const isInWater = ({ doing }: Crossing) => doing !== 'stand' && doing !== 'walk';
 
 /** Somebody wants him over there: as close as the bridge goes. */
-export function lead(c: Crossing, finger: Point): Crossing {
+export function lead(c: Crossing, finger: Point, late = false): Crossing {
   const { point, along } = nearest(WAY, finger);
   const goal = along < LAND ? LEFT : along > wayLength(WAY) - LAND ? RIGHT : point;
-  return send(c, goal, true);
+  return send(c, goal, { byFinger: true, late });
 }
 
 /** To the other side. */
-export const cross = (c: Crossing) => send(c, c.home === LEFT ? RIGHT : LEFT, false);
+export const cross = (c: Crossing) =>
+  send(c, c.home === LEFT ? RIGHT : LEFT, { byFinger: false, late: false });
 
-function send(c: Crossing, goal: Point, byFinger: boolean): Crossing {
-  if (c.doing === 'walk') return { ...c, goal, byFinger };
-  if (c.doing === 'stand' && distance(c.at, goal) < 1) return c; // he is there already
-  return { ...c, goal, byFinger, told: undefined, turns: 0, wasBusy: false, turnedAlone: false };
+const NEW_TRIP = { turns: 0, wasBusy: false, turnedAlone: false };
+
+function send(c: Crossing, goal: Point, why: Pick<Crossing, 'byFinger' | 'late'>): Crossing {
+  if (c.doing === 'walk') return { ...c, goal, ...why };
+  // He is there already.
+  if (c.doing === 'stand' && distance(c.at, goal) < 1) return { ...c, late: why.late };
+  return { ...c, goal, ...why, told: undefined, ...NEW_TRIP };
 }
 
-/** The walker said where he is. `busy`: main was, when he said it, and it is only heard now. */
-export function hear(c: Crossing, news: News, busy: boolean): Crossing {
+/**
+ * The walker said where he is. `busy`: main was, when he said it, and it is only heard now.
+ * `old`: he said it before main told him to walk to where he has to go now.
+ */
+export function hear(c: Crossing, news: News, busy: boolean, old = false): Crossing {
   const { doing, at, trip, turns } = news;
   const now: Crossing = {
     ...c,
@@ -85,20 +95,23 @@ export function hear(c: Crossing, news: News, busy: boolean): Crossing {
     turnedAlone: c.turnedAlone || (busy && turns > c.turns),
   };
   if (doing === 'air' && c.doing !== 'air') {
-    return { ...now, goal: null, told: undefined, byFinger: false, ending: 'fell' };
+    return { ...now, goal: null, told: undefined, byFinger: false, late: false, ending: 'fell' };
   }
   if (doing !== 'stand') return now;
   const land = landAt(at);
-  const ended = { ...now, goal: null, told: undefined, byFinger: c.byFinger && !land };
-  // Out of the water: what he was told while he was in it, he does now.
-  if (c.doing !== 'walk') return c.goal && distance(at, c.goal) >= 1 ? now : ended;
-  if (!land || land === c.home) return ended;
-  return { ...ended, home: land, ending: howItEnded(now) };
+  // What he was told while he was in the water, or after saying this, he does now.
+  const isNext = !!c.goal && distance(at, c.goal) >= 1 && (old || c.doing !== 'walk');
+  const ended = isNext
+    ? now
+    : { ...now, goal: null, told: undefined, byFinger: c.byFinger && !land };
+  if (c.doing !== 'walk' || !land || land === c.home) return ended;
+  return { ...ended, ...NEW_TRIP, home: land, ending: howItEnded(now) };
 }
 
 function howItEnded({ hasMap, turnedAlone, wasBusy }: Crossing): Ending {
-  if (hasMap) return turnedAlone ? 'alone' : 'mapped';
-  return wasBusy ? 'straight' : 'led';
+  if (turnedAlone) return 'alone';
+  if (wasBusy) return 'straight';
+  return hasMap ? 'mapped' : 'led';
 }
 
 /** What there is to tell him now, if he does not know it yet. With the map, only where to. */

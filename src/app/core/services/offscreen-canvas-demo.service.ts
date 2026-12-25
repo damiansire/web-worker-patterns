@@ -57,8 +57,10 @@ export class OffscreenCanvasDemoService {
   readonly error = signal<string | null>(null);
   /** What main knows about the bridge. */
   readonly crossing = signal<Crossing>(START);
-  /** When main was busy for the last time: what the worker said then is heard afterwards. */
+  /** When main was busy for the last time: what was said or touched then is heard afterwards. */
   private busy = { from: 0, to: 0 };
+  /** When the walker was told to walk for the last time. */
+  private toldAt = 0;
 
   /** The canvases of the worker are given away: each one can be opened only once. */
   open(example: WorkerExample, main: ClockFace, worker: ClockFace, bridge?: BridgeScene): void {
@@ -72,7 +74,7 @@ export class OffscreenCanvasDemoService {
       onMessage: (data) => {
         const told = data as Told;
         if (told.type === 'gap') this.toldGap?.(told.ms);
-        else this.tell(hear(this.crossing(), told.news, this.wasBusy(told.news.time)));
+        else this.hear(told.news);
       },
       onError: (message) => {
         this.error.set(message);
@@ -107,15 +109,20 @@ export class OffscreenCanvasDemoService {
     this.tell(cross(this.crossing()));
   }
 
-  /** The worker goes to where the finger is. */
-  lead(finger: Point): void {
-    this.tell(lead(this.crossing(), finger));
+  /** The worker goes to where the finger is. `touchedAt`: in the time all the threads share. */
+  lead(finger: Point, touchedAt = realTime.now()): void {
+    this.tell(lead(this.crossing(), finger, this.wasBusy(touchedAt)));
   }
 
   /** With the map it does not need main to know where to turn. */
   giveMap(has: boolean): void {
     this.host.post({ type: 'map', has });
-    this.crossing.update((c) => ({ ...c, hasMap: has, ending: has ? c.ending : null }));
+    this.crossing.update((c) => ({
+      ...c,
+      hasMap: has,
+      late: false,
+      ending: has ? c.ending : null,
+    }));
   }
 
   /**
@@ -129,7 +136,7 @@ export class OffscreenCanvasDemoService {
     if (!this.running()) this.run();
     const { doing, ending } = this.crossing();
     if (doing !== 'walk' && (ending || this.gaps())) this.cross();
-    else this.crossing.update((c) => ({ ...c, byFinger: false }));
+    else this.crossing.update((c) => ({ ...c, byFinger: false, late: false }));
     await new Promise<void>((painted) => this.defer(painted));
     this.mainClock?.watch();
     this.spareClock?.watch();
@@ -155,13 +162,21 @@ export class OffscreenCanvasDemoService {
     this.gaps.set(null);
     this.error.set(null);
     this.crossing.set(START);
+    this.toldAt = 0;
+  }
+
+  private hear(news: News): void {
+    const { time } = news;
+    this.tell(hear(this.crossing(), news, this.wasBusy(time), time < this.toldAt));
   }
 
   /** If there is something to tell the walker now, main tells it. */
   private tell(next: Crossing): void {
     const order = orderFor(next);
-    if (order) this.host.post({ type: 'go', order });
     this.crossing.set(order ? { ...next, told: order.toward } : next);
+    if (!order) return;
+    this.host.post({ type: 'go', order });
+    if (order.toward) this.toldAt = realTime.now();
   }
 
   private wasBusy(time: number): boolean {
