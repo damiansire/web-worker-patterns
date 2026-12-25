@@ -27,6 +27,7 @@ const origin = site.origin;
 
 const routes = [
   { name: 'home', url: `${origin}${BASE}`, exampleId: null },
+  { name: 'final', url: `${origin}${BASE}t/default/example/final`, exampleId: null },
   ...exampleIds.map((id) => ({
     name: id,
     url: `${origin}${BASE}t/default/example/${id}`,
@@ -47,7 +48,7 @@ try {
       if (msg.type() !== 'error') return;
       // El 404 del documento en un deep-link es el fallback de SPA esperado (Pages
       // sirve 404.html); Chrome lo loguea como error de recurso. No es un defecto.
-      if (route.exampleId && msg.location().url === route.url) return;
+      if (route.name !== 'home' && msg.location().url === route.url) return;
       problems.push(`consola: ${msg.text().slice(0, 200)}`);
     });
     page.on('pageerror', (err) => problems.push(`excepción: ${err.message.slice(0, 200)}`));

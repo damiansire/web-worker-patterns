@@ -14,6 +14,10 @@
 //
 // Uso: node scripts/test/e2e-demos.mjs [distDir]
 
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { serveDist } from './serve-dist.mjs';
 
@@ -26,7 +30,34 @@ async function openExample(page, id) {
   // coi-serviceworker recarga la página una vez para quedar bajo el SW.
   await page.waitForTimeout(1_500);
   await page.waitForLoadState('load');
-  await page.waitForSelector('article h1', { timeout: 10_000 });
+  await page.waitForSelector('article h1, main h1', { timeout: 10_000 });
+}
+
+/** Opens the ending as whoever has the twelve stars. */
+async function openFinale(page) {
+  await page.addInitScript(() => {
+    const paths = {
+      'conoce-a-main': ['seen'],
+      prologo: ['main', 'worker'],
+      '01-setinterval-counter': ['main', 'worker'],
+      '02-main-thread': ['block'],
+      '16-compositor-vs-main': ['main', 'worker'],
+    };
+    const challenges = Object.keys(paths).slice(1);
+    localStorage.setItem('wwp-story', JSON.stringify({ version: 1, paths, challenges }));
+  });
+  await openExample(page, 'final');
+}
+
+/** The longest time the page was blocked since this was called, in ms. */
+async function watchFreezes(page) {
+  await page.evaluate(() => {
+    window.__freezes = [0];
+    new PerformanceObserver((list) => {
+      window.__freezes.push(...list.getEntries().map((entry) => entry.duration));
+    }).observe({ entryTypes: ['longtask'] });
+  });
+  return () => page.evaluate(() => Math.round(Math.max(...window.__freezes)));
 }
 
 async function check(name, run, contextOptions = {}) {
@@ -112,26 +143,91 @@ await check('04 · el resultado del worker y el de main quedan los dos a la vist
 
 await check('app · la lección siguiente se abre desde arriba', async (page) => {
   await openExample(page, '03-basic-communication');
-  const next = page.getByRole('link', { name: /^Siguiente:/ });
+  const next = page.getByRole('link', { name: /^(Siguiente|Seguir):/ });
   await next.scrollIntoViewIfNeeded();
   const scrolled = () => page.evaluate(() => document.querySelector('.sh-main').scrollTop);
   assert((await scrolled()) > 0, 'precondición: la lección tendría que tener scroll');
   await next.click();
-  await page.waitForURL(/08-shared-worker/);
+  await page.waitForURL(/04-offloading-computation/);
   await page.waitForTimeout(500);
   assert((await scrolled()) === 0, 'la lección nueva quedó con el scroll de la anterior');
 });
 
-await check('intro · la charla con main sigue sola con cada respuesta', async (page) => {
-  await openExample(page, 'conoce-a-main');
-  const step = (id) => page.waitForSelector(`.in[data-step="${id}"]`, { timeout: 20_000 });
-  await step('hello');
-  for (const next of ['code', 'loop', 'paint', 'input', 'freeze', 'recap']) {
-    await page.locator('.in-reply').first().click();
-    await step(next);
-    await page.waitForTimeout(150);
+await check('portada · la página se traba de verdad, y sólo si tirás de la soga', async (page) => {
+  await page.goto(site.url(), { waitUntil: 'load', timeout: 60_000 });
+  await page.waitForTimeout(1_500);
+  await page.waitForSelector('.hm-rope', { timeout: 10_000 });
+  const longest = await watchFreezes(page);
+  await page.waitForTimeout(3_000);
+  const alone = await longest();
+  assert(alone < 300, `sin tocar nada, la portada se trabó ${alone}ms`);
+
+  await page.locator('.hm-rope').click();
+  await page.waitForFunction(() => window.__freezes.some((ms) => ms > 900), { timeout: 20_000 });
+  const pulled = await longest();
+  assert(pulled < 2_500, `la traba duró ${pulled}ms: más de lo que se puede esperar`);
+  await page.locator('.hm-play').click();
+  await page.waitForURL(/conoce-a-main/, { timeout: 10_000 });
+  return `traba de ${pulled}ms`;
+});
+
+await check(
+  'intro · la charla sigue sola y espera una sola vez, con main ocupado',
+  async (page) => {
+    await openExample(page, 'conoce-a-main');
+    const step = (id) => page.waitForSelector(`.in[data-step="${id}"]`, { timeout: 40_000 });
+    const answer = (name) => page.getByRole('button', { name }).click({ timeout: 40_000 });
+    const heart = page.locator('.heart');
+    await step('hello');
+    await step('code'); // without answering anything
+    await answer('Tomá, leé este código');
+    await step('tray');
+    await heart.click();
+    await answer('Ahí van cinco juntas');
+    await step('busy');
+    const likes = await heart.innerText();
+    await answer('Tomá esta caja');
+    await page.waitForSelector('text=Main está ocupado', { timeout: 20_000 });
+
+    await page.waitForTimeout(6_000);
+    await heart.click();
+    await page.waitForSelector('text=Tu toque espera en la bandeja', { timeout: 5_000 });
+    assert((await heart.innerText()) === likes, 'la página cambió con main ocupado');
+    await page.waitForSelector('.pp-iced', { state: 'detached', timeout: 20_000 });
+    await page.waitForFunction(
+      (before) => document.querySelector('.heart')?.innerText !== before,
+      likes,
+      { timeout: 20_000 },
+    );
+    await step('recap');
+    await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 40_000 });
+  },
+);
+
+await check('final · «Una cosa más» traba la página copiando, y pregunta por qué', async (page) => {
+  await openFinale(page);
+  const longest = await watchFreezes(page);
+  await page.getByRole('button', { name: 'Una cosa más…' }).click();
+  await page.getByRole('link', { name: 'Averiguar' }).click({ timeout: 40_000 });
+  const copy = await longest();
+  assert(copy > 100 && copy < 2_500, `copiar trabó ${copy}ms: o no se nota, o es demasiado`);
+  await page.waitForURL(/07-transferable-objects/, { timeout: 10_000 });
+  return `copiar trabó ${copy}ms`;
+});
+
+await check('final · el worker que te llevás anda al abrirlo con doble clic', async (page) => {
+  await openFinale(page);
+  const file = path.join(tmpdir(), `mi-primer-worker-${process.pid}.html`);
+  try {
+    const download = page.waitForEvent('download', { timeout: 20_000 });
+    await page.getByRole('link', { name: /^Por hoy, listo/ }).click();
+    await (await download).saveAs(file);
+    await page.goto(pathToFileURL(file).href);
+    await page.getByRole('button', { name: 'Que cuente el worker' }).click();
+    await page.waitForSelector('text=El worker contó 216816 primos', { timeout: 30_000 });
+  } finally {
+    await rm(file, { force: true });
   }
-  assert(await page.getByRole('link', { name: /^Seguir:/ }).isVisible(), 'falta la salida');
 });
 
 await check('niveles · la charla va de la pregunta a la explicación de main', async (page) => {
@@ -231,7 +327,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 9;
+const EXPECTED_CHECKS = 12;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
