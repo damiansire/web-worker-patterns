@@ -36,12 +36,21 @@ import { createPace } from './story.pace';
 const ACT_MS: Record<StripId, number> = {
   create: 500,
   send: 850,
-  count: 1500,
+  throw: 1500,
   answer: 850,
   show: 500,
 };
-/** The first numbers that the worker counts out loud. */
-const PRIMES = [2, 3, 5, 7, 11, 13];
+/** The dice that are seen each time that the worker throws. */
+const DICE = 5;
+/** The spots of the six faces of a die. Each one is a line that goes nowhere: a dot. */
+const SPOTS = [
+  'M0 0h0',
+  'M-5 -5h0M5 5h0',
+  'M-5 -5h0M0 0h0M5 5h0',
+  'M-5 -5h0M5 -5h0M-5 5h0M5 5h0',
+  'M-5 -5h0M5 -5h0M0 0h0M-5 5h0M5 5h0',
+  'M-5 -6h0M5 -6h0M-5 0h0M5 0h0M-5 6h0M5 6h0',
+];
 /** Tries in a row that were too soon before the right strip is lit. */
 const LOST = 2;
 /** How each loose strip lies on the pile: degrees, and how far to the side in `em`. */
@@ -89,32 +98,40 @@ const LOOSE: readonly (readonly [number, number])[] = [
         class="bu-main"
         who="main"
         data-main
-        [pose]="total() === null ? 'sit' : 'whistle'"
+        [pose]="sixes() === null ? 'sit' : 'whistle'"
       />
       <default-story-figure
         class="bu-worker"
         who="worker"
         pose="sit"
         [class.is-missing]="!placed()"
-        [class.is-busy]="counting()"
-        [class.is-glad]="total() !== null"
+        [class.is-new]="placed() === 1"
+        [class.is-busy]="throwing()"
+        [class.is-glad]="sixes() !== null"
       />
       <!-- What goes from one to the other. -->
       <div class="bu-lane" aria-hidden="true">
         @if (placed() === 2) {
           <div class="bu-trip"><div class="bu-letter"></div></div>
         }
-        @if (counting()) {
-          <p class="bu-primes">
-            @for (prime of primes; track prime) {
-              <b [style.--i]="$index">{{ prime }}</b>
-            }
-          </p>
-        }
+        <div class="bu-dice">
+          @for (die of dice(); track die) {
+            <svg class="bu-die" viewBox="-12 -12 24 24" [style.--i]="$index">
+              <rect x="-10.6" y="-10.6" width="21.2" height="21.2" rx="4.6" />
+              <path [attr.d]="die.spots" />
+            </svg>
+          }
+        </div>
         @if (placed() >= 4) {
           <div class="bu-trip bu-trip--back">
-            @if (total(); as count) {
-              <p class="bu-letter bu-total">{{ count.toLocaleString('es') }}</p>
+            @if (sixes(); as inARow) {
+              <p class="bu-letter bu-answer">
+                {{ inARow }}
+                <svg class="bu-die" viewBox="-12 -12 24 24">
+                  <rect x="-10.6" y="-10.6" width="21.2" height="21.2" rx="4.6" />
+                  <path [attr.d]="six" />
+                </svg>
+              </p>
             } @else {
               <div class="bu-letter is-worker"></div>
             }
@@ -133,12 +150,12 @@ const LOOSE: readonly (readonly [number, number])[] = [
               <figure class="bu-sheet">
                 <figcaption>{{ files.page }}</figcaption>
                 <pre>{{ pageCode }}
-<i>function mostrar(total) {{ '{…}' }}</i></pre>
+<i>function mostrar(seises) {{ '{…}' }}</i></pre>
               </figure>
               <figure class="bu-sheet is-worker">
                 <figcaption>{{ files.worker }}</figcaption>
                 <pre>{{ workerCode }}
-<i>function contar(hasta) {{ '{…}' }}</i></pre>
+<i>function tirar(veces) {{ '{…}' }}</i></pre>
               </figure>
             </div>
           </div>
@@ -208,7 +225,7 @@ export class StoryBuildComponent {
   protected readonly files = FILE_NAME;
   protected readonly pageCode = PAGE_CODE;
   protected readonly workerCode = WORKER_CODE;
-  protected readonly primes = PRIMES;
+  protected readonly six = SPOTS[5];
   protected readonly loose = LOOSE;
   protected readonly deal = dealStrips(Math.random);
 
@@ -216,9 +233,11 @@ export class StoryBuildComponent {
   protected readonly placed = signal(0);
   protected readonly rows = computed(() => rowsOf(this.deal, this.placed()));
   protected readonly says = signal(WHAT_TO_DO);
-  protected readonly counting = signal(false);
-  /** How many it counted, for real. */
-  protected readonly total = signal<number | null>(null);
+  protected readonly throwing = signal(false);
+  /** The dice in front of the worker. They are new ones each time, so they fly again. */
+  protected readonly dice = signal<readonly { spots: string }[]>([]);
+  /** How many in a row, for real. */
+  protected readonly sixes = signal<number | null>(null);
   /** The second part: which files they are, where they go and how they are opened. */
   protected readonly home = signal(false);
   private readonly tooSoon = signal(0);
@@ -250,7 +269,7 @@ export class StoryBuildComponent {
       return;
     }
     this.turn++;
-    this.counting.set(false);
+    this.throwing.set(false);
     this.tooSoon.update((n) => n + 1);
     this.says.set(strip.early);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -265,27 +284,40 @@ export class StoryBuildComponent {
     this.placed.update((n) => n + 1);
     this.tooSoon.set(0);
     this.says.set('');
-    this.counting.set(strip.id === 'count');
+    if (strip.id === 'throw') this.throwDice();
+    // The worker picks them up: they are about to be thrown for real.
+    if (strip.id === 'show') this.dice.set([]);
     await this.pace.wait(ACT_MS[strip.id]);
     if (turn !== this.turn) return;
-    this.counting.set(false);
+    this.throwing.set(false);
     if (strip.then) this.says.set(strip.then);
     else await this.run();
+  }
+
+  private throwDice(): void {
+    this.throwing.set(true);
+    this.dice.set(
+      Array.from({ length: DICE }, () => ({ spots: SPOTS[Math.floor(Math.random() * 6)] })),
+    );
   }
 
   /** The five are in their place: that very text runs, in a worker of its own. */
   private async run(): Promise<void> {
     this.says.set(LET_US_SEE);
+    this.throwDice();
     const { answer, stop } = runFirstWorker();
     this.stopWorker = stop;
     let line = NOT_HERE;
     try {
-      const { total, ms } = await answer;
-      this.total.set(total);
-      line = `¡Anda! Contó ${total.toLocaleString('es')} primos en ${seconds(ms)}.`;
+      // The answer waits for the dice that are seen to fall.
+      const [{ sixes, ms }] = await Promise.all([answer, this.pace.wait(ACT_MS.throw)]);
+      this.sixes.set(sixes);
+      line = `¡Anda! Sacó ${sixes} seises seguidos en ${seconds(ms)}.`;
     } catch {
-      // The browser doesn't allow it: the file works the same.
+      // The browser doesn't allow it: nobody throws, and the file works the same.
+      this.dice.set([]);
     }
+    this.throwing.set(false);
     this.says.set(line);
     await this.pace.read(line);
     const wasHere = this.host.contains(document.activeElement);

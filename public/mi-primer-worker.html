@@ -79,13 +79,16 @@
   </head>
   <body>
     <h1>Mi primer worker</h1>
-    <p>Los dos botones hacen la misma cuenta. Tocá uno y mirá la bolita.</p>
+    <p>
+      Los dos botones tiran un dado 60 millones de veces, y dicen cuántos seises seguidos salieron. A
+      mano, un tiro por segundo y sin parar, son casi dos años. Tocá un botón y mirá la bolita.
+    </p>
 
     <div id="pista"><div id="bolita"></div></div>
 
-    <button id="con-worker">Que cuente el worker</button>
-    <button id="con-main">Que cuente main</button>
-    <p id="resultado" aria-live="polite">Todavía no contó nadie.</p>
+    <button id="con-worker">Que tire el worker</button>
+    <button id="con-main">Que tire main</button>
+    <p id="resultado" aria-live="polite">Todavía no tiró nadie.</p>
 
     <h2>Es tuyo: cambialo</h2>
     <p>
@@ -110,40 +113,36 @@
     <pre id="index-html">
 &lt;!doctype html&gt;
 &lt;meta charset="utf-8" /&gt;
-&lt;p id="cartel"&gt;Contando…&lt;/p&gt;
+&lt;p id="cartel"&gt;Tirando…&lt;/p&gt;
 &lt;script&gt;
   const worker = new Worker('worker.js');
-  worker.postMessage(3000000);
+  worker.postMessage(60_000_000);
   worker.onmessage = (mensaje) =&gt; {
     mostrar(mensaje.data);
   };
 
-  function mostrar(total) {
-    document.getElementById('cartel').textContent = total + ' primos';
+  function mostrar(seises) {
+    document.getElementById('cartel').textContent = seises + ' seises seguidos';
   }
 &lt;/script&gt;</pre>
 
     <h3>worker.js</h3>
     <pre id="worker-js">
 onmessage = (mensaje) =&gt; {
-  const total = contar(mensaje.data);
-  postMessage(total);
+  const seises = tirar(mensaje.data);
+  postMessage(seises);
 };
 
-// Cuenta cuántos números primos hay, de a uno.
-function contar(hasta) {
-  let total = 0;
-  for (let numero = 2; numero &lt;= hasta; numero++) {
-    let esPrimo = true;
-    for (let divisor = 2; divisor * divisor &lt;= numero; divisor++) {
-      if (numero % divisor === 0) {
-        esPrimo = false;
-        break;
-      }
-    }
-    if (esPrimo) total++;
+// Tira un dado muchas veces. Contesta cuántos seises seguidos salieron, como mucho.
+function tirar(veces) {
+  let seguidos = 0;
+  let record = 0;
+  for (let i = 0; i &lt; veces; i++) {
+    const dado = 1 + Math.floor(Math.random() * 6);
+    seguidos = dado === 6 ? seguidos + 1 : 0;
+    if (seguidos &gt; record) record = seguidos;
   }
-  return total;
+  return record;
 }</pre>
 
     <h2>El truco de este archivo</h2>
@@ -153,31 +152,27 @@ function contar(hasta) {
     </p>
 
     <script>
-      // El trabajo pesado: cuenta cuántos números primos hay, de a uno.
-      function contar(hasta) {
-        let total = 0;
-        for (let numero = 2; numero <= hasta; numero++) {
-          let esPrimo = true;
-          for (let divisor = 2; divisor * divisor <= numero; divisor++) {
-            if (numero % divisor === 0) {
-              esPrimo = false;
-              break;
-            }
-          }
-          if (esPrimo) total++;
+      // El trabajo pesado: tira un dado muchas veces, y dice cuántos seises seguidos salieron.
+      function tirar(veces) {
+        let seguidos = 0;
+        let record = 0;
+        for (let i = 0; i < veces; i++) {
+          const dado = 1 + Math.floor(Math.random() * 6);
+          seguidos = dado === 6 ? seguidos + 1 : 0;
+          if (seguidos > record) record = seguidos;
         }
-        return total;
+        return record;
       }
 
       // EL WORKER. En tu compu, este texto es el archivo worker.js.
       const codigoDelWorker = `
-        // 3. Cuando llega el mensaje, cuenta hasta el número que trae.
+        // 3. Cuando llega el mensaje, tira tantas veces como dice.
         onmessage = (mensaje) => {
-          const total = contar(mensaje.data);
+          const seises = tirar(mensaje.data);
           // 4. Contesta, con otro mensaje.
-          postMessage(total);
+          postMessage(seises);
         };
-        ${contar}
+        ${tirar}
       `;
 
       // TU PÁGINA.
@@ -192,8 +187,9 @@ function contar(hasta) {
       // 2. Botón violeta: le manda un mensaje, y main sigue con lo suyo.
       document.getElementById('con-worker').onclick = () => {
         empezo = performance.now();
-        worker.postMessage(3000000);
-        resultado.textContent = 'El worker está contando. La bolita sigue.';
+        // Son 60 millones: los guiones bajos solo ayudan a leerlo.
+        worker.postMessage(60_000_000);
+        resultado.textContent = 'El worker está tirando. La bolita sigue.';
       };
 
       // 5. Cuando llega la respuesta, la muestra.
@@ -201,23 +197,23 @@ function contar(hasta) {
         mostrar(mensaje.data);
       };
 
-      function mostrar(total) {
-        resultado.textContent = frase('El worker', total);
+      function mostrar(seises) {
+        resultado.textContent = frase('El worker', seises);
       }
 
-      // Botón durazno: la misma cuenta, pero la hace main. Mientras cuenta, no hace nada más.
+      // Botón durazno: lo mismo, pero tira main. Mientras tira, no hace nada más.
       document.getElementById('con-main').onclick = () => {
-        resultado.textContent = 'Main está contando. La página no contesta.';
+        resultado.textContent = 'Main está tirando. La página no contesta.';
         // Una pausa cortita, para que ese cartel se llegue a ver antes de la traba.
         setTimeout(() => {
           empezo = performance.now();
-          resultado.textContent = frase('Main', contar(3000000));
+          resultado.textContent = frase('Main', tirar(60_000_000));
         }, 100);
       };
 
-      function frase(quien, total) {
+      function frase(quien, seises) {
         const segundos = ((performance.now() - empezo) / 1000).toFixed(1).replace('.', ',');
-        return quien + ' contó ' + total + ' primos en ' + segundos + ' segundos.';
+        return quien + ' sacó ' + seises + ' seises seguidos en ' + segundos + ' segundos.';
       }
 
       // La bolita la mueve main, cuadro por cuadro. Si main está ocupado, se queda quieta.

@@ -104,7 +104,7 @@
   filter: brightness(0);
   opacity: 0.16;
 }
-.bu-worker:not(.is-missing) {
+.bu-worker.is-new {
   animation: born 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .bu-worker.is-busy {
@@ -221,13 +221,16 @@
   }
 }
 /* The answer, open. */
-.bu-total {
-  display: grid;
-  place-items: center;
-  width: calc(var(--unit) * 170);
-  margin-left: calc((var(--letter) - var(--unit) * 170) / 2);
+.bu-answer {
+  --die: 0.95em;
+  display: flex;
+  gap: 0.3em;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--unit) * 120);
+  margin-left: calc((var(--letter) - var(--unit) * 120) / 2);
   background: var(--pp-violet);
-  font-size: calc(var(--unit) * 33);
+  font-size: calc(var(--unit) * 36);
   font-weight: 800;
   animation: open 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
@@ -236,34 +239,62 @@
     transform: scale(0.3);
   }
 }
-.bu-primes {
+/* Out of the hat, up, and there they stay: in front of the worker. */
+.bu-dice {
+  --die: max(calc(var(--unit) * 28), 15px);
   position: absolute;
-  right: 0;
-  bottom: calc(var(--unit) * 246);
-  width: var(--letter);
-  font-size: calc(var(--unit) * 40);
-  font-weight: 800;
+  right: calc(var(--letter) / 2);
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  width: 0;
+}
+.bu-die {
+  flex: none;
+  width: var(--die);
+  height: var(--die);
+  overflow: visible;
 
-  b {
-    position: absolute;
-    right: 0;
-    left: 0;
-    text-align: center;
-    opacity: 0;
-    animation: prime 0.5s ease-out calc(var(--i) * 0.2s) both;
+  rect {
+    fill: #fffdf8;
+    stroke: var(--ink);
+    stroke-width: 2.2;
+  }
+  path {
+    stroke: var(--ink);
+    stroke-width: 4.4;
+    stroke-linecap: round;
   }
 }
-@keyframes prime {
+.bu-dice .bu-die {
+  --from-hat: calc((2 - var(--i)) * var(--die) * 1.14);
+  margin-inline: calc(var(--die) * 0.07);
+  rotate: calc((var(--i) - 2) * 7deg);
+  animation: toss 0.85s calc(var(--i) * 0.13s) both;
+}
+@keyframes toss {
   0% {
-    transform: translateY(60%) scale(0.5);
+    translate: var(--from-hat) calc(var(--unit) * -190);
+    rotate: -380deg;
+    scale: 0.3;
     opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
-  35% {
+  10% {
     opacity: 1;
   }
-  100% {
-    transform: translateY(-90%);
-    opacity: 0;
+  38% {
+    translate: calc(var(--from-hat) * 0.5) calc(var(--unit) * -290);
+    scale: 1;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  80% {
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  90% {
+    translate: 0 calc(var(--unit) * -18);
+    animation-timing-function: ease-in;
   }
 }
 
@@ -628,16 +659,5 @@
   .bu * {
     animation: none !important;
     transition: none !important;
-  }
-  /* Still, but there: he is counting. */
-  .bu-primes {
-    display: flex;
-    gap: 0.4em;
-    justify-content: center;
-
-    b:nth-child(-n + 3) {
-      position: static;
-      opacity: 1;
-    }
   }
 }

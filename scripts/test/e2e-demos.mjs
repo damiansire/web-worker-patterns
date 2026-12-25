@@ -288,15 +288,15 @@ await check('final · el worker que te llevás anda al abrirlo con doble clic', 
     await page.getByRole('link', { name: /^Por hoy, listo/ }).click();
     await (await download).saveAs(file);
     await page.goto(pathToFileURL(file).href);
-    await page.getByRole('button', { name: 'Que cuente el worker' }).click();
-    await page.waitForSelector('text=El worker contó 216816 primos', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Que tire el worker' }).click();
+    await page.waitForSelector('text=/El worker sacó \\d+ seises seguidos/', { timeout: 30_000 });
   } finally {
     await rm(file, { force: true });
   }
 });
 
 await check(
-  'final · las cinco tiras arman un worker que cuenta, y los dos archivos andan',
+  'final · las cinco tiras arman un worker que tira dados, y los dos archivos andan',
   async (page) => {
     await openFinale(page);
     await page.getByRole('button', { name: /^Armalo vos/ }).click();
@@ -307,9 +307,9 @@ await check(
     const order = [
       ['Creá el worker', 'Ahí está. Se sentó'],
       ['Mandale un mensaje', 'no sabe qué hacer'],
-      ['Cuando llega, contá', 'no nos dijo nada'],
+      ['Cuando llega, tirá dados', 'no nos dijo nada'],
       ['Contestá', 'nadie abrió el mensaje'],
-      ['Mostrá la respuesta', '¡Anda! Contó 216.816 primos'],
+      ['Mostrá la respuesta', '/¡Anda! Sacó \\d+ seises seguidos/'],
     ];
     for (const [does, says] of order) {
       await strip(does).click();
@@ -330,7 +330,7 @@ await check(
       return route.fulfill({ contentType, body });
     });
     await page.goto('http://mi-worker.test/index.html');
-    await page.waitForSelector('text=216816 primos', { timeout: 30_000 });
+    await page.waitForSelector('text=/^\\d+ seises seguidos$/', { timeout: 30_000 });
   },
 );
 

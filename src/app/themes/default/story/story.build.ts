@@ -4,7 +4,7 @@
  * sits and waits. Pure logic and the words; the screen is `story-build.component.ts`.
  */
 
-export type StripId = 'create' | 'send' | 'count' | 'answer' | 'show';
+export type StripId = 'create' | 'send' | 'throw' | 'answer' | 'show';
 
 export interface Strip {
   id: StripId;
@@ -33,25 +33,25 @@ export const STRIPS: readonly Strip[] = [
     id: 'send',
     file: 'page',
     does: 'Mandale un mensaje',
-    code: 'worker.postMessage(3000000)',
+    code: 'worker.postMessage(60_000_000)',
     then: 'Le llegó, pero no sabe qué hacer.',
     early: '¿A quién? Todavía no hay worker.',
   },
   {
-    id: 'count',
+    id: 'throw',
     file: 'worker',
-    does: 'Cuando llega, contá',
+    does: 'Cuando llega, tirá dados',
     code: 'onmessage = (mensaje) => {…}',
-    then: 'Contó todo, y no nos dijo nada.',
-    early: '¿Contar qué? Todavía no le llegó nada.',
+    then: 'Los tiró todos, y no nos dijo nada.',
+    early: '¿Cuántos? Todavía no le llegó nada.',
   },
   {
     id: 'answer',
     file: 'worker',
     does: 'Contestá',
-    code: 'postMessage(total)',
+    code: 'postMessage(seises)',
     then: 'Contestó, y nadie abrió el mensaje.',
-    early: '¿Contestar qué? Todavía no contó.',
+    early: '¿Contestar qué? Todavía no tiró.',
   },
   {
     id: 'show',

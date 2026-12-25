@@ -8,45 +8,42 @@ import { WorkerLike } from './worker-like';
 
 /** Goes in the page, inside a `<script>`. */
 export const PAGE_CODE = `const worker = new Worker('worker.js');
-worker.postMessage(3000000);
+worker.postMessage(60_000_000);
 worker.onmessage = (mensaje) => {
   mostrar(mensaje.data);
 };`;
 
 /** Goes in `worker.js`. */
 export const WORKER_CODE = `onmessage = (mensaje) => {
-  const total = contar(mensaje.data);
-  postMessage(total);
+  const seises = tirar(mensaje.data);
+  postMessage(seises);
 };`;
 
-/** The hard work, also in `worker.js`: how many prime numbers there are, one by one. */
-export const COUNT_CODE = `function contar(hasta) {
-  let total = 0;
-  for (let numero = 2; numero <= hasta; numero++) {
-    let esPrimo = true;
-    for (let divisor = 2; divisor * divisor <= numero; divisor++) {
-      if (numero % divisor === 0) {
-        esPrimo = false;
-        break;
-      }
-    }
-    if (esPrimo) total++;
+/** The hard work, also in `worker.js`: the most sixes in a row, throwing a die again and again. */
+export const THROW_CODE = `function tirar(veces) {
+  let seguidos = 0;
+  let record = 0;
+  for (let i = 0; i < veces; i++) {
+    const dado = 1 + Math.floor(Math.random() * 6);
+    seguidos = dado === 6 ? seguidos + 1 : 0;
+    if (seguidos > record) record = seguidos;
   }
-  return total;
+  return record;
 }`;
 
 /** The number that the page sends in `PAGE_CODE`. */
-export const UP_TO = 3_000_000;
+export const THROWS = 60_000_000;
 
 export interface FirstAnswer {
-  total: number;
+  /** The most in a row, and it is another one each time. */
+  sixes: number;
   /** From sending the message to having the answer. */
   ms: number;
 }
 
 /** `worker.js`, made in memory with the text of the page: there is no file to look for. */
 function createFirstWorker(): WorkerLike {
-  const file = new Blob([`${WORKER_CODE}\n${COUNT_CODE}`], { type: 'text/javascript' });
+  const file = new Blob([`${WORKER_CODE}\n${THROW_CODE}`], { type: 'text/javascript' });
   const url = URL.createObjectURL(file);
   try {
     return new Worker(url);
@@ -66,9 +63,9 @@ export function runFirstWorker(create: () => WorkerLike = createFirstWorker): {
   const answer = new Promise<FirstAnswer>((done, fail) => {
     worker = create();
     const start = performance.now();
-    worker.onmessage = ({ data }) => done({ total: data as number, ms: performance.now() - start });
+    worker.onmessage = ({ data }) => done({ sixes: data as number, ms: performance.now() - start });
     worker.onerror = () => fail(new Error('the first worker did not start'));
-    worker.postMessage(UP_TO);
+    worker.postMessage(THROWS);
   }).finally(stop);
   return { answer, stop };
 }

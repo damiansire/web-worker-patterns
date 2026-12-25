@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { COUNT_CODE, PAGE_CODE, runFirstWorker, UP_TO, WORKER_CODE } from './first-worker';
+import { PAGE_CODE, runFirstWorker, THROW_CODE, THROWS, WORKER_CODE } from './first-worker';
 import { WorkerLike } from './worker-like';
 
 /** The lines of a text, without what they are indented. */
@@ -16,20 +16,27 @@ function hasInOrder(text: string, lines: string[]): boolean {
 }
 
 describe('tu primer worker', () => {
-  it('worker.js, tal como se muestra, cuenta y contesta', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('worker.js, tal como se muestra, tira y contesta cuántos seises seguidos salieron', () => {
     const answers: number[] = [];
     // The text runs with its own `onmessage` and `postMessage`, as it would inside a worker.
     const start = new Function(
       'postMessage',
-      `let onmessage; ${WORKER_CODE}\n${COUNT_CODE}\nreturn onmessage;`,
-    ) as (postMessage: (total: number) => void) => (message: { data: number }) => void;
-    const receive = start((total) => answers.push(total));
-    receive({ data: 100 });
-    expect(answers).toEqual([25]);
+      `let onmessage; ${WORKER_CODE}\n${THROW_CODE}\nreturn onmessage;`,
+    ) as (postMessage: (sixes: number) => void) => (message: { data: number }) => void;
+    const receive = start((sixes) => answers.push(sixes));
+    const dice = [6, 6, 1, 5, 6, 6, 6, 2, 6, 3];
+    let next = 0;
+    vi.spyOn(Math, 'random').mockImplementation(() => (dice[next++] - 0.5) / 6);
+    receive({ data: dice.length });
+    expect(next).toBe(dice.length);
+    expect(answers).toEqual([3]);
   });
 
   it('la página le manda el número que después se corre de verdad', () => {
-    expect(PAGE_CODE).toContain(`worker.postMessage(${UP_TO});`);
+    const sent = /worker\.postMessage\((.+)\);/.exec(PAGE_CODE)?.[1];
+    expect(Number(sent?.replaceAll('_', ''))).toBe(THROWS);
   });
 
   it('el archivo para llevarse tiene ese mismo código, en la parte que corre y en la que se copia', () => {
@@ -37,16 +44,16 @@ describe('tu primer worker', () => {
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
       .split('\n    <script>');
-    for (const code of [PAGE_CODE, WORKER_CODE, COUNT_CODE]) {
+    for (const code of [PAGE_CODE, WORKER_CODE, THROW_CODE]) {
       expect(hasInOrder(toCopy, linesOf(code))).toBe(true);
     }
     // The page that runs makes the file in memory, and says how that line is in a project.
-    for (const line of [...linesOf(PAGE_CODE), ...linesOf(WORKER_CODE), ...linesOf(COUNT_CODE)]) {
+    for (const line of [...linesOf(PAGE_CODE), ...linesOf(WORKER_CODE), ...linesOf(THROW_CODE)]) {
       expect(thatRuns).toContain(line);
     }
   });
 
-  it('corre, y dice cuántos contó y cuánto tardó', async () => {
+  it('corre, y dice cuántos sacó y cuánto tardó', async () => {
     const worker = {
       onmessage: null,
       onerror: null,
@@ -54,9 +61,9 @@ describe('tu primer worker', () => {
       terminate: vi.fn(),
     } as unknown as WorkerLike;
     const { answer } = runFirstWorker(() => worker);
-    expect(worker.postMessage).toHaveBeenCalledWith(UP_TO);
-    worker.onmessage?.({ data: 216816 } as MessageEvent);
-    expect(await answer).toEqual({ total: 216816, ms: expect.any(Number) });
+    expect(worker.postMessage).toHaveBeenCalledWith(THROWS);
+    worker.onmessage?.({ data: 10 } as MessageEvent);
+    expect(await answer).toEqual({ sixes: 10, ms: expect.any(Number) });
     expect(worker.terminate).toHaveBeenCalled();
   });
 
