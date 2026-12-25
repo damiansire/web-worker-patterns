@@ -25,9 +25,6 @@ const MOST = WAYS[WAYS.length - 1].pieces;
   host: { class: 'e-demo-body' },
   imports: [CloneCostChartComponent, DefaultButton],
   template: `
-    @if (svc.error(); as error) {
-      <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
-    }
     <div class="c-toy">
       <div class="c-ways">
         @for (way of ways; track way.pieces) {
@@ -45,9 +42,13 @@ const MOST = WAYS[WAYS.length - 1].pieces;
       </div>
       <wwp-clone-cost-chart [curves]="svc.curves()" [ruler]="svc.ruler()" [heaviest]="heaviest" />
     </div>
-    <p class="e-sub">
-      Cada punto es una caja más pesada. El número es lo que main tardó en copiar la última.
-    </p>
+    @if (svc.error(); as error) {
+      <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
+    } @else {
+      <p class="e-sub">
+        Cada punto es una caja más pesada. El número es lo que main tardó en copiar la última.
+      </p>
+    }
   `,
   styles: `
     @use '../small' as *;

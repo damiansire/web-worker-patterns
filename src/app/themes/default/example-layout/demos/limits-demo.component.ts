@@ -32,9 +32,6 @@ const MOST = 32;
   host: { class: 'e-demo-body' },
   imports: [DefaultButton, LimitsTruck],
   template: `
-    @if (svc.error(); as error) {
-      <p class="pp-callout e-foot e-danger" role="alert">Un worker falló: {{ error }}</p>
-    }
     <div class="k-docks">
       @for (team of teams; track team) {
         <div class="k-dock">
@@ -49,10 +46,14 @@ const MOST = 32;
         </div>
       }
     </div>
-    <p class="e-sub">
-      Tu navegador dice que en este aparato
-      {{ spots === 1 ? 'entra 1' : 'entran ' + spots }} a la vez.
-    </p>
+    @if (svc.error(); as error) {
+      <p class="pp-callout e-foot e-danger" role="alert">Un worker falló: {{ error }}</p>
+    } @else {
+      <p class="e-sub">
+        Tu navegador dice que en este aparato
+        {{ spots === 1 ? 'entra 1' : 'entran ' + spots }} a la vez.
+      </p>
+    }
   `,
   styles: `
     @use '../small' as *;

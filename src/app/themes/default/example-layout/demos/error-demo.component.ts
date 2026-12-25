@@ -42,9 +42,6 @@ const BOXES = [
   host: { class: 'e-demo-body' },
   imports: [DefaultButton, LessonCarton, PatienceClock],
   template: `
-    @if (svc.error(); as error) {
-      <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
-    }
     <div class="x-lab">
       <ul class="x-boxes">
         @for (row of boxes; track row.box) {
@@ -76,11 +73,15 @@ const BOXES = [
           </li>
         }
       </ul>
-      <p class="e-sub x-raw">
-        @if (rawError(); as raw) {
-          El error crudo: <code>{{ raw }}</code>
-        }
-      </p>
+      @if (svc.error(); as error) {
+        <p class="pp-callout e-foot e-danger x-raw" role="alert">El worker falló: {{ error }}</p>
+      } @else {
+        <p class="e-sub x-raw">
+          @if (rawError(); as raw) {
+            El error crudo: <code>{{ raw }}</code>
+          }
+        </p>
+      }
       <div class="x-wait">
         <default-patience-clock [ms]="svc.silence()" [of]="PATIENCE_MS" />
         <b>La paciencia de main</b>
@@ -164,6 +165,7 @@ const BOXES = [
     /* What the browser says is as long as it wants: its place is kept. */
     .x-raw {
       grid-area: raw;
+      align-items: center;
       min-height: 4.2em;
       overflow-wrap: anywhere;
 

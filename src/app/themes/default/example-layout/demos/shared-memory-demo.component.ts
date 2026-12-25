@@ -18,9 +18,6 @@ const PER_ROW = 8;
   host: { class: 'e-demo-body' },
   imports: [DefaultButton, LessonBar],
   template: `
-    @if (svc.error(); as error) {
-      <p class="pp-callout e-foot e-danger" role="alert">Un worker falló: {{ error }}</p>
-    }
     <div class="w-wall" role="img" [attr.aria-label]="summary()">
       @for (hands of svc.wall(); track $index) {
         <span
@@ -59,13 +56,17 @@ const PER_ROW = 8;
           </default-button>
         }
       </div>
-      <p class="e-sub w-note" [class.is-over]="svc.last()">
-        @if (svc.supported()) {
-          Esto necesita un permiso del servidor. Si recién empezás, salteátelo.
-        } @else {
-          Acá falta un permiso del servidor: los dos pintores son de mentira, pero se pisan igual.
-        }
-      </p>
+      @if (svc.error(); as error) {
+        <p class="pp-callout e-foot e-danger" role="alert">Un worker falló: {{ error }}</p>
+      } @else {
+        <p class="e-sub w-note" [class.is-over]="svc.last()">
+          @if (svc.supported()) {
+            Esto necesita un permiso del servidor. Si recién empezás, salteátelo.
+          } @else {
+            Acá falta un permiso del servidor: los dos pintores son de mentira, pero se pisan igual.
+          }
+        </p>
+      }
     </div>
   `,
   styles: `
