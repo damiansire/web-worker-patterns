@@ -9,6 +9,7 @@
 //   04  corriendo el worker y después main, el resultado de main no se veía nunca
 //   --  la lección siguiente se abría con el scroll de la anterior
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
+//   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
@@ -358,6 +359,47 @@ await check('01 · con main ocupado, los tics del worker no paran', async (page)
     `${main.ticks} y ${worker.ticks} tics, y no 8 y 8`,
   );
   assert(main.gap > worker.gap * 2.5, 'el reloj de main no se frenó, o el del worker también');
+});
+
+await check('02 · con la caja en pedazos, main contesta entre uno y otro', async (page) => {
+  await openExample(page, '02-main-thread');
+  const level = await playerOf(page);
+  // Asked now: with main busy, the page wouldn't answer where it is.
+  const { x, y } = await page.getByRole('button', { name: 'Tocame', exact: true }).boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const tap = async (times, everyMs) => {
+    for (let i = 0; i < times; i++) {
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        const at = { x: x + 20, y: y + 20, button: 'left', clickCount: 1 };
+        void cdp.send('Input.dispatchMouseEvent', { type, ...at });
+      }
+      await page.waitForTimeout(everyMs);
+    }
+  };
+  const wholeMs = await watchFreezes(page);
+  await level.press('Soltar la caja');
+  await tap(14, 300);
+  await level.says('me esperaron en la bandeja');
+  const whole = await wholeMs();
+  assert(whole > 1500, `la caja entera trabó a main solo ${whole}ms`);
+
+  await level.press('En 25 pedazos');
+  await level.says('Un pedazo, un vistazo');
+  const longestMs = await watchFreezes(page);
+  await tap(12, 170);
+  await level.says('Ninguno pasó la raya'); // measured by the level, touch by touch
+  const longest = await longestMs();
+  assert(longest < 200, `el pedazo más largo trabó a main ${longest}ms`);
+
+  // The one that comes closed can't be cut: that is what the worker is for.
+  await level.press('Un worker');
+  await page
+    .getByRole('link', { name: /^Seguir:/ })
+    .first()
+    .waitFor({ timeout: 30_000 });
+  const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
+  assert(await stars.isVisible(), 'faltan estrellas al final');
+  return `entera ${whole}ms · el pedazo más largo ${longest || 'menos de 50'}ms`;
 });
 
 await check('01 · salir a mitad de la jugada no deja nada corriendo', async (page) => {
