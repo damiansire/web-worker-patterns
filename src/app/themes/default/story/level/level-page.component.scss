@@ -364,7 +364,8 @@
       bottom: 0;
     }
     .none {
-      display: none; // it would go over the line
+      padding-left: 0;
+      visibility: hidden; // it would go over the line, that is as tall as this
     }
     .more {
       position: relative; // over the line, that ends there
