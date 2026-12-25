@@ -41,6 +41,21 @@ describe('story pace', () => {
     expect(log).toEqual(['dos', 'uno']);
   });
 
+  it('al volver de otra cosa, la frase que se estaba leyendo empieza de nuevo', async () => {
+    const { log, pace, note } = start();
+    note('frase', pace.read('Volví.'));
+    note('espera', pace.wait(1000));
+    await vi.advanceTimersByTimeAsync(900);
+    pace.pause();
+    pace.resume(true);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(log).toEqual(['espera']);
+    await vi.advanceTimersByTimeAsync(readingMs('Volví.') - 101);
+    expect(log).toEqual(['espera']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log).toEqual(['espera', 'frase']);
+  });
+
   it('saltear una frase ya leída no apura lo que no es para leer', async () => {
     const { log, pace, note } = start();
     note('frase', pace.read('Volví. Me tocaste cuatro veces.'));

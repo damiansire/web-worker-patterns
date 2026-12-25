@@ -16,9 +16,10 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../../theming/theme.service';
+import { AskButton } from './ask-button.component';
 import { IntroPage } from './intro/intro-page.component';
 import { EMPTY_DESK, keyCard } from './intro/intro.desk';
-import { IntroPlay } from './intro/intro.play';
+import { IntroPlay, Line } from './intro/intro.play';
 import { createProps, IntroProps } from './intro/intro.props';
 import { tellIntro } from './intro/intro.script';
 import { firstMissing, STEP_TITLES } from './intro/intro.steps';
@@ -26,7 +27,9 @@ import { INSETS, placeOver, View, viewFor } from './level/level.layout';
 import { Piece, pieces } from './level/level.words';
 import { createScene, Scene } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
+import { StorySigns } from './story-signs.component';
 import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId } from './story.levels';
+import { INTRO_THINGS, newIn, tells, ThingId } from './story.signs';
 
 /** A phone lying down has no height to put one thing below the other, however narrow it is. */
 const viewOf = (width: number): View =>
@@ -52,7 +55,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-intro',
-  imports: [NgTemplateOutlet, RouterLink, IntroPage],
+  imports: [AskButton, NgTemplateOutlet, RouterLink, IntroPage, StorySigns],
   host: { '(document:keydown)': 'onKey($event)' },
   template: `
     <article
@@ -61,6 +64,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
       [attr.data-view]="view()"
       [attr.data-step]="step()"
       [attr.data-talking]="talking()"
+      [class.is-asking]="asking()"
     >
       <header class="in-head">
         <h1 class="in-title">{{ title }}</h1>
@@ -109,7 +113,19 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg>
         </button>
+        @if (view() === 'wide') {
+          <ng-container [ngTemplateOutlet]="ask" />
+        }
       </header>
+      <ng-template #ask>
+        <default-ask-button
+          class="in-ask"
+          [open]="asking()"
+          [news]="fresh()?.name ?? null"
+          [off]="play()?.iced() ?? false"
+          (pressed)="toggleAsk($event)"
+        />
+      </ng-template>
 
       <div #set class="lv-set">
         <section
@@ -119,7 +135,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
           [attr.inert]="behind()"
         >
           <p class="lv-sr" aria-live="polite">{{ spoken() }}</p>
-          @if (play()?.before(); as said) {
+          @if (!asking() && play()?.before(); as said) {
             <p class="lv-before" aria-hidden="true">{{ said.text }}</p>
           }
           <div class="pp-bubble lv-bubble" [class.pp-bubble--ice]="line()?.who === 'note'">
@@ -146,7 +162,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
                 }
               </p>
             }
-            @if (play()?.reading()) {
+            @if (!asking() && play()?.reading()) {
               <button type="button" class="lv-read" aria-label="Ya lo leí, seguir" (click)="skip()">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l9 7-9 7z" /></svg>
               </button>
@@ -163,6 +179,9 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
           @if (!play()?.page()) {
             <ng-container [ngTemplateOutlet]="slowly" />
           }
+          @if (view() === 'tall') {
+            <ng-container [ngTemplateOutlet]="ask" />
+          }
         </section>
 
         @if (play()?.page()) {
@@ -174,6 +193,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
             [pointing]="play()?.pointing() ?? false"
             [attr.inert]="behind()"
             (loved)="play()?.drop({ kind: 'heart' })"
+            (poked)="play()?.drop({ kind: 'poke' }, $event)"
             (typing)="play()?.drop(cardOf($event))"
           >
             <ng-container [ngTemplateOutlet]="slowly" />
@@ -199,7 +219,11 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
           aria-label="Qué podés hacer"
           [attr.inert]="behind()"
         >
-          @if (word(); as w) {
+          @if (asking()) {
+            <button type="button" class="pp-btn pp-btn--pop lv-act" (click)="closeAsk()">
+              Listo
+            </button>
+          } @else if (word(); as w) {
             <div class="pp-card lv-meaning">
               <p>
                 <b>{{ w.text }}</b> {{ w.meaning }}
@@ -243,6 +267,20 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
 
         <svg #air class="in-air" aria-hidden="true"></svg>
 
+        @if (asking()) {
+          <default-story-signs
+            class="in-signs"
+            clear=".lv-bubble, .lv-actions, .in-ask, .in-count, .in-pause"
+            rather=".lv-page, .in-paper, .jh-block-box, .jh-tray-front, .jh-main-head, .jh-card"
+            [things]="things()"
+            [told]="asked()"
+            [fresh]="marked()"
+            [keys]="byKeys"
+            (asked)="asked.set($event)"
+            (closed)="closeAsk()"
+          />
+        }
+
         @if (stopped()) {
           <div class="in-stopped" role="group" aria-labelledby="in-stopped-title">
             <h2 id="in-stopped-title">{{ away() ? '¿Seguimos?' : 'En pausa' }}</h2>
@@ -265,6 +303,7 @@ export class StoryIntroComponent {
   private readonly airEl = viewChild.required<ElementRef<SVGSVGElement>>('air');
   private readonly actionsEl = viewChild.required<ElementRef<HTMLElement>>('actions');
   private readonly page = viewChild(IntroPage);
+  private readonly askButton = viewChild(AskButton);
 
   protected readonly title = findLevel(INTRO_ID)!.title;
   /** This go at the talk. Going to another step is a new one. */
@@ -293,11 +332,14 @@ export class StoryIntroComponent {
   });
 
   // ── The talk ──
-  protected readonly line = computed(() => this.play()?.line() ?? null);
+  protected readonly line = computed<Line | null>(() =>
+    this.asking() ? { who: 'main', text: tells(this.asked()) } : (this.play()?.line() ?? null),
+  );
   /** The line cut in pieces. In an array, so that each new line comes in as a new paragraph. */
   protected readonly shown = computed(() => {
     const line = this.line();
-    return line ? [{ line, pieces: pieces(line.text) }] : [];
+    if (!line) return [];
+    return [{ line, pieces: this.asking() ? [{ text: line.text } as Piece] : pieces(line.text) }];
   });
   /** For a screen reader: who says it, and what. */
   protected readonly spoken = computed(() => {
@@ -309,8 +351,17 @@ export class StoryIntroComponent {
   /** What is being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
   protected readonly listing = signal(false);
+  /** The signs are up: the talk waits, and main tells about the last one that was touched. */
+  protected readonly asking = signal(false);
+  protected readonly asked = signal<ThingId | null>(null);
+  protected byKeys = false;
+  protected readonly things = computed(() => INTRO_THINGS[this.step()]);
+  /** What the "?" announces as new until it is opened, and then the sign with its mark. */
+  private readonly seen = signal<ReadonlySet<ThingId>>(new Set());
+  protected readonly fresh = computed(() => newIn(this.step(), this.seen()));
+  protected readonly marked = signal<ThingId | null>(null);
   protected readonly stopped = computed(
-    () => !!this.play()?.paused() && !this.word() && !this.listing(),
+    () => !!this.play()?.paused() && !this.word() && !this.listing() && !this.asking(),
   );
   /** For what the pause covers: it can't be pressed. */
   protected readonly behind = computed(() => (this.stopped() ? '' : null));
@@ -390,8 +441,7 @@ export class StoryIntroComponent {
     const { scene, props } = this;
     if (!scene || !props) return;
     this.play()?.end();
-    this.word.set(null);
-    this.listing.set(false);
+    this.clearAside();
     scene.pause(false);
     scene.reset();
     props.reset();
@@ -429,11 +479,13 @@ export class StoryIntroComponent {
   /** Typing goes to the field of the page, wherever the focus is. */
   protected onKey(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
-      if (this.word()) this.closeWord();
+      if (this.asking()) this.closeAsk();
+      else if (this.word()) this.closeWord();
       else if (this.listing()) this.toggleList();
       return;
     }
     const { key, ctrlKey, metaKey, altKey, target } = event;
+    if (this.asking()) return;
     if (key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey) return;
     if ((target as Element).closest?.('input, textarea, [contenteditable]')) return;
     this.page()?.focus('field');
@@ -457,8 +509,36 @@ export class StoryIntroComponent {
     this.play()?.resume();
   }
 
+  protected toggleAsk({ detail }: MouseEvent): void {
+    if (this.asking()) {
+      this.closeAsk();
+      return;
+    }
+    this.clearAside();
+    this.asked.set(null);
+    this.marked.set(this.fresh()?.id ?? null);
+    this.seen.update((seen) => new Set([...seen, ...this.things()]));
+    this.byKeys = !detail;
+    this.asking.set(true);
+    this.play()?.pause();
+  }
+
+  protected closeAsk(): void {
+    this.askButton()?.takeBack('.in-signs, .lv-act');
+    this.asking.set(false);
+    this.play()?.resume(true);
+  }
+
+  /** Whatever was being looked at besides the talk. */
+  private clearAside(): void {
+    this.word.set(null);
+    this.listing.set(false);
+    this.asking.set(false);
+  }
+
   protected toggleList(): void {
     this.word.set(null);
+    this.asking.set(false);
     this.listing.update((open) => !open);
     if (this.listing()) this.play()?.pause();
     else this.play()?.resume();
@@ -467,8 +547,7 @@ export class StoryIntroComponent {
   protected togglePause(): void {
     const play = this.play();
     if (!play) return;
-    this.word.set(null);
-    this.listing.set(false);
+    this.clearAside();
     if (play.paused()) play.resume();
     else play.pause();
   }

@@ -18,6 +18,7 @@ import type { Point } from './intro.props';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-intro-page',
+  host: { '(click)': 'touched($event)' },
   template: `
     <section class="pg" aria-label="Tu página">
       <p class="top"><i></i><i></i><i></i> <b>tu página</b></p>
@@ -80,6 +81,8 @@ export class IntroPage implements PageParts {
   /** A hand shows where to touch. */
   readonly pointing = input(false);
   readonly loved = output<void>();
+  /** It was touched where there is nothing: on the screen, there. Main sees to that too. */
+  readonly poked = output<Point>();
   readonly typing = output<{ before: string; after: string }>();
 
   protected readonly max = MAX_LETTERS;
@@ -89,6 +92,12 @@ export class IntroPage implements PageParts {
 
   constructor() {
     afterNextRender(() => this.write(this.typed()));
+  }
+
+  protected touched({ target, clientX, clientY }: MouseEvent): void {
+    const what = target as Element;
+    if (!what.closest('.pg') || what.closest('button, label')) return;
+    this.poked.emit({ x: clientX, y: clientY });
   }
 
   protected edited(): void {
