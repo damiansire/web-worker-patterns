@@ -511,7 +511,7 @@ export class StoryStageComponent {
   );
   protected readonly place = signal<SidePlace>(sidePlaceFor(innerWidth, innerHeight));
   protected readonly code = signal(false);
-  /** It has just come in. */
+  /** It is there to be read, and nobody has asked for it yet. */
   protected readonly codeIsNew = signal(false);
 
   /** The cut of a box, on its button. */
@@ -729,6 +729,7 @@ export class StoryStageComponent {
   protected showCode(on: boolean): void {
     if (on !== this.code() && this.place() === 'beside') this.stage?.travel();
     this.code.set(on);
+    if (!on) this.codeIsNew.set(false);
   }
 
   protected toggleCode(): void {
@@ -770,10 +771,11 @@ export class StoryStageComponent {
     this.audio?.hold(quiet);
   }
 
+  /** It comes by itself, but not over the end of the level: there, its button calls for it. */
   private codeComes(): void {
     if (this.code()) return;
-    this.showCode(true);
     this.codeIsNew.set(true);
+    if (this.place() !== 'over') this.showCode(true);
   }
 
   /** Saves the star. It is born where it was won, and flies to its place in the title. */

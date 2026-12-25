@@ -126,7 +126,21 @@
   }
 }
 .lv-code-btn.is-new {
+  position: relative;
   animation: lv-code-in 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 2;
+
+  /* Where it doesn't open by itself: there is something in there. */
+  &:not([aria-expanded='true'])::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: #f3c24f;
+  }
 }
 @keyframes lv-code-in {
   40% {
