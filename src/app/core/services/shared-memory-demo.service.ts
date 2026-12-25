@@ -65,7 +65,10 @@ export class SharedMemoryDemoService {
       ? new SharedArrayBuffer(WALL_BYTES)
       : new ArrayBuffer(WALL_BYTES);
     const wall = new Int32Array(memory);
-    const look = () => this.wall.set(readWall(wall));
+    const look = () => {
+      // Whoever left halfway has a blank wall, and a frame that was on its way must not paint it.
+      if (this.painting() === paint) this.wall.set(readWall(wall));
+    };
     const stop = everyFrame(look);
     const ended = await Promise.all(
       this.hosts.map((host, painter) => {
