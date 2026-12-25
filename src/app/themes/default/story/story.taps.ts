@@ -149,6 +149,12 @@ export function roundText(round: Round): string {
   return round.taps.length ? 'Te contestó siempre' : 'Main estuvo libre';
 }
 
+/** Where that doesn't fit: just how long you waited, if you did. */
+export function waitText(round: Round): string {
+  const ms = busyMs(round);
+  return ms >= AT_ONCE_MS ? secs(ms) : '';
+}
+
 /** Same job, same computer: this much of a difference is just noise. The two times are in sight. */
 const ABOUT_THE_SAME = 1.1;
 

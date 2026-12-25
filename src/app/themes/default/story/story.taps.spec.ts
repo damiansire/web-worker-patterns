@@ -12,6 +12,7 @@ import {
   times,
   tookText,
   waitOf,
+  waitText,
 } from './story.taps';
 
 const tap = (at: number, handled: number): Tap => ({ at, handled, spot: { x: 1, y: 2 } });
@@ -152,6 +153,11 @@ describe('story taps', () => {
     expect(roundText(blocked)).toBe('2\xa0s sin contestarte');
     expect(roundText(free)).toBe('Te contestó siempre');
     expect(roundText({ ...free, taps: [] })).toBe('Main estuvo libre');
+  });
+
+  it('donde no entra la frase, de la vuelta de antes queda cuánto esperaste, si esperaste', () => {
+    expect(waitText(blocked)).toBe('2\xa0s');
+    expect(waitText(free)).toBe('');
   });
 
   it('una caja chiquita en main también se cuenta, y no dice que te dejó esperando', () => {

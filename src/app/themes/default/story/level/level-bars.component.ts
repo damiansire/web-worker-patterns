@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
-import { Lane, lanesOf, Round, roundText, spanOf } from '../story.taps';
+import { Lane, lanesOf, Round, roundText, spanOf, waitText } from '../story.taps';
 import { LevelFace } from './level-face.component';
 
 /**
@@ -43,7 +43,10 @@ import { LevelFace } from './level-face.component';
     <p class="sum">
       <b>{{ text() }}</b>
       @if (before(); as text) {
-        <span>antes: {{ text }}</span>
+        <span class="whole">antes: {{ text }}</span>
+      }
+      @if (waitBefore(); as text) {
+        <span class="short">antes: {{ text }}</span>
       }
     </p>
   `,
@@ -86,6 +89,11 @@ export class LevelBars {
   protected readonly before = computed(() => {
     const before = this.rounds().at(-2);
     return before ? roundText(before) : '';
+  });
+  /** The same on a phone, where the phrase doesn't fit. */
+  protected readonly waitBefore = computed(() => {
+    const before = this.rounds().at(-2);
+    return before ? waitText(before) : '';
   });
 
   constructor() {
