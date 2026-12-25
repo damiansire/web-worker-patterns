@@ -1,125 +1,94 @@
 import { TestBed } from '@angular/core/testing';
-import { TransferDemoService } from './transfer-demo.service';
+import { BOX_BYTES, TransferDemoService } from './transfer-demo.service';
 import { WorkerExample } from '../domain/examples/example.model';
 
+/** Takes what is transferred for real (`structuredClone`), so the box of main is left empty. */
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: unknown) => void) | null = null;
-  posted: Array<{ message: { mode: string }; transfer?: Transferable[] }> = [];
+  received: { box: ArrayBuffer }[] = [];
   terminated = false;
 
-  postMessage(message: unknown, transfer?: Transferable[]): void {
-    this.posted.push({ message: message as { mode: string }, transfer });
-    // Un worker real NEUTRALIZA los objetos de la transfer list: el buffer del
-    // emisor queda detached (byteLength 0). Lo reproducimos con structuredClone +
-    // transfer, así el test verifica el detach real y no un valor hardcodeado.
-    if (transfer && transfer.length > 0) {
-      structuredClone(message, { transfer });
-    }
+  postMessage(message: { box: ArrayBuffer }, transfer: Transferable[] = []): void {
+    this.received.push(transfer.length ? structuredClone(message, { transfer }) : message);
   }
   terminate(): void {
     this.terminated = true;
   }
-  ready(): void {
-    this.onmessage?.({ data: { type: 'ready' } } as MessageEvent);
-  }
-  result(bytes: number, mode: string): void {
-    const buffer = new ArrayBuffer(bytes);
-    this.onmessage?.({ data: { type: 'result', mode, buffer } } as MessageEvent);
-  }
-  fail(message: string): void {
-    this.onerror?.({ message });
+  answer(): void {
+    const bytes = this.received.at(-1)!.box.byteLength;
+    this.onmessage?.({ data: { bytes } } as MessageEvent);
   }
 }
 
 describe('TransferDemoService', () => {
   let svc: TransferDemoService;
-  let workers: FakeWorker[];
+  let fake: FakeWorker;
   let example: WorkerExample;
-  let t: number;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
     svc = TestBed.inject(TransferDemoService);
-    workers = [];
-    t = 0;
-    svc.clock = () => t;
+    let now = 0;
+    svc.clock = () => (now += 15);
+    fake = new FakeWorker();
     example = {
       id: '07-transferable-objects',
       order: 7,
       category: 'optimization',
       i18nKey: 'examples.07-transferable-objects',
       demo: 'transferable',
-      workerFactory: () => {
-        const w = new FakeWorker();
-        workers.push(w);
-        return w as unknown as Worker;
-      },
+      workerFactory: () => fake as unknown as Worker,
       snippets: {},
     };
+    svc.open(example);
   });
 
-  it('runTransfer manda el buffer con transfer list y mide el round-trip', () => {
-    t = 40;
-    svc.runTransfer(example, 32);
-    // Hasta que el worker avisa que arrancó no se manda nada ni se cronometra.
-    expect(workers[0].posted).toHaveLength(0);
-
-    t = 100; // el arranque del worker tardó 60ms: NO entran en la medición
-    workers[0].ready();
-    const posted = workers[0].posted[0];
-    expect(posted.message.mode).toBe('transfer');
-    expect(posted.transfer).toHaveLength(1); // se pasó la transfer list [buf]
-    expect(svc.busy()).toBe(true);
-
-    t = 100.4;
-    workers[0].result(32 * 1024 * 1024, 'transfer');
-    const r = svc.transferResult();
-    expect(r?.ms).toBe(0.4);
-    expect(r?.mb).toBe(32);
-    // La tesis del ejemplo 07: transferir DETACHA el buffer del main (cambió de dueño).
-    expect(r?.detached).toBe(true);
-    expect(svc.busy()).toBe(false);
-    expect(workers[0].terminated).toBe(true);
+  it('it starts with a full box in main', () => {
+    expect(svc.mainBytes()).toBe(BOX_BYTES);
+    expect(fake.received).toHaveLength(0);
   });
 
-  it('runClone manda el buffer SIN transfer list (structured clone)', () => {
-    svc.runClone(example, 32);
-    t = 100;
-    workers[0].ready();
-    const posted = workers[0].posted[0];
-    expect(posted.message.mode).toBe('clone');
-    expect(posted.transfer).toBeUndefined(); // sin transfer list → se clona
-
-    t = 118;
-    workers[0].result(32 * 1024 * 1024, 'clone');
-    const r = svc.cloneResult();
-    expect(r?.ms).toBe(18);
-    expect(r?.detached).toBe(false); // el main conserva su copia
+  it('copied: main keeps its box, and what is measured is only what postMessage took', async () => {
+    const got = svc.send('copy');
+    expect(svc.mainBytes()).toBe(BOX_BYTES);
+    expect(svc.mainMs()).toEqual({ copy: 15 });
+    fake.answer();
+    expect(await got).toBe(BOX_BYTES);
   });
 
-  it('un worker que falla (onerror) destraba busy, deja el error y termina el worker', () => {
-    svc.runTransfer(example, 64);
-    expect(svc.busy()).toBe(true);
+  it('given: the worker has the whole box and main is left with 0 bytes', async () => {
+    const got = svc.send('give');
+    expect(svc.mainBytes()).toBe(0);
+    fake.answer();
+    expect(await got).toBe(BOX_BYTES);
+    expect(svc.mainMs()).toEqual({ give: 15 });
+  });
 
-    workers[0].fail('boom');
-    // Sin el onerror, busy quedaba en true para siempre y bloqueaba re-correr.
-    expect(svc.busy()).toBe(false);
+  it('to go again, main needs another box; what was measured stays', async () => {
+    const got = svc.send('give');
+    fake.answer();
+    await got;
+    svc.newBox();
+    expect(svc.mainBytes()).toBe(BOX_BYTES);
+    expect(svc.mainMs()).toEqual({ give: 15 });
+  });
+
+  it('if the worker fails nobody is left waiting', async () => {
+    const got = svc.send('copy');
+    fake.onerror?.({ message: 'boom' });
+    expect(await got).toBeNull();
     expect(svc.error()).toBe('boom');
-    expect(workers[0].terminated).toBe(true);
 
-    // Y una segunda corrida efectivamente arranca (no quedó trabada).
-    svc.runTransfer(example, 8);
-    expect(workers).toHaveLength(2);
+    void svc.send('copy');
+    expect(svc.error()).toBeNull();
   });
 
-  it('reset limpia ambos resultados', () => {
-    svc.runClone(example, 8);
-    workers[0].ready();
-    workers[0].result(8 * 1024 * 1024, 'clone');
+  it('reset lets go of the box and of the worker', async () => {
+    const got = svc.send('copy');
     svc.reset();
-    expect(svc.transferResult()).toBeNull();
-    expect(svc.cloneResult()).toBeNull();
-    expect(svc.busy()).toBe(false);
+    expect(await got).toBeNull();
+    expect(svc.mainBytes()).toBe(0);
+    expect(fake.terminated).toBe(true);
   });
 });

@@ -1,37 +1,22 @@
 /// <reference lib="webworker" />
+import { countPrimesFor } from './primes.worker.logic';
 
 /**
- * Worker de ciclo de vida (ejemplo 06): simula una tarea larga que avanza por
- * pasos y va emitiendo su progreso. No termina al instante: justamente por eso
- * sirve para mostrar qué pasa cuando el main la corta a mitad con
- * `worker.terminate()` (el setTimeout en curso muere con el worker y el trabajo
- * pendiente se pierde) frente a dejarla completar (el worker se cierra solo con
- * `self.close()`).
+ * A long task in steps (example 06). Each step is a loop with no pause: in there this worker
+ * cannot read a message that asks it to stop, and only `terminate()` cuts it. If nobody does,
+ * it gets to the end and closes itself.
  *
- * Protocolo neutral:
- *   in:  { command: 'start', steps: number }
- *   out: { type: 'progress', step: number, steps: number }   // por cada paso
- *   out: { type: 'done', steps: number }                     // al completar
+ *   in:  { steps: number }
+ *   out: { type: 'step', step: number }   // one per step done
+ *   out: { type: 'done' }
  */
-const STEP_MS = 350;
+const STEP_MS = 700;
 
-addEventListener('message', ({ data }: MessageEvent) => {
-  if (data?.command !== 'start') {
-    return;
+addEventListener('message', ({ data }: MessageEvent<{ steps: number }>) => {
+  for (let step = 1; step <= data.steps; step++) {
+    countPrimesFor(STEP_MS);
+    postMessage({ type: 'step', step });
   }
-  const steps = Math.max(1, Number(data.steps) || 10);
-  let step = 0;
-
-  const tick = (): void => {
-    step += 1;
-    postMessage({ type: 'progress', step, steps });
-    if (step >= steps) {
-      postMessage({ type: 'done', steps });
-      self.close(); // el worker se cierra a sí mismo al terminar su trabajo
-      return;
-    }
-    setTimeout(tick, STEP_MS);
-  };
-
-  setTimeout(tick, STEP_MS);
+  postMessage({ type: 'done' });
+  self.close();
 });

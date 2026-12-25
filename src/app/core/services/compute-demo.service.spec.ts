@@ -15,11 +15,10 @@ class FakeWorker {
   terminate(): void {
     this.terminated = true;
   }
-  result(data: unknown): void {
-    this.onmessage?.({ data } as MessageEvent);
-  }
-  fail(message: string): void {
-    this.onerror?.({ message });
+  /** Answers, and lets whoever was waiting go on. */
+  async answer(): Promise<void> {
+    this.onmessage?.({ data: { type: 'result', count: 95 } } as MessageEvent);
+    await new Promise((done) => setTimeout(done));
   }
 }
 
@@ -28,14 +27,19 @@ describe('ComputeDemoService', () => {
   let fake: FakeWorker;
   let example: WorkerExample;
   let t: number;
+  let frame: () => void;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
     svc = TestBed.inject(ComputeDemoService);
-    svc.defer = (run) => run(); // sin esperar al pintado: el test es sincrónico
     fake = new FakeWorker();
     t = 0;
     svc.clock = () => t;
+    svc.defer = (run) => run();
+    svc.everyFrame = (run) => {
+      frame = run;
+      return () => (frame = () => undefined);
+    };
     example = {
       id: '04-offloading-computation',
       order: 4,
@@ -47,60 +51,68 @@ describe('ComputeDemoService', () => {
     };
   });
 
-  it('runMain computes on the main thread and records the result + time', () => {
-    t = 100;
-    svc.runMain(10);
-    // entre el inicio y el set del resultado el reloj no avanza en el test, pero
-    // el conteo real (división de prueba) sí corre:
-    expect(svc.mainResult()).toMatchObject({ count: 4, limit: 10 });
-    expect(svc.phase()).toBe('idle');
-  });
-
-  it('runMain difiere el cómputo: la fase "main" queda visible antes de congelar', () => {
-    let computeNow: (() => void) | undefined;
-    svc.defer = (run) => (computeNow = run);
-
-    svc.runMain(10);
-
+  it('main starts after saying it is busy, and draws nothing meanwhile', () => {
+    let compute: (() => void) | undefined;
+    svc.defer = (run) => (compute = run);
+    void svc.runMain(10);
     expect(svc.phase()).toBe('main');
-    expect(svc.mainResult()).toBeNull();
+    expect(svc.main()).toBeNull();
 
-    computeNow?.();
+    compute?.();
     expect(svc.phase()).toBe('idle');
-    expect(svc.mainResult()).toMatchObject({ count: 4, limit: 10 });
+    expect(svc.main()).toEqual({ ms: 0, frames: [], count: 4 });
   });
 
-  it('runWorker posts the compute command and records the worker result', () => {
-    t = 100;
-    svc.runWorker(example, 500);
-    expect(fake.posted[0]).toEqual({ command: 'compute', limit: 500 });
-    expect(svc.phase()).toBe('worker');
+  it('being born is measured apart, and only the first time', async () => {
+    void svc.runWorker(example, 500);
+    t = 45;
+    await fake.answer(); // it is born
+    expect(svc.birthMs()).toBe(45);
+    expect(fake.posted.at(-1)).toEqual({ command: 'compute', limit: 500 });
+    t = 345;
+    await fake.answer();
+    expect(svc.worker()?.ms).toBe(300);
 
-    t = 450;
-    fake.result({ type: 'result', count: 95, limit: 500 });
-    expect(svc.workerResult()).toEqual({ count: 95, ms: 350, limit: 500 });
-    expect(svc.phase()).toBe('idle');
-    expect(fake.terminated).toBe(true);
+    void svc.runWorker(example, 500);
+    await Promise.resolve();
+    expect(fake.posted).toHaveLength(3); // the job, straight away
+    t = 645;
+    await fake.answer();
+    expect(svc.worker()?.ms).toBe(300);
+    expect(svc.birthMs()).toBe(45);
   });
 
-  it('un fallo del worker (onerror) libera la fase y registra el error (no queda colgado en "worker")', () => {
-    t = 100;
-    svc.runWorker(example, 500);
-    expect(svc.phase()).toBe('worker');
-
-    fake.fail('boom');
-
+  it('while the worker works, each frame main draws is written down', async () => {
+    void svc.runWorker(example, 500);
+    await fake.answer();
+    t = 16;
+    frame();
+    t = 33;
+    frame();
+    expect(svc.worker()).toEqual({ ms: 33, frames: [16, 33] });
+    t = 40;
+    await fake.answer();
+    expect(svc.worker()).toEqual({ ms: 40, frames: [16, 33], count: 95 });
     expect(svc.phase()).toBe('idle');
+  });
+
+  it('if the worker fails, nobody is left waiting', async () => {
+    const run = svc.runWorker(example, 500);
+    fake.onerror?.({ message: 'boom' });
+    await run;
     expect(svc.error()).toBe('boom');
+    expect(svc.phase()).toBe('idle');
+    expect(svc.worker()).toBeNull();
     expect(fake.terminated).toBe(true);
   });
 
-  it('reset clears both results', () => {
-    svc.runMain(10);
+  it('leaving halfway ends the worker and forgets the job', async () => {
+    const run = svc.runWorker(example, 500);
+    await fake.answer();
     svc.reset();
-    expect(svc.mainResult()).toBeNull();
-    expect(svc.workerResult()).toBeNull();
-    expect(svc.liveMs()).toBe(0);
+    await run;
+    expect(fake.terminated).toBe(true);
+    expect([svc.phase(), svc.worker(), svc.birthMs()]).toEqual(['idle', null, null]);
   });
 });
 

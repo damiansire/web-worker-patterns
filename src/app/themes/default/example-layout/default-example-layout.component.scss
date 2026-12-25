@@ -1,0 +1,422 @@
+/*
+ * The sheet of a lesson and the pieces its demos share. Not encapsulated, so they reach the
+ * components of the demos: everything hangs from `.e-`. Card, button, tag and callout are
+ * the global classes of the kit (styles/_theme.scss). Where a rule here touches up a piece of
+ * the kit it uses both classes (.pp-callout.e-foot), to win without depending on load order.
+ */
+/* What one unit of the drawing of the levels measures. It is registered so that every piece
+   gets the same length, and not the `cqw` of its own container. */
+@property --e-u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0.5px;
+}
+default-example-layout,
+.e-ex {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The lesson fills the window, however big it is. */
+default-example-layout {
+  min-height: 100%;
+}
+.e-ex {
+  /* What fits depends on the width of the sheet, not of the window: the list of levels may
+     be there or not. */
+  container: e-ex / inline-size;
+  --e-red-line: color-mix(in srgb, var(--thread-blocked) 45%, var(--pp-red));
+}
+
+/* ─── The page. Narrow: what is touched, the words, and at the end the text and the code ─── */
+.e-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+}
+.e-head {
+  min-width: 0;
+  padding: 2px 4px 0;
+}
+.e-crumb {
+  color: var(--ink-muted);
+  font-size: var(--fs-label);
+}
+.e-title {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.e-note {
+  color: var(--ink-muted);
+  font-size: var(--fs-body);
+}
+.e-words {
+  padding: 2px 4px;
+}
+.e-more {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.pp-btn.e-more-btn {
+  min-height: 46px;
+  font-size: var(--fs-label);
+}
+.pp-btn.e-more-btn[aria-expanded='true'] {
+  border: 1.5px solid var(--ink);
+  background: var(--pp-sand);
+  font-weight: 800;
+}
+.e-side:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px 16px 18px;
+  /* Below, it stops short of the top: the two buttons stay in sight to change or to close. */
+  scroll-margin-top: 62px;
+}
+.e-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.e-side-head .pp-btn {
+  min-height: 44px;
+  font-size: var(--fs-label);
+}
+.e-side-title {
+  font-size: var(--fs-talk);
+  font-weight: 800;
+}
+/* It takes the focus so the page goes to it; it is not a control. */
+.e-side-title:focus {
+  outline: none;
+}
+.e-snip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.e-snip-note {
+  color: var(--pp-ink-2);
+  font-size: var(--fs-label);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* ─── The toy: a piece of wall with the demo, and main sitting on its edge ─── */
+.e-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 12px 8px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  container: e-stage / inline-size;
+  /* Its `em` is the letter of the bubble: the cast asks how many fit. */
+  font-size: var(--fs-talk);
+
+  > * {
+    width: 100%;
+  }
+}
+.e-demo {
+  display: grid;
+  /* minmax(0, 1fr): an auto column would grow to fit the longest line. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--pp-well);
+  box-shadow: 3px 5px 0 var(--ink);
+  /* What can be pressed is never shorter than a finger. */
+  --e-tall: max(44px, 2.9em);
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  /* The pieces of a demo follow the width of its card. */
+  container: e-demo / inline-size;
+
+  .pp-btn {
+    min-height: var(--e-tall);
+    padding: 0.45em 1.1em;
+    border-radius: 0.6em;
+    font-size: 1em;
+    text-align: center;
+  }
+}
+/* To the right of main's legs, which hang over the top of the demo. */
+.e-mission {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: calc(46 * var(--e-u));
+  margin-left: calc(238 * var(--e-u));
+  font-size: var(--fs-label);
+  line-height: 1.3;
+
+  .pp-check {
+    width: 1.7em;
+    height: 1.7em;
+    border-radius: 0.45em;
+    font-size: 1em;
+  }
+}
+/* Done now, or done another day: it is always the same row and nothing moves. */
+.e-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--e-tall);
+}
+.e-next-back {
+  width: var(--e-tall);
+  flex: none;
+}
+/* A long name takes two lines, and the row does not get taller. */
+.pp-btn.e-next-go {
+  flex: 1;
+  padding-block: 0.2em;
+  line-height: 1.15;
+}
+.e-next-skip {
+  margin-left: auto;
+  padding: max(13px, 0.7em) 0.4em;
+  color: var(--ink-muted);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.e-next-skip:hover {
+  color: var(--ink);
+}
+
+@container e-stage (min-width: 720px) {
+  .e-stage > * {
+    --e-u: clamp(0.6px, min(0.057cqw, 0.1vh), 1.4px);
+    max-width: min(76%, 1700px);
+  }
+  .e-stage > :only-child {
+    max-width: none;
+  }
+  .e-demo {
+    gap: 18px;
+    padding: 12px 24px 20px;
+  }
+  .pp-btn.e-next-go {
+    flex: none;
+    margin-left: auto;
+  }
+}
+/* A big monitor: the toy takes the height that is left over, to be read from the chair. It
+   grows as much as the longest lesson, the wall, can; the least are the sizes of the tokens. */
+@container e-stage (min-width: 2200px) {
+  .e-stage > * {
+    --fs-label: clamp(9.2px + 0.29vw, 2.03vh - 6.2px, 24px);
+    --fs-body: clamp(10.2px + 0.35vw, 2.35vh - 7.1px, 28px);
+    --fs-talk: clamp(10.4px + 0.577vw, 3.2vh - 9.7px, 38px);
+    --e-u: min(0.057cqw, max(0.1vh, 0.144vh - 0.44px), 1.75px);
+    max-width: min(76%, 2200px);
+  }
+  .e-demo {
+    gap: 21px;
+    padding: 14px 32px 24px;
+  }
+}
+@container e-ex (min-width: 1000px) {
+  .e-page {
+    grid-template:
+      'head more' auto
+      'stage stage' minmax(auto, 1fr)
+      'words words' auto / minmax(0, 1fr) auto;
+    align-content: stretch;
+  }
+  .e-page.is-open {
+    grid-template:
+      'head more' auto
+      'stage side' minmax(auto, 1fr)
+      'words side' auto / minmax(0, 1fr) clamp(360px, 36%, 1100px);
+  }
+  .e-head {
+    grid-area: head;
+  }
+  .e-stage {
+    grid-area: stage;
+    padding: 18px 16px 24px;
+  }
+  .e-words {
+    grid-area: words;
+  }
+  .e-more {
+    grid-area: more;
+    align-self: center;
+    justify-self: end;
+  }
+  /* As tall as the toy and not one line more: the rest is read inside. */
+  .e-side:not([hidden]) {
+    grid-area: side;
+    contain: size;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--pp-line-strong) transparent;
+  }
+  .e-side-head {
+    position: sticky;
+    z-index: 1;
+    top: -14px;
+    margin: -14px -16px 0;
+    padding: 12px 16px 8px;
+    background: var(--pp-card);
+  }
+}
+
+/* ─── Pieces the demos share ─── */
+/* The host of a demo is not a box: its pieces are laid out by the card. */
+.e-demo-body {
+  display: contents;
+}
+.e-sub {
+  color: var(--ink-muted);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+}
+.e-demo-body > default-button {
+  justify-self: start;
+}
+.e-send,
+.e-two {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.e-two default-button {
+  flex: 1 1 190px;
+}
+/* What happened: plain, green if it went well, red if something really went wrong. */
+.pp-callout.e-foot {
+  border-color: var(--pp-line-strong);
+  background: var(--pp-well);
+  color: var(--pp-ink-2);
+  font-size: var(--fs-label);
+  overflow-wrap: anywhere;
+}
+.pp-callout.e-foot.e-ok {
+  border-color: var(--pp-green-line);
+  background: var(--pp-green-tile);
+  color: var(--ink);
+}
+.pp-callout.e-foot.e-danger {
+  border-color: var(--e-red-line);
+  background: var(--pp-red);
+  color: var(--pp-red-ink);
+  font-weight: 600;
+}
+.e-ok-mark,
+.e-bad-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border: 1px solid var(--ink);
+  border-radius: 0.45em;
+  background: var(--pp-green-2);
+  box-shadow: 1px 1.5px 0 var(--ink);
+  color: var(--ink);
+  font-size: 0.75em;
+  font-weight: 800;
+  line-height: 1;
+}
+.e-bad-mark {
+  border-color: var(--pp-red-ink);
+  background: var(--pp-well);
+  box-shadow: 1px 1.5px 0 var(--pp-red-ink);
+  color: var(--pp-red-ink);
+}
+.e-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: var(--e-tall);
+  padding: 0.4em 0.9em;
+  border: 1.5px solid var(--pp-ink-2);
+  border-radius: 0.6em;
+  background: #fffdf9;
+  color: var(--ink);
+  font: 600 1em/1.25 var(--font-body);
+}
+/* Several ways of doing the same: the button of each one and, next to it, what it took. */
+.e-runs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: center;
+}
+/* Unless their names are short, narrow each bar goes under its button. */
+@container e-demo (max-width: 560px) {
+  .e-runs:not(.e-runs--short) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+
+    > :nth-child(even):not(:last-child) {
+      margin-bottom: 6px;
+    }
+  }
+}
+
+/* ─── The demo: the focus, coming in, and the notice that it broke ─── */
+.e-demo:focus {
+  outline: none;
+}
+/* The notice, and the demo on trying again, come in softly (not on the first load). */
+.e-crash,
+.e-demo--back {
+  animation: e-fade-in 200ms ease-out;
+}
+@keyframes e-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .e-crash,
+  .e-demo--back {
+    animation: none;
+  }
+}
+.pp-card.e-crash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-color: var(--e-red-line);
+  background: var(--pp-red);
+  font-size: var(--fs-body);
+
+  h2 {
+    color: var(--pp-red-ink);
+    font-size: 1.1em;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+  p {
+    max-width: 62ch;
+    line-height: 1.6;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+}

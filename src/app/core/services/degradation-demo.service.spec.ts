@@ -1,121 +1,87 @@
 import { TestBed } from '@angular/core/testing';
-import { DegradationDemoService } from './degradation-demo.service';
 import { WorkerExample } from '../domain/examples/example.model';
+import { countPrimesUpTo } from '../domain/workers/primes.worker.logic';
+import { ComputeDemoService } from './compute-demo.service';
+import { DegradationDemoService } from './degradation-demo.service';
 
+/** Counts for real, like the worker of the lesson, unless it is broken. */
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: unknown) => void) | null = null;
-  terminated = false;
-  posted: unknown[] = [];
-  postMessage(message: unknown): void {
-    this.posted.push(message);
+  constructor(private readonly broken: boolean) {}
+  postMessage({ limit }: { limit: number }): void {
+    void Promise.resolve().then(() => {
+      if (this.broken) this.onerror?.({ message: 'boom' });
+      else this.onmessage?.({ data: { count: countPrimesUpTo(limit) } } as MessageEvent);
+    });
   }
   terminate(): void {
-    this.terminated = true;
-  }
-  result(count: number): void {
-    this.onmessage?.({ data: { type: 'result', count } } as MessageEvent);
-  }
-  fail(message: string): void {
-    this.onerror?.({ message });
+    this.onmessage = this.onerror = null;
   }
 }
 
 describe('DegradationDemoService', () => {
   let svc: DegradationDemoService;
-  let fake: FakeWorker;
-  let example: WorkerExample;
-  let t: number;
+  let job: ComputeDemoService;
+  let broken: boolean;
+  let born: number;
+  const example: WorkerExample = {
+    id: '13-graceful-degradation',
+    order: 13,
+    category: 'advanced',
+    i18nKey: 'examples.13-graceful-degradation',
+    demo: 'degradation',
+    workerFactory: () => {
+      born++;
+      return new FakeWorker(broken) as unknown as Worker;
+    },
+    snippets: {},
+  };
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
     svc = TestBed.inject(DegradationDemoService);
-    svc.defer = (run) => run(); // sin esperar al pintado: el test es sincrónico
-    fake = new FakeWorker();
-    t = 0;
-    svc.clock = () => t;
-    example = {
-      id: '13-graceful-degradation',
-      order: 13,
-      category: 'advanced',
-      i18nKey: 'examples.13-graceful-degradation',
-      demo: 'degradation',
-      workerFactory: () => fake as unknown as Worker,
-      snippets: {},
-    };
-  });
-
-  it('expone el feature-detect de Worker', () => {
-    expect(typeof svc.supported()).toBe('boolean');
-  });
-
-  it('camino worker: corre off-thread y reporta path = worker', () => {
+    job = TestBed.inject(ComputeDemoService);
+    job.defer = (run) => run();
     svc.supported.set(true);
-    t = 100;
-    svc.run(example, 500);
-    expect(fake.posted[0]).toEqual({ command: 'compute', limit: 500 });
-    expect(svc.running()).toBe(true);
+    broken = false;
+    born = 0;
+  });
+  afterEach(() => svc.reset());
 
-    t = 140;
-    fake.result(95);
-    expect(svc.result()).toEqual({ value: 95, ms: 40, path: 'worker' });
-    expect(svc.running()).toBe(false);
-    expect(fake.terminated).toBe(true);
+  it('with a worker the count is its own, and main does not touch it', async () => {
+    await svc.count(example, 100);
+    expect(job.worker()?.count).toBe(25);
+    expect(job.main()).toBeNull();
   });
 
-  it('fallback forzado: corre en el main, mismo resultado, path = main', () => {
-    svc.supported.set(true);
-    svc.toggleFallback();
-    expect(svc.forceFallback()).toBe(true);
-
-    svc.run(example, 10); // countPrimesUpTo(10) = 4
-    const r = svc.result();
-    expect(r?.path).toBe('main');
-    expect(r?.value).toBe(4);
-    expect(fake.posted).toHaveLength(0); // no se usó el worker
+  it('without one, main gets to the same result, and what the worker did stays', async () => {
+    await svc.count(example, 100);
+    svc.off.set(true);
+    await svc.count(example, 100);
+    expect(job.main()?.count).toBe(25);
+    expect(job.worker()?.count).toBe(25);
   });
 
-  it('el fallback se difiere: "procesando" queda visible antes de congelar', () => {
-    let computeNow: (() => void) | undefined;
-    svc.defer = (run) => (computeNow = run);
+  it('if the browser does not have workers, nobody tries to make one', async () => {
     svc.supported.set(false);
-
-    svc.run(example, 10);
-
-    expect(svc.running()).toBe(true);
-    expect(svc.result()).toBeNull();
-
-    computeNow?.();
-    expect(svc.running()).toBe(false);
-    expect(svc.result()?.path).toBe('main');
+    await svc.count(example, 100);
+    expect(job.main()?.count).toBe(25);
+    expect(born).toBe(0);
   });
 
-  it('si Worker no está soportado, cae al main aunque no se fuerce', () => {
-    svc.supported.set(false);
-    svc.run(example, 10);
-    expect(svc.result()?.path).toBe('main');
-    expect(svc.result()?.value).toBe(4);
+  it('if there are workers but this one fails, main does it all the same', async () => {
+    broken = true;
+    await svc.count(example, 100);
+    expect(job.error()).toBe('boom');
+    expect(job.main()?.count).toBe(25);
+    expect(job.phase()).toBe('idle');
   });
 
-  it('si el worker falla, degrada al main: mismo resultado, path = main', () => {
-    svc.supported.set(true);
-    svc.run(example, 10);
-    expect(svc.running()).toBe(true);
-
-    fake.fail('boom');
-
-    // `typeof Worker` decía que había soporte, pero ESTE worker no funcionó.
-    expect(svc.result()).toMatchObject({ value: 4, path: 'main' });
-    expect(svc.running()).toBe(false);
-    expect(fake.terminated).toBe(true);
-  });
-
-  it('reset limpia el resultado y el fallback', () => {
-    svc.supported.set(true);
-    svc.toggleFallback();
-    svc.run(example, 10);
+  it('leaving halfway does not give the count to main', async () => {
+    const counting = svc.count(example, 100);
     svc.reset();
-    expect(svc.result()).toBeNull();
-    expect(svc.forceFallback()).toBe(false);
+    await counting;
+    expect([job.worker(), job.main(), svc.off()]).toEqual([null, null, false]);
   });
 });

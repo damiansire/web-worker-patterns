@@ -1,35 +1,40 @@
 /**
- * Lesson 03, sending a message: both directions of postMessage, and what gets copied.
+ * Lesson 03, sending a message: there and back, and what can travel.
  */
 export const ECHO_SNIPPETS: Record<string, string> = {
-  'echo.worker.js': `// Corre en su propio hilo. Recibe un mensaje y contesta.
-addEventListener('message', ({ data }) => {
-  const { id, text } = data;
-  // postMessage también existe acá: le manda la respuesta a main.
-  postMessage({ id, text: text.toUpperCase(), length: text.length });
-});`,
-
-  'enviar-recibir.js': `// En main: se crea el worker, se lo escucha y se le habla.
+  'enviar-recibir.js': `// En main: se crea el worker, se lo escucha y se le
+// habla.
 const worker = new Worker(
-  new URL('./echo.worker.js', import.meta.url),
+  new URL('./eco.worker.js', import.meta.url),
   { type: 'module' },
 );
 
 // La respuesta del worker llega acá.
 worker.onmessage = ({ data }) => {
-  console.log('main recibió:', data);
+  console.log('Main recibió:', data);
 };
 
 // Y así se le manda un mensaje.
-worker.postMessage({ id: 1, text: 'hola' });`,
+worker.postMessage('hola');`,
 
-  'que-se-copia.js': `// postMessage COPIA los datos (structured clone): el worker recibe
-// una copia, no el original. Para mensajes chicos alcanza. Para datos
-// grandes está la lección «Pasar sin copiar».
-worker.postMessage({ user: { name: 'Ada' }, items: [1, 2, 3] });
+  'eco.worker.js': `// Corre en su propio hilo: recibe y contesta.
+addEventListener('message', ({ data }) => {
+  // postMessage también existe acá: va a main.
+  postMessage(data.toUpperCase());
+});`,
 
-// Esto NO se puede copiar y tira DataCloneError:
-// worker.postMessage({ fn: () => 1 }); // funciones, nodos del DOM
+  'que-se-copia.js': `// postMessage manda una COPIA. structuredClone hace
+// esa misma copia: se puede probar en la consola.
+const original = { texto: 'hola', lista: [1, 2] };
+const copia = structuredClone(original);
+copia.texto = 'chau';
+console.log(original.texto); // sigue diciendo hola
 
-// Una instancia de clase llega como objeto común, sin sus métodos.`,
+// Una función no se puede copiar, ni un elemento de
+// la página: postMessage tira este mismo error.
+try {
+  structuredClone({ saludar: () => 'hola' });
+} catch (error) {
+  console.log(error.name); // DataCloneError
+}`,
 };

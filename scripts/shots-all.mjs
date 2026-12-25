@@ -1,240 +1,70 @@
 import { chromium } from 'playwright';
-import { rm, mkdir } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 
+/**
+ * A picture of every screen of each theme, in docs/screenshots (it is not tracked). It needs
+ * the app running: `npm start`.
+ */
 const base = 'http://localhost:4200';
-// Los themes REALES registrados (ver src/app/theming/theme.registry.ts:
-// THEME_PACKS). Hoy hay uno solo. Mantener en sync con el registry.
+// The real themes: the ones in THEME_PACKS (src/app/theming/theme.registry.ts).
 const themes = ['default'];
-
-// Reemplazo limpio: borrar las capturas viejas y recrear la carpeta desde cero,
-// así no quedan archivos huérfanos si cambian los themes/nombres.
-// Cada ejemplo interactivo va en su propia subcarpeta.
 const dir = 'docs/screenshots';
-const dir03 = `${dir}/03-basic-communication`;
-const dir04 = `${dir}/04-offloading-computation`;
-const dir05 = `${dir}/05-error-handling`;
-const dir06 = `${dir}/06-lifecycle-termination`;
-const dir07 = `${dir}/07-transferable-objects`;
-const dir08 = `${dir}/08-shared-worker`;
-const dir09 = `${dir}/09-worker-limits`;
-const dir10 = `${dir}/10-worker-pool`;
-const dir11 = `${dir}/11-backpressure-scheduling`;
-const dir12 = `${dir}/12-shared-array-buffer`;
-const dir13 = `${dir}/13-graceful-degradation`;
-const dir02 = `${dir}/02-main-thread`;
-const dir14 = `${dir}/14-offscreen-canvas`;
-const dir15 = `${dir}/15-clone-cost`;
-const dir16 = `${dir}/16-compositor-vs-main`;
+
+// A level is taken as it opens. In a lesson every button of the demo is pressed first, so the
+// picture shows its results: the names of the buttons do not have to be kept in sync here.
+const levels = ['01-setinterval-counter', '02-main-thread', '16-compositor-vs-main'];
+const lessons = [
+  '03-basic-communication',
+  '04-offloading-computation',
+  '05-error-handling',
+  '06-lifecycle-termination',
+  '07-transferable-objects',
+  '08-shared-worker',
+  '09-worker-limits',
+  '10-worker-pool',
+  '11-backpressure-scheduling',
+  '12-shared-array-buffer',
+  '13-graceful-degradation',
+  '14-offscreen-canvas',
+  '15-clone-cost',
+];
+
+// From scratch: no picture is left of a screen that does not exist any more.
 await rm(dir, { recursive: true, force: true });
-await mkdir(dir02, { recursive: true });
-await mkdir(dir14, { recursive: true });
-await mkdir(dir15, { recursive: true });
-await mkdir(dir16, { recursive: true });
-await mkdir(dir03, { recursive: true });
-await mkdir(dir04, { recursive: true });
-await mkdir(dir05, { recursive: true });
-await mkdir(dir06, { recursive: true });
-await mkdir(dir07, { recursive: true });
-await mkdir(dir08, { recursive: true });
-await mkdir(dir09, { recursive: true });
-await mkdir(dir10, { recursive: true });
-await mkdir(dir11, { recursive: true });
-await mkdir(dir12, { recursive: true });
-await mkdir(dir13, { recursive: true });
 
 const browser = await chromium.launch();
-// Fijamos idioma para capturas consistentes (el usuario escribe en español).
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 1400 } });
-await ctx.addInitScript(() => localStorage.setItem('wwp-language', 'es'));
-for (const t of themes) {
-  let page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: `docs/screenshots/${t}-home.png`, fullPage: true });
-  await page.close();
 
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/01-setinterval-counter`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /(correr|ejecutar).*en worker/i }).first().click();
-  await page.waitForTimeout(3200);
-  await page.getByRole('button', { name: /bloquear main/i }).first().click().catch(() => {});
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: `docs/screenshots/${t}-counter.png`, fullPage: true });
+/** Opens a screen, does something in it and takes its picture. */
+async function take(path, file, act = async () => {}) {
+  const page = await ctx.newPage();
+  // Not 'networkidle': with a SharedWorker (08) it never comes.
+  await page.goto(`${base}${path}`, { waitUntil: 'load' });
+  await page.waitForTimeout(1200);
+  await act(page);
+  await page.screenshot({ path: file, fullPage: true });
   await page.close();
+}
 
-  // Ejemplo 02: página conceptual (main thread / event loop / compositor). Sin interacción.
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/02-main-thread`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(900);
-  await page.screenshot({ path: `${dir02}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 03: comunicación bidireccional (mandamos unos mensajes).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/03-basic-communication`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  for (const text of ['hola', 'web worker', 'comunicacion bidireccional']) {
-    await page.locator('input').first().fill(text);
-    await page.getByRole('button', { name: /enviar/i }).first().click();
-    await page.waitForTimeout(650);
+/** Each button waits for the previous one: while it works, the demo does not let it be pressed. */
+async function pressAll(page) {
+  await page.waitForSelector('.e-demo-body');
+  for (const button of await page.locator('.e-demo-body button').all()) {
+    await button.click();
+    await page.waitForTimeout(900);
   }
-  await page.screenshot({ path: `${dir03}/${t}.png`, fullPage: true });
-  await page.close();
+  // The green way out says it finished. In 08 it does not come: that one asks for another tab.
+  await page.waitForSelector('.e-next-go', { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(400);
+}
 
-  // Ejemplo 04: descargar cómputo pesado (worker no congela vs main congela).
-  // Corremos los dos lados para capturar ambos resultados enfrentados.
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/04-offloading-computation`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /que lo haga un worker/i }).first().click();
-  await page.waitForTimeout(1500); // deja terminar el worker y asentar el resultado
-  await page.getByRole('button', { name: /que lo haga main/i }).first().click();
-  await page.waitForTimeout(1200); // el main congela y termina; el screenshot va después
-  await page.screenshot({ path: `${dir04}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 05: manejo de errores (un error en el worker no rompe la app).
-  // Corremos OK → falla → OK de nuevo para mostrar que el worker sobrevive.
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/05-error-handling`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /json válido/i }).first().click();
-  await page.waitForTimeout(500);
-  await page.getByRole('button', { name: /json roto/i }).first().click();
-  await page.waitForTimeout(600);
-  await page.getByRole('button', { name: /json válido/i }).first().click();
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: `${dir05}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 06: ciclo de vida. Arrancamos la tarea y la cortamos a mitad para
-  // capturar el estado 'terminated' (progreso congelado, trabajo perdido).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/06-lifecycle-termination`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /iniciar/i }).first().click();
-  await page.waitForTimeout(1900); // dejamos subir la barra ~5-6 pasos
-  await page.getByRole('button', { name: /terminar|terminate/i }).first().click();
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: `${dir06}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 07: transferibles. Corremos transferir y clonar para capturar
-  // ambos resultados (round-trip de cada uno + el buffer del main detached).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/07-transferable-objects`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /transferir los datos/i }).first().click();
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /copiar los datos/i }).first().click();
-  await page.waitForTimeout(900);
-  await page.screenshot({ path: `${dir07}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 08: SharedWorker. Sumamos en un panel para mostrar el contador
-  // idéntico en los dos (un solo estado, varias conexiones).
-  page = await ctx.newPage();
-  // El SharedWorker mantiene conexiones vivas, así que 'networkidle' nunca llega:
-  // usamos 'domcontentloaded' + una espera fija a que monte la demo.
-  await page.goto(`${base}/t/${t}/example/08-shared-worker`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1400);
-  const plus = page.getByRole('button', { name: '+1', exact: true }).first();
-  await plus.click();
-  await page.waitForTimeout(250);
-  await plus.click();
-  await page.waitForTimeout(250);
-  await plus.click();
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: `${dir08}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 09: límites del paralelismo. Corremos la escala (1,2,4,8,16) y
-  // esperamos a que terminen las 5 tandas para capturar la columna de tiempos.
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/09-worker-limits`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /medir con/i }).first().click();
-  // la escala completa tarda ~2-4s según la máquina; esperamos con margen
-  // y hasta que aparezca la última fila (32×).
-  await page.getByText('32×').first().waitFor({ timeout: 25000 }).catch(() => {});
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: `${dir09}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 10: pool de workers. Arrancamos el drenado y capturamos a media cola
-  // (el throttle del service deja ~3-4s de drenado; tiramos el shot a ~1.4s).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/10-worker-pool`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /procesar (la )?cola/i }).first().click();
-  await page.waitForTimeout(1400); // cola a medio drenar: slots ocupados + ✓ + pendientes
-  await page.screenshot({ path: `${dir10}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 11: backpressure. Corremos los dos lados (sin/con control de flujo)
-  // y capturamos los dos picos de cola enfrentados.
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/11-backpressure-scheduling`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /mandar todo junto/i }).first().click();
-  await page.waitForTimeout(2200); // deja drenar la cola naive
-  await page.getByRole('button', { name: /mandar de a poco/i }).first().click();
-  await page.waitForTimeout(2600); // deja drenar con backpressure
-  await page.screenshot({ path: `${dir11}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 12: memoria compartida. Arrancamos y capturamos a mitad de la cuenta
-  // (el worker incrementa la memoria, el main la lee subiendo).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/12-shared-array-buffer`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /arrancar/i }).first().click();
-  await page.waitForTimeout(1500); // contador a media subida
-  await page.screenshot({ path: `${dir12}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 13: degradación. Forzamos el fallback y procesamos para capturar
-  // el caso "corrió en el main" (el más ilustrativo del concepto).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/13-graceful-degradation`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /hacer de cuenta/i }).first().click();
-  await page.waitForTimeout(200);
-  await page.getByRole('button', { name: /^▶?\s*procesar$|procesar/i }).first().click();
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: `${dir13}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 14: OffscreenCanvas. Iniciamos los dos relojes y bloqueamos el main para
-  // capturar el "saltó N frames" (la evidencia del congelamiento del main).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/14-offscreen-canvas`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /iniciar/i }).first().click();
-  await page.waitForTimeout(1300);
-  await page.getByRole('button', { name: /congelar a main/i }).first().click().catch(() => {});
-  await page.waitForTimeout(3000);
-  await page.screenshot({ path: `${dir14}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 15: costo de clonar (structured clone). Tocamos "Medir" y esperamos
-  // a que el barrido complete la curva (round-trips reales de payloads crecientes).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/15-clone-cost`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /medir/i }).first().click();
-  await page.waitForTimeout(4000); // deja completar el barrido (warm-up + tamaños × reps)
-  await page.screenshot({ path: `${dir15}/${t}.png`, fullPage: true });
-  await page.close();
-
-  // Ejemplo 16: compositor vs main. En reposo las dos cajas giran y el FPS marca ~60.
-  // Capturamos el reposo (estado estable y representativo; el bloqueo del main es síncrono).
-  page = await ctx.newPage();
-  await page.goto(`${base}/t/${t}/example/16-compositor-vs-main`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: `${dir16}/${t}.png`, fullPage: true });
-  await page.close();
-  console.log('done', t);
+for (const theme of themes) {
+  await take(`/t/${theme}`, `${dir}/${theme}-home.png`);
+  for (const id of [...levels, ...lessons]) {
+    await mkdir(`${dir}/${id}`, { recursive: true });
+    const act = lessons.includes(id) ? pressAll : undefined;
+    await take(`/t/${theme}/example/${id}`, `${dir}/${id}/${theme}.png`, act);
+  }
+  console.log('done', theme);
 }
 await browser.close();

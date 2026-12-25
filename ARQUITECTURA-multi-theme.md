@@ -512,9 +512,13 @@ El nivel de entrada («Conocé a main», `story-intro`) no tiene código ni estr
 cada respuesta hace algo en la escena. Cuando main termina, lo resume y la charla sigue sola; los números sirven para volver o saltar.
 Los textos y las respuestas de cada paso son datos (`INTRO_STEPS`).
 
-Los que no tienen escena son **lecciones** (`example-layout/`): se leen y se prueban en cualquier
-orden, sin estrellas ni candado. A la izquierda la demo y su código; a la derecha de qué se trata, las
-palabras nuevas (`terms` en `es.json`) y los puntos clave; al pie, la que sigue.
+Los que no tienen escena son **lecciones** (`example-layout/`): se prueban en cualquier orden, sin
+estrellas ni candado. Empiezan por lo que se toca: la demo, con main sentado en el borde, una frase suya
+y una misión de unas cinco palabras que se marca sola al hacerla; ahí aparece «Seguir». La explicación y
+el código esperan en dos botones, y las palabras nuevas (`terms` en `es.json`), abajo, para tocar. Cada
+demo es un componente de `example-layout/demos/` que le cuenta a `LessonStage` cómo va (qué se dice, en
+qué anda cada worker, si main está ocupado, si la misión está hecha); con eso la página dibuja el resto.
+Las frases son funciones puras (`lesson-lines.ts`) y un test cuida que ninguna pase de doce palabras.
 
 El código se ve en JavaScript o en Angular, en niveles y lecciones, con un botón que recuerda lo
 elegido (`CodeFlavorService`). La regla es pura (`core/domain/examples/code-flavor.ts`): cada

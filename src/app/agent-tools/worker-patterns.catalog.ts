@@ -21,6 +21,8 @@ export interface PatternSummary {
 
 /** El detalle de un patrón: lo educativo más el código de cada snippet. */
 export interface PatternDetail extends PatternSummary {
+  /** What there is to do in the lesson; the levels have `whatToWatch` instead. */
+  mission: string | null;
   whatToWatch: string | null;
   takeaways: string[];
   snippets: { label: string; code: string }[];
@@ -64,6 +66,7 @@ export function patternDetail(
   const content = contents[id];
   return {
     ...summarize(example, content),
+    mission: content?.mission ?? null,
     whatToWatch: content?.whatToWatch ?? null,
     takeaways: content?.takeaways?.items ?? [],
     snippets: Object.entries(example.snippets).map(([label, code]) => ({ label, code })),

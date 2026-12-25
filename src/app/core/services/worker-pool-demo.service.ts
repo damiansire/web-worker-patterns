@@ -1,124 +1,107 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
+import { WorkerPool } from '@worker-patterns/core';
 import { WorkerExample } from '../domain/examples/example.model';
-import { WorkerPool, type WorkerPoolTask } from '@worker-patterns/core';
+import { readFailure } from '../domain/workers/worker-host';
+import { JobSize } from './job-size.service';
 
-export interface PoolTask {
+/** A box of the pile: a job, and which worker took it. */
+export interface PileBox {
   id: number;
-  state: 'pending' | 'running' | 'done' | 'error';
-  /** Slot (worker) que la tomó, 1..N. */
-  slot?: number;
-}
-
-export interface PoolSlot {
-  id: number;
-  busy: boolean;
-  /** Tarea que corre ahora. */
-  taskId?: number;
-  /** Cuántas tareas ya despachó este slot: la prueba del reuso. */
-  processed: number;
+  /** How much work it is: 1, 2 or 3. */
+  weight: number;
+  /** 1..N, or null while it waits. */
+  worker: number | null;
+  done: boolean;
 }
 
 /**
- * Demo de pool de workers (ejemplo 10). En vez de crear un worker por tarea (lo
- * que el ejemplo 09 mostró que no escala), mantiene un pool FIJO de N workers y
- * los reusa para drenar una cola de M tareas (M >> N): cada worker termina su
- * tarea y agarra la siguiente de la cola. La tesis, mostrada con números: se
- * crean N workers, no M.
- *
- * El scheduler en sí (crear N workers, despachar, reintentar en error, terminar
- * al vaciar la cola) vive en `WorkerPool` de `@worker-patterns/core`: paquete
- * agnóstico de framework (wwp-3/wwp-5, `packages/worker-patterns-core/`). Este
- * servicio es el adaptador delgado: traduce los eventos del pool a signals root
- * (para que el estado sobreviva el cambio de theme, incluso a media cola) y
- * mantiene el "espejo" `tasks`/`slots` que consume la UI.
+ * One pile of boxes, for one worker or for many (examples 09 and 10). The pile is always the
+ * same, so the times can be compared, and the work is real: nothing waits on purpose. Who gets
+ * what is decided by `WorkerPool` (`@worker-patterns/core`): whoever ends takes the next one.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkerPoolDemoService {
-  /** Tamaño del pool: fijo y chico a propósito (4 se lee bien; no es el hardwareConcurrency). */
-  readonly poolSize = signal(4);
-  /** Cantidad de tareas en la cola (M >> N). */
-  readonly taskCount = 24;
-  /**
-   * Cuánto se MANTIENE visible cada tarea corriendo en su slot antes de marcarse
-   * hecha. Es el ritmo del drenado: con 4 slots y 24 tareas (6 vueltas) da
-   * ~3s, suficiente para ver los slots ocupados con su Tn y la cola drenar.
-   */
-  stepDelayMs = 450;
-
-  readonly tasks = signal<PoolTask[]>([]);
-  readonly slots = signal<PoolSlot[]>([]);
-  readonly running = signal(false);
-
-  /** Tareas completadas (numerador del "14 / 24"). */
-  readonly processed = computed(() => this.tasks().filter((t) => t.state === 'done').length);
-  /** La tesis: workers creados = N (con pool) vs M (sin pool, un worker por tarea). */
-  readonly workersCreated = computed(() => this.poolSize());
-  readonly spawnedWithoutPool = this.taskCount;
-
+  /** Injectable, so the tests do not depend on the machine. */
+  clock: () => number = () => performance.now();
+  private readonly jobs = inject(JobSize);
   private pool?: WorkerPool<number>;
 
-  /** Arranca el pool: crea N workers UNA vez y drena la cola de M tareas. */
-  start(example: WorkerExample, limit: number): void {
-    if (this.running() || !example.workerFactory) {
-      return;
-    }
-    this.teardown();
-    const n = this.poolSize();
-    this.tasks.set(
-      Array.from({ length: this.taskCount }, (_, i) => ({ id: i + 1, state: 'pending' as const })),
-    );
-    this.slots.set(Array.from({ length: n }, (_, i) => ({ id: i + 1, busy: false, processed: 0 })));
-    this.running.set(true);
+  readonly boxes = signal<readonly PileBox[]>([]);
+  /** How many workers are at it; 0 if nobody is. */
+  readonly team = signal(0);
+  /** What the whole pile took, in ms, by how many workers there were. The last one goes last. */
+  readonly times = signal<ReadonlyMap<number, number>>(new Map());
+  readonly error = signal<string | null>(null);
 
-    const tasks: WorkerPoolTask<number>[] = this.tasks().map((t) => ({ id: t.id, payload: limit }));
+  /** Another pile: what the previous one took does not count. */
+  pile(weights: readonly number[]): void {
+    this.reset();
+    this.boxes.set(weights.map((weight, i) => ({ id: i + 1, weight, worker: null, done: false })));
+  }
+
+  /** `unitMs`: about how long a box of weight 1 takes on this device. */
+  run(example: WorkerExample, workers: number, unitMs: number): void {
+    const { workerFactory } = example;
+    if (this.team() || !workerFactory) return;
+    this.error.set(null);
+    this.putBack();
+    // Before looking at the clock: the first time, the size is found out by trying.
+    const tasks = this.boxes().map(({ id, weight }) => ({
+      id,
+      payload: this.jobs.limitFor(unitMs * weight),
+    }));
+    this.team.set(workers);
+    const start = this.clock();
     this.pool = new WorkerPool<number>(
       {
-        poolSize: n,
+        poolSize: workers,
         tasks,
-        workerFactory: () => example.workerFactory!(),
-        buildMessage: (task) => ({ command: 'compute', limit: task.payload }),
-        stepDelayMs: this.stepDelayMs,
+        workerFactory: () => workerFactory(),
+        buildMessage: ({ payload }) => ({ command: 'compute', limit: payload }),
       },
       {
-        onDispatch: (slotIdx, taskId) => {
-          this.slots.update((s) =>
-            s.map((sl, i) => (i === slotIdx ? { ...sl, busy: true, taskId } : sl)),
-          );
-          this.tasks.update((ts) =>
-            ts.map((t) =>
-              t.id === taskId ? { ...t, state: 'running' as const, slot: slotIdx + 1 } : t,
-            ),
-          );
+        onDispatch: (slot, id) => this.change(id, { worker: slot + 1 }),
+        onTaskSettled: (_, id, outcome, data) =>
+          outcome === 'done' ? this.change(id, { done: true }) : this.fail(data),
+        onFinish: () => {
+          const ms = this.clock() - start;
+          this.times.update((all) => {
+            const times = new Map(all);
+            times.delete(workers);
+            return times.set(workers, ms);
+          });
+          this.team.set(0);
         },
-        onTaskSettled: (slotIdx, taskId, outcome) => {
-          // Una tarea que falló NO es una tarea hecha: marcarla 'done' mostraba un
-          // pool sano con los workers caídos.
-          const state = outcome === 'error' ? ('error' as const) : ('done' as const);
-          this.tasks.update((ts) => ts.map((t) => (t.id === taskId ? { ...t, state } : t)));
-          this.slots.update((s) =>
-            s.map((sl, i) => (i === slotIdx ? { ...sl, processed: sl.processed + 1 } : sl)),
-          );
-        },
-        onSlotIdle: (slotIdx) => {
-          this.slots.update((s) =>
-            s.map((sl, i) => (i === slotIdx ? { ...sl, busy: false, taskId: undefined } : sl)),
-          );
-        },
-        onFinish: () => this.running.set(false),
       },
     );
     this.pool.start();
   }
 
   reset(): void {
-    this.teardown();
-    this.tasks.set([]);
-    this.slots.set([]);
-    this.running.set(false);
+    this.stop();
+    this.boxes.set([]);
+    this.times.set(new Map());
+    this.error.set(null);
   }
 
-  private teardown(): void {
+  private change(id: number, change: Partial<PileBox>): void {
+    this.boxes.update((boxes) => boxes.map((box) => (box.id === id ? { ...box, ...change } : box)));
+  }
+
+  private putBack(): void {
+    this.boxes.update((boxes) => boxes.map((box) => ({ ...box, worker: null, done: false })));
+  }
+
+  /** One that fails ends the round: a time with boxes left out would be a lie. */
+  private fail(reason: unknown): void {
+    this.stop();
+    this.putBack();
+    this.error.set(readFailure(reason).message);
+  }
+
+  private stop(): void {
     this.pool?.reset();
     this.pool = undefined;
+    this.team.set(0);
   }
 }

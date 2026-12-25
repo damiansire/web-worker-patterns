@@ -43,14 +43,19 @@ const FLAVORS: readonly { id: CodeFlavor; label: string }[] = [
         background: var(--pp-well);
       }
       .cf-btn {
-        min-height: 28px;
+        min-height: 2.6em;
         padding: 0 14px;
         border: 1px solid transparent;
         border-radius: 7px;
         background: none;
         color: var(--ink-muted);
-        font: 600 12px/1 var(--font-body);
+        font: 600 var(--fs-label) / 1 var(--font-body);
         cursor: pointer;
+      }
+      @media (pointer: coarse) {
+        .cf-btn {
+          min-height: 44px;
+        }
       }
       .cf-btn:hover {
         background: rgba(80, 60, 35, 0.07);

@@ -2,8 +2,6 @@ import { InAngular } from '../code-flavor';
 
 /** The code of `echo.snippets.ts`, file by file, as it reads in Angular. */
 export const ECHO_ANGULAR: Record<string, InAngular> = {
-  'echo.worker.js': 'same',
-
   'enviar-recibir.js': {
     file: 'eco.ts',
     note: 'El componente crea el worker, guarda la respuesta en un signal y cierra el hilo al destruirse.',
@@ -19,22 +17,27 @@ export const ECHO_ANGULAR: Record<string, InAngular> = {
 export class Eco {
   readonly respuesta = signal('');
   private readonly worker = new Worker(
-    new URL('./echo.worker', import.meta.url),
+    new URL('./eco.worker', import.meta.url),
     { type: 'module' },
   );
 
   constructor() {
-    // El mensaje entra a un signal y la pantalla se actualiza sola.
-    this.worker.onmessage = ({ data }) => this.respuesta.set(data.text);
+    // Entra a un signal y la pantalla cambia sola.
+    this.worker.onmessage = ({ data }) =>
+      this.respuesta.set(data);
     // Se va el componente, se cierra el hilo.
-    inject(DestroyRef).onDestroy(() => this.worker.terminate());
+    inject(DestroyRef).onDestroy(() =>
+      this.worker.terminate(),
+    );
   }
 
-  enviar(text: string) {
-    this.worker.postMessage({ id: 1, text });
+  enviar(texto: string) {
+    this.worker.postMessage(texto);
   }
 }`,
   },
+
+  'eco.worker.js': 'same',
 
   'que-se-copia.js': {
     file: 'perfil.ts',
@@ -43,25 +46,29 @@ export class Eco {
 
 @Component({
   selector: 'app-perfil',
-  template: \`<button (click)="guardar()">Guardar</button>\`,
+  template: \`
+    <button (click)="guardar()">Guardar</button>
+  \`,
 })
 export class Perfil {
-  readonly usuario = signal({ name: 'Ada' });
+  readonly nombre = signal('ada');
   private readonly worker = new Worker(
-    new URL('./echo.worker', import.meta.url),
+    new URL('./eco.worker', import.meta.url),
     { type: 'module' },
   );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.worker.terminate());
+    inject(DestroyRef).onDestroy(() =>
+      this.worker.terminate(),
+    );
   }
 
   guardar() {
-    // Con los paréntesis viaja el valor, que se copia sin problema.
-    this.worker.postMessage({ user: this.usuario() });
+    // Con los paréntesis viaja el valor.
+    this.worker.postMessage(this.nombre());
 
-    // Sin los paréntesis viaja el signal, y tira DataCloneError:
-    // this.worker.postMessage({ user: this.usuario });
+    // Sin ellos viaja el signal: DataCloneError.
+    // this.worker.postMessage(this.nombre);
   }
 }`,
   },

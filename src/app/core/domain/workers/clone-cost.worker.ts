@@ -1,19 +1,10 @@
 /// <reference lib="webworker" />
 
 /**
- * Worker de costo de structured clone (ejemplo 15): recibe un payload y lo
- * devuelve TAL CUAL, sin transformarlo.
+ * The other end of a heavy box (example 15). It only says that it got there: what is measured is
+ * the copy, and that is done by main before the message leaves.
  *
- * Lo que mide el main es el round-trip: el payload se clona al salir
- * (main → worker) y se clona de nuevo al volver (worker → main). Ese tiempo es
- * el costo REAL del structured clone, no un número inventado. Como el worker no
- * hace ningún trabajo, lo único que pesa es el clon: por eso aísla el concepto.
- *
- * Protocolo neutral:
- *   in:  { id: number, payload: unknown }
- *   out: { id: number, payload: unknown }
+ *   in:  the box, a list
+ *   out: how many pieces it came in
  */
-addEventListener('message', ({ data }: MessageEvent) => {
-  const id = data?.id as number;
-  postMessage({ id, payload: data?.payload });
-});
+addEventListener('message', ({ data }: MessageEvent<unknown[]>) => postMessage(data.length));

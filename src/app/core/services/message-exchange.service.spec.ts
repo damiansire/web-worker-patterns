@@ -44,72 +44,65 @@ describe('MessageExchangeService', () => {
     };
   });
 
-  it('records an outgoing message and posts it to the worker', () => {
+  it('posts the text to the worker and waits for its answer', () => {
     svc.open(example);
-    t = 100;
-    svc.send('hola');
+    void svc.send('  hola ');
 
     expect(fake.posted[0]).toEqual({ id: 0, text: 'hola' });
-    const msgs = svc.messages();
-    expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toMatchObject({ direction: 'out', text: 'hola', atMs: 100 });
     expect(svc.pending()).toBe(true);
   });
 
-  it('records the reply with the (sub-ms) round-trip time, kept to 2 decimals', () => {
+  it('the answer comes with the (sub-ms) round-trip time, kept to 2 decimals', async () => {
     svc.open(example);
     t = 100;
-    svc.send('hola');
+    const answer = svc.send('hola');
     // El round-trip real de postMessage es sub-milisegundo (el worker responde ya);
     // verificamos que se preserva con 2 decimales, no que se redondee a 0.
     t = 100.27;
     fake.reply({ id: 0, text: 'HOLA', length: 4 });
 
-    const msgs = svc.messages();
-    expect(msgs).toHaveLength(2);
-    expect(msgs[1]).toMatchObject({ direction: 'in', roundTripMs: 0.27 });
-    expect(msgs[1].text).toContain('HOLA');
+    expect(await answer).toEqual({ text: 'HOLA', roundTripMs: 0.27 });
     expect(svc.pending()).toBe(false);
   });
 
-  it('ignores empty / whitespace-only sends', () => {
+  it('nothing goes out if it is empty, or if there is one on its way', async () => {
     svc.open(example);
-    svc.send('   ');
-    expect(svc.messages()).toHaveLength(0);
+    expect(await svc.send('   ')).toBeNull();
+    void svc.send('uno');
+    expect(await svc.send('dos')).toBeNull();
+    expect(fake.posted).toHaveLength(1);
   });
 
-  it('un fallo del worker (onerror) libera pending y registra el error', () => {
+  it('un fallo del worker (onerror) libera pending y registra el error', async () => {
     svc.open(example);
-    svc.send('hola');
+    const answer = svc.send('hola');
     expect(svc.pending()).toBe(true);
 
     fake.fail('boom');
 
+    expect(await answer).toBeNull();
     expect(svc.pending()).toBe(false);
     expect(svc.error()).toBe('boom');
   });
 
-  it('mandar una función no sale: postMessage la rechaza con DataCloneError', () => {
-    // Un worker real clona el mensaje al enviarlo. Lo reproducimos con
-    // structuredClone, así el error es el de la plataforma y no uno inventado.
-    fake.postMessage = (message: unknown) => {
-      fake.posted.push(structuredClone(message));
-    };
+  it('if its file did not load, opening it again before sending is enough to go on', async () => {
     svc.open(example);
+    fake.fail('');
+    expect(svc.error()).toContain('no se pudo cargar');
+    expect(await svc.send('hola')).toBeNull();
 
-    const error = svc.sendUncloneable();
-
-    expect(error).toBe('DataCloneError');
-    expect(svc.error()).toBe('DataCloneError');
-    expect(fake.posted).toHaveLength(0); // el mensaje nunca salió
-    expect(svc.pending()).toBe(false);
+    svc.open(example);
+    const answer = svc.send('hola');
+    expect(svc.error()).toBeNull();
+    fake.reply({ id: 0, text: 'HOLA' });
+    expect((await answer)?.text).toBe('HOLA');
   });
 
-  it('open() is a no-op for the same example, so the conversation survives a re-mount', () => {
+  it('reset() ends the worker, and nobody is left waiting', async () => {
     svc.open(example);
-    svc.send('hola');
-    svc.open(example); // mismo id → no resetea ni recrea el worker
-    expect(svc.messages()).toHaveLength(1);
-    expect(fake.terminated).toBe(false);
+    const answer = svc.send('hola');
+    svc.reset();
+    expect(await answer).toBeNull();
+    expect(fake.terminated).toBe(true);
   });
 });

@@ -1,0 +1,279 @@
+import type { Pace, Round } from '../../../core/services/backpressure-demo.service';
+import type { LifecycleStatus } from '../../../core/services/lifecycle-demo.service';
+import type { Handing } from '../../../core/services/transfer-demo.service';
+import { formatTime } from '../../../core/utils/format-time';
+
+/**
+ * What main and the worker say in each lesson: pure logic, from what happened to what is said.
+ * One idea per line, twelve words at most (`lesson-lines.spec.ts` counts them), and nothing
+ * that was not measured: the numbers come from the demo.
+ */
+export interface Line {
+  who: 'main' | 'worker';
+  text: string;
+}
+
+/** What fits in half a bubble, in letters. */
+const HALF = 30;
+
+/** Two short sentences go one under the other; anything else wraps on its own. */
+export function inLines(text: string): string {
+  const parts = text.split(/(?<=[.:?!]) /);
+  return parts.length === 2 && parts.every((p) => p.length <= HALF) ? parts.join('\n') : text;
+}
+
+/** How wide a bubble has to be, in letters: one line if it fits, and if not two even ones. */
+export function bubbleLetters(text: string): number {
+  const parts = inLines(text).split('\n');
+  return parts.length > 1 || text.length <= HALF + 4
+    ? Math.max(...parts.map((p) => p.length))
+    : Math.ceil(text.length / 2) + 5;
+}
+
+/** Less of a difference than this may be chance. */
+const CLEARLY_MORE = 1.35;
+
+/** From here on a page that stops is felt. */
+const FELT_MS = 50;
+
+const main = (text: string): Line => ({ who: 'main', text });
+const worker = (text: string): Line => ({ who: 'worker', text });
+
+/** Lesson 08: one number, kept by one worker, for every tab. */
+export function sharedTabsLine(s: {
+  drawn: boolean;
+  others: number;
+  count: number;
+  together: boolean;
+}): Line {
+  if (s.together) return worker('El número lo guardo yo: es uno solo para todas.');
+  if (s.drawn) return main('Acá no anda SharedWorker. Te lo dibujo.');
+  if (s.others) return main('Ya hay otra pestaña. Sumá en cualquiera.');
+  return s.count
+    ? worker('Anotado. Ahora abrí otra pestaña.')
+    : main('Abrí otra pestaña y sumá en cualquiera de las dos.');
+}
+
+/** Lesson 03: a letter goes and its answer comes back. */
+export function messageLine(s: { empty: boolean; failed: boolean; answered: boolean }): Line {
+  if (s.failed) return main('El worker no pudo contestar.');
+  if (s.empty) return main('Escribí algo primero.');
+  return s.answered ? worker('Te lo devuelvo en mayúsculas.') : main('Mandale algo al worker.');
+}
+
+/** Lesson 05: a text that cannot be read, and the same worker right after. */
+export function errorLine(s: { last: boolean | null; survived: boolean }): Line {
+  if (s.last === false) return main('Falló él, no yo. ¿Seguirá andando?');
+  if (s.survived) return worker('Acá estoy. Un error no me apaga.');
+  return s.last
+    ? worker('Este lo leí bien. Probá con el roto.')
+    : main('Mandale el roto. A ver qué me pasa a mí.');
+}
+
+/** Lesson 06: a worker is born with its task and can be cut in the middle. */
+export function lifecycleLine(s: { status: LifecycleStatus; births: number }): Line {
+  switch (s.status) {
+    case 'idle':
+      return main('Todavía no hay worker. Nace cuando empezás.');
+    case 'running':
+      return s.births > 1
+        ? worker('Soy otro worker. Empiezo de cero.')
+        : worker('Estoy contando. Si me cortás, se pierde.');
+    case 'terminated':
+      return main('Lo corté en el acto. Lo que hacía se perdió.');
+    case 'done':
+      return main('Llegó al final y se cerró solo.');
+  }
+}
+
+/** Lesson 07: a box of data goes to the worker, copied or given. */
+export function transferLine(s: { last: Handing | null; copyMs: number }): Line {
+  if (s.last === 'copy') return main(`La copia la hice yo: me ocupó ${formatTime(s.copyMs)}.`);
+  if (s.last === 'give') return main('Casi ni me ocupó. Pero me quedé sin la caja.');
+  return main('Esta caja pesa 64 MB. ¿La copio o la doy?');
+}
+
+interface Copied {
+  pieces: number;
+  ms: number;
+}
+/** Lesson 15: heavier and heavier boxes, whole or in pieces. `before`: the ones of the other curve. */
+export function cloneCostLine(s: {
+  running: boolean;
+  last: Copied | null;
+  before: Copied | null;
+}): Line {
+  if (s.running) return main('Copio cajas cada vez más pesadas.');
+  if (!s.last) return main('¿Cuánto me ocupa copiar una caja? Medí una.');
+  if (!s.before) return main(`La más pesada me ocupó ${formatTime(s.last.ms)}. Ahora medí otra.`);
+  const [few, many] = s.last.pieces > s.before.pieces ? [s.before, s.last] : [s.last, s.before];
+  return many.ms > few.ms * CLEARLY_MORE
+    ? main('Pesan lo mismo, pero en pedacitos me cuesta más.')
+    : main('Pesan lo mismo, y me costaron parecido.');
+}
+
+/** Lesson 09: the same pile for one worker, for as many as `fit` and for `twice` that. */
+export function limitsLine(s: {
+  team: number;
+  boxes: number;
+  fit: number;
+  one: number | null;
+  all: number | null;
+  twice: number | null;
+}): Line {
+  if (s.team === 1) return main('Va de a una. Las demás esperan.');
+  if (s.team) return main(`Van ${s.team} a la vez.`);
+  if (s.one !== null && s.all !== null && s.twice !== null) {
+    return s.all > s.twice * CLEARLY_MORE
+      ? main('El doble terminó antes. Acá había más lugar.')
+      : main('El doble no terminó antes. Ya no había lugar.');
+  }
+  if (s.all !== null && s.twice === null) {
+    return s.one !== null && s.one > s.all * CLEARLY_MORE
+      ? main('¡Mucho antes! ¿Y si pongo el doble?')
+      : main(`Tardaron ${formatTime(s.all)}. ¿Y si pongo el doble?`);
+  }
+  if (s.twice !== null) return main('¿Y con menos? Probá los otros.');
+  if (s.one !== null) return main(`Uno tardó ${formatTime(s.one)}. ¿Y entre ${s.fit}?`);
+  return main(`Son ${s.boxes} cajas. ¿Cuántos workers hacen falta?`);
+}
+
+/** Lesson 10: the same pile of boxes, for one worker or for four. */
+export function poolLine(s: { team: number; one: number | null; four: number | null }): Line {
+  if (s.team === 1) return main('Va de a una. Las demás esperan.');
+  if (s.team) return main('El que termina, agarra otra.');
+  if (s.one !== null && s.four !== null) {
+    return s.one > s.four * CLEARLY_MORE
+      ? main('Las mismas cajas, y cuatro terminaron antes.')
+      : main('Las mismas cajas, y tardaron parecido.');
+  }
+  if (s.four !== null) return main(`Cuatro tardaron ${formatTime(s.four)}. ¿Y uno solo?`);
+  if (s.one !== null) return main(`Uno tardó ${formatTime(s.one)}. ¿Y entre cuatro?`);
+  return main('Hay 24 cajas. ¿Uno solo o cuatro?');
+}
+
+/** Lesson 11: the same requests at two paces. `urgent`: the urgent one already came. */
+export function backpressureLine(
+  s: { pace: Pace | null; urgent: boolean } & Partial<Record<Pace, Round>>,
+): Line {
+  if (s.pace === 'all') {
+    return s.urgent
+      ? main('Llegó algo urgente. Va al final de la fila.')
+      : worker('¡Uf, todo junto! Hago de a uno.');
+  }
+  if (s.pace === 'few') {
+    return s.urgent
+      ? main('Llegó algo urgente. Lo tengo yo y va primero.')
+      : main('Le mando tres. Contesta uno y sale otro.');
+  }
+  const waited = ({ urgentFrom, urgentTo }: Round) => urgentTo - urgentFrom;
+  if (s.all && s.few) {
+    if (waited(s.all) < waited(s.few) * CLEARLY_MORE) {
+      return main('Esta vez lo urgente esperó parecido. Probá de nuevo.');
+    }
+    const [short, long] = [s.all.totalMs, s.few.totalMs].sort((a, b) => a - b);
+    return long > short * CLEARLY_MORE
+      ? main('De a tres, lo urgente ya no queda último.')
+      : main('Todo tarda lo mismo. Lo urgente ya no queda último.');
+  }
+  if (s.all) return main(`Lo urgente esperó ${formatTime(waited(s.all))}. ¿Y si mandás de a tres?`);
+  if (s.few)
+    return main(`Lo urgente esperó ${formatTime(waited(s.few))}. ¿Y si mandás todo junto?`);
+  return main('Tengo un montón de pedidos. ¿Se los mando todos juntos?');
+}
+
+/**
+ * Lesson 12: two painters and one wall. `missing`: the bricks that were left out of the last one.
+ * `clash`: in this one, both already chose the same brick.
+ */
+export function wallLine(s: {
+  painting: boolean;
+  turns: boolean;
+  slow: boolean;
+  clash: boolean;
+  missing: number | null;
+}): Line {
+  if (s.painting) {
+    if (s.turns) return main('Ahora cada uno saca número, como en la panadería.');
+    return s.slow && s.clash
+      ? main('Mirá: los dos eligieron el mismo ladrillo.')
+      : main('Cada uno mira cuál sigue y lo pinta.');
+  }
+  if (s.missing === null) return main('Son dos pintores y una sola pared. ¿Qué puede salir mal?');
+  if (s.turns) return main('Cada uno tuvo su número. No faltó ninguno.');
+  if (!s.missing) return main('Esta vez no se pisaron. Probá de nuevo.');
+  return s.slow
+    ? main('Los dos pintan el mismo, y el siguiente queda sin nadie.')
+    : main(`Pintaron doce cada uno, y quedaron ${s.missing} sin pintar.`);
+}
+
+/** Lesson 14: two clocks. `kept`: the one of the worker went on painting while main was busy. */
+export function offscreenLine(s: {
+  supported: boolean;
+  running: boolean;
+  blocked: boolean;
+  kept: boolean | null;
+}): Line {
+  if (s.blocked) return main('Estoy ocupado. No puedo pintar el mío.');
+  if (!s.running) return main('Los relojes están frenados. ¿Los hacés andar?');
+  if (!s.supported) return main('Acá un worker no puede pintar. Los pinto yo a los dos.');
+  if (s.kept) return worker('El mío siguió: lo pinto yo, no main.');
+  if (s.kept === false) return main('Esta vez se frenaron los dos. Probá de nuevo.');
+  return main('Uno lo pinto yo y otro el worker. ¿Y si me ocupás?');
+}
+
+/**
+ * Lesson 13: a worker does the count and, if it does not start, main does. `off`: we do as if it
+ * did not. `failed`: it really did not. The rest, who already did it.
+ */
+export function fallbackLine(s: {
+  phase: 'idle' | 'main' | 'worker';
+  off: boolean;
+  failed: boolean;
+  worker: boolean;
+  main: boolean;
+}): Line {
+  if (s.phase === 'worker') return main('La hace el worker, y la página sigue.');
+  if (s.phase === 'main') {
+    return s.failed
+      ? main('El worker no arrancó, así que la hago yo.')
+      : main('La hago yo. La página no contesta, pero la cuenta sale.');
+  }
+  if (s.main && s.failed) return main('El worker no arrancó, y la cuenta salió igual.');
+  if (s.main && s.worker) return main('Dio lo mismo. Solo que la página se trabó.');
+  if (s.off) {
+    return s.main
+      ? main('La cuenta salió igual. Ahora sacá la tilde y compará.')
+      : main('Sin worker, la cuenta me toca a mí. Probá.');
+  }
+  if (s.worker) return main('Listo. ¿Y si un día el worker no arranca?');
+  if (s.main) return main('Ahora que la haga el worker, y compará.');
+  return main('¿Cuántos primos hay? Que los cuente el worker.');
+}
+
+/** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */
+export function offloadLine(s: {
+  phase: 'idle' | 'main' | 'worker';
+  main: number | null;
+  worker: number | null;
+  size: string | null;
+}): Line {
+  if (s.phase === 'main') return main('Estoy ocupado. La página no contesta.');
+  if (s.phase === 'worker') return worker('La hago yo. Mirá: la página sigue.');
+  if (s.main !== null && s.worker !== null) return offloadVerdict(s.main, s.worker);
+  if (s.main !== null) return main(`Me ocupó ${formatTime(s.main)}. ¿Y si la hace el worker?`);
+  if (s.worker !== null) return main('Yo seguí atendiendo. ¿Y si la hago yo?');
+  return main(`${s.size ? `Ahora es ${s.size}` : 'Esta cuenta es pesada'}. ¿Quién la hace?`);
+}
+
+function offloadVerdict(mainMs: number, workerMs: number): Line {
+  if (mainMs < FELT_MS) {
+    return mainMs < workerMs
+      ? main('Para algo tan chico, conviene que lo haga yo.')
+      : main('Es tan poco que da igual quién la haga.');
+  }
+  const ratio = workerMs / mainMs;
+  if (ratio > CLEARLY_MORE) return worker('Tardé más, pero tu página siguió viva.');
+  if (ratio < 0.75) return worker('Tardé menos, y tu página siguió viva.');
+  return worker('Tardé parecido. La diferencia es que tu página siguió viva.');
+}

@@ -1,0 +1,424 @@
+/*
+ * The edge of a lesson. `--e-u` (set by the page, on the stage) is how much one unit of the
+ * drawing of the levels measures. Everything hangs from `.e-ledge` (the drawing, from `.jh`).
+ */
+default-lesson-cast {
+  display: block;
+}
+.e-ledge {
+  position: relative;
+  /* Over the ice: what does not answer is the page, not main. */
+  z-index: 6;
+  display: grid;
+  grid-template: 'says says' auto 'main crew' auto / auto minmax(0, 1fr);
+  align-items: end;
+  width: 100%;
+  pointer-events: none;
+}
+.e-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ─── The characters ─── */
+.e-actor {
+  display: block;
+  flex: none;
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.e-main {
+  grid-area: main;
+  width: calc(264 * var(--e-u));
+  height: calc(302 * var(--e-u));
+  /* What is under zero in the drawing, his legs, hangs over the demo. */
+  margin-bottom: calc(-48 * var(--e-u));
+}
+/* A team: smaller before covering main or squeezing the bubble. */
+.e-crew {
+  --worker: calc(168 * var(--e-u));
+  position: relative;
+  grid-area: crew;
+  justify-self: end;
+  display: flex;
+  align-items: flex-end;
+  width: calc(var(--crew) * var(--worker));
+  max-width: 100%;
+}
+.e-rest {
+  position: absolute;
+  right: 0.4em;
+  bottom: calc(100% + 0.3em);
+  font-size: var(--fs-label);
+  font-weight: 800;
+}
+.e-ledge.is-crowded .e-crew {
+  --worker: calc(126 * var(--e-u));
+}
+.e-worker {
+  flex: 1 1 0;
+  min-width: 0;
+  aspect-ratio: 168 / 200;
+  margin-bottom: calc(-6 * var(--e-u));
+}
+
+/* The poses. Each arm turns from its shoulder. */
+.e-actor :is(.jh-main-arm-l, .jh-main-arm-r, .jh-worker-arm-l, .jh-worker-arm-r, .jh-pupil) {
+  transition: transform 0.25s ease-out;
+}
+.e-box,
+.e-brush,
+.e-mouth-open,
+.e-ouch,
+.e-sweat {
+  display: none;
+}
+.e-ouch {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 4.5;
+}
+.e-mouth-open {
+  stroke: var(--jh-ink);
+  stroke-width: 3.2;
+  fill: #7d241d;
+}
+.e-tongue {
+  stroke: none;
+  fill: #f08d7c;
+}
+.e-sweat {
+  fill: var(--pp-sky);
+  stroke: var(--jh-ink);
+  stroke-width: 2.4;
+}
+.e-tile {
+  fill: var(--jh-white);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
+}
+.e-tile-text,
+.e-box-words {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.e-tile-text {
+  fill: var(--jh-ink);
+  font-size: 21px;
+}
+.e-box-words {
+  fill: var(--jh-white);
+  font-size: 23px;
+}
+.e-main .jh-pupil {
+  transform: translate(3px, 3px);
+}
+.e-main[data-mood='asking'] .jh-main-arm-r {
+  transform: rotate(-34deg) scale(1.15);
+}
+.e-main[data-mood='glad'] {
+  .jh-main-arm-l {
+    transform: rotate(118deg) scale(1.1);
+  }
+  .jh-main-arm-r {
+    transform: rotate(-118deg) scale(1.1);
+  }
+}
+.e-actor[data-mood='glad'] {
+  .jh-mouth {
+    display: none;
+  }
+  .e-mouth-open {
+    display: inline;
+  }
+}
+.e-worker .jh-pupil {
+  transform: translate(-3px, 1px);
+}
+.e-worker[data-mood='glad'] {
+  .jh-worker-arm-l {
+    transform: rotate(120deg) scale(1.1);
+  }
+  .jh-worker-arm-r {
+    transform: rotate(-120deg) scale(1.1);
+  }
+}
+/* Talking: this hand shows the demo, and leaves room for the tail of the bubble. */
+.e-ledge[data-who='worker'] .e-worker:first-child:not([data-mood='busy']) .jh-worker-arm-l {
+  transform: rotate(34deg) scale(1.15);
+}
+.e-actor[data-mood='busy'] {
+  .e-box,
+  .e-sweat {
+    display: inline;
+  }
+  .jh-pupil {
+    transform: translate(1px, 6px);
+  }
+  .jh-mouth {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    transform: scale(0.7, -0.5);
+  }
+}
+/* No transition: with main stuck, this is the only frame there will be. */
+.e-main[data-mood='busy'] {
+  .jh-main-arm-l,
+  .jh-main-arm-r,
+  .jh-pupil {
+    transition: none;
+  }
+  .jh-main-arm-l {
+    transform: rotate(-44deg) scale(1.25);
+  }
+  .jh-main-arm-r {
+    transform: rotate(38deg) scale(1.25);
+  }
+}
+.e-worker[data-mood='busy'] {
+  .jh-worker-arm-l {
+    animation: e-carry-l 0.34s ease-in-out infinite alternate;
+  }
+  .jh-worker-arm-r {
+    animation: e-carry-r 0.34s ease-in-out infinite alternate;
+  }
+}
+@keyframes e-carry-l {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(-30deg);
+  }
+}
+@keyframes e-carry-r {
+  from {
+    transform: rotate(30deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+/* The brush goes up, and it swings while it paints. */
+.e-worker.has-brush {
+  .e-brush {
+    display: inline;
+    stroke: var(--jh-ink);
+    stroke-width: 3.2;
+  }
+  .e-handle {
+    fill: var(--pp-sand);
+  }
+  .e-bristles {
+    fill: var(--e-hat);
+  }
+  .jh-worker-arm-l {
+    transform: rotate(140deg);
+  }
+}
+.e-worker[data-mood='painting'] .jh-worker-arm-l {
+  animation: e-paint 0.3s ease-in-out infinite alternate;
+}
+@keyframes e-paint {
+  from {
+    transform: rotate(118deg);
+  }
+  to {
+    transform: rotate(152deg);
+  }
+}
+/* Which one it is, when there are several: each has its own helmet, and what it does takes that
+   color too. */
+[data-hat='1'] {
+  --e-hat: var(--pp-green-2);
+  --e-brim: var(--pp-green-3);
+}
+[data-hat='2'] {
+  --e-hat: color-mix(in srgb, var(--pp-gold), var(--pp-well) 30%);
+  --e-brim: color-mix(in srgb, var(--pp-gold), var(--ink) 10%);
+}
+[data-hat='3'] {
+  --e-hat: var(--pp-sky);
+  --e-brim: color-mix(in srgb, var(--pp-sky), var(--ink) 18%);
+}
+[data-hat='4'] {
+  --e-hat: var(--pp-violet-2);
+  --e-brim: color-mix(in srgb, var(--pp-violet-2), var(--ink) 18%);
+}
+/* A number instead of a word: narrower and taller, whatever the badge of the levels measures. */
+.e-worker[data-hat] .jh-badge {
+  x: -18px;
+  y: -61.5px;
+  width: 50px;
+  height: 31px;
+  rx: 15px;
+}
+.e-worker[data-hat] .jh-badge-text {
+  font-size: 25px;
+  transform: translateY(3px);
+}
+.e-worker[data-hat] .jh-hat-dome {
+  fill: var(--e-hat);
+}
+.e-worker[data-hat] .jh-hat-brim {
+  fill: var(--e-brim);
+}
+/* It failed: dizzy, with its helmet askew. It is still there. */
+.e-worker[data-mood='hurt'] {
+  .e-ouch {
+    display: inline;
+  }
+  :is(.jh-eye, .jh-mouth) {
+    display: none;
+  }
+  .jh-hat {
+    transform: translate(-6px, 4px) rotate(-17deg);
+  }
+  .jh-worker-head {
+    animation: e-dizzy 0.18s ease-in-out 3 alternate;
+  }
+}
+@keyframes e-dizzy {
+  to {
+    transform: rotate(5deg);
+  }
+}
+/* It is not there any more (or not yet): only its place. */
+.e-worker[data-mood='gone'] {
+  opacity: 0.5;
+
+  :is(path, ellipse, circle, rect) {
+    fill: none;
+    stroke-dasharray: 5 9;
+  }
+  :is(.jh-worker-head, .jh-worker-arm-l, .jh-worker-arm-r, .jh-badge, .jh-badge-text, .jh-gold) {
+    display: none;
+  }
+}
+
+/* ─── Who is talking. Narrow: above them, with the tail down to the one who talks ─── */
+.e-says {
+  grid-area: says;
+  display: grid;
+  align-content: end;
+  /* Two lines always fit: the characters do not go up and down with each phrase. */
+  min-height: calc(2 * 1.35em + 1.25em + 4px);
+  margin-bottom: 0.9em;
+  font-size: var(--fs-talk);
+}
+.e-ledge.is-flying .e-says {
+  visibility: hidden;
+}
+.pp-bubble.e-bubble {
+  justify-self: start;
+  /* As wide as its words need: every letter measures the same. */
+  max-width: min(100%, (var(--letters) + 1) * 1ch + 2.5em);
+  padding: 0.6em 0.95em 0.65em;
+}
+.e-line {
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+  white-space: pre-line;
+}
+.e-tail {
+  top: 100%;
+  left: calc(110 * var(--e-u));
+  width: 1.5em;
+  height: 1em;
+  transform: rotate(90deg) translate(-1px, 0);
+  transform-origin: 0 0;
+}
+.e-ledge[data-who='worker'] {
+  .e-bubble {
+    justify-self: end;
+  }
+  .e-tail {
+    left: auto;
+    right: calc(64 * var(--e-u));
+  }
+}
+
+/* ─── A letter in the air ─── */
+.e-letter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  width: calc(132 * var(--e-u) + 24px);
+  opacity: 0;
+  font-weight: 800;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+  svg {
+    display: block;
+    fill: var(--pp-well);
+    stroke: var(--ink);
+    stroke-width: 4;
+    stroke-linejoin: round;
+  }
+  path {
+    fill: var(--pp-sand);
+  }
+  span {
+    align-self: end;
+    justify-self: center;
+    padding-bottom: 0.5em;
+    font-size: calc(11 * var(--e-u) + 8px);
+  }
+}
+
+/* ─── Wide: the one who talks has the bubble next to it, in the middle of the two ─── */
+@mixin beside {
+  grid-template: 'main says crew' auto / auto minmax(0, 1fr) auto;
+
+  .e-says {
+    min-height: 0;
+    margin: 0 1.3em calc(74 * var(--e-u));
+  }
+  .pp-bubble.e-bubble {
+    padding: 1em 1.2em 1.05em;
+  }
+  .e-tail {
+    top: auto;
+    left: auto;
+    right: 100%;
+    bottom: 0.7em;
+    width: 1.9em;
+    height: 1em;
+    margin: 0;
+    transform: scaleX(-1);
+    transform-origin: 50% 50%;
+  }
+  &[data-who='worker'] .e-tail {
+    right: auto;
+    left: 100%;
+    transform: none;
+  }
+}
+@container e-stage (min-width: 1000px) {
+  .e-ledge:not(.is-crowded) {
+    @include beside;
+  }
+}
+/* With a team there is less wall left for the bubble: it has to fit some twenty letters. */
+@container e-stage (min-width: 58em) {
+  .e-ledge.is-crowded {
+    @include beside;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .e-actor * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

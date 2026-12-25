@@ -2,8 +2,6 @@ import { InAngular } from '../code-flavor';
 
 /** The code of `risky.snippets.ts`, file by file, as it reads in Angular. */
 export const RISKY_ANGULAR: Record<string, InAngular> = {
-  'risky.worker.js': 'same',
-
   'en-main.js': {
     file: 'lector-json.ts',
     note: 'El resultado y el error van a dos signals, y la plantilla muestra el que haya.',
@@ -12,7 +10,7 @@ export const RISKY_ANGULAR: Record<string, InAngular> = {
 @Component({
   selector: 'app-lector-json',
   template: \`
-    <button (click)="leer('{roto')">Leer un JSON roto</button>
+    <button (click)="leer('{roto')">Romperlo</button>
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     } @else {
@@ -24,25 +22,30 @@ export class LectorJson {
   readonly claves = signal(0);
   readonly error = signal('');
   private readonly worker = new Worker(
-    new URL('./risky.worker', import.meta.url),
+    new URL('./leer-json.worker', import.meta.url),
     { type: 'module' },
   );
 
   constructor() {
-    this.worker.onmessage = ({ data }) => this.claves.set(data.keys);
+    this.worker.onmessage = ({ data }) =>
+      this.claves.set(data);
     this.worker.onerror = (e) => {
-      e.preventDefault(); // ya lo manejamos
-      this.error.set(e.message ?? 'el worker no cargó');
+      e.preventDefault(); // ya me ocupé
+      this.error.set(e.message ?? 'no cargó');
     };
-    inject(DestroyRef).onDestroy(() => this.worker.terminate());
+    inject(DestroyRef).onDestroy(() =>
+      this.worker.terminate(),
+    );
   }
 
   leer(json: string) {
     this.error.set('');
-    this.worker.postMessage({ id: 1, json });
+    this.worker.postMessage(json);
   }
 }`,
   },
+
+  'leer-json.worker.js': 'same',
 
   'atrapar-adentro.worker.js': 'same',
 };

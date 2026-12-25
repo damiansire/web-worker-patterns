@@ -147,7 +147,7 @@ export const EXAMPLES: WorkerExample[] = [
     i18nKey: 'examples.12-shared-array-buffer',
     demo: 'shared-memory',
     workerFactory: () =>
-      new Worker(new URL('../workers/atomics-counter.worker', import.meta.url), { type: 'module' }),
+      new Worker(new URL('../workers/painter.worker', import.meta.url), { type: 'module' }),
     snippets: SHARED_MEMORY_SNIPPETS,
   },
   {
