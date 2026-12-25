@@ -31,6 +31,7 @@ import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
 import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId } from './story.levels';
 import { INTRO_THINGS, newIn, tells, ThingId } from './story.signs';
+import { underList, waitsUnseen } from './story.wait';
 
 /** What is told in slow motion, for whoever asks. */
 const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
@@ -360,8 +361,11 @@ export class StoryIntroComponent {
   private readonly seen = signal<ReadonlySet<ThingId>>(new Set());
   protected readonly fresh = computed(() => newIn(this.step(), this.seen()));
   protected readonly marked = signal<ThingId | null>(null);
+  /** The list of levels is over the screen, and the talk waits. */
+  private readonly held = waitsUnseen(this.play, underList());
   protected readonly stopped = computed(
-    () => !!this.play()?.paused() && !this.word() && !this.listing() && !this.asking(),
+    () =>
+      !!this.play()?.paused() && !this.word() && !this.listing() && !this.asking() && !this.held(),
   );
   /** For what the pause covers: it can't be pressed. */
   protected readonly behind = computed(() => (this.stopped() ? '' : null));
@@ -479,6 +483,8 @@ export class StoryIntroComponent {
 
   /** Typing goes to the field of the page, wherever the focus is. */
   protected onKey(event: KeyboardEvent): void {
+    // With the list of levels over the screen, no key is for what is under it.
+    if (this.setEl().nativeElement.closest('[inert]')) return;
     if (event.key === 'Escape') {
       if (this.asking()) this.closeAsk();
       else if (this.word()) this.closeWord();
@@ -560,7 +566,7 @@ export class StoryIntroComponent {
     const view = viewFor(this.setEl().nativeElement.clientWidth, innerHeight);
     if (view === this.view() && !first) return;
     this.view.set(view);
-    this.scene?.frame(INSETS[view], { set: view });
+    this.scene?.frame(INSETS[view], { set: view === 'wide' ? 'turn' : view });
     this.props?.place(view);
   }
 

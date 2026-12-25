@@ -126,7 +126,21 @@
   }
 }
 .lv-code-btn.is-new {
+  position: relative;
   animation: lv-code-in 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 2;
+
+  /* Where it doesn't open by itself: there is something in there. */
+  &:not([aria-expanded='true'])::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: #f3c24f;
+  }
 }
 @keyframes lv-code-in {
   40% {
@@ -262,10 +276,14 @@
   h2 {
     font-size: calc(var(--fs-body) * 1.15);
     font-weight: 800;
+    text-wrap: balance;
   }
   .pp-btn {
-    width: 44px;
+    flex: none;
     min-height: 44px;
+  }
+  .pp-btn--icon {
+    width: 44px;
   }
   svg {
     width: 20px;
@@ -392,19 +410,9 @@
     .lv-before {
       display: none;
     }
-    /* Low and wide: over him is what is at hand. */
-    .lv-talk[data-who='worker'] {
-      bottom: calc(100% - var(--y0) - var(--u) * 298);
-      left: calc(var(--x0) + var(--u) * 740);
-      width: min(var(--u) * 576 + 12px, 100% - var(--x0) - var(--u) * 740 - 4px);
-      font-size: 15px;
-
-      .lv-tail {
-        left: calc(var(--u) * 378);
-      }
-    }
-    /* Next to him there is no room for words: they go where main talks, with his face on them. */
-    .lv-talk[data-who='compositor'] {
+    /* Next to them there is no room for words, only over your page: they go where main talks, with the
+       face of who says them. */
+    .lv-talk:is([data-who='worker'], [data-who='compositor']) {
       right: calc(100% - var(--x0) - var(--u) * 336);
       left: auto;
       top: auto;
@@ -423,10 +431,12 @@
       }
     }
     .lv-page {
+      /* Below the buttons, that don't get smaller with it. */
+      --top: max(var(--y0) + var(--u) * 114, 50px);
       left: calc(var(--x0) + var(--u) * 596);
-      top: calc(var(--y0) + var(--u) * 114);
+      top: var(--top);
       width: calc(var(--u) * 420);
-      height: calc(var(--u) * 300);
+      height: calc(var(--y0) + var(--u) * 414 - var(--top));
     }
     .lv-actions {
       gap: 5px;
@@ -445,12 +455,12 @@
     .lv-bars {
       --track: 1.3em;
     }
-    /* The second button goes over them. */
-    &:has(.lv-act:nth-child(2):last-child, .lv-meaning) .lv-bars {
+    /* What a word means goes over them. */
+    &:has(.lv-meaning) .lv-bars {
       visibility: hidden;
     }
-    /* And a third one would end up out of the screen: they go side by side. */
-    .lv-actions:has(.lv-act:nth-child(3)) {
+    /* Side by side: one below the other, the second one would go over the bars. */
+    .lv-actions:has(.lv-act:nth-child(2)) {
       grid-auto-flow: column;
       grid-auto-columns: 1fr;
 
@@ -458,7 +468,8 @@
         padding-inline: 0.2em;
         font-size: 14px;
       }
-      default-level-face {
+      default-level-face,
+      .lv-again {
         display: none;
       }
     }
@@ -486,6 +497,18 @@
 @media (max-width: 700px) and (max-height: 460px) {
   .lv[data-view='wide'] .lv-set {
     --talk: 15px;
+  }
+  /* Three lines at most: the fourth one goes over the bars. */
+  .lv[data-view='wide'] .lv-actions:has(.lv-act:nth-child(2)) .lv-act:not(:has(.lv-cut)) {
+    font-size: 13px;
+    letter-spacing: -0.04em;
+  }
+}
+
+/* On a low phone "Listo" would be over the bars, and they have a sign: the cross closes it too. */
+@media (max-height: 780px) {
+  .lv[data-view='tall'].is-asking .lv-actions {
+    visibility: hidden;
   }
 }
 

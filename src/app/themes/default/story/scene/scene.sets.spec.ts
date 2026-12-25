@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SPOTS } from '../intro/intro.props';
 import { homeSpot } from '../story.home';
 import { DOORSTEP, MAIN_AT } from './scene.art';
 import { boxSize } from './scene.box';
@@ -34,6 +35,21 @@ describe('where a box that slips from the worker ends', () => {
       const far = foot + Math.sign(slips) * (long + half);
       expect(Math.max(foot, far), name).toBeLessThan(content.x + content.w);
       expect(Math.min(foot, far), name).toBeGreaterThan(MAIN_AT.x + 100);
+    }
+  });
+});
+
+describe('the turn main takes', () => {
+  it('is seen whole, with its name', () => {
+    for (const [set, view] of [
+      ['turn', 'wide'],
+      ['tall', 'tall'],
+    ] as const) {
+      const { content } = SETS[set];
+      const { ring, name } = SPOTS[view];
+      const thread = ring.y + ring.ry + 5;
+      const plate = name.y + 23 + 2;
+      expect(Math.max(thread, plate), set).toBeLessThanOrEqual(content.y + content.h);
     }
   });
 });

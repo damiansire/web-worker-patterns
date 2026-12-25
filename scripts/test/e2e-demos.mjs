@@ -14,6 +14,7 @@
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
 //   --  el worker al que main le prestaba el canvas justo antes de trabarse no pintaba nada hasta
 //       que main volvía; y al jugar otra vez, el canvas ya prestado dejaba el nivel muerto
+//   --  con la lista abierta encima, o leyendo el código en un teléfono, el nivel seguía sin vos
 //   --  la ayuda de los niveles tapaba lo que explicaba; en un teléfono, un cartel que cae fuera de
 //       la pantalla o debajo de otra cosa no se puede tocar
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
@@ -573,7 +574,7 @@ await check(
     }
     const count = told.length - 1;
     assert(count >= 4, `había ${count} carteles`);
-    await level.press('Listo');
+    await page.getByRole('button', { name: 'Qué es cada cosa', exact: true }).tap();
     await signs.first().waitFor({ state: 'detached', timeout: 3_000 });
     await level.press('Soltar la caja');
     await level.says('Main está ocupado');
@@ -581,6 +582,33 @@ await check(
   },
   // A phone, once its browser took its share: where they have the least room.
   { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true },
+);
+
+await check(
+  'niveles · con la lista encima, o el código abajo, el nivel espera y sigue donde estaba',
+  async (page) => {
+    await openExample(page, 'prologo');
+    const level = await playerOf(page);
+    const line = () => page.locator('.lv-talk [aria-live]').textContent();
+    // Longer than any line takes to be read.
+    const waits = async () => {
+      const before = await line();
+      await page.waitForTimeout(5_000);
+      const after = await line();
+      assert(after === before, `no esperó: de «${before}» pasó a «${after}»`);
+    };
+    await level.press('Soltar la caja');
+    await level.says('Volví');
+    await page.getByRole('button', { name: 'Niveles y lecciones' }).tap();
+    await waits();
+    await page.keyboard.press('Escape');
+    await level.says('sin atender a nadie');
+    await page.getByRole('button', { name: 'Código' }).tap();
+    await waits();
+    await level.press('Volver al nivel');
+    await level.says('Soy un hilo');
+  },
+  { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
 );
 
 await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo movía', async (page) => {
@@ -899,7 +927,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 27;
+const EXPECTED_CHECKS = 28;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

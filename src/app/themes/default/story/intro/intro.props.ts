@@ -105,7 +105,7 @@ interface Spots {
   name: Point;
   seal: Point & { r: number };
 }
-const SPOTS: Readonly<Record<View, Spots>> = {
+export const SPOTS: Readonly<Record<View, Spots>> = {
   wide: {
     yarn: { x: 700, y: 480 },
     plate: { x: 905, y: 480, w: 226 },

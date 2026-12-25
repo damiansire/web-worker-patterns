@@ -199,7 +199,7 @@ const GAP = 6;
 const REACH = 48;
 const FINE = 8;
 /** Covering something that is better seen, or being all over it, is as bad as being this many signs away. */
-const RATHER = 16;
+const RATHER = 32;
 /** And over something that has to be seen, or over another sign, is worse than anything. */
 const NEVER = 10_000;
 /** Two signs change places only if it saves this much. */
