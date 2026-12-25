@@ -375,6 +375,15 @@
       --track: 1.5em;
       gap: 0.1em;
     }
+    /* What a word means, in three lines, under "tu página" and not over it. */
+    .lv-actions:has(.lv-meaning) {
+      padding-block: 2px 4px;
+    }
+    .lv-meaning {
+      padding: 3px 0.7em;
+      font-size: 14px;
+      line-height: 1.25;
+    }
   }
 }
 
