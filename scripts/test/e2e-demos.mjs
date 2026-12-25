@@ -11,6 +11,8 @@
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
 //   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
+//   --  el worker al que main le prestaba el canvas justo antes de trabarse no pintaba nada hasta
+//       que main volvía; y al jugar otra vez, el canvas ya prestado dejaba el nivel muerto
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
 //   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
@@ -41,8 +43,8 @@ async function openExample(page, id) {
   await page.waitForSelector('article h1, main h1', { timeout: 10_000 });
 }
 
-/** Opens the ending as whoever has the twelve stars. */
-async function openFinale(page) {
+/** Whoever has the twelve stars. */
+async function withAllStars(page) {
   await page.addInitScript(() => {
     const paths = {
       'conoce-a-main': ['seen'],
@@ -54,6 +56,10 @@ async function openFinale(page) {
     const challenges = Object.keys(paths).slice(1);
     localStorage.setItem('wwp-story', JSON.stringify({ version: 1, paths, challenges }));
   });
+}
+
+async function openFinale(page) {
+  await withAllStars(page);
   await openExample(page, 'final');
 }
 
@@ -394,6 +400,30 @@ await check(
     const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
     assert(await stars.isVisible(), 'faltan estrellas al final');
     return `traba de ${freeze.duration.toFixed(0)}ms · ${told}`;
+  },
+);
+
+await check(
+  'niveles · otra vez: el worker pinta con main trabado, y cada vuelta trae sus fotos',
+  async (page) => {
+    await withAllStars(page);
+    await openExample(page, 'prologo');
+    const level = await playerOf(page);
+    const wide = (lane) =>
+      page
+        .locator(`.lv-bars [data-lane="${lane}"] .job`)
+        .evaluate((job) => parseFloat(job.style.width));
+    const told = [];
+    for (const again of ['Otra vez, con dos fotos', 'Otra vez']) {
+      await page.evaluate(() => (window.__said = []));
+      await level.press(again);
+      await level.press('Una cada uno');
+      told.push(await level.says('sin atenderte'));
+      // At the same time, and not one after the other: his canvas didn't need main.
+      const [main, worker] = [await wide('main'), await wide('worker')];
+      assert(worker < main * 1.7, `el worker tardó ${(worker / main).toFixed(1)} veces main`);
+    }
+    return told.join(' · ');
   },
 );
 
@@ -767,7 +797,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 24;
+const EXPECTED_CHECKS = 25;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
