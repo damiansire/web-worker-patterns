@@ -85,6 +85,19 @@ describe('MessageExchangeService', () => {
     expect(svc.error()).toBe('boom');
   });
 
+  it('if its file did not load, opening it again before sending is enough to go on', async () => {
+    svc.open(example);
+    fake.fail('');
+    expect(svc.error()).toContain('no se pudo cargar');
+    expect(await svc.send('hola')).toBeNull();
+
+    svc.open(example);
+    const answer = svc.send('hola');
+    expect(svc.error()).toBeNull();
+    fake.reply({ id: 0, text: 'HOLA' });
+    expect((await answer)?.text).toBe('HOLA');
+  });
+
   it('reset() ends the worker, and nobody is left waiting', async () => {
     svc.open(example);
     const answer = svc.send('hola');

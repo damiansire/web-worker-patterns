@@ -52,6 +52,7 @@ export class TransferDemoService {
   /** Sends the box. Resolves with what the worker got (`null`: it failed, or it was forgotten). */
   send(how: Handing): Promise<number | null> {
     if (!this.host.isOpen || this.arrived) return Promise.resolve(null);
+    this.error.set(null);
     const start = this.clock();
     this.host.post({ box: this.box }, how === 'give' ? [this.box] : []);
     const ms = this.clock() - start;

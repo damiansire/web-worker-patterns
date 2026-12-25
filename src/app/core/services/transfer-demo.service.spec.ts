@@ -79,6 +79,9 @@ describe('TransferDemoService', () => {
     fake.onerror?.({ message: 'boom' });
     expect(await got).toBeNull();
     expect(svc.error()).toBe('boom');
+
+    void svc.send('copy');
+    expect(svc.error()).toBeNull();
   });
 
   it('reset lets go of the box and of the worker', async () => {

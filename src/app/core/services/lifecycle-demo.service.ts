@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { WorkerExample } from '../domain/examples/example.model';
+import { readFailure } from '../domain/workers/worker-host';
 import { WorkerLike } from '../domain/workers/worker-like';
 
 export type LifecycleStatus = 'idle' | 'running' | 'terminated' | 'done';
@@ -18,6 +19,7 @@ export class LifecycleDemoService {
   readonly step = signal(0);
   /** How many workers were born so far. */
   readonly births = signal(0);
+  readonly error = signal<string | null>(null);
 
   start(example: WorkerExample, steps: number): void {
     if (this.status() === 'running' || !example.workerFactory) return;
@@ -25,6 +27,7 @@ export class LifecycleDemoService {
     this.worker = worker;
     this.births.update((births) => births + 1);
     this.step.set(0);
+    this.error.set(null);
     this.status.set('running');
 
     worker.onmessage = ({ data }: MessageEvent<{ type: string; step: number }>) => {
@@ -35,10 +38,13 @@ export class LifecycleDemoService {
         this.worker = undefined; // it closed itself
       }
     };
-    // A worker that did not load is never going to finish: it is as good as cut.
+    // Its file did not load: that one was not born, and nobody cut it.
     worker.onerror = (event) => {
       (event as { preventDefault?: () => void })?.preventDefault?.();
-      this.terminate();
+      this.end();
+      this.births.update((births) => births - 1);
+      this.error.set(readFailure(event).message);
+      this.status.set('idle');
     };
     worker.postMessage({ steps });
   }
@@ -53,6 +59,7 @@ export class LifecycleDemoService {
     this.end();
     this.step.set(0);
     this.births.set(0);
+    this.error.set(null);
     this.status.set('idle');
   }
 

@@ -29,12 +29,13 @@ class FakeWorker {
 describe('ErrorDemoService', () => {
   let svc: ErrorDemoService;
   let fake: FakeWorker;
+  let example: WorkerExample;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
     svc = TestBed.inject(ErrorDemoService);
     fake = new FakeWorker();
-    svc.open({
+    example = {
       id: '05-error-handling',
       order: 5,
       category: 'management',
@@ -42,7 +43,8 @@ describe('ErrorDemoService', () => {
       demo: 'error-handling',
       workerFactory: () => fake as unknown as Worker,
       snippets: {},
-    } as WorkerExample);
+    };
+    svc.open(example);
   });
 
   it('a text that can be read comes back with its keys counted', async () => {
@@ -66,6 +68,18 @@ describe('ErrorDemoService', () => {
     fake.succeed(1);
     expect(await good).toEqual({ ok: true, keys: 1 });
     expect(fake.terminated).toBe(false);
+  });
+
+  it('a worker that did not load did not fail to read: it is said apart, and tried again', async () => {
+    fake.fail('');
+    expect(svc.error()).toContain('no se pudo cargar');
+    expect(await svc.run('{"a":1}')).toBeNull();
+
+    svc.open(example);
+    const outcome = svc.run('{"a":1}');
+    expect(svc.error()).toBeNull();
+    fake.succeed(1);
+    expect(await outcome).toEqual({ ok: true, keys: 1 });
   });
 
   it('one at a time: while the worker reads, another one does not go out', async () => {

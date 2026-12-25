@@ -15,6 +15,9 @@ const STEPS = 10;
   host: { class: 'e-demo-body' },
   imports: [DefaultButton],
   template: `
+    @if (svc.error(); as error) {
+      <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
+    }
     <div class="e-two">
       <default-button variant="main" [disabled]="svc.status() === 'running'" (pressed)="start()">
         Empezar

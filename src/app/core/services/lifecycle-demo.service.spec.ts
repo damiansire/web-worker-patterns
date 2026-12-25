@@ -83,10 +83,16 @@ describe('LifecycleDemoService', () => {
     expect(svc.step()).toBe(0);
   });
 
-  it('a worker that fails does not leave the task running forever', () => {
+  it('a worker that did not load was not born, and nobody cut it', () => {
     svc.start(example, 10);
-    workers[0].onerror?.({ message: 'boom' });
-    expect(svc.status()).toBe('terminated');
+    workers[0].onerror?.(new Event('error'));
+    expect(svc.status()).toBe('idle');
+    expect(svc.births()).toBe(0);
+    expect(svc.error()).toContain('no se pudo cargar');
+
+    svc.start(example, 10);
+    expect(svc.status()).toBe('running');
+    expect(svc.error()).toBeNull();
   });
 
   it('reset leaves no worker behind', () => {

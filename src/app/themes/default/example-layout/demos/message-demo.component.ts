@@ -42,7 +42,7 @@ const KEPT = 3;
       </default-button>
     </div>
     @if (exchange.error(); as error) {
-      <p class="pp-callout e-foot e-danger" role="alert">{{ error }}</p>
+      <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
     }
     <div class="m-log">
       <p class="m-head">
@@ -106,6 +106,7 @@ const KEPT = 3;
 })
 export class MessageDemo {
   protected readonly exchange = inject(MessageExchangeService);
+  private readonly example = inject(ExampleLayoutController).example;
   private readonly stage = inject(LessonStage);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
@@ -116,8 +117,7 @@ export class MessageDemo {
   protected readonly rows = computed(() => Array.from({ length: KEPT }, (_, i) => this.trips()[i]));
 
   constructor() {
-    const example = inject(ExampleLayoutController).example();
-    if (example) this.exchange.open(example);
+    this.open();
     inject(DestroyRef).onDestroy(() => this.exchange.reset());
     this.stage.play({
       line: () =>
@@ -139,6 +139,7 @@ export class MessageDemo {
     if (!sent) return input.focus();
     if (this.traveling()) return;
     this.traveling.set(true);
+    this.open();
     const answer = this.exchange.send(sent);
     await this.stage.fly({ from: 'main', text: sent });
     const reply = await answer;
@@ -148,6 +149,12 @@ export class MessageDemo {
       this.trips.update((trips) => [...trips, trip].slice(-KEPT));
     }
     this.traveling.set(false);
+  }
+
+  /** The worker waits from the start. If its file did not load, another one is tried. */
+  private open(): void {
+    const example = this.example();
+    if (example) this.exchange.open(example);
   }
 
   protected ms(value: number): string {

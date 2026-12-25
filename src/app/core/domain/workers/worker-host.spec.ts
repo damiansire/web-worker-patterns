@@ -95,6 +95,29 @@ describe('WorkerHost', () => {
     expect(errors).toEqual(['boom']);
   });
 
+  it('a worker whose file did not load is not there: the next open tries with another', () => {
+    const created: FakeWorker[] = [];
+    const ex = example('a', () => {
+      const w = new FakeWorker();
+      created.push(w);
+      return w;
+    });
+    const host = new WorkerHost();
+    const errors: string[] = [];
+    const handlers = { onMessage: () => {}, onError: (m: string) => errors.push(m) };
+
+    host.open(ex, handlers);
+    created[0].onerror?.(new Event('error')); // a plain event: there is nobody to explain it
+    expect(host.isOpen).toBe(false);
+    expect(errors).toEqual(['no se pudo cargar. Probá recargar la página.']);
+
+    host.open(ex, handlers);
+    expect(created).toHaveLength(2);
+    created[1].onerror?.({ message: 'boom' }); // this one is there, and it failed
+    expect(host.isOpen).toBe(true);
+    expect(errors.at(-1)).toBe('boom');
+  });
+
   it('post envía al worker abierto y es no-op tras close', () => {
     let w!: FakeWorker;
     const host = new WorkerHost();

@@ -28,6 +28,9 @@ const KEPT = 3;
   host: { class: 'e-demo-body' },
   imports: [DefaultButton],
   template: `
+    @if (svc.error(); as error) {
+      <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
+    }
     <div class="e-two">
       @for (text of texts; track text.name) {
         <default-button variant="main" [disabled]="traveling()" (pressed)="send(text)">
@@ -107,7 +110,8 @@ const KEPT = 3;
   `,
 })
 export class ErrorDemo {
-  private readonly svc = inject(ErrorDemoService);
+  protected readonly svc = inject(ErrorDemoService);
+  private readonly example = inject(ExampleLayoutController).example;
   private readonly stage = inject(LessonStage);
 
   protected readonly texts = TEXTS;
@@ -125,8 +129,7 @@ export class ErrorDemo {
   );
 
   constructor() {
-    const example = inject(ExampleLayoutController).example();
-    if (example) this.svc.open(example);
+    this.open();
     inject(DestroyRef).onDestroy(() => this.svc.reset());
     this.stage.play({
       line: () => errorLine({ last: this.last()?.ok ?? null, survived: this.survived() }),
@@ -141,6 +144,7 @@ export class ErrorDemo {
   protected async send({ name, json, letter }: Text): Promise<void> {
     if (this.traveling()) return;
     this.traveling.set(true);
+    this.open();
     const answer = this.svc.run(json);
     await this.stage.fly({ from: 'main', text: letter });
     const outcome = await answer;
@@ -150,5 +154,11 @@ export class ErrorDemo {
       this.attempts.update((all) => [...all, { name, outcome }]);
     }
     this.traveling.set(false);
+  }
+
+  /** The worker waits from the start. If its file did not load, another one is tried. */
+  private open(): void {
+    const example = this.example();
+    if (example) this.svc.open(example);
   }
 }

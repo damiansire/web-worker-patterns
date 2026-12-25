@@ -8,6 +8,18 @@ export interface WorkerHostHandlers {
   onError: (message: string) => void;
 }
 
+/** After an update of the site the old file is gone: reloading brings the new one. */
+const DID_NOT_LOAD = 'no se pudo cargar. Probá recargar la página.';
+
+/**
+ * Why a worker failed, from its `error` event. A mistake inside it comes with a message. If its
+ * file did not load the event has none: there never was a worker (`loaded` is false).
+ */
+export function readFailure(event: unknown): { message: string; loaded: boolean } {
+  const message = (event as { message?: string } | null)?.message;
+  return message ? { message, loaded: true } : { message: DID_NOT_LOAD, loaded: false };
+}
+
 /**
  * Ciclo de vida de UN worker reusable por ejemplo: open idempotente + close +
  * el `onerror` con `preventDefault`. Estaba duplicado casi verbatim entre los
@@ -41,7 +53,9 @@ export class WorkerHost {
     worker.onmessage = (event: MessageEvent) => handlers.onMessage(event.data);
     worker.onerror = (event) => {
       (event as { preventDefault?: () => void })?.preventDefault?.();
-      handlers.onError((event as { message?: string })?.message ?? 'El worker falló');
+      const { message, loaded } = readFailure(event);
+      if (!loaded) this.close(); // waiting for it would be forever: the next open tries another
+      handlers.onError(message);
     };
   }
 

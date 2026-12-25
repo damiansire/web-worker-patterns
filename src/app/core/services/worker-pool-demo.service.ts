@@ -1,6 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { WorkerPool } from '@worker-patterns/core';
 import { WorkerExample } from '../domain/examples/example.model';
+import { readFailure } from '../domain/workers/worker-host';
 import { JobSize } from './job-size.service';
 
 /** A box of the pile: a job, and which worker took it. */
@@ -95,7 +96,7 @@ export class WorkerPoolDemoService {
   private fail(reason: unknown): void {
     this.stop();
     this.putBack();
-    this.error.set((reason as { message?: string } | undefined)?.message || 'no arrancó');
+    this.error.set(readFailure(reason).message);
   }
 
   private stop(): void {

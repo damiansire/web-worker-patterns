@@ -103,6 +103,7 @@ const REFILL_MS = 350;
 })
 export class TransferDemo {
   protected readonly svc = inject(TransferDemoService);
+  private readonly example = inject(ExampleLayoutController).example;
   private readonly stage = inject(LessonStage);
 
   protected readonly ways = WAYS;
@@ -114,8 +115,7 @@ export class TransferDemo {
   );
 
   constructor() {
-    const example = inject(ExampleLayoutController).example();
-    if (example) this.svc.open(example);
+    this.open();
     inject(DestroyRef).onDestroy(() => this.svc.reset());
     this.stage.play({
       line: () => transferLine({ last: this.last(), copyMs: this.svc.mainMs().copy ?? 0 }),
@@ -132,6 +132,7 @@ export class TransferDemo {
       this.svc.newBox();
       await new Promise((seen) => setTimeout(seen, REFILL_MS));
     }
+    this.open();
     const arrival = this.svc.send(how);
     await this.stage.fly({ from: 'main', text: `${this.mb(BOX_BYTES)} MB` });
     const bytes = await arrival;
@@ -140,6 +141,12 @@ export class TransferDemo {
       this.last.set(how);
     }
     this.traveling.set(false);
+  }
+
+  /** The worker waits from the start. If its file did not load, another one is tried. */
+  private open(): void {
+    const example = this.example();
+    if (example) this.svc.open(example);
   }
 
   protected mb(bytes: number): number {
