@@ -87,6 +87,20 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+await check('03 · cada viñeta del código encuentra su línea en el archivo', async (page) => {
+  await openExample(page, '03-basic-communication');
+  await page.getByRole('button', { name: 'El código' }).click();
+  const vignettes = page.locator('default-lesson-comic li');
+  assert((await vignettes.count()) === 4, `hay ${await vignettes.count()} viñetas`);
+  await vignettes.last().getByRole('button').click();
+  const marked = page.locator('.is-marked:focus');
+  await marked.waitFor({ timeout: 5_000 });
+  const line = (await marked.innerText()).trim();
+  assert(line.startsWith('worker.onmessage'), `marcó «${line}»`);
+  await page.getByRole('button', { name: 'Angular' }).click();
+  assert((await vignettes.count()) === 0, 'en Angular las líneas son otras: ahí no va');
+});
+
 await check('04 · el hielo se ve antes de que main se trabe', async (page) => {
   await openExample(page, '04-offloading-computation');
   await page.evaluate(() => {
@@ -578,7 +592,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 19;
+const EXPECTED_CHECKS = 20;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
