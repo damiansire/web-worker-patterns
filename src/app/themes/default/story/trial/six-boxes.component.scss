@@ -58,8 +58,18 @@
 .six :is(.six-pips li, .six-one)[data-by='main'] {
   background: var(--pp-peach);
 }
+/* In a tile: a gradient that repeats itself takes the browser 0.3 s to get ready the first time, and
+   the board stopped halfway down. */
 .six :is(.six-pips li, .six-one)[data-by='scissors'] {
-  background: repeating-linear-gradient(-45deg, var(--pp-peach) 0 5px, #fdebd8 5px 10px);
+  --light: #fdebd8;
+  background: linear-gradient(
+      -45deg,
+      var(--pp-peach) 25%,
+      var(--light) 25% 50%,
+      var(--pp-peach) 50% 75%,
+      var(--light) 75%
+    )
+    0 0 / 14px 14px var(--pp-peach);
 }
 .six :is(.six-pips li, .six-one)[data-by='worker'] {
   background: var(--pp-violet-2);
