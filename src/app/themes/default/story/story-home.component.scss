@@ -223,6 +223,9 @@
   .hm {
     grid-template-rows: 100% auto;
   }
+  .hm-list {
+    padding-bottom: 14px;
+  }
 }
 @media (max-width: 480px) {
   .hm-stage {
