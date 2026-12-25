@@ -124,7 +124,10 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
           <default-story-signs
             class="hm-signs"
             clear=".hm-play, .hm-says, .hm-ask"
-            rather=".hm-title, .hm-sign, .hm-grip, .jh-block-box, .jh-main-head"
+            rather="
+              .hm-title, .hm-sign, .hm-grip, .jh-block-box,
+              .jh-crown, .jh-main-head, .jh-badge
+            "
             [things]="things"
             [told]="asked()"
             [keys]="byKeys"

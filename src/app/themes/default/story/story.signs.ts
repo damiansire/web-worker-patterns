@@ -1,4 +1,4 @@
-import type { IntroStepId } from './story.levels';
+import type { IntroStepId, ScriptedScene } from './story.levels';
 
 /**
  * What the rooms of the story say when they are asked. The "?" ties a sign of two or three words
@@ -6,7 +6,23 @@ import type { IntroStepId } from './story.levels';
  * asks for them. Pure logic: the screens draw it.
  */
 export type ThingId =
-  'main' | 'thread' | 'code' | 'tray' | 'turn' | 'door' | 'box' | 'rope' | 'page';
+  | 'main'
+  | 'thread'
+  | 'code'
+  | 'tray'
+  | 'turn'
+  | 'door'
+  | 'box'
+  | 'rope'
+  | 'page'
+  | 'worker'
+  | 'compositor'
+  | 'job'
+  | 'list'
+  | 'window'
+  | 'lamps'
+  | 'limit'
+  | 'bars';
 
 export interface Thing {
   /** What it is, and not how it is called: its name is already written on it. */
@@ -52,6 +68,39 @@ export const THINGS: Readonly<Record<ThingId, Thing>> = {
     sign: 'lo que ves',
     tells: 'Esta página la dibujo yo. Y tus toques, los atiendo yo.',
   },
+  // In the levels: there the box can be anybody's, and part of the page moves without main.
+  worker: {
+    sign: 'otro hilo',
+    tells: 'Un worker es otro hilo: mientras trabaja, yo sigo libre.',
+  },
+  compositor: {
+    sign: 'el que mueve',
+    tells: 'El compositor es otro hilo: mueve lo que ya está pintado.',
+  },
+  job: {
+    sign: 'lo pesado',
+    tells: 'Una foto para arreglar. Quien la tiene no hace otra cosa.',
+  },
+  list: {
+    sign: 'no se corta',
+    tells: 'Ordenar la lista es una sola llamada: no hay dónde parar.',
+  },
+  window: {
+    sign: 'lo que ves',
+    tells: 'Lo que se ve y se toca. Con hielo, no contesta.',
+  },
+  lamps: {
+    sign: 'dos relojes',
+    tells: 'Cada luz es un tic. Arriba, los míos; abajo, los suyos.',
+  },
+  limit: {
+    sign: 'hasta acá',
+    tells: 'La raya son 0,2\xa0s: hasta ahí, una página contesta bien.',
+  },
+  bars: {
+    sign: 'lo que duró',
+    tells: 'Qué hizo cada uno, segundo a segundo. Todo medido.',
+  },
 };
 
 /** What main says until something is asked, and then about that. */
@@ -70,6 +119,26 @@ export const INTRO_THINGS: Readonly<Record<IntroStepId, readonly ThingId[]>> = {
   recap: ['main', 'turn', 'tray', 'door'],
 };
 
+/**
+ * And in a level, what is most its own first. Not all of it is in sight at once: the compositor, for
+ * one, isn't named until he comes out.
+ */
+export const LEVEL_THINGS: Readonly<Record<ScriptedScene, readonly ThingId[]>> = {
+  prologue: ['main', 'job', 'worker', 'door', 'window', 'bars'],
+  counter: ['main', 'lamps', 'tray', 'worker', 'job', 'bars'],
+  queue: ['main', 'tray', 'limit', 'job', 'list', 'worker', 'door', 'bars'],
+  fan: ['main', 'compositor', 'job', 'window', 'worker', 'door', 'bars'],
+};
+
+/** More than these don't fit on a phone, and nobody reads them. */
+const MOST = 5;
+
+/** The ones that get a sign, of the ones in sight. With a worker in front, his door says nothing new. */
+export function toSign(inSight: readonly ThingId[]): readonly ThingId[] {
+  const needed = inSight.includes('worker') ? inSight.filter((id) => id !== 'door') : inSight;
+  return needed.slice(0, MOST);
+}
+
 /** What wasn't there in the step before, as the "?" announces it. */
 const NEW_IN: Readonly<Partial<Record<IntroStepId, { id: ThingId; name: string }>>> = {
   code: { id: 'code', name: 'tu código' },
@@ -87,19 +156,41 @@ export function newIn(
   return fresh && !seen.has(fresh.id) ? fresh : null;
 }
 
-/** A box on the screen, in px. */
+/** A point and a box on the screen, in px. */
+export interface Point {
+  x: number;
+  y: number;
+}
 export interface Rect {
   left: number;
   top: number;
   right: number;
   bottom: number;
 }
-/** A sign: where its middle would like to be, and its size. */
-export interface Sign {
-  x: number;
-  y: number;
+/** A sign: where its middle would like to be, its size, and where its string can be tied. */
+export interface Sign extends Point {
   w: number;
   h: number;
+  knots: readonly Point[];
+}
+
+/** Is that point under one of those things? */
+export function isUnder({ x, y }: Point, things: readonly Rect[]): boolean {
+  return things.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom);
+}
+
+/** Of the places where its string can be tied, the nearest. */
+export function knotOf({ x, y, knots }: Sign): Point {
+  const far = (knot: Point): number => Math.hypot(knot.x - x, knot.y - y);
+  return knots.reduce((best, knot) => (far(knot) < far(best) ? knot : best));
+}
+
+/** How much of its string is seen, from the knot to the edge of the sign. */
+function stringOf(sign: Sign): number {
+  const knot = knotOf(sign);
+  const wide = Math.abs(knot.x - sign.x) - sign.w / 2;
+  const high = Math.abs(knot.y - sign.y) - sign.h / 2;
+  return Math.hypot(Math.max(0, wide), Math.max(0, high));
 }
 
 /** Air around a sign. */
@@ -107,26 +198,28 @@ const GAP = 6;
 /** How far it looks for a place, in steps, and how many of those fit in the height of a sign. */
 const REACH = 48;
 const FINE = 8;
-/** All of it over something that is better seen is as bad as being this many signs away. */
-const RATHER = 5;
+/** Covering something that is better seen, or being all over it, is as bad as being this many signs away. */
+const RATHER = 16;
 /** And over something that has to be seen, or over another sign, is worse than anything. */
-const NEVER = 1000;
+const NEVER = 10_000;
 
-/** How much of a sign, with its air, is over those things: 1 is all of it. */
+/** How much a sign, with its air, gets in the way of those things: 1 is all of it, or all of one. */
 function covering({ x, y, w, h }: Sign, things: readonly Rect[]): number {
-  let area = 0;
+  let sum = 0;
   for (const { left, top, right, bottom } of things) {
     const wide = Math.min(x + w / 2 + GAP, right) - Math.max(x - w / 2 - GAP, left);
     const high = Math.min(y + h / 2 + GAP, bottom) - Math.max(y - h / 2 - GAP, top);
-    if (wide > 0 && high > 0) area += wide * high;
+    if (wide <= 0 || high <= 0) continue;
+    sum += (wide * high) / Math.min(w * h, (right - left) * (bottom - top));
   }
-  return area / (w * h);
+  return sum;
 }
 
 /**
  * Where the signs end up so that all of them can be read and touched: inside the room, off each
  * other, off what has to stay in sight (`clear`) and, if it isn't far, off what is better seen
- * (`rather`). Each one goes to the nearest place that will do.
+ * (`rather`). Each one goes to the nearest place that will do, with a short string: the longer it
+ * is, the harder to tell whose it is.
  */
 export function spreadOut(
   signs: readonly Sign[],
@@ -148,7 +241,8 @@ export function spreadOut(
         const far = Math.hypot(x - sign.x, y - sign.y) / sign.h;
         if (far >= least) continue;
         const at = { ...sign, x, y };
-        const cost = far + RATHER * covering(at, rather) + NEVER * covering(at, taken);
+        const string = (stringOf(at) / sign.h) ** 2;
+        const cost = far + string + RATHER * covering(at, rather) + NEVER * covering(at, taken);
         if (cost < least) {
           least = cost;
           best = at;
