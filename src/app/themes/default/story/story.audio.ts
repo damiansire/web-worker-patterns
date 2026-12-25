@@ -25,6 +25,8 @@ export type AudioCue = SceneCue | { kind: 'choose' } | { kind: 'win' } | { kind:
 
 const LOOKAHEAD_S = 0.12;
 const TICK_MS = 25;
+/** A major scale, in semitones. From its last note on, it stays there. */
+const UP = [0, 2, 4, 5, 7, 9, 11, 12, 14];
 
 /** La preferencia de sonido de la persona (`'off'` = silencio), recordada entre visitas. */
 export const SOUND_KEY = 'wwp-story-sound';
@@ -218,9 +220,9 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
       case 'lift':
         tone('sine', 380, t, 0.25, 0.42, sfxBus, -0.3, 900);
         break;
-      case 'spill':
-        // Las pelotas del malabar rebotan por el piso.
-        for (let i = 0; i < 5; i++) tone('sine', 520 - i * 40, t + i * 0.11, 0.2, 0.06, sfxBus);
+      case 'take':
+        // One note per touch that waited, going up: he gets to them in order.
+        tone('triangle', midiToHz(72 + UP[Math.min(c.n, UP.length - 1)]), t, 0.22, 0.16, sfxBus);
         break;
       case 'fall':
         // Silbido de caída de dibujo animado.

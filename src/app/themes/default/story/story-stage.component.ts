@@ -402,8 +402,8 @@ export class StoryStageComponent {
     afterNextRender(() => {
       const scene = createScene(this.sceneEl().nativeElement, this.calm, {
         bare: true,
-        // Only where it is what the level is about: one thing moves at a time.
-        juggles: this.scene() === 'prologue',
+        // Nothing moves until you touch him: one thing at a time.
+        juggles: 'touches',
         workerIn: this.workerIsIn(),
       });
       this.stage = scene;
@@ -511,7 +511,8 @@ export class StoryStageComponent {
 
   protected touchPage(event: MouseEvent): void {
     this.play()?.touch(event.timeStamp);
-    this.stage?.attend();
+    const { left, top, width, height } = (event.target as Element).getBoundingClientRect();
+    this.stage?.attend(this.stage.toScene(left + width / 2, top + height / 2));
   }
 
   protected skip(): void {

@@ -1,4 +1,20 @@
-import { jugglePoint, MAX_STEP, seeded, spread, spring, stepSprings } from './scene.physics';
+import {
+  AIR,
+  flight,
+  HAND_X,
+  handFor,
+  jugglePoint,
+  MAX_STEP,
+  offTheSign,
+  onHisEyes,
+  onTheSign,
+  seeded,
+  SLOTS,
+  slotFor,
+  spread,
+  spring,
+  stepSprings,
+} from './scene.physics';
 
 describe('scene physics', () => {
   it('un resorte golpeado oscila y vuelve a su objetivo', () => {
@@ -34,28 +50,75 @@ describe('scene physics', () => {
     expect(seeded(1)).not.toBe(seeded(2));
   });
 
-  it('la pelota pasa por arriba en la primera mitad y vuelve continua', () => {
-    expect(jugglePoint(0.25).y).toBeLessThan(-150);
-    expect(jugglePoint(0.75).y).toBeGreaterThan(0);
-    const a = jugglePoint(0.4999);
-    const b = jugglePoint(0.5001);
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1);
-    const end = jugglePoint(0.9999);
-    const start = jugglePoint(1.0001);
-    expect(Math.hypot(end.x - start.x, end.y - start.y)).toBeLessThan(1);
+  it('la pelota va por arriba de una mano a la otra, y vuelve por atrás sin saltos', () => {
+    expect(jugglePoint(AIR / 2).y).toBeLessThan(-150);
+    for (let p = 0; p < 1; p += 0.01) {
+      const at = jugglePoint(p);
+      expect(at.behind).toBe(p >= AIR);
+      const next = jugglePoint(p + 0.001);
+      expect(Math.hypot(next.x - at.x, next.y - at.y)).toBeLessThan(2);
+    }
   });
 
-  it('las marcas de muchos toques en el mismo lugar se leen todas, y quedan cerca', () => {
-    const marks = spread(
-      Array.from({ length: 9 }, () => ({ x: 470, y: 380 })),
-      32,
-    );
-    expect(marks[0]).toEqual({ x: 470, y: 380 });
-    marks.forEach((a, i) => {
-      expect(Math.hypot(a.x - 470, a.y - 380)).toBeLessThan(90);
-      marks.slice(i + 1).forEach((b) => {
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(32);
+  it('las que tiene a la vez no se tocan en el aire', () => {
+    for (let turn = 0; turn < 1; turn += 0.01) {
+      const inTheAir = Array.from({ length: SLOTS }, (_, i) =>
+        jugglePoint(turn + i / SLOTS),
+      ).filter((at) => !at.behind);
+      inTheAir.forEach((a, i) => {
+        inTheAir.slice(i + 1).forEach((b) => {
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(32);
+        });
       });
-    });
+    }
+  });
+
+  it('una pelota nueva entra cuando le toca pasar por la mano, y dos nunca en el mismo lugar', () => {
+    const taken = new Set<number>();
+    for (let i = 0; i < SLOTS; i++) {
+      const turn = i * 0.21;
+      const slot = slotFor(taken, turn, 0);
+      expect(taken.has(slot)).toBe(false);
+      if (i < 3) {
+        const phase = (turn + slot / SLOTS) % 1;
+        expect(Math.min(phase, 1 - phase)).toBeLessThanOrEqual(1.5 / SLOTS);
+      }
+      taken.add(slot);
+    }
+    expect(slotFor(taken, 0.3, 0)).toBe(-1);
+  });
+
+  it('toques lo que toques, tu pelota no pasa por encima del cartel con su nombre', () => {
+    for (let x = -110; x <= 110; x += 10) {
+      for (let y = -150; y <= 60; y += 10) {
+        const from = offTheSign({ x, y });
+        const hand = { x: handFor(from), y: 0 };
+        for (let p = 0; p <= 1; p += 0.05) {
+          expect(onTheSign(flight(from, hand, p)), `${x},${y} at ${p}`).toBe(false);
+        }
+        expect(flight(from, hand, 0)).toEqual(from);
+        expect(flight(from, hand, 1).x).toBeCloseTo(Math.sign(hand.x) * HAND_X);
+      }
+    }
+  });
+
+  it('muchos toques en el mismo lugar se leen todos, quedan cerca y no tapan ni el cartel ni los ojos', () => {
+    for (const spot of [
+      { x: 0, y: -90 },
+      { x: 8, y: 2 },
+    ]) {
+      const balls = spread(
+        Array.from({ length: SLOTS }, () => spot),
+        34,
+      );
+      balls.forEach((a, i) => {
+        expect(Math.hypot(a.x - spot.x, a.y - spot.y)).toBeLessThan(150);
+        expect(onTheSign(a)).toBe(false);
+        expect(onHisEyes(a)).toBe(false);
+        balls.slice(i + 1).forEach((b) => {
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(34);
+        });
+      });
+    }
   });
 });

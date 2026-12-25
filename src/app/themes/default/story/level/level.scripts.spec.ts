@@ -82,10 +82,15 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   };
 
   const tray = new Proxy({}, { get: () => () => Promise.resolve() });
+  const balls = {
+    fill: (spots: readonly unknown[]) => events.push(`${spots.length} balls`),
+    take: () => events.push('takes them'),
+  };
   // Whatever the scene is asked to do is just written down.
   const scene = new Proxy({} as Scene, {
     get: (_, name: string) => {
       if (name === 'tray') return tray;
+      if (name === 'balls') return balls;
       return () => {
         events.push(name);
         // While the box comes down he still answers: these don't count as waiting.
@@ -275,6 +280,12 @@ describe('los guiones de los niveles', () => {
     const { texts } = await playThrough('prologue', { taps: [0, 2], late: true });
     expect(texts).toContain('Volví. Con la caja puesta no me tocaste.');
     expect(texts).toContain('Volví. Me tocaste 2 veces y no te contesté.');
+  });
+
+  it('los toques que esperaron vuelven como pelotas, y main las levanta: ninguno se pierde', async () => {
+    const { events } = await playThrough('prologue', { taps: [4] });
+    expect(events.indexOf('4 balls')).toBeGreaterThan(events.indexOf('ice breaks'));
+    expect(events.indexOf('takes them')).toBeGreaterThan(events.indexOf('thaw'));
   });
 
   it('los toques que se dicen son los que se hicieron', async () => {

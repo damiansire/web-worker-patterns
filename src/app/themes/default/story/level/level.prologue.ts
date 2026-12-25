@@ -13,7 +13,8 @@ export function prologue(): LevelScript {
     missing: 'Te falta la primera estrella: tocame con la caja puesta.',
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
-    opening: (play) => play.say('main', 'Atiendo tus clics, corro el código y dibujo.'),
+    // Every touch on him is a ball he catches: that says more than any explanation.
+    opening: (play) => play.say('main', 'Atiendo tus clics, corro el código y dibujo. ¡Tocame!'),
 
     async happens(play, again) {
       const work = await theBoxFalls(play, {
@@ -24,7 +25,7 @@ export function prologue(): LevelScript {
       limit = work.limit;
       mainMs = work.ms;
       const n = work.taps.length;
-      play.scene.marks(work.taps.flatMap((tap) => tap.spot ?? []));
+      play.scene.balls.fill(work.taps.flatMap((tap) => tap.spot ?? []));
       const told = play.say(
         'main',
         n
@@ -34,12 +35,13 @@ export function prologue(): LevelScript {
       await play.scene.thaw();
       if (n) play.win('saw');
       await told;
-      if (again) return play.scene.marks([]);
+      // None got lost: he gets to them now, one by one.
+      play.scene.balls.take();
+      if (again) return;
       await play.say(
         'main',
         n ? 'Vos lo hiciste bien. Yo no estaba.' : `Estuve ${secs(mainMs)} sin atender a nadie.`,
       );
-      play.scene.marks([]);
       await play.say('main', 'Soy un hilo: hago una cosa por vez.');
     },
 

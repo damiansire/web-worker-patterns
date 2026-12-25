@@ -290,8 +290,7 @@
 }
 /* El brillo era del dibujo con volumen: en tinta plana no va. */
 .jh-shine,
-.jh-hat-hi,
-.jh-ball-hi {
+.jh-hat-hi {
   display: none;
 }
 .jh-arm,
@@ -367,7 +366,7 @@
 .jh-tile-text,
 .jh-card-text,
 .jh-tray-label,
-.jh-mark-text {
+.jh-ball-text {
   font-family: var(--font-display);
   font-weight: 800;
   fill: var(--jh-ink);
@@ -438,31 +437,20 @@
   stroke: var(--jh-ink);
   stroke-width: 3;
 }
-.jh-marks {
+/* Your touches. They are for main, so they are in his color. */
+.jh-ball {
   pointer-events: none;
 }
-.jh-mark {
-  fill: var(--jh-main);
-  stroke: var(--jh-ink);
-  stroke-width: var(--jh-line);
-}
-.jh-mark-text {
-  font-size: 20px;
-}
-/* His, so in his color: the drawing says which one is which. */
 .jh-ball-fill {
   fill: var(--jh-main-dark);
   stroke: var(--jh-ink);
-  stroke-width: var(--jh-line-thin);
+  stroke-width: var(--jh-line);
 }
 .jh-ball-glyph {
   fill: var(--jh-ink);
-  stroke: none;
 }
-.jh-ball-glyph-line {
-  fill: none;
-  stroke: var(--jh-ink);
-  stroke-width: 2.4;
+.jh-ball-text {
+  font-size: 20px;
 }
 .jh-leaf {
   fill: var(--pp-green-2);

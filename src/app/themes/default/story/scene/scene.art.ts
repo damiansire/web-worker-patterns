@@ -1,8 +1,8 @@
 /**
  * Dibujo de la escena de la historia, en papel y tinta: todo es relleno plano
  * pastel con borde de tinta, sobre la grilla isométrica del escenario. Ahí vive
- * `main`, el hilo principal, con corona, haciendo malabares con lo que atiende
- * (clics, scroll, animaciones), parado en su baldosa; el monitor de la pared
+ * `main`, el hilo principal, con corona, haciendo malabares con tus toques,
+ * parado en su baldosa; el monitor de la pared
  * es su pulso; por la puerta de la derecha entra el worker, que tiene la suya.
  *
  * Coordenadas del viewBox 1200 x 560. Cada personaje tiene el origen en los
@@ -153,6 +153,7 @@ export const SCENE_SVG = `
     </g>
   </g>
 
+  <g class="jh-balls-back"></g>
   <g class="jh-main-pose" transform="translate(${MAIN_AT.x} ${MAIN_AT.y})">
     <ellipse class="jh-contact jh-main-contact" rx="94" ry="13"/>
     <g class="jh-main-lift">
