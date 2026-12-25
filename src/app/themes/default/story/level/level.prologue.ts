@@ -1,54 +1,64 @@
-import { PRIMES_BOX } from '../scene/scene.box';
+import type { Picture } from '../../../../core/domain/workers/photo.pictures';
 import { comparedToMain, secs, times } from '../story.taps';
 import {
+  album,
   callTheWorker,
   heDoesIt,
+  heLeaves,
   LevelScript,
+  LOOK_MS,
   SHORT_MS,
   theBoxFalls,
   theWorkerDoesIt,
-  whoDoesIt,
+  tryAnother,
+  WHO,
 } from './level.beats';
-import { LevelPlay } from './level.play';
+import { MARKS } from './level.marks';
+import type { Choice, LevelPlay, MainWork } from './level.play';
 
-/** "Main y su malabar": the same box, on main and on a worker. */
+/** Two photos: the time they take is shared, or main's is, or none of it is his. */
+const WHOSE: readonly (Choice & { id: 'main' | 'both' | 'worker' })[] = [
+  { id: 'main', label: 'Main', who: 'main' },
+  { id: 'both', label: 'Una cada uno' },
+  { id: 'worker', label: 'El worker', who: 'worker' },
+];
+
+/** "Main y su malabar": the same photo, fixed by main and by a worker. */
 export function prologue(): LevelScript {
-  /** How far main got: the worker is asked for exactly that. */
-  let limit = 0;
+  const photo = album(0);
   let mainMs = 0;
 
   return {
+    mark: () => mainMs || null,
+
     missing: 'Te falta la primera estrella: tocame con la caja puesta.',
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
     // Every touch on him is a ball he catches: that says more than any explanation.
     opening(play) {
+      play.lay(photo(0));
       play.scene.listen(true);
       return play.say('main', 'Atiendo tus clics, corro el código y dibujo. ¡Tocame!');
     },
 
     async happens(play, again) {
       const work = await theBoxFalls(play, {
-        ask: 'Esa caja es un trabajo pesado. Soltala y tocame.',
+        job: photo(0),
+        ask: 'Arreglar esta foto es pesado. Soltame la caja y tocame.',
         note: 'Main está ocupado y la página no contesta. ¡Tocalo!',
         silent: !again,
         again,
       });
-      limit = work.limit;
       mainMs = work.ms;
       const n = work.taps.length;
-      play.scene.balls.fill(work.taps.flatMap((tap) => tap.spot ?? []));
-      const told = play.say(
-        'main',
+      await isBack(
+        play,
+        work,
         n
           ? `Volví. Me tocaste ${times(n)} y no te contesté.`
           : 'Volví. Con la caja puesta no me tocaste.',
+        () => n && play.win('saw'),
       );
-      await play.scene.thaw();
-      if (n) play.win('saw');
-      await told;
-      // None got lost: he gets to them now, one by one.
-      play.scene.balls.take();
       if (again) return;
       await play.say(
         'main',
@@ -62,42 +72,107 @@ export function prologue(): LevelScript {
 
     async solved(play) {
       await callTheWorker(play, 'Golpeá la puerta: ahí atrás hay un worker.');
-      await play.say('worker', 'Soy otro hilo. Dame la misma caja.');
-      const work = await theWorkerDoesIt(play, limit, 'Tocame ahora, mientras él cuenta.');
+      await play.say('worker', 'Soy otro hilo. Dame la misma foto.');
+      const work = await theWorkerDoesIt(play, 'Tocame ahora, mientras él la arregla.');
       await play.say('worker', `Listo. ${comparedToMain(work.ms, mainMs)}`);
       const n = work.taps.length;
       play.win('fixed');
-      await play.say(
-        'main',
-        n ? `Y yo te contesté ${times(n)}, al toque.` : 'Y yo seguí libre: tu página no se trabó.',
+      await heLeaves(
+        play,
+        n
+          ? `Esta la viste aparecer, y yo te contesté ${times(n)}.`
+          : 'Esta la viste aparecer: tu página no se trabó.',
       );
+    },
+
+    // On main it hurts again, for real; on a worker it doesn't.
+    async chooses(play) {
+      let box = 1;
+      play.hang(photo(box));
+      play.show('main', 'Viene otra foto pesada. ¿Quién la arregla?');
+      while ((await play.ask(...WHO)) === 'main') {
+        await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
+        play.show('main', 'Uf, otra vez te dejé esperando. ¿Quién arregla la próxima?');
+        await play.scene.thaw();
+        await play.wait(LOOK_MS);
+        play.hang(photo(++box));
+      }
+      await heDoesIt(play, '¡Bien! Él la arregla y yo sigo libre.');
       await play.scene.workerLeave();
     },
 
-    chooses: (play) => heavyAgain(play, limit),
+    encore: {
+      label: 'Otra vez, con dos fotos',
+      marks: MARKS.prologue,
+      plays: (play, last) => {
+        const goes = last?.goes ?? 1;
+        return twoPhotos(play, [photo(goes * 2), photo(goes * 2 + 1)]);
+      },
+    },
   };
 }
 
-/** How far main gets in `SHORT_MS`, out of what he does in `LONG_MS`: each number costs more. */
-const LIGHTER = 0.65;
-
 /**
- * Another heavy box, a bit lighter than the first one. On main it hurts again, for real; on a
- * worker it doesn't. Whoever gets it second is asked for what the first one did.
+ * The touches of meanwhile are in the air. None got lost: he gets to them now, one by one. As soon
+ * as his hands are free, while he is still telling it, comes the `next` thing.
  */
-async function heavyAgain(play: LevelPlay, known: number): Promise<void> {
-  // Without a first round in this visit, any number that is heavy enough will do.
-  let limit = Math.round((known || 4_500_000) * LIGHTER);
+async function isBack(
+  play: LevelPlay,
+  work: MainWork,
+  text: string,
+  next: () => unknown = () => undefined,
+): Promise<void> {
+  play.scene.balls.fill(work.taps.flatMap((tap) => tap.spot ?? []));
+  const told = play.say('main', text);
+  await play.scene.thaw();
+  await Promise.all([told, next()]);
+  play.scene.balls.take();
+}
+
+/** Two at once, and main can't leave you waiting. Resolves with how long he did. */
+async function twoPhotos(play: LevelPlay, [one, other]: [Picture, Picture]): Promise<number> {
   for (;;) {
-    play.hang(PRIMES_BOX);
-    if ((await whoDoesIt(play, 'Viene otra caja pesada. ¿Quién la hace?')) === 'worker') {
-      await heDoesIt(play, { limit, bravo: '¡Bien! Él cuenta y yo sigo libre.' });
-      await play.scene.workerLeave();
-      return;
+    play.hang(one, { second: other });
+    play.show('main', 'Vienen dos fotos. Que no te deje esperando. ¿Quién las arregla?');
+    const whose = (await play.ask(...WHOSE)) as (typeof WHOSE)[number]['id'];
+    if (whose === 'main') {
+      play.show('main', '¡Ahí van las dos! Prepará el dedo.');
+      await play.wait(LOOK_MS);
+      const work = await play.mainWorks({
+        ms: 2 * SHORT_MS,
+        note: 'Main está ocupado con las dos. ¡Tocalo!',
+      });
+      await isBack(play, work, 'Volví. Hago una por vez: primero una y después la otra.');
+      return work.ms;
     }
-    ({ limit } = await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' }));
-    const told = play.say('main', 'Uf. Otra vez te dejé esperando.');
-    await play.scene.thaw();
-    await told;
+    if (whose === 'both') {
+      play.show('main', 'Una para él y una para mí. ¡Ahí van!');
+      const work = await play.bothWork({
+        ms: SHORT_MS,
+        note: 'Main está ocupado con la suya. Mirá la otra.',
+      });
+      if ('ms' in work) {
+        const { answer, ms } = work;
+        await isBack(play, work, 'Volví. Fuimos a la vez, pero igual te dejé esperando.', () =>
+          play.scene.deliver(answer),
+        );
+        return ms;
+      }
+    } else {
+      play.show('main', '¡Las dos para él! Tocame, que sigo libre.');
+      await play.hand();
+      const work = await play.workerWorks(2 * SHORT_MS);
+      if ('ms' in work) {
+        await play.scene.deliver(work.answer);
+        const n = work.taps.length;
+        await play.say(
+          'main',
+          `Él tardó ${secs(work.ms)}, y yo ${n ? `te contesté ${times(n)}` : 'estuve libre'}.`,
+        );
+        return 0;
+      }
+    }
+    await play.scene.fumble();
+    await tryAnother(play);
   }
 }

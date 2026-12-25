@@ -1,17 +1,8 @@
 import gsap from 'gsap';
-import { DOOR_X, LIGHT_Y, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
+import { DOORSTEP, DOOR_X, LIGHT_Y, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
 import { Balls, createBalls } from './scene.balls';
-import { createBody } from './scene.body';
-import {
-  Answer,
-  ANSWER_W,
-  Box,
-  boxSize,
-  drawAnswer,
-  drawBox,
-  LOCK_Y,
-  PRIMES_BOX,
-} from './scene.box';
+import { Body, createBody } from './scene.body';
+import { Answer, ANSWER_W, Box, boxSize, drawAnswer, drawBox, LOCK_Y } from './scene.box';
 import { createScissors, cutLines, cutWidth, Strips, stripsShape } from './scene.cut';
 import {
   clamp,
@@ -94,12 +85,15 @@ export interface Scene {
   cut(pieces: number): Promise<void>;
   /** This many pieces are done. Drawn right away: the next one is about to start. */
   piece(done: number): void;
-  /** El worker entra (si no estaba) y ataja el trabajo. Resuelve cuando lo tiene. */
-  handToWorker(load?: Load): Promise<void>;
+  /**
+   * El worker entra (si no estaba) y ataja el trabajo. Resuelve cuando lo tiene. With the first one
+   * at something else already, `other` looks out of the door and gets it right there.
+   */
+  handToWorker(load?: Load, to?: Helper): Promise<void>;
   /** The worker is done: the box turns into its answer, and he hands it over to main in a letter. */
-  deliver(answer: Answer): Promise<void>;
+  deliver(answer: Answer, from?: Helper): Promise<void>;
   /** El worker falló: suelta el bloque. */
-  fumble(): Promise<void>;
+  fumble(who?: Helper): Promise<void>;
   /** El worker entra por la puerta sin nada en las manos. */
   workerEnter(): Promise<void>;
   /** He goes back through the door: `terminate()`. */
@@ -148,7 +142,7 @@ export interface Scene {
 }
 
 export interface SceneOptions {
-  /** They all are now. The home page and «Conocé a main» still ask for it. */
+  /** They all are now: it goes away as soon as nobody asks for it. */
   bare?: boolean;
   /**
    * What main juggles while he is free: some balls of his own and your touches (by default), only
@@ -160,6 +154,8 @@ export interface SceneOptions {
 }
 
 export type Who = 'main' | 'worker';
+/** The worker of the scene, or one more. */
+export type Helper = 'worker' | 'other';
 export interface SceneTouch {
   /** The box, only while it hangs. */
   who: Who | 'door' | 'box';
@@ -200,6 +196,7 @@ const POKE_BODY = ['¡jiji!', '¡boing!', '¡cosquillas!'];
 /** Many touches in a row. He is answering them, so he can't say he is busy. */
 const POKE_ANGRY = ['¡de a uno!', '¡uff!', '¡ya va, ya va!'];
 const POKE_WORKER = ['¡a la orden!', '¡boing!', '¡ups!'];
+const WORKER_BREATH = { scaleY: 1.03, scaleX: 0.988, duration: 0.9 };
 /** How much shorter and wider the weight makes them. */
 const SQUAT = 0.12;
 
@@ -241,24 +238,37 @@ export function createScene(
     mouth: $('.jh-main-head .jh-mouth'),
     mouthO: $('.jh-main-head .jh-mouth-o'),
   };
-  const worker = {
-    pose: $('.jh-worker-pose'),
-    contact: $('.jh-worker-contact'),
-    lift: $('.jh-worker-lift'),
-    rig: $('.jh-worker-rig'),
-    all: $('.jh-worker-all'),
-    body: $('.jh-worker-body'),
-    headSpring: $('.jh-worker-headspring'),
-    hat: $('.jh-hat'),
-    held: $('.jh-worker-all .jh-held'),
-    heldBox: $('.jh-worker-all .jh-held-box'),
-    answer: $('.jh-answer'),
-    lids: $$('.jh-worker-pose .jh-eye-lid'),
-    pupils: $$('.jh-worker-pose .jh-pupil'),
-    brows: $$('.jh-worker-pose .jh-brow'),
-    mouth: $('.jh-worker-pose .jh-mouth'),
+  /** The parts of a worker, ready to be moved. */
+  const partsOf = (pose: SVGGElement) => {
+    const one = (cls: string) => pose.querySelector(cls) as SVGGElement;
+    const all = (cls: string) => Array.from(pose.querySelectorAll<SVGElement>(cls));
+    const parts = {
+      pose,
+      contact: one('.jh-worker-contact'),
+      lift: one('.jh-worker-lift'),
+      rig: one('.jh-worker-rig'),
+      all: one('.jh-worker-all'),
+      body: one('.jh-worker-body'),
+      headSpring: one('.jh-worker-headspring'),
+      hat: one('.jh-hat'),
+      held: one('.jh-held'),
+      heldBox: one('.jh-held-box'),
+      answer: one('.jh-answer'),
+      lids: all('.jh-eye-lid'),
+      pupils: all('.jh-pupil'),
+      brows: all('.jh-brow'),
+      mouth: one('.jh-mouth'),
+    };
+    gsap.set([parts.rig, parts.heldBox, parts.answer], { svgOrigin: '0 0' });
+    gsap.set([parts.held, parts.answer], { autoAlpha: 0 });
+    gsap.set([...parts.lids, ...parts.brows, parts.mouth], { transformOrigin: '50% 50%' });
+    return parts;
   };
-  const bodies = {
+  // For another one, if he is ever needed: from the drawing, before anybody moves in it.
+  const twin = $('.jh-worker-pose').cloneNode(true) as SVGGElement;
+  const worker = partsOf($('.jh-worker-pose'));
+  let other: typeof worker | null = null;
+  const bodies: Record<Who, Body> & { other?: Body } = {
     main: createBody('main', main.all, calm),
     worker: createBody('worker', worker.all, calm),
   };
@@ -299,10 +309,10 @@ export function createScene(
   let weight = 1;
   /** A small one, once it is down, doesn't get much smaller. */
   let downScale = 1;
-  /** What is written on the box: on the one that falls, and on the one each of them carries. */
-  const label = (load: Load = PRIMES_BOX) => {
+  /** What the box says: the one that falls, and on whoever is about to get it. */
+  const label = (load: Load = { words: [] }, { heldBox }: { heldBox: SVGGElement } = main) => {
     const box: Box = 'words' in load ? load : { words: load };
-    for (const place of [blockBox, main.heldBox, worker.heldBox]) drawBox(place, box);
+    for (const place of [blockBox, heldBox]) drawBox(place, box);
     const { w, h } = boxSize(box);
     boxW = w;
     boxH = h;
@@ -378,6 +388,7 @@ export function createScene(
   // escena de una vez (ver destroy). Así una escena que vive horas no acumula nada.
   const add = <T>(make: () => T): T => make();
   let blinkCall: gsap.core.Tween | null = null;
+  let blinking: gsap.core.Timeline | null = null;
 
   /** The light is on the worker too: he is coming in, or he has a box. */
   const workerActs = (on: boolean) => svg.classList.toggle('jh-worker-acts', on);
@@ -390,12 +401,9 @@ export function createScene(
   // El origen (los pies del bloque) se fija UNA vez: volver a pasarle svgOrigin a
   // un elemento ya movido hace que GSAP lo "compense" y lo corra de lugar.
   gsap.set([block, letter], { autoAlpha: 0, svgOrigin: '0 0' });
-  gsap.set([worker.rig, worker.heldBox, worker.answer], { svgOrigin: '0 0' });
   gsap.set(door, { svgOrigin: '1014 194' });
-  gsap.set([main.held, worker.held, worker.answer, cord, doneMark], { autoAlpha: 0 });
-  gsap.set([...main.lids, ...worker.lids], { transformOrigin: '50% 50%' });
-  gsap.set([...main.brows, ...worker.brows], { transformOrigin: '50% 50%' });
-  gsap.set([main.mouth, worker.mouth], { transformOrigin: '50% 50%' });
+  gsap.set([main.held, cord, doneMark], { autoAlpha: 0 });
+  gsap.set([...main.lids, ...main.brows, main.mouth], { transformOrigin: '50% 50%' });
   label();
 
   const mainX = () => MAIN_AT.x + r.x.x;
@@ -418,32 +426,16 @@ export function createScene(
   });
 
   // ── Vida ──
+  const breathes = (body: SVGGElement, breath: gsap.TweenVars) =>
+    gsap.to(body, { ...breath, svgOrigin: '0 0', ease: 'sine.inOut', yoyo: true, repeat: -1 });
   if (!calm) {
-    add(() => [
-      gsap.to(main.body, {
-        scaleY: 1.022,
-        scaleX: 0.99,
-        svgOrigin: '0 0',
-        duration: 1.1,
-        ease: 'sine.inOut',
-        yoyo: true,
-        repeat: -1,
-      }),
-      gsap.to(worker.body, {
-        scaleY: 1.03,
-        scaleX: 0.988,
-        svgOrigin: '0 0',
-        duration: 0.9,
-        ease: 'sine.inOut',
-        yoyo: true,
-        repeat: -1,
-      }),
-    ]);
+    breathes(main.body, { scaleY: 1.022, scaleX: 0.99, duration: 1.1 });
+    breathes(worker.body, WORKER_BREATH);
     const blink = () => {
       const lids = [...(faceLocked ? [] : main.lids), ...(workerBusy ? [] : worker.lids)];
       // Not while main is busy: the page could block with the worker's eyes closed.
       if (lids.length && (!busy || busy === 'pieces')) {
-        add(() =>
+        blinking = add(() =>
           gsap
             .timeline()
             .to(lids, { scaleY: 0.08, duration: 0.05, ease: 'power1.in' })
@@ -597,29 +589,51 @@ export function createScene(
     });
     gsap.to(main.mouthO, { attr: { ry: 0.1 }, duration: dur(0.12), overwrite: 'auto' });
   };
+  /**
+   * One more worker. He is drawn like the first one, but for the color of his helmet, and he works
+   * at the door: there is no room for two of them in front of it.
+   */
+  const another = () => {
+    if (other) return other;
+    twin.classList.replace('jh-worker-pose', 'jh-other');
+    worker.pose.before(twin);
+    other = partsOf(twin);
+    bodies.other = createBody('worker', other.all, calm);
+    gsap.set(twin, { autoAlpha: 0 });
+    if (!calm) breathes(other.body, WORKER_BREATH);
+    furnish();
+    return other;
+  };
+  const helper = (who: Helper) => (who === 'other' ? another() : worker);
   /** What someone has on his head is a part of him, and it is drawn there. */
-  const hold = (who: Who, on: boolean) => {
-    gsap.set((who === 'main' ? main : worker).held, { autoAlpha: on ? 1 : 0 });
+  const hold = (who: Who | Helper, on: boolean) => {
     if (on) gsap.set(block, { autoAlpha: 0 });
     if (who === 'main') {
+      gsap.set(main.held, { autoAlpha: on ? 1 : 0 });
       carries = on ? carrying('main', boxW, weight) : null;
       poseMain();
       return;
     }
-    gsap.set(worker.heldBox, { autoAlpha: 1, scale: 1 });
-    gsap.set(worker.answer, { autoAlpha: 0 });
-    bodies.worker.pose(on ? carrying('worker', boxW, weight) : REST.worker);
+    const { held, heldBox, answer } = helper(who);
+    gsap.set(held, { autoAlpha: on ? 1 : 0 });
+    gsap.set(heldBox, { autoAlpha: 1, scale: 1 });
+    gsap.set(answer, { autoAlpha: 0 });
+    bodies[who]?.pose(on ? carrying('worker', boxW, weight) : REST.worker);
   };
-  /** Where the foot of a box that lands on someone's head gets to, before he bends. */
-  const landsOn = (who: Who): Point => ({
-    x: (who === 'main' ? mainX() : set.worker) + CARRY_X,
-    y: FLOOR_Y + carryY(who, 0),
-  });
+  /** Where his feet are, and how big he is seen from here. */
+  const placeOf = (who: Who | Helper) => {
+    if (who === 'other') return { x: set.other, y: FLOOR_Y + DOORSTEP.y, k: DOORSTEP.scale };
+    return { x: who === 'main' ? mainX() : set.worker, y: FLOOR_Y, k: 1 };
+  };
+  /** Where the foot of a box on someone's head is: when it lands (0), or with him bent under it. */
+  const overHead = (who: Who | Helper, squat: number): Point => {
+    const { x, y, k } = placeOf(who);
+    const high = carryY(who === 'main' ? 'main' : 'worker', squat) * (1 - SQUAT * squat);
+    return { x: x + CARRY_X * k, y: y + high * k };
+  };
+  const landsOn = (who: Who | Helper): Point => overHead(who, 0);
   /** And where it is now that he has it. */
-  const carriedBy = (who: Who): Point => {
-    const { squat } = bodies[who].now;
-    return { x: landsOn(who).x, y: FLOOR_Y + carryY(who, squat) * (1 - SQUAT * squat) };
-  };
+  const carriedBy = (who: Who | Helper): Point => overHead(who, bodies[who]?.now.squat ?? 0);
   /** Main's hands do one thing at a time: a box, your touches, a letter and, with none, his ear. */
   const poseMain = () => {
     const free = !drag?.active && !alto && balls.quiet();
@@ -906,11 +920,31 @@ export function createScene(
   };
 
   /** On his head, and hard: whoever is under it gets squashed, the box doesn't. */
-  const placeHeld = (who: Who, [sx, sy]: readonly [number, number]) =>
-    (who === 'main' ? main : worker).held.setAttribute(
+  const placeHeld = (held: SVGGElement, y: number, [sx, sy]: readonly [number, number]) =>
+    held.setAttribute(
       'transform',
-      `translate(${CARRY_X} ${carryY(who, bodies[who].now.squat).toFixed(2)}) scale(${(1 / sx).toFixed(4)} ${(1 / sy).toFixed(4)})`,
+      `translate(${CARRY_X} ${y.toFixed(2)}) scale(${(1 / sx).toFixed(4)} ${(1 / sy).toFixed(4)})`,
     );
+  /** A worker as his pose says, with what moves him besides: his springs. */
+  const dress = (
+    him: typeof worker,
+    { squat, lean }: Body['now'],
+    { sq, rot, head, hat } = { sq: 0, rot: 0, head: 0, hat: 0 },
+  ) => {
+    const low = clamp(sq, -0.3, 0.3) + SQUAT * squat;
+    const size = [1 + low * 0.82, 1 - low] as const;
+    him.all.setAttribute(
+      'transform',
+      `rotate(${(rot + lean).toFixed(2)}) scale(${size[0].toFixed(4)} ${size[1].toFixed(4)})`,
+    );
+    him.headSpring.setAttribute('transform', `rotate(${head.toFixed(2)} 0 40)`);
+    // And his hat goes down to his eyes.
+    him.hat.setAttribute(
+      'transform',
+      `translate(0 ${(14 * squat).toFixed(2)}) rotate(${(hat * (1 - 0.8 * squat)).toFixed(2)} 0 8)`,
+    );
+    placeHeld(him.held, carryY('worker', squat), size);
+  };
 
   const tick = () => {
     const now = performance.now();
@@ -981,26 +1015,19 @@ export function createScene(
       'transform',
       `translate(0 ${(6 * m.squat).toFixed(2)}) rotate(${(r.crown.x * (1 - 0.8 * m.squat) + 9 * m.near).toFixed(2)} 0 4) scale(1 ${(1 - 0.3 * m.squat).toFixed(3)})`,
     );
-    placeHeld('main', mainSize);
+    placeHeld(main.held, carryY('main', m.squat), mainSize);
     const shadow = clamp(1 - alto / 320, 0.4, 1);
     main.contact.setAttribute(
       'transform',
       `translate(${r.x.x.toFixed(2)} 0) scale(${(shadow * (1 + sq * 0.6)).toFixed(3)} ${shadow.toFixed(3)})`,
     );
-    const w = bodies.worker.now;
-    const wsq = clamp(r.wsq.x, -0.3, 0.3) + SQUAT * w.squat;
-    const workerSize = [1 + wsq * 0.82, 1 - wsq] as const;
-    worker.all.setAttribute(
-      'transform',
-      `rotate(${(r.wrot.x + w.lean).toFixed(2)}) scale(${workerSize[0].toFixed(4)} ${workerSize[1].toFixed(4)})`,
-    );
-    worker.headSpring.setAttribute('transform', `rotate(${r.whead.x.toFixed(2)} 0 40)`);
-    // And his hat goes down to his eyes.
-    worker.hat.setAttribute(
-      'transform',
-      `translate(0 ${(14 * w.squat).toFixed(2)}) rotate(${(r.hat.x * (1 - 0.8 * w.squat)).toFixed(2)} 0 8)`,
-    );
-    placeHeld('worker', workerSize);
+    dress(worker, bodies.worker.now, {
+      sq: r.wsq.x,
+      rot: r.wrot.x,
+      head: r.whead.x,
+      hat: r.hat.x,
+    });
+    if (other && bodies.other) dress(other, bodies.other.now);
     lamp.setAttribute('transform', `rotate(${r.lamp.x.toFixed(2)} 470 0)`);
     sway(Math.sin((r.lamp.x * Math.PI) / 180) * FLOOR_Y);
 
@@ -1039,8 +1066,10 @@ export function createScene(
   };
   const pause = (on: boolean) => {
     paused = on;
-    if (on) stop();
-    else start();
+    if (on) {
+      blinking?.progress(1); // main can go on telling things: not with his eyes closed
+      stop();
+    } else start();
   };
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
@@ -1339,8 +1368,8 @@ export function createScene(
         duration: dur(0.25),
         ease: 'power2.out',
       })
-      .set(worker.rig, { x: doorDx, y: -58, scale: 0.78 })
-      .set(worker.contact, { x: doorDx, y: -58 })
+      .set(worker.rig, { x: doorDx, ...DOORSTEP })
+      .set(worker.contact, { x: doorDx, y: DOORSTEP.y })
       .to(worker.pose, { autoAlpha: 1, duration: dur(0.15) })
       .call(() => pop(set.door, 116, '¡voy!', '', 'door'));
     // Dos saltos hasta su lugar, bajando del umbral al piso.
@@ -1389,22 +1418,28 @@ export function createScene(
           ease: 'power2.out',
         })
         .to(worker.rig, { x: doorDx * 0.5, y: -90, duration: dur(0.2), ease: 'power2.out' })
-        .to(worker.rig, {
-          x: doorDx,
-          y: -58,
-          scale: 0.78,
-          duration: dur(0.2),
-          ease: 'power2.in',
-        })
-        .to(worker.contact, { x: doorDx, y: -58, duration: dur(0.4) }, `>-${dur(0.4)}`)
+        .to(worker.rig, { x: doorDx, ...DOORSTEP, duration: dur(0.2), ease: 'power2.in' })
+        .to(worker.contact, { x: doorDx, y: DOORSTEP.y, duration: dur(0.4) }, `>-${dur(0.4)}`)
         .to(worker.pose, { autoAlpha: 0, duration: dur(0.15) })
         .to(door, { scaleX: 1, duration: dur(0.3), ease: 'back.out(1.6)' })
         .set([worker.rig, worker.contact], { x: 0, y: 0, scale: 1 });
     });
 
-  const handToWorker = (load?: Load): Promise<void> =>
+  /** Another one looks out of the door, and there he stays. No-op if he is there already. */
+  let atDoor = false;
+  const looksOut = (tl: gsap.core.Timeline) => {
+    if (atDoor) return;
+    atDoor = true;
+    tl.call(() => cue({ kind: 'door' }))
+      .to(door, { scaleX: 0.12, duration: dur(0.25), ease: 'power2.out' })
+      .to(twin, { autoAlpha: 1, duration: dur(0.15) })
+      .call(() => pop(set.other, 116, '¡voy!', '', 'door'));
+  };
+
+  const handToWorker = (load?: Load, to: Helper = 'worker'): Promise<void> =>
     new Promise((resolve) => {
-      label(load);
+      const him = helper(to);
+      label(load, him);
       hanging = null;
       svg.classList.remove('jh-hanging');
       gsap.set([cord, doneMark], { autoAlpha: 0 });
@@ -1414,48 +1449,51 @@ export function createScene(
       reaction?.kill();
       reaction = null;
       workerIsBusy(true);
-      const lands = landsOn('worker');
+      const lands = landsOn(to);
+      const { x, k } = placeOf(to);
       const tl = add(() => gsap.timeline({ onComplete: resolve }));
       workerTl = tl;
-      enterDoor(tl);
+      if (to === 'other') looksOut(tl);
+      else enterDoor(tl);
       // He sees it coming, with his arms up: this is what he is here for.
       tl.call(() => {
-        bodies.worker.pose(carrying('worker', boxW, 0));
-        workerLookAt = { x: set.worker, y: 0 };
+        bodies[to]?.pose(carrying('worker', boxW, 0));
+        if (to === 'worker') workerLookAt = { x, y: 0 };
       })
         .set(block, {
           autoAlpha: 1,
           x: lands.x,
           y: calm ? lands.y : skyY(),
           rotation: 3,
-          scale: 1,
+          scale: k,
         })
-        .to(worker.brows, { y: -5, duration: dur(0.12) })
+        .to(him.brows, { y: -5, duration: dur(0.12) })
         .to(
           block,
           { y: lands.y, rotation: 0, duration: dur(0.32), ease: 'power2.in' },
           `+=${dur(0.08)}`,
         )
         .call(() => {
-          hold('worker', true);
-          if (!calm) r.wsq.v += 3;
-          impacto(set.worker, lands.y, 0.35);
+          hold(to, true);
+          if (!calm && to === 'worker') r.wsq.v += 3;
+          impacto(x, lands.y, 0.35);
           cue({ kind: 'catch' });
           workerLookAt = null;
         })
-        .to(worker.brows[0], { rotation: 16, y: 3, duration: dur(0.12) }, `+=${dur(0.14)}`)
-        .to(worker.brows[1], { rotation: -16, y: 3, duration: dur(0.12) }, '<')
+        .to(him.brows[0], { rotation: 16, y: 3, duration: dur(0.12) }, `+=${dur(0.14)}`)
+        .to(him.brows[1], { rotation: -16, y: 3, duration: dur(0.12) }, '<')
         .call(() => {
           if (calm) return;
           // While he counts, the two of them tremble and the box throws sparks.
           jitter = gsap.fromTo(
-            worker.lift,
+            him.lift,
             { x: -1.3 },
             { x: 1.3, duration: 0.05, yoyo: true, repeat: -1, ease: 'sine.inOut' },
           );
           const spark = () => {
-            const at = carriedBy('worker');
-            sparks(at.x + (seeded(performance.now()) - 0.5) * boxW * 0.8, at.y - 70, fx, 3);
+            const at = carriedBy(to);
+            const side = (seeded(performance.now()) - 0.5) * boxW * 0.8;
+            sparks(at.x + side * k, at.y - 70 * k, fx, 3);
             sparkCall = gsap.delayedCall(0.18, spark);
           };
           spark();
@@ -1467,18 +1505,22 @@ export function createScene(
     sparkCall?.kill();
     jitter = null;
     sparkCall = null;
-    gsap.set(worker.lift, { x: 0 });
+    for (const him of [worker, other]) if (him) gsap.set(him.lift, { x: 0 });
   };
 
-  const deliver = (answer: Answer): Promise<void> =>
+  const deliver = (answer: Answer, from: Helper = 'worker'): Promise<void> =>
     new Promise((done) => {
       stopWork();
       workerTl?.kill();
-      drawAnswer(worker.answer, answer);
-      const up = landsOn('worker');
-      const walk = walked ? 0 : clamp(set.worker + GIVES.x - rightHand().x, 0, WALK);
-      walked = true;
-      const gives = { x: set.worker + GIVES.x - walk, y: FLOOR_Y + GIVES.y };
+      const him = helper(from);
+      drawAnswer(him.answer, answer);
+      const up = landsOn(from);
+      const { x, k } = placeOf(from);
+      // From the door there is nowhere to walk: the first one is in front of it.
+      const walks = from === 'worker' && !walked;
+      const walk = walks ? clamp(set.worker + GIVES.x - rightHand().x, 0, WALK) : 0;
+      walked ||= walks;
+      const gives = { x: x + GIVES.x * k - walk, y: FLOOR_Y + GIVES.y };
       /** The letter goes to wherever main's hand is by then: you may be giving him something. */
       const way = { gone: 0 };
       const fly = () => {
@@ -1499,12 +1541,12 @@ export function createScene(
         });
         workerTl = tl;
         // Done: he stands up straight and the box turns into its answer, for you to read.
-        tl.call(() => bodies.worker.pose(carrying('worker', ANSWER_W, 0)), [], 0)
-          .to(worker.brows, { rotation: 0, y: 0, duration: dur(0.2) }, 0)
-          .to(worker.heldBox, { scale: 0, duration: dur(0.16), ease: 'back.in(2)' }, 0)
-          .set(worker.heldBox, { autoAlpha: 0 })
+        tl.call(() => bodies[from]?.pose(carrying('worker', ANSWER_W, 0)), [], 0)
+          .to(him.brows, { rotation: 0, y: 0, duration: dur(0.2) }, 0)
+          .to(him.heldBox, { scale: 0, duration: dur(0.16), ease: 'back.in(2)' }, 0)
+          .set(him.heldBox, { autoAlpha: 0 })
           .fromTo(
-            worker.answer,
+            him.answer,
             { autoAlpha: 1, scale: 0.2 },
             { scale: 1, duration: dur(0.24), ease: 'back.out(2)' },
           )
@@ -1518,9 +1560,9 @@ export function createScene(
           )
           // It goes in a letter, down first and then out: at his side there may be a window.
           .addLabel('gives', `+=${SHOWN_S}`)
-          .to(worker.answer, { scale: 0.3, duration: dur(0.14), ease: 'power2.in' }, 'gives')
-          .call(() => bodies.worker.pose(GIVE), [], '>')
-          .set(worker.answer, { autoAlpha: 0 }, '<')
+          .to(him.answer, { scale: 0.3, duration: dur(0.14), ease: 'power2.in' }, 'gives')
+          .call(() => bodies[from]?.pose(GIVE), [], '>')
+          .set(him.answer, { autoAlpha: 0 }, '<')
           .set(letter, { autoAlpha: 1, x: up.x, y: up.y - 20, scale: 0.8, rotation: 0 }, '<')
           .to(letter, { x: gives.x + walk, duration: dur(0.26), ease: 'power2.in' }, '<')
           .to(
@@ -1550,7 +1592,7 @@ export function createScene(
           .to(letter, { rotation: 6, duration: dur(0.3) }, '<')
           .call(() => {
             if (!calm) r.sq.v += 2.5;
-            bodies.worker.pose(REST.worker);
+            bodies[from]?.pose(REST.worker);
           })
           .to([worker.rig, worker.contact], { x: 0, duration: dur(walk ? 0.3 : 0.001) }, '<')
           .to(letter, { scale: 0, duration: dur(0.2), ease: 'back.in(2)' }, `<${dur(0.4)}`)
@@ -1563,12 +1605,15 @@ export function createScene(
       });
     });
 
-  const fumble = (): Promise<void> =>
+  const fumble = (who: Helper = 'worker'): Promise<void> =>
     new Promise((done) => {
       stopWork();
       workerTl?.kill();
-      const from = carriedBy('worker');
-      hold('worker', false);
+      const { brows, mouth } = helper(who);
+      const from = carriedBy(who);
+      const { x, k } = placeOf(who);
+      const falls = who === 'worker' ? x + set.slips : x;
+      hold(who, false);
       add(() => {
         workerTl = gsap
           .timeline({
@@ -1577,27 +1622,27 @@ export function createScene(
               done();
             },
           })
-          .set(block, { autoAlpha: 1, ...from, rotation: 0, scale: 1 })
+          .set(block, { autoAlpha: 1, ...from, rotation: 0, scale: k })
           .call(() => cue({ kind: 'fumble' }))
           .to(block, {
-            x: set.worker + set.slips,
+            x: falls,
             y: FLOOR_Y + 14,
             rotation: Math.sign(set.slips) * 70,
             duration: dur(0.4),
             ease: 'power2.in',
           })
           // Nobody smiles at a box on the floor.
-          .to(worker.mouth, { scaleY: -1, duration: dur(0.12) }, '<')
-          .to(worker.brows[0], { rotation: -18, y: -2, duration: dur(0.12) }, '<')
-          .to(worker.brows[1], { rotation: 18, y: -2, duration: dur(0.12) }, '<')
+          .to(mouth, { scaleY: -1, duration: dur(0.12) }, '<')
+          .to(brows[0], { rotation: -18, y: -2, duration: dur(0.12) }, '<')
+          .to(brows[1], { rotation: 18, y: -2, duration: dur(0.12) }, '<')
           .call(() => {
-            dust(set.worker + set.slips, FLOOR_Y, 8, 80);
-            impacto(set.worker + set.slips, FLOOR_Y, 0.5);
-            pop(set.worker, FLOOR_Y - 220, '¡uy!');
+            dust(falls, FLOOR_Y, 8, 80);
+            impacto(falls, FLOOR_Y, 0.5);
+            pop(x, FLOOR_Y - 220, '¡uy!');
           })
           .to(block, { autoAlpha: 0, duration: dur(0.4) }, '+=0.8')
-          .to(worker.brows, { rotation: 0, y: 0, duration: dur(0.2) }, '<')
-          .to(worker.mouth, { scaleY: 1, duration: dur(0.2) }, '<');
+          .to(brows, { rotation: 0, y: 0, duration: dur(0.2) }, '<')
+          .to(mouth, { scaleY: 1, duration: dur(0.2) }, '<');
       });
     });
 
@@ -1647,17 +1692,23 @@ export function createScene(
     workerLookAt = null;
     workerIn = startsIn;
     walked = listening = false;
-    hold('worker', false);
+    atDoor = false;
     invite(false);
     tray.show(false);
-    gsap.killTweensOf([block, letter, worker.pose, door, worker.mouth, ...worker.brows]);
-    gsap.killTweensOf([worker.rig, worker.contact, worker.heldBox, worker.answer]);
+    gsap.killTweensOf([block, letter, door]);
     gsap.set([block, letter, cord], { autoAlpha: 0 });
-    gsap.set(worker.contact, { x: 0, y: 0 });
-    gsap.set(worker.pose, { autoAlpha: startsIn ? 1 : 0 });
-    gsap.set(worker.rig, { x: 0, y: 0, scale: 1 });
-    gsap.set(worker.brows, { rotation: 0, y: 0 });
-    gsap.set(worker.mouth, { scaleY: 1 });
+    for (const who of ['worker', 'other'] as const) {
+      if (who === 'other' && !other) continue;
+      const him = helper(who);
+      hold(who, false);
+      gsap.killTweensOf([him.pose, him.rig, him.contact, him.heldBox, him.answer]);
+      gsap.killTweensOf([him.mouth, ...him.brows]);
+      gsap.set(him.contact, { x: 0, y: 0 });
+      gsap.set(him.pose, { autoAlpha: startsIn && who === 'worker' ? 1 : 0 });
+      gsap.set(him.rig, { x: 0, y: 0, scale: 1 });
+      gsap.set(him.brows, { rotation: 0, y: 0 });
+      gsap.set(him.mouth, { scaleY: 1 });
+    }
     gsap.set(door, { scaleX: 1 });
     fx.replaceChildren();
     lastPop.clear();
@@ -1691,6 +1742,8 @@ export function createScene(
   const furnish = () => {
     const at = `translate(${set.worker} ${WORKER_AT.y})`;
     worker.pose.setAttribute('transform', at);
+    const { x, y, k } = placeOf('other');
+    twin.setAttribute('transform', `translate(${x} ${y}) scale(${k})`);
     $('.jh-door-at').setAttribute('transform', `translate(${set.door - DOOR_X} 0)`);
     swayed = NaN;
     tray.place(set.tray);

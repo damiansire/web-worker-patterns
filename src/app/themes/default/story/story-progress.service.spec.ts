@@ -78,6 +78,16 @@ describe('StoryProgress', () => {
     }
   });
 
+  it('cómo salió un nivel se guarda para la próxima, también si ya se tenía entero', () => {
+    const progress = load();
+    expect(progress.markOf(PROLOGUE_ID)).toBeNull();
+    progress.leaveMark(PROLOGUE_ID, 2400, false);
+    expect(load().markOf(PROLOGUE_ID)).toEqual({ last: 2400, goes: 1 });
+    // Played with an older version of the game: this can't be the first time.
+    progress.leaveMark('02-main-thread', 25, true);
+    expect(load().markOf('02-main-thread')).toEqual({ last: 25, goes: 2 });
+  });
+
   it('una lección se abre, queda a medias y se marca al usarla', () => {
     const progress = load();
     const id = '04-offloading-computation';

@@ -1,6 +1,15 @@
-import { comparedToMain } from '../story.taps';
-import { callTheWorker, LevelScript, theBoxFalls, theWorkerDoesIt } from './level.beats';
-import type { Thing } from './level.page';
+import { Picture } from '../../../../core/domain/workers/photo.pictures';
+import {
+  album,
+  callTheWorker,
+  heLeaves,
+  LevelScript,
+  LOOK_MS,
+  theBoxFalls,
+  theWorkerDoesIt,
+} from './level.beats';
+import { MARKS } from './level.marks';
+import type { Animated, Movers, Thing } from './level.page';
 import { Choice, LevelPlay } from './level.play';
 
 /** Long enough to see whether the sign goes on or stops. */
@@ -17,25 +26,69 @@ const BETS: readonly (Choice & { id: Bet })[] = [
   { id: 'drop', label: 'No sé' },
 ];
 
-/** Main is back. Being wrong takes nothing away: it is just what you came to see. */
-const BACK: Readonly<Record<Bet, string>> = {
-  clock: '¡Le diste! Se frenó mi reloj: lo muevo con JavaScript.',
-  fan: 'El ventilador siguió. Se frenó mi reloj: lo muevo con JavaScript.',
-  strip: 'La tira siguió. Se frenó mi reloj: lo muevo con JavaScript.',
-  drop: 'Volví. Se frenó mi reloj: lo muevo con JavaScript.',
-};
+/**
+ * What moves the clock and the fan in the encore, and what comes of it: another thing each time. It
+ * is written under them, so there is no need to guess.
+ */
+const SWAPS: readonly { movers: Movers; ask: string; answer: Bet; right: string; wrong: string }[] =
+  [
+    {
+      movers: { clock: 'CSS', fan: 'JavaScript' },
+      ask: 'Los cambié: mirá abajo de cada uno. ¿Qué se frena?',
+      answer: 'fan',
+      right: '¡Le diste! El ventilador va con JavaScript: lo muevo yo.',
+      wrong: 'Se frenó el ventilador: ahora va con JavaScript, lo muevo yo.',
+    },
+    {
+      movers: { clock: 'CSS', fan: 'CSS' },
+      ask: 'Hoy los dos van con CSS. ¿Qué se frena?',
+      answer: 'drop',
+      right: '¡Eso! Nada se frenó: con CSS no me necesitan.',
+      wrong: 'No se frenó nada: con CSS no me necesitan.',
+    },
+    {
+      movers: { clock: 'JavaScript', fan: 'JavaScript' },
+      ask: 'Hoy los dos van con JavaScript. ¿Qué sigue andando?',
+      answer: 'strip',
+      right: '¡Le diste! La tira no me necesita. Los otros sí.',
+      wrong: 'Siguió la tira: no me necesita. Los otros dos, sí.',
+    },
+  ];
+/** Two animations of CSS that look alike: one of them has to be painted again, by main. */
+const PAIRS: readonly { bars: readonly Animated[]; stops: Animated }[] = [
+  { bars: ['width', 'transform'], stops: 'width' },
+  { bars: ['opacity', 'left'], stops: 'left' },
+];
+
+/**
+ * Main is back, and he asks about what you noticed. Being wrong takes nothing away: it is just what
+ * you came to see.
+ */
+function back(bet: Bet, slid: boolean): string {
+  if (bet === 'clock') {
+    return slid
+      ? '¡Le diste! Y la tira te siguió. ¿Quién la movía?'
+      : '¡Le diste! Se frenó mi reloj. ¿Quién movía lo demás?';
+  }
+  return slid
+    ? 'Se frenó mi reloj y la tira te siguió. ¿Quién la movía?'
+    : 'Se frenó mi reloj y lo demás siguió. ¿Quién lo movía?';
+}
 
 /**
  * "Lo que no se congela": you bet on what is going to stop, and you see it. The rest goes on with
  * main busy, so there is somebody else behind it.
  */
 export function fan(): LevelScript {
-  let limit = 0;
-  let mainMs = 0;
+  const photo = album(3);
+  /** Of the two questions, how many were answered right the first time. */
+  let hits: number | null = null;
 
   return {
+    mark: () => hits,
+
     missing: 'Te falta la primera estrella: mirá qué se frena.',
-    goodbye: 'Listo. Lo que no puede frenarse, lo mueve el compositor.',
+    goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
 
     known: everythingIsKnown,
 
@@ -43,6 +96,7 @@ export function fan(): LevelScript {
 
     async happens(play, again) {
       const work = await theBoxFalls(play, {
+        job: photo(0),
         ask: '¿Qué se va a frenar cuando caiga la caja? Tocalo.',
         choices: BETS,
         ready: '¡Ahí va! Andá deslizando la tira.',
@@ -50,25 +104,25 @@ export function fan(): LevelScript {
         before: () => play.wait(1400),
         again,
       });
-      limit = work.limit;
-      mainMs = work.ms;
-      const told = play.say('main', BACK[work.answer as Bet]);
+      hits = work.answer === 'clock' ? 1 : 0;
+      const told = play.say('main', back(work.answer as Bet, play.page.slid()));
       play.page.credit('clock', 'main');
       await play.scene.thaw();
       play.win('saw');
       await told;
       const drum = work.music === 'cut';
-      await play.say('main', whoElse(play.page.slid(), drum));
+      if (drum) await play.say('main', '¿Oíste? Mi música se cortó y el tambor no.');
       play.meetCompositor();
       await play.wait(1000);
-      const his = play.say('compositor', 'Yo, el compositor: otro hilo del navegador.');
+      const his = play.say(
+        'compositor',
+        'Yo, el compositor: otro hilo. Muevo lo que ya está pintado.',
+      );
       play.page.credit('fan', 'compositor');
       play.page.credit('strip', 'compositor');
-      await his;
-      await play.say('compositor', 'Muevo lo que ya está pintado. Pintar, no sé.');
-      // That one, look: it goes round again while he says it.
+      // The one that told how long main was away is his, too: it goes round again.
       play.ring.set(RING_MS);
-      await play.say('compositor', 'El aro de la esquina también lo muevo yo.');
+      await his;
       play.ring.set(null);
       if (drum) await play.say('compositor', 'El tambor no: ese lo toca el hilo de audio.');
       play.page.forgetBet();
@@ -76,27 +130,72 @@ export function fan(): LevelScript {
 
     async solved(play) {
       await callTheWorker(play, 'Ahora la misma caja, con un worker.');
-      const work = await theWorkerDoesIt(play, limit, 'Mirá tu página: no se frena nada.');
+      await theWorkerDoesIt(play, 'Mirá tu página: no se frena nada.');
       play.win('fixed');
-      await play.say('worker', `Listo. ${comparedToMain(work.ms, mainMs)}`);
-      await play.say('main', 'Y yo libre: el reloj no se frenó nunca.');
-      await play.scene.workerLeave();
+      await heLeaves(play, 'Listo, y mi reloj no se frenó: yo estuve libre.');
     },
 
-    chooses: sign,
+    async chooses(play) {
+      const mistakes = await sign(play, photo);
+      if (hits !== null && !mistakes) hits += 1;
+    },
+
+    encore: {
+      label: 'Otra vez, al revés',
+      marks: MARKS.fan,
+      async plays(play, last) {
+        const go = (last?.goes ?? 1) - 1;
+        const again = { clock: photo(2 * go + 2), sign: photo(2 * go + 3) };
+        play.compositor.set('out');
+        const first = await swapped(play, SWAPS[go % SWAPS.length], again.clock);
+        const second = await alike(play, PAIRS[go % PAIRS.length], again.sign);
+        return Number(first) + Number(second);
+      },
+    },
   };
 }
 
-/** Main asks about what you noticed: what you were sliding and, with the sound on, the drum. */
-function whoElse(slid: boolean, drum: boolean): string {
-  if (slid) {
-    return drum
-      ? 'La tira te siguió, y el tambor también. ¿Quién más hay?'
-      : 'La tira te siguió. ¿Quién la movía, si yo estaba ocupado?';
-  }
-  return drum
-    ? '¿Oíste? Mi música se cortó y el tambor no. ¿Quién más hay?'
-    : '¿Y quién movía el ventilador, si yo estaba ocupado?';
+/** The same three things, moved by others: you say what the box is going to do to them. */
+async function swapped(play: LevelPlay, swap: (typeof SWAPS)[number], photo: Picture) {
+  play.page.drive(swap.movers);
+  play.hang(photo);
+  play.show('main', swap.ask);
+  const bet = await play.ask(...BETS.map((c) => (c.id === 'drop' ? { ...c, label: 'Nada' } : c)));
+  play.show('main', '¡Ahí va!');
+  await play.wait(1000);
+  await play.mainWorks({ ms: SIGN_MS, note: 'Main está ocupado. ¿Qué se mueve?' });
+  const right = bet === swap.answer;
+  const told = play.say('main', right ? swap.right : swap.wrong);
+  await play.scene.thaw();
+  if (right) play.scene.celebrate('main');
+  await told;
+  play.page.forgetBet();
+  return right;
+}
+
+/** Not everything that goes with CSS is the compositor's: it depends on what it changes. */
+async function alike(play: LevelPlay, { bars, stops }: (typeof PAIRS)[number], photo: Picture) {
+  play.page.load(bars);
+  play.hang(photo);
+  play.show('main', 'Estas dos van con CSS. ¿Cuál se frena?');
+  const bet = await play.ask(...bars.map((id) => ({ id, label: id })), {
+    id: 'none',
+    label: 'Ninguna',
+  });
+  play.show('main', '¡Ahí va!');
+  await play.wait(1000);
+  await play.mainWorks({ ms: SIGN_MS, note: 'Main está ocupado. ¿Cuál sigue?' });
+  const right = bet === stops;
+  const why = 'hay que pintar de nuevo, y pinto yo.';
+  const told = play.say(
+    'main',
+    right ? `¡Esa! Con ${stops} ${why}` : `Se frenó ${stops}: ahí ${why}`,
+  );
+  await play.scene.thaw();
+  if (right) play.scene.celebrate('main');
+  await told;
+  await play.say('compositor', 'Con transform y opacity, yo: muevo lo ya pintado.');
+  return right;
 }
 
 function everythingIsKnown(play: LevelPlay): void {
@@ -112,11 +211,14 @@ function moves(play: LevelPlay, by: 'main' | 'css' | null): void {
   play.cranks.set(by === 'css');
 }
 
-/** Who has to move something that can't stop: main with JavaScript, or the compositor with CSS. */
-async function sign(play: LevelPlay): Promise<void> {
-  for (;;) {
+/**
+ * Who has to move something that can't stop: main with JavaScript, or the compositor with CSS.
+ * Resolves with how many times it was main.
+ */
+async function sign(play: LevelPlay, photo: (box: number) => Picture): Promise<number> {
+  play.show('main', 'Este «cargando» no puede frenarse. ¿Quién lo mueve?');
+  for (let box = 1; ; box++) {
     moves(play, null);
-    play.show('main', 'Este «cargando» no puede frenarse. ¿Quién lo mueve?');
     const by = await play.ask(
       { id: 'main', label: 'Main, con JavaScript', who: 'main' },
       { id: 'css', label: 'El compositor, con CSS', who: 'compositor' },
@@ -124,17 +226,21 @@ async function sign(play: LevelPlay): Promise<void> {
     moves(play, by === 'css' ? 'css' : 'main');
     play.show('main', 'A ver: me cae otra caja…');
     await play.wait(1300);
-    await play.mainWorks({ ms: SIGN_MS, note: 'Main está ocupado. ¿Sigue girando?' });
+    await play.mainWorks({
+      job: photo(box),
+      ms: SIGN_MS,
+      note: 'Main está ocupado. ¿Sigue girando?',
+    });
     if (by === 'css') {
       const told = play.say('main', 'Siguió girando sin mí: esa era.');
       await play.scene.thaw();
       play.win('knows');
       play.scene.celebrate('main');
       await told;
-      return;
+      return box - 1;
     }
-    const told = play.say('main', 'Se frenó conmigo. Probá la otra.');
+    play.show('main', 'Se frenó conmigo. ¿Quién lo mueve, entonces?');
     await play.scene.thaw();
-    await told;
+    await play.wait(LOOK_MS);
   }
 }

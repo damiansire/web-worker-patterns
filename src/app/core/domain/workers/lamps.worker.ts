@@ -1,10 +1,12 @@
 /// <reference lib="webworker" />
 import { drawLamps, LampPalette, LampsCommand, LampSize, LampsReport } from './lamps.worker.logic';
+import { fixPhoto } from './photo.worker.logic';
 
 /**
  * The worker of "Tic, tac": its own setInterval lights its own row of lamps, and it paints them
  * itself on a canvas the page handed over. Nothing here waits for main: with main busy, the lamps
  * keep lighting. Each tick is reported with its hour, so the page can say how many there were.
+ * But he is a thread too: with a heavy job of his own, it is his clock that waits.
  */
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let size: LampSize = { width: 0, height: 0 };
@@ -83,6 +85,12 @@ addEventListener('message', ({ data }: MessageEvent<LampsCommand>) => {
     case 'reset':
       reset();
       break;
+    case 'work': {
+      const strips = fixPhoto(data.job);
+      while (!strips.next().done);
+      report({ type: 'worked' });
+      break;
+    }
     case 'retitle':
       retitle(data.title);
       break;

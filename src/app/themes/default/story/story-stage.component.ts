@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -16,41 +17,60 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { EXAMPLES } from '../../../core/domain/examples/examples.registry';
-import { countPrimesFor } from '../../../core/domain/workers/primes.worker.logic';
+import { createChoresWorker } from '../../../core/domain/workers/chores.factory';
+import { firstOnes, sortFor } from '../../../core/domain/workers/chores.worker.logic';
+import { createPhotoWorker } from '../../../core/domain/workers/photo.factory';
+import { fixPhoto } from '../../../core/domain/workers/photo.worker.logic';
 import { readStored, writeStored } from '../../../core/utils/safe-storage';
 import { ThemeService } from '../../../theming/theme.service';
+import { AskButton } from './ask-button.component';
 import { LevelBars } from './level/level-bars.component';
 import { LevelCode } from './level/level-code.component';
 import { LevelCompositor } from './level/level-compositor.component';
 import { LevelFace } from './level/level-face.component';
-import { LevelHelp } from './level/level-help.component';
 import { whoActs } from './level/level.light';
 import { LevelPage } from './level/level-page.component';
 import { LevelStar } from './level/level-star.component';
 import { INSETS, placeOver, SidePlace, sidePlaceFor, View, viewFor } from './level/level.layout';
-import { Choice, LevelPlay, Speaker } from './level/level.play';
-import { LEVEL_SCRIPTS, playLevel } from './level/level.scripts';
+import { Choice, LevelPlay, Line, Speaker } from './level/level.play';
+import { MARKS } from './level/level.marks';
+import { LEVEL_SCRIPTS, playLevel, Way } from './level/level.scripts';
 import { Piece, pieces } from './level/level.words';
+import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
 import { MAIN_AT } from './scene/scene.art';
+import { Box } from './scene/scene.box';
 import { cutLines, cutWidth } from './scene/scene.cut';
-import { SETS } from './scene/scene.sets';
+import { SetName, SETS } from './scene/scene.sets';
 import { StoryProgress } from './story-progress.service';
+import { StorySigns } from './story-signs.component';
+import type { Mark } from './story.save';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, ScriptedScene } from './story.levels';
-import { GOALS, countStars, StarId } from './story.stars';
+import { LEVEL_THINGS, tells, ThingId } from './story.signs';
+import { GOALS, countStars, StarId, starsTell } from './story.stars';
 
+/** What no sign should cover, if there is room for it somewhere else. */
+const BETTER_SEEN =
+  '.jh-crown, .jh-main-head, .jh-hat, .jh-worker-head, .jh-badge, .jh-plaque, ' +
+  '.jh-print, .jh-lock, .jh-block-words, .jh-tray-front, .jh-card, .lv-compositor .him, ' +
+  '.lv-page .top b, .lv-page .sheet, .lv-page .lamps, .lv-page .shows, ' +
+  '.lv-page .taps :is(li:not(.goal), b), .lv-bars .sum';
+
+/** On a phone, who else comes to these levels needs a place too. */
+const CROWDED: Partial<Record<ScriptedScene, SetName>> = { fan: 'trio', counter: 'pair' };
 /** Where main looks when the compositor talks: about there, in both views. */
 const COMPOSITOR_AT = { x: 720, y: 480 };
 
-/** The job of the box: the same worker the lessons use to count primes. */
-const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
+/** Sorting is one single call: there is nowhere to stop in the middle of it. */
+const LIST_BOX: Box = { words: ['ordenar', 'la lista'], locked: true };
+/** How many names are shown of it, once it is sorted. */
+const NAMES = 3;
 
 /**
  * The screen of a level with a scene. What happens is written in its script
  * (`level/level.scripts.ts`) and played by `LevelPlay`; this component puts it on the screen:
- *  - the title with the three stars, and at hand a pause, the sound, the help and the code;
+ *  - the title with the three stars, and at hand a pause, the sound, the "?" and the code;
  *  - the stage, as wide as there is room: the scene, what is said next to whoever says it, "tu
  *    página" and the button for what you can do now;
  *  - under it, what each thread did in that round, as two bars;
@@ -64,14 +84,16 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-stage',
   imports: [
+    AskButton,
+    NgTemplateOutlet,
     RouterLink,
     LevelBars,
     LevelCode,
     LevelCompositor,
     LevelFace,
-    LevelHelp,
     LevelPage,
     LevelStar,
+    StorySigns,
   ],
   host: { '(document:keydown.escape)': 'escape()' },
   template: `
@@ -79,10 +101,11 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
       #root
       class="lv"
       [attr.data-view]="view()"
-      [attr.data-panel]="panel() ? place() : null"
+      [attr.data-panel]="code() ? place() : null"
       [attr.data-talking]="talking()"
       [attr.data-scene]="scene()"
       [attr.data-lit]="lit()"
+      [class.is-asking]="asking()"
     >
       <header class="lv-head">
         <h1 class="lv-title">{{ level().title }}</h1>
@@ -90,8 +113,8 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
           type="button"
           class="lv-stars"
           [attr.aria-label]="'Tenés ' + starCount() + ' de 3 estrellas. Ver cómo se ganan'"
-          [attr.aria-expanded]="panel() === 'help'"
-          (click)="open('help')"
+          [attr.aria-pressed]="asking() && asked() === 'stars'"
+          (click)="askStars($event)"
         >
           @for (star of stars(); track star.id) {
             <default-level-star
@@ -113,7 +136,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
           </button>
           <button
             type="button"
-            class="pp-btn pp-btn--icon lv-roomy"
+            class="pp-btn pp-btn--icon"
             [attr.aria-pressed]="soundOn()"
             aria-label="Música y sonidos"
             [title]="soundOn() ? 'Silenciar' : 'Activar el sonido'"
@@ -128,27 +151,33 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
               }
             </svg>
           </button>
-          <button
-            type="button"
-            class="pp-btn pp-btn--icon lv-roomy"
-            [attr.aria-expanded]="panel() === 'help'"
-            aria-label="Qué es cada cosa"
-            title="Qué es cada cosa"
-            (click)="open('help')"
-          >
-            <b aria-hidden="true">?</b>
-          </button>
+          @if (view() === 'wide') {
+            <ng-container [ngTemplateOutlet]="ask" />
+          }
           <button
             type="button"
             class="pp-btn lv-code-btn"
             [class.is-new]="codeIsNew()"
-            [attr.aria-expanded]="panel() === 'code'"
-            (click)="open('code')"
+            [attr.aria-expanded]="code()"
+            title="Código"
+            (click)="toggleCode()"
           >
-            Código
+            <span>Código</span>
+            <!-- On a phone, where the word doesn't fit. -->
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 6l-6 6 6 6M16 6l6 6-6 6" />
+            </svg>
           </button>
         </div>
       </header>
+      <ng-template #ask>
+        <default-ask-button
+          class="lv-ask"
+          [open]="asking()"
+          [off]="play()?.iced() ?? false"
+          (pressed)="toggleAsk($event)"
+        />
+      </ng-template>
 
       <div #set class="lv-set">
         <!-- The talk: what is said, next to whoever says it. -->
@@ -166,7 +195,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
             class="pp-bubble lv-bubble"
             [class.pp-bubble--violet]="line()?.who === 'worker'"
             [class.pp-bubble--ice]="line()?.who === 'note'"
-            [class.is-back]="play()?.before()?.who === 'note'"
+            [class.is-back]="!asking() && play()?.before()?.who === 'note'"
           >
             <svg class="pp-bubble-tail lv-tail" viewBox="0 0 80 40" aria-hidden="true">
               <path d="M0 4L76 24L0 34" />
@@ -194,7 +223,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
                 }
               </p>
             }
-            @if (play()?.reading()) {
+            @if (!asking() && play()?.reading()) {
               <button type="button" class="lv-read" aria-label="Ya lo leí, seguir" (click)="skip()">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l9 7-9 7z" /></svg>
               </button>
@@ -221,6 +250,9 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
           <button #mainKey type="button" class="lv-main-key" (click)="touchMain($event)">
             Tocar a main
           </button>
+          @if (view() === 'tall') {
+            <ng-container [ngTemplateOutlet]="ask" />
+          }
         </section>
 
         <default-level-page
@@ -228,21 +260,31 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
           [scene]="scene()"
           [iced]="play()?.iced() ?? false"
           [round]="rounds().at(-1) ?? null"
+          [sheets]="play()?.sheets() ?? []"
           [ring]="play()?.ring() ?? null"
           [goal]="play()?.goal() ?? null"
           [picks]="picks()"
           [calm]="calm"
-          [attr.inert]="behind()"
+          [attr.inert]="asking() ? '' : behind()"
           (picked)="choose($event.choice, $event.event)"
           (touched)="touchPage($event)"
           (tick)="play()?.tick($event.lane, $event.at)"
         />
 
-        <default-level-bars class="lv-bars" [rounds]="rounds()" [worker]="workerIsIn()" />
+        <default-level-bars
+          class="lv-bars"
+          [rounds]="rounds()"
+          [worker]="workerIsIn()"
+          [last]="lastText()"
+        />
 
         <!-- What you can do now: always in the same place. -->
         <div class="lv-actions" role="group" aria-label="Qué podés hacer" [attr.inert]="behind()">
-          @if (word(); as w) {
+          @if (asking()) {
+            <button type="button" class="pp-btn pp-btn--pop lv-act" (click)="closeAsk()">
+              Listo
+            </button>
+          } @else if (word(); as w) {
             <div class="pp-card lv-meaning">
               <p>
                 <b>{{ w.text }}</b> {{ w.meaning }}
@@ -258,7 +300,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
                 type="button"
                 class="pp-btn pp-btn--pop lv-act"
                 [class.pp-btn--main]="c.who === 'main'"
-                [class.pp-btn--worker]="c.who === 'worker'"
+                [class.pp-btn--worker]="c.who === 'worker' || c.who === 'other'"
                 [class.is-compositor]="c.who === 'compositor'"
                 [class.is-plain]="!c.who"
                 (click)="choose(c, $event)"
@@ -308,45 +350,47 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
           }
         </div>
 
+        @if (asking()) {
+          <default-story-signs
+            class="lv-signs"
+            clear=".lv-bubble, .lv-actions, .lv-ask, .lv-head > *"
+            [rather]="better"
+            [things]="things()"
+            [told]="signed()"
+            [keys]="byKeys"
+            (asked)="asked.set($event)"
+            (closed)="closeAsk()"
+          />
+        }
+
         @if (stopped()) {
           <div class="lv-stopped" role="group" aria-labelledby="lv-stopped-title">
             <h2 id="lv-stopped-title">{{ away() ? '¿Seguimos?' : 'En pausa' }}</h2>
             <button type="button" class="pp-btn pp-btn--pop" (click)="play()?.resume()">
               Seguir
             </button>
-            <button type="button" class="pp-btn" (click)="start(true)">Empezar de nuevo</button>
-            <!-- On a phone these two don't fit next to the title. -->
-            <button type="button" class="pp-btn lv-tight" (click)="toggleSound()">
-              {{ soundOn() ? 'Silenciar' : 'Activar el sonido' }}
-            </button>
-            <button type="button" class="pp-btn lv-tight" (click)="open('help')">
-              Qué es cada cosa
-            </button>
+            <button type="button" class="pp-btn" (click)="start('whole')">Empezar de nuevo</button>
           </div>
         }
       </div>
 
-      @if (panel(); as what) {
-        <aside #side class="pp-card lv-side" tabindex="-1" [attr.data-what]="what">
+      @if (code()) {
+        <aside #side class="pp-card lv-side" tabindex="-1">
           <header class="lv-side-head">
-            <h2>{{ what === 'code' ? 'Lo que pasó, en código' : 'Ayuda' }}</h2>
+            <h2>Lo que pasó, en código</h2>
             <button
               type="button"
               class="pp-btn pp-btn--icon"
               aria-label="Cerrar"
               title="Cerrar"
-              (click)="show(null)"
+              (click)="showCode(false)"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </header>
-          @if (what === 'code') {
-            <default-level-code [scene]="scene()" />
-            @if (cleared()) {
-              <a class="pp-btn pp-btn--pop lv-act" [routerLink]="nextLink()">{{ next().label }}</a>
-            }
-          } @else {
-            <default-level-help [scene]="scene()" [stars]="stars()" />
+          <default-level-code [scene]="scene()" />
+          @if (cleared()) {
+            <a class="pp-btn pp-btn--pop lv-act" [routerLink]="nextLink()">{{ next().label }}</a>
           }
         </aside>
       }
@@ -366,18 +410,30 @@ export class StoryStageComponent {
   private readonly mainKeyEl = viewChild.required<ElementRef<HTMLElement>>('mainKey');
   private readonly sideEl = viewChild<ElementRef<HTMLElement>>('side');
   private readonly page = viewChild.required(LevelPage);
+  private readonly askButton = viewChild(AskButton);
   private readonly starEls = viewChildren(LevelStar, { read: ElementRef<HTMLElement> });
 
   protected readonly scene = computed(() => this.level().scene as ScriptedScene);
   /** This go at the level. Playing again is a new one. */
   protected readonly play = signal<LevelPlay | null>(null);
-  protected readonly line = computed(() => this.play()?.line() ?? null);
-  protected readonly before = computed(() => this.play()?.before()?.text ?? null);
+  protected readonly line = computed<Line | null>(() =>
+    this.asking() ? { who: 'main', text: this.answer() } : (this.play()?.line() ?? null),
+  );
+  protected readonly before = computed(() =>
+    this.asking() ? null : (this.play()?.before()?.text ?? null),
+  );
   protected readonly rounds = computed(() => this.play()?.rounds() ?? []);
+  /** How the level went the last time, before this go. */
+  private readonly last = signal<Mark | null>(null);
+  protected readonly lastText = computed(() => {
+    const last = this.last();
+    return last && MARKS[this.scene()].text(last.last);
+  });
   /** The line cut in pieces. In an array, so that each new line comes in as a new paragraph. */
   protected readonly shown = computed(() => {
     const line = this.line();
-    return line ? [{ line, pieces: pieces(line.text) }] : [];
+    if (!line) return [];
+    return [{ line, pieces: this.asking() ? [{ text: line.text } as Piece] : pieces(line.text) }];
   });
   /** The talk for a screen reader: who says it, and what. */
   protected readonly spoken = computed(() => {
@@ -398,12 +454,30 @@ export class StoryStageComponent {
 
   /** The word being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
-  protected readonly stopped = computed(() => !!this.play()?.paused() && !this.word());
+  protected readonly stopped = computed(
+    () => !!this.play()?.paused() && !this.word() && !this.asking(),
+  );
   /** For what the pause covers: it can't be pressed. */
   protected readonly behind = computed(() => (this.stopped() ? '' : null));
   /** It stopped because the player left the tab. */
   protected readonly away = signal(false);
   private readonly hidden = signal(false);
+
+  // ── The signs ──
+  /** They are up: the level waits, and main tells about the last one that was touched. */
+  protected readonly asking = signal(false);
+  /** The stars of the title are a sign of their own. */
+  protected readonly asked = signal<ThingId | 'stars' | null>(null);
+  protected readonly signed = computed(() => {
+    const asked = this.asked();
+    return asked === 'stars' ? null : asked;
+  });
+  private readonly answer = computed(() =>
+    this.asked() === 'stars' ? starsTell(this.stars()) : tells(this.signed()),
+  );
+  protected readonly things = computed(() => LEVEL_THINGS[this.scene()]);
+  protected readonly better = BETTER_SEEN;
+  protected byKeys = false;
 
   // ── The stars ──
   /** The ones won in this visit: they count even if the browser doesn't let us save. */
@@ -427,9 +501,12 @@ export class StoryStageComponent {
 
   // ── The layout ──
   protected readonly view = signal<View>(viewFor(innerWidth, innerHeight));
+  private readonly sceneSet = computed<SetName>(
+    () => (this.view() === 'tall' && CROWDED[this.scene()]) || this.view(),
+  );
   protected readonly place = signal<SidePlace>(sidePlaceFor(innerWidth, innerHeight));
-  protected readonly panel = signal<'code' | 'help' | null>(null);
-  /** The code has just come in. */
+  protected readonly code = signal(false);
+  /** It has just come in. */
   protected readonly codeIsNew = signal(false);
 
   /** The cut of a box, on its button. */
@@ -516,14 +593,17 @@ export class StoryStageComponent {
     });
   }
 
-  /** Plays the level, from its first line or from what is missing. */
-  protected start(fromTheTop = false): void {
+  protected start(way: Way = 'missing'): void {
     const scene = this.stage;
     if (!scene) return;
     const page = this.page();
+    const { id } = this.level();
+    const last = this.progress.markOf(id);
+    this.last.set(last);
     this.play()?.end();
     this.word.set(null);
-    this.show(null); // nothing at the side while it is played
+    this.asking.set(false);
+    this.showCode(false); // nothing at the side while it is played
     scene.pause(false);
     scene.reset();
     page.reset();
@@ -531,19 +611,23 @@ export class StoryStageComponent {
     const play = new LevelPlay({
       scene,
       page,
-      work: (ms, from) => countPrimesFor(ms, undefined, from),
-      newWorker: PRIMES.workerFactory!,
+      box: (job) => (job === 'list' ? LIST_BOX : photoBox(job)),
+      fix: (job) => fixPhoto(job),
+      sort: (ms) => firstOnes(sortFor(ms), NAMES),
+      newWorker: (job) => (job === 'list' ? createChoresWorker() : createPhotoWorker()),
       has: (star) => this.stars().some((s) => s.id === star && s.earned),
       win: (star) => this.win(star),
       mood: (mood) => this.audio?.mood(mood),
       musicCuts: () => this.audio?.cuts() ?? null,
       iceBreaks: () => this.audio?.cue({ kind: 'ice' }),
       hatchOpens: () => this.audio?.cue({ kind: 'hatch' }),
-      showCode: () => this.showCode(),
-      restart: () => this.start(true),
+      showCode: () => this.codeComes(),
+      last,
+      leaveMark: (mark) => this.progress.leaveMark(id, mark, way === 'encore'),
+      restart: () => this.start('encore'),
     });
     this.play.set(play);
-    void play.run((p) => playLevel(p, LEVEL_SCRIPTS[this.scene()](), { fromTheTop }));
+    void play.run((p) => playLevel(p, LEVEL_SCRIPTS[this.scene()](), way));
   }
 
   // ── What the player does ──
@@ -591,9 +675,40 @@ export class StoryStageComponent {
   protected togglePause(): void {
     const play = this.play();
     if (!play) return;
+    // Read first: a word or the signs had it stopped too, and from there this goes to the pause.
+    const stopped = this.stopped();
     this.word.set(null);
-    if (play.paused()) play.resume();
+    this.asking.set(false);
+    if (stopped) play.resume();
     else play.pause();
+  }
+
+  protected toggleAsk({ detail }: MouseEvent): void {
+    if (this.asking()) this.closeAsk();
+    else this.openAsk(null, !detail);
+  }
+
+  protected askStars({ detail }: MouseEvent): void {
+    if (this.asking()) this.asked.set('stars');
+    else this.openAsk('stars', !detail);
+  }
+
+  private openAsk(about: 'stars' | null, byKeys: boolean): void {
+    const play = this.play();
+    if (!play || play.iced()) return;
+    this.word.set(null);
+    if (this.place() === 'over') this.showCode(false); // it would be over half of them
+    this.asked.set(about);
+    this.byKeys = byKeys && !about;
+    this.asking.set(true);
+    play.pause();
+  }
+
+  protected closeAsk(): void {
+    if (!this.asking()) return;
+    this.askButton()?.takeBack('.lv-signs, .lv-act');
+    this.asking.set(false);
+    this.play()?.resume(true);
   }
 
   protected toggleSound(): void {
@@ -606,33 +721,35 @@ export class StoryStageComponent {
   }
 
   /** Beside the scene, it takes room from it or gives it back. */
-  protected show(what: 'code' | 'help' | null): void {
-    if (!what !== !this.panel() && this.place() === 'beside') this.stage?.travel();
-    this.panel.set(what);
+  protected showCode(on: boolean): void {
+    if (on !== this.code() && this.place() === 'beside') this.stage?.travel();
+    this.code.set(on);
   }
 
-  protected open(what: 'code' | 'help'): void {
+  protected toggleCode(): void {
+    this.closeAsk();
     this.codeIsNew.set(false);
-    const isOpen = this.panel() === what;
+    const below = this.place() === 'below';
     // Below the scene, the button takes you to it; at its side, it also puts it away.
-    if (isOpen && (this.place() !== 'below' || what === 'help')) {
-      this.show(null);
+    if (this.code() && !below) {
+      this.showCode(false);
       return;
     }
-    this.show(what);
+    this.showCode(true);
     afterNextRender(
       () => {
         const side = this.sideEl()?.nativeElement;
         side?.focus({ preventScroll: true });
-        if (this.place() === 'below' && what === 'code') side?.scrollIntoView({ block: 'start' });
+        if (below) side?.scrollIntoView({ block: 'start' });
       },
       { injector: this.injector },
     );
   }
 
   protected escape(): void {
-    if (this.word()) this.closeWord();
-    else this.show(null);
+    if (this.asking()) this.closeAsk();
+    else if (this.word()) this.closeWord();
+    else this.showCode(false);
   }
 
   // ── What the level does ──
@@ -648,9 +765,9 @@ export class StoryStageComponent {
     this.audio?.hold(quiet);
   }
 
-  private showCode(): void {
-    if (this.panel()) return;
-    this.show('code');
+  private codeComes(): void {
+    if (this.code()) return;
+    this.showCode(true);
     this.codeIsNew.set(true);
   }
 
@@ -673,7 +790,7 @@ export class StoryStageComponent {
     // head is what he is saying.
     const his = star === 'fixed' && this.scene() !== 'queue';
     const [x0, over] = his
-      ? [SETS[this.view()].worker, 70]
+      ? [SETS[this.sceneSet()].worker, 70]
       : star === 'knows'
         ? [MAIN_AT.x + 118, 285]
         : [MAIN_AT.x, 260];
@@ -715,7 +832,7 @@ export class StoryStageComponent {
     const view = viewFor(this.setEl().nativeElement.clientWidth, innerHeight);
     if (view === this.view() && !first) return;
     this.view.set(view);
-    this.stage?.frame(INSETS[view], { set: view });
+    this.stage?.frame(INSETS[view], { set: this.sceneSet() });
   }
 
   private focusAnswer(): void {

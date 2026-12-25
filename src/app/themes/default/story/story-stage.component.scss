@@ -1,5 +1,5 @@
 /*
- * The screen of a level: the title, what is at hand, and the panel for the code or the help.
+ * The screen of a level: the title, what is at hand, and the panel for the code.
  * Where the scene and the talk go is in `level/level-layout.scss`.
  */
 .lv {
@@ -58,6 +58,20 @@
     transform: scale(1.7) rotate(-20deg);
   }
 }
+/* With the signs up, they are one more: an edge and a hard shadow, and peach if main tells of them. */
+.lv.is-asking .lv-stars {
+  border: 2px solid var(--ink);
+  border-radius: 0.4em;
+  background: var(--pp-well);
+  box-shadow: 2px 3px 0 var(--ink);
+
+  &:hover {
+    background: #fff;
+  }
+  &[aria-pressed='true'] {
+    background: var(--pp-peach-2);
+  }
+}
 .lv-flying {
   position: absolute;
   z-index: 40;
@@ -90,16 +104,25 @@
   height: 1.35em;
   stroke-width: 2.1;
 }
-/* On a phone, the sound and the help are in the pause. */
-.lv-tight {
-  display: none !important;
+/* On a phone, the drawing of the code says it: there is no room for the word. */
+.lv-code-btn svg {
+  display: none;
 }
-@media (max-width: 620px), (max-height: 460px) {
-  .lv-roomy {
-    display: none !important;
-  }
-  .lv .lv-tight {
-    display: inline-flex !important;
+@media (max-width: 620px) {
+  .lv .lv-code-btn {
+    width: 44px;
+    padding: 0;
+
+    svg {
+      display: block;
+    }
+    span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
 }
 .lv-code-btn.is-new {
@@ -195,7 +218,7 @@
 
 /* Talking: the mouth opens and closes in place. */
 .lv[data-talking='main'] .jh-main-head .jh-mouth,
-.lv[data-talking='worker'] .jh-worker-head .jh-mouth {
+.lv[data-talking='worker'] .jh-worker-pose .jh-mouth {
   fill: var(--jh-ink);
   transform-box: fill-box;
   transform-origin: 50% 0;
@@ -210,7 +233,7 @@
   }
 }
 
-/* ─── The panel: the code, or the help ─── */
+/* ─── The panel of the code ─── */
 .lv-side {
   --talk: calc(var(--fs-body) * 1.1);
   display: grid;
@@ -255,14 +278,13 @@
   --fs-label: clamp(12.5px, calc((100cqi - 24px) / 26), 24px);
 }
 @media (max-width: 620px) {
-  /* The code takes all the width there is. */
-  .lv-side[data-what='code'] {
+  /* It takes all the width there is. */
+  .lv-side {
     padding-inline: 8px;
-
-    .lv-side-head {
-      margin-inline: -8px;
-      padding-inline: 8px;
-    }
+  }
+  .lv-side-head {
+    margin-inline: -8px;
+    padding-inline: 8px;
   }
 }
 
@@ -296,22 +318,12 @@
     animation: lv-side-in 0.35s ease-out;
   }
 }
-/* Below it: the code goes on the page. The help goes over the bottom, and leaves the scene in sight. */
+/* Or below it. */
 .lv[data-panel='below'] {
   grid-template:
     'head' auto
     'set' auto
     'side' auto / minmax(0, 1fr);
-
-  .lv-side[data-what='help'] {
-    position: fixed;
-    z-index: 20;
-    inset: auto 0 0;
-    max-height: 46dvh;
-    border-radius: 16px 16px 0 0;
-    box-shadow: 0 -6px 24px rgba(60, 40, 20, 0.22);
-    overflow-y: auto;
-  }
 }
 
 /* ─── A phone: the title and what is at hand share one line ─── */
@@ -335,13 +347,6 @@
     gap: 5px;
   }
 }
-@media (max-width: 620px) {
-  .lv .lv-code-btn {
-    padding-inline: 9px;
-    font-size: 14px;
-  }
-}
-
 /* ─── A phone lying down: the title goes over the scene, which needs all the height ─── */
 @media (max-height: 460px) {
   .lv[data-view='wide'] {
@@ -441,8 +446,21 @@
       --track: 1.3em;
     }
     /* The second button goes over them. */
-    &:has(.lv-act + .lv-act, .lv-meaning) .lv-bars {
+    &:has(.lv-act:nth-child(2):last-child, .lv-meaning) .lv-bars {
       visibility: hidden;
+    }
+    /* And a third one would end up out of the screen: they go side by side. */
+    .lv-actions:has(.lv-act:nth-child(3)) {
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+
+      .lv-act:not(:has(.lv-cut)) {
+        padding-inline: 0.2em;
+        font-size: 14px;
+      }
+      default-level-face {
+        display: none;
+      }
     }
     .lv-stopped {
       grid-template-columns: auto auto;

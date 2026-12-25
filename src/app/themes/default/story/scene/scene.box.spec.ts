@@ -1,8 +1,9 @@
-import { Box, boxSize, drawAnswer, drawBox, fitWords, PRIMES_BOX } from './scene.box';
+import { Box, boxSize, drawAnswer, drawBox, fitWords } from './scene.box';
 
 const group = () => document.createElementNS('http://www.w3.org/2000/svg', 'g');
 const PRINT = { old: 'data:old', fixed: 'data:fixed' };
 const PHOTO_BOX: Box = { words: [], print: PRINT };
+const HEAVY: Box = { tiles: ['1', '2'], words: ['trabajo', 'largo'] };
 const images = (g: SVGElement) =>
   [...g.querySelectorAll('image')].map((image) => image.getAttribute('href'));
 
@@ -16,8 +17,8 @@ describe('scene box', () => {
 
   it('dice qué lleva adentro, y al cambiar de trabajo no queda nada del anterior', () => {
     const g = group();
-    drawBox(g, PRIMES_BOX);
-    expect(g.textContent).toBe('235contarprimos');
+    drawBox(g, HEAVY);
+    expect(g.textContent).toBe('12trabajolargo');
     drawBox(g, { words: ['10'], small: true });
     expect(g.textContent).toBe('10');
   });
@@ -28,8 +29,18 @@ describe('scene box', () => {
     expect(images(g)).toEqual([PRINT.fixed, PRINT.old]);
     expect(g.querySelectorAll('.jh-print-old')).toHaveLength(1);
     expect(g.textContent).toBe('');
-    drawBox(g, PRIMES_BOX);
+    drawBox(g, HEAVY);
     expect(images(g)).toEqual([]);
+  });
+
+  it('con dos fotos, las dos vienen gastadas, y vuelven juntas y arregladas', () => {
+    const g = group();
+    const second = { old: 'data:old2', fixed: 'data:fixed2' };
+    drawBox(g, { ...PHOTO_BOX, second });
+    expect(images(g)).toEqual([PRINT.fixed, PRINT.old, second.fixed, second.old]);
+    expect(g.querySelectorAll('.jh-print-old')).toHaveLength(2);
+    drawAnswer(g, { print: PRINT, second });
+    expect(images(g)).toEqual([PRINT.fixed, second.fixed]);
   });
 
   it('lo que dio un trabajo es un número, la foto arreglada o cómo empieza una lista', () => {
@@ -48,20 +59,20 @@ describe('scene box', () => {
   });
 
   it('una caja más grande crece entera, con lo que dice', () => {
-    const big = { ...PRIMES_BOX, size: 1.5 };
-    expect(boxSize(big).w).toBe(boxSize(PRIMES_BOX).w * 1.5);
-    expect(boxSize(big).h).toBe(boxSize(PRIMES_BOX).h * 1.5);
+    const big = { ...HEAVY, size: 1.5 };
+    expect(boxSize(big).w).toBe(boxSize(HEAVY).w * 1.5);
+    expect(boxSize(big).h).toBe(boxSize(HEAVY).h * 1.5);
     const g = group();
     drawBox(g, big);
     expect(g.firstElementChild?.getAttribute('transform')).toBe('scale(1.5)');
-    expect(g.textContent).toBe('235contarprimos');
+    expect(g.textContent).toBe('12trabajolargo');
   });
 
   it('una cerrada lleva candado, y lo que dice queda arriba de él', () => {
     const g = group();
-    drawBox(g, { words: ['contar', 'primos'] });
+    drawBox(g, { words: ['ordenar', 'la lista'] });
     expect(g.querySelector('.jh-lock')).toBe(null);
-    drawBox(g, { words: ['contar', 'primos'], locked: true });
+    drawBox(g, { words: ['ordenar', 'la lista'], locked: true });
     expect(g.querySelector('.jh-lock')).not.toBe(null);
     const last = [...g.querySelectorAll('text')].at(-1)!;
     expect(Number(last.getAttribute('y'))).toBeLessThan(-52); // the top of its loop
@@ -69,7 +80,7 @@ describe('scene box', () => {
 
   it('un trabajo corto viene en una caja más chica', () => {
     const small = boxSize({ words: ['10'], small: true });
-    expect(small.w).toBeLessThan(boxSize(PRIMES_BOX).w);
-    expect(small.h).toBeLessThan(boxSize(PRIMES_BOX).h);
+    expect(small.w).toBeLessThan(boxSize(HEAVY).w);
+    expect(small.h).toBeLessThan(boxSize(HEAVY).h);
   });
 });

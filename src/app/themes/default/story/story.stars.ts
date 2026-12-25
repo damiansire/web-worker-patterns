@@ -15,12 +15,6 @@ export type StarId = 'saw' | 'fixed' | 'knows';
 
 export const STAR_IDS: readonly StarId[] = ['saw', 'fixed', 'knows'];
 
-export const STAR_NAMES: Readonly<Record<StarId, string>> = {
-  saw: 'Lo viste',
-  fixed: 'Lo arreglaste',
-  knows: 'Sabés cuándo usarlo',
-};
-
 export interface LevelGoals {
   /** Every path the level saves. */
   paths: readonly string[];
@@ -30,7 +24,7 @@ export interface LevelGoals {
    */
   saw: readonly string[];
   fixed: readonly string[];
-  /** What to do for each star. */
+  /** What to do for each star, as main asks for it. */
   asks: Readonly<Record<StarId, string>>;
 }
 
@@ -40,9 +34,9 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     saw: ['main'],
     fixed: ['worker'],
     asks: {
-      saw: 'Tocá a main mientras está ocupado.',
-      fixed: 'Mirá la misma caja en manos de un worker.',
-      knows: 'Dale la próxima caja a quien corresponda.',
+      saw: 'tocame mientras tengo la caja.',
+      fixed: 'mirá la misma caja en manos de un worker.',
+      knows: 'dale la caja que viene a quien corresponda.',
     },
   },
   counter: {
@@ -50,9 +44,9 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     saw: ['main'],
     fixed: ['worker'],
     asks: {
-      saw: 'Mirá qué luces se frenan cuando cae la caja.',
-      fixed: 'Mirá las luces que marca el worker.',
-      knows: 'Dale la próxima caja a quien corresponda.',
+      saw: 'mirá qué luces se frenan cuando me cae la caja.',
+      fixed: 'mirá las luces que marca el worker.',
+      knows: 'dale la caja que viene a quien corresponda.',
     },
   },
   queue: {
@@ -60,9 +54,9 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     saw: ['seen', 'block'],
     fixed: ['block'],
     asks: {
-      saw: 'Tocá el botón mientras main está ocupado.',
-      fixed: 'Cortá la caja: que ningún toque pase la raya.',
-      knows: 'Dale la caja cerrada a quien corresponda.',
+      saw: 'tocá el botón mientras tengo la caja.',
+      fixed: 'cortá la caja para que ningún toque pase la raya.',
+      knows: 'dale la caja cerrada a quien corresponda.',
     },
   },
   fan: {
@@ -70,9 +64,9 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     saw: ['main'],
     fixed: ['worker'],
     asks: {
-      saw: 'Mirá qué se frena con main ocupado.',
-      fixed: 'Mirá la misma caja en manos de un worker.',
-      knows: 'Elegí quién mueve el cartel.',
+      saw: 'mirá qué se frena mientras tengo la caja.',
+      fixed: 'mirá la misma caja en manos de un worker.',
+      knows: 'elegí quién mueve el «cargando».',
     },
   },
 };
@@ -89,7 +83,6 @@ export interface StarFacts {
 export interface Star {
   id: StarId;
   earned: boolean;
-  name: string;
   /** What to do for it. */
   text: string;
 }
@@ -103,7 +96,6 @@ export function starsOf(goals: LevelGoals, facts: StarFacts): Star[] {
   return STAR_IDS.map((id) => ({
     id,
     earned: earned[id],
-    name: STAR_NAMES[id],
     text: goals.asks[id],
   }));
 }
@@ -115,4 +107,12 @@ export function countStars(stars: readonly Star[]): number {
 /** The first one missing: the one main asks for in the scene. */
 export function nextStar(stars: readonly Star[]): Star | null {
   return stars.find((s) => !s.earned) ?? null;
+}
+
+/** What main tells about the stars, when they are touched. */
+export function starsTell(stars: readonly Star[]): string {
+  const next = nextStar(stars);
+  return next
+    ? `Próxima estrella: ${next.text}`
+    : 'Ya tenés las tres. Jugalo otra vez: te pido otra cosa.';
 }

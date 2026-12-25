@@ -11,6 +11,8 @@ export interface Box {
   words: readonly string[];
   /** The photo inside, on its face: it doesn't need any words. */
   print?: Print;
+  /** One more photo in the same box. */
+  second?: Print;
   small?: boolean;
   /** From 1 to 1.5: the bigger the box, the longer the job. */
   size?: number;
@@ -25,7 +27,7 @@ export interface Print {
 }
 
 /** What a job gave: a number and what it counts, a photo, or how a list starts. */
-export type Answer = string | { print: Print } | { list: readonly string[] };
+export type Answer = string | { print: Print; second?: Print } | { list: readonly string[] };
 
 /** The heavy job of the lessons that still count. */
 export const PRIMES_BOX: Box = { tiles: ['2', '3', '5'], words: ['contar', 'primos'] };
@@ -78,8 +80,11 @@ export function drawAnswer(parent: SVGGElement, answer: Answer): void {
   };
   if (typeof answer !== 'string') {
     paper(98);
-    if ('print' in answer) photo(parent, answer.print.fixed, -69, -92, 138);
-    else answer.list.forEach((words, i) => line(words, fitWords([words], 126, 23), -70 + i * 27));
+    if ('print' in answer) {
+      const { print, second } = answer;
+      if (second) both(parent, -49, [print, second], ({ fixed }) => [fixed]);
+      else photo(parent, print.fixed, -69, -92, 138);
+    } else answer.list.forEach((words, i) => line(words, fitWords([words], 126, 23), -70 + i * 27));
     return;
   }
   paper(76);
@@ -91,6 +96,26 @@ export function drawAnswer(parent: SVGGElement, answer: Answer): void {
 /** A photo, `width` wide, with its corner there. */
 const photo = (parent: SVGElement, href: string, x: number, y: number, width: number) =>
   svgEl(parent, 'image', { href, x, y, width, height: (width * 5) / 8 });
+
+/** Two photos where there is room for one: smaller, one a bit over the other. `cy`: their middle. */
+function both(
+  parent: SVGElement,
+  cy: number,
+  prints: readonly Print[],
+  images: (print: Print) => string[],
+): void {
+  prints.forEach((print, i) => {
+    const side = i ? 1 : -1;
+    const card = svgEl(parent, 'g', {
+      transform: `translate(${side * 27} ${cy + side * 13}) rotate(${side * 4})`,
+    });
+    svgEl(card, 'rect', { class: 'jh-print', x: -43, y: -28, width: 86, height: 56, rx: 4 });
+    images(print).forEach((href, over) => {
+      const image = photo(card, href, -40, -25, 80);
+      if (over) image.classList.add('jh-print-old');
+    });
+  });
+}
 
 /** Draws the box inside `parent`, instead of whatever was there. */
 export function drawBox(parent: SVGGElement, box: Box): void {
@@ -107,9 +132,13 @@ export function drawBox(parent: SVGGElement, box: Box): void {
     t.style.fontSize = `${size.toFixed(1)}px`;
     t.textContent = words;
   };
+  // The old one goes over the other: when it is taken away, the other had been there all along.
+  if (box.print && box.second) {
+    both(g, -h + 46, [box.print, box.second], ({ fixed, old }) => [fixed, old]);
+    return;
+  }
   if (box.print) {
     svgEl(g, 'rect', { class: 'jh-print', x: -65, y: -h + 4, width: 130, height: 84, rx: 5 });
-    // The old one goes over the other: when it is taken away, the other had been there all along.
     photo(g, box.print.fixed, -60, -h + 8.5, 120);
     photo(g, box.print.old, -60, -h + 8.5, 120).classList.add('jh-print-old');
     return;

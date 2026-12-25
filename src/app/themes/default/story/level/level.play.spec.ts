@@ -1,8 +1,17 @@
+import {
+  PhotoJob,
+  PhotoOrder,
+  Strip,
+  STRIPS,
+} from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
+import { roundText } from '../story.taps';
 import { AGAIN, LevelPlay, PlayHost } from './level.play';
 
-const BOX = { words: ['contar'] };
+const BOX = { words: ['foto'] };
+/** How much main works on a photo of paper, that is all one strip. */
+const PASSES = 7;
 
 /** A level with everything around it made of paper. `during` runs while main has the box. */
 function playWith(
@@ -10,6 +19,8 @@ function playWith(
   musicCuts: PlayHost['musicCuts'] = () => null,
 ) {
   let listening = false;
+  /** What the worker was asked to do. */
+  const orders: unknown[] = [];
   /** The pieces that were drawn, and the cards that were stamped. */
   const drawn: number[] = [];
   const stamped: number[] = [];
@@ -27,19 +38,39 @@ function playWith(
     onmessage: null,
     onerror: null,
     onmessageerror: null,
-    postMessage: () =>
+    postMessage: (order: unknown) => {
+      orders.push(order);
       setTimeout(
-        () => worker.onmessage?.({ data: { type: 'result', count: 25 } } as MessageEvent),
+        () =>
+          worker.onmessage?.({
+            data: { type: 'done', first: ['Acosta'], ms: 400 },
+          } as MessageEvent),
         400,
-      ),
+      );
+    },
     terminate: () => undefined,
   };
+  /** The whole photo is one go; in pieces, each one is. */
+  function* fix(job: PhotoJob): Iterable<Strip> {
+    const n = 'strips' in job && job.strips !== STRIPS ? job.strips : 1;
+    for (let i = 0; i < n; i++) {
+      during(play);
+      yield { from: i, rows: new Uint8ClampedArray(), passes: PASSES };
+    }
+  }
   const play: LevelPlay = new LevelPlay({
     scene,
-    page: { startLamps: () => undefined, pause: () => undefined } as unknown as PlayHost['page'],
-    work: () => {
+    page: {
+      startLamps: () => undefined,
+      pause: () => undefined,
+      paint: () => undefined,
+      lend: () => null,
+    } as unknown as PlayHost['page'],
+    box: () => BOX,
+    fix,
+    sort: () => {
       during(play);
-      return { limit: 100, count: 25 };
+      return ['Acosta'];
     },
     newWorker: () => worker,
     has: () => false,
@@ -49,16 +80,18 @@ function playWith(
     iceBreaks: () => undefined,
     hatchOpens: () => undefined,
     showCode: () => undefined,
+    last: null,
+    leaveMark: () => undefined,
     restart: () => undefined,
   });
   /** Main does a heavy job, from the box hanging over him to the ice breaking. */
   const go = async () => {
-    play.hang(BOX);
+    play.hang('beach');
     const work = play.mainWorks({ ms: 0, note: 'Main está ocupado.' });
     await vi.advanceTimersByTimeAsync(1000);
     return work;
   };
-  return { play, go, waits: () => listening, drawn, stamped };
+  return { play, go, waits: () => listening, orders, drawn, stamped };
 }
 
 describe('LevelPlay', () => {
@@ -85,7 +118,7 @@ describe('LevelPlay', () => {
       seen.push(p.rounds().length, now.jobs.length, now.taps.length);
     });
     await go();
-    play.hang(BOX);
+    play.hang('snow');
     play.touch(performance.now());
     await go();
     expect(seen).toEqual([1, 0, 0, 2, 0, 0]);
@@ -100,26 +133,86 @@ describe('LevelPlay', () => {
     expect(play.rounds()).toBe(told);
   });
 
-  it('una caja chiquita también queda en las barras, pero no les saca el lugar a los relojes', async () => {
-    const { play } = playWith();
-    const light = async () => {
-      void play.mainWorks({ ms: 0, load: BOX });
-      await vi.advanceTimersByTimeAsync(1000);
-    };
-    await light();
+  it('una caja chiquita no traba nada, y las barras siguen contando lo de antes', async () => {
+    const { play, go } = playWith();
+    await go();
+    const told = play.rounds();
+    let done = 0;
+    void play.mainDoes(BOX, () => (done += 1));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(done).toBe(1);
     expect(play.iced()).toBe(false);
-    expect(play.rounds().at(-1)!.jobs).toMatchObject([{ lane: 'main' }]);
+    expect(play.rounds()).toBe(told);
+  });
 
-    play.startClocks();
-    const clocks = play.rounds();
-    await light();
-    expect(play.rounds()).toBe(clocks);
+  it('el trabajo de la caja está en tu página, con la cara de quien lo tiene', async () => {
+    const { play, go } = playWith();
+    const seen = () => play.sheets().map(({ job, by }) => `${job}: ${by}`);
+    play.hang('beach');
+    expect(seen()).toEqual(['beach: null']);
+    await go();
+    expect(seen()).toEqual(['beach: main']);
+    // The one of main stays there, to be compared.
+    await play.hand();
+    expect(seen()).toEqual(['beach: main', 'beach: worker']);
+    // Another box brings another one; that one goes straight to the worker.
+    play.hang('snow');
+    await play.hand();
+    expect(seen()).toEqual(['snow: worker']);
+  });
+
+  it('a un worker que quedó a medias no se le saca la foto: el que viene trae la suya', async () => {
+    const { play, go } = playWith();
+    await go();
+    await play.hand();
+    const [main, his] = play.sheets();
+    await play.hand();
+    expect(play.sheets()).toHaveLength(2);
+    expect(play.sheets()[0]).toBe(main);
+    expect(play.sheets()[1].id).not.toBe(his.id);
+  });
+
+  it('al jugar otra vez las fotos son otras: la que se prestó no se puede prestar de nuevo', () => {
+    const [first, again] = [playWith().play, playWith().play];
+    for (const play of [first, again]) play.hang('beach', { second: 'snow' });
+    const ids = [...first.sheets(), ...again.sheets()].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it('el worker hace exactamente lo que hizo main; si esa no la hizo nadie, un rato igual', async () => {
+    const { play, go, orders } = playWith();
+    const work = async () => {
+      await play.hand();
+      void play.workerWorks(900);
+      await vi.advanceTimersByTimeAsync(1000);
+      return (orders.at(-1) as PhotoOrder).job;
+    };
+    await go();
+    expect(await work()).toEqual({ picture: 'beach', passes: [PASSES] });
+    play.hang('snow');
+    expect(await work()).toEqual({ picture: 'snow', strips: STRIPS, ms: 900 });
+  });
+
+  it('una lista queda ordenada en tu página, la haga quien la haga', async () => {
+    const { play, orders } = playWith();
+    play.hang('list');
+    void play.mainWorks({ ms: 0, note: 'Main está ocupado.' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(play.sheets()).toMatchObject([{ by: 'main', list: ['Acosta'] }]);
+    play.hang('list');
+    expect(play.sheets()).toMatchObject([{ by: null }]);
+    await play.hand();
+    const working = play.workerWorks(900);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await working).toMatchObject({ answer: { list: ['Acosta'] } });
+    expect(orders).toEqual([{ id: 1, type: 'sort', ms: 900 }]);
+    expect(play.sheets()).toMatchObject([{ by: 'worker', list: ['Acosta'] }]);
   });
 
   it('con el worker, un toque cuenta desde que la caja va para él', async () => {
     const { play, go } = playWith();
     await go();
-    const handed = play.hand(BOX);
+    const handed = play.hand();
     play.touch(performance.now());
     await handed;
     await vi.advanceTimersByTimeAsync(700);
@@ -154,6 +247,7 @@ describe('LevelPlay', () => {
           setTimeout(() => play.resume(), rest.ms);
         }
       });
+      level.play.lay('beach');
       const working = level.play.mainWorksInPieces(PIECES);
       await vi.advanceTimersByTimeAsync(2000 + (rest?.ms ?? 0));
       const work = await working;
@@ -165,7 +259,7 @@ describe('LevelPlay', () => {
       const { work, play, stamped, drawn } = await slice([1, 3]);
       expect(drawn).toEqual([1, 2, 3, 4]);
       expect(stamped).toEqual([1, 2]);
-      expect(work).toMatchObject({ pieces: 4, longest: 100, count: 100 });
+      expect(work).toMatchObject({ pieces: 4, longest: 100 });
       expect(work.waits.map(rounded)).toEqual([100, 100]);
       expect(play.iced()).toBe(false);
       const [round] = play.rounds();
@@ -191,16 +285,15 @@ describe('LevelPlay', () => {
   it('el aro dice cuánto va a faltar main, y se va con el hielo', async () => {
     const seen: (number | null)[] = [];
     const { play, go } = playWith((p) => seen.push(p.ring()));
-    const stuck = async (job: { ms: number; note?: string; silent?: boolean }) => {
-      void play.mainWorks(job);
+    const stuck = async (job: { ms: number; silent?: boolean }) => {
+      void play.mainWorks({ ...job, note: 'Main está ocupado.', job: 'snow' });
       await vi.advanceTimersByTimeAsync(1000);
       expect(play.ring()).toBeNull();
     };
     await go();
-    await stuck({ ms: 1600, note: 'Main está ocupado.' });
-    await stuck({ ms: 2200, note: 'Main está ocupado.', silent: true });
-    await stuck({ ms: 90 }); // a light one doesn't stop the page
-    expect(seen).toEqual([0, 1600, null, null]);
+    await stuck({ ms: 1600 });
+    await stuck({ ms: 2200, silent: true });
+    expect(seen).toEqual([0, 1600, null]);
   });
 
   it('la música se cortó si quien la toca lo contó, y sin sonido nadie dice nada', async () => {
@@ -231,7 +324,7 @@ describe('LevelPlay', () => {
     expect(play.optional()).toBe(false); // the way on is already there
   });
 
-  it('main te espera cuando pregunta y mientras el worker cuenta; después de la última línea, no', async () => {
+  it('main te espera cuando pregunta y mientras el worker trabaja; después de la última línea, no', async () => {
     const { play, waits } = playWith();
     play.show('main', '¿Quién la hace?');
     void play.ask(AGAIN);
@@ -245,7 +338,8 @@ describe('LevelPlay', () => {
     expect(waits()).toBe(false);
     play.choose(AGAIN.id);
 
-    await play.hand(BOX);
+    play.hang('beach');
+    await play.hand();
     const working = play.workerWorks(100);
     expect(waits()).toBe(true);
     await vi.advanceTimersByTimeAsync(1000);
@@ -261,10 +355,54 @@ describe('LevelPlay', () => {
     play.touch(performance.now());
     play.startClocks();
     play.tick('worker', performance.now() + 1);
-    void play.mainWorks({ ms: 0, note: 'Main está ocupado.' });
+    void play.mainWorks({ ms: 0, note: 'Main está ocupado.', job: 'beach' });
     await vi.advanceTimersByTimeAsync(1000);
     expect(play.rounds()).toHaveLength(1);
     expect(play.rounds()[0].jobs).toHaveLength(1);
     expect(play.rounds()[0].ticks?.worker).toHaveLength(1);
+  });
+
+  describe('una pausa con los dos relojes andando', () => {
+    const pauseFor = async (play: LevelPlay, ms: number) => {
+      play.pause();
+      await vi.advanceTimersByTimeAsync(ms);
+      play.resume();
+    };
+
+    it('no existe para la ronda: ni entre los tics, ni en la caja que cae después', async () => {
+      const { play, go } = playWith();
+      const start = performance.now();
+      play.startClocks();
+      play.tick('main', start + 500);
+      await vi.advanceTimersByTimeAsync(700);
+      await pauseFor(play, 30_000);
+      play.tick('main', performance.now() + 500);
+      const { from, to } = await go();
+      const [round] = play.rounds();
+      expect(round.ticks?.main.map((at) => Math.round(at - start))).toEqual([500, 1200]);
+      expect(from - start).toBeLessThan(2000);
+      expect(round.jobs).toEqual([{ lane: 'main', from, to }]);
+      expect(roundText(round)).toBe('Los dos a la par');
+    });
+
+    it('si un worker está a mitad de la caja, a él no lo para: no se dice cuánto paró un reloj', async () => {
+      const { play } = playWith();
+      play.hang('beach');
+      play.startClocks();
+      const start = performance.now();
+      await play.hand('other');
+      const working = play.workerWorks(400, 'other');
+      await vi.advanceTimersByTimeAsync(100);
+      await pauseFor(play, 5000);
+      play.tick('main', performance.now() + 500);
+      await vi.advanceTimersByTimeAsync(10);
+      await working;
+      const [round] = play.rounds();
+      // What he took is still what he took, and the hole in the clocks is there, with its reason.
+      expect(round.jobs.map(({ from, to }) => Math.round(to! - from))).toEqual([400]);
+      expect(Math.round(round.ticks!.main[0] - start)).toBe(5600);
+      expect(play.silence()).toBeNull();
+      expect(roundText(round)).toBe('Hubo una pausa');
+    });
   });
 });

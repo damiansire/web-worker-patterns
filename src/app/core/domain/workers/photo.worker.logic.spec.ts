@@ -36,6 +36,16 @@ describe('the photo to fix', () => {
     }
   });
 
+  it('can be made smaller, with the same colors in the same places', () => {
+    const small = oldPhoto('beach', 2);
+    expect(small).toHaveLength((PHOTO.width / 2) * (PHOTO.height / 2) * 4);
+    const whole = oldPhoto('beach');
+    const at = (photo: Uint8ClampedArray, x: number, y: number, across: number) =>
+      photo.slice((y * across + x) * 4, (y * across + x) * 4 + 4);
+    expect(at(small, 5, 5, PHOTO.width / 2)).toEqual(at(whole, 10, 10, PHOTO.width));
+    expect(at(small, 200, 140, PHOTO.width / 2)).toEqual(at(whole, 400, 280, PHOTO.width));
+  });
+
   it('lasts the same on a fast device and on a slow one', () => {
     const worked = (each: number) => {
       const clock = clockOf(each);

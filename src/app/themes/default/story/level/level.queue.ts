@@ -1,13 +1,19 @@
-import { Box, PRIMES_BOX } from '../scene/scene.box';
-import { tookText, waitOf } from '../story.taps';
-import { heDoesIt, LevelScript, LONG_MS, SHORT_MS, theBoxFalls, whoDoesIt } from './level.beats';
+import { Picture } from '../../../../core/domain/workers/photo.pictures';
+import { secs } from '../story.taps';
+import {
+  album,
+  heDoesIt,
+  heLeaves,
+  LevelScript,
+  LONG_MS,
+  LOOK_MS,
+  SHORT_MS,
+  theBoxFalls,
+  WHO,
+} from './level.beats';
+import { MARKS } from './level.marks';
 import { AGAIN, Choice, LevelPlay } from './level.play';
-import { CUTS, finerThan, holdsTheLine, LINE_MS, price, verdict } from './level.slices';
-
-/** A job that is one single call: there is nowhere to stop in the middle of it. */
-const CLOSED_BOX: Box = { words: ['contar', 'primos'], locked: true };
-/** Without a first round in this visit, any number that is heavy enough will do. */
-const HEAVY = 4_500_000;
+import { CUTS, cutsAfter, holdsTheLine, LINE_MS, verdict } from './level.slices';
 
 const cutInto = (pieces: number): Choice => ({
   id: String(pieces),
@@ -20,9 +26,14 @@ const cutInto = (pieces: number): Choice => ({
  * more often if you cut the box for him; and if it can't be cut, there is the worker.
  */
 export function queue(): LevelScript {
-  let limit = HEAVY;
+  const photo = album(2);
+  /** Each box brings another one. */
+  let box = 0;
+  let held: number | null = null;
 
   return {
+    mark: () => held,
+
     missing: 'Te falta la primera estrella: tocá mientras tengo la caja.',
     goodbye: 'Listo. Si se puede cortar, puedo yo. Si no, un worker.',
 
@@ -31,35 +42,29 @@ export function queue(): LevelScript {
       for (;;) {
         play.scene.tray.show(true);
         const work = await theBoxFalls(play, {
+          job: photo(box++),
           ask: 'Soltá la caja y tocá «Tocame» varias veces.',
           ready: '¡Ahí viene! Prepará el dedo…',
           note: 'Main está ocupado. ¡Tocá el botón de tu página!',
           again: retry,
         });
-        limit = work.limit;
-        const { taps } = work;
-        play.scene.tray.fill(taps.length);
-        if (taps.length) {
+        const n = work.taps.length;
+        play.scene.tray.fill(n);
+        if (n) {
           const told = play.say(
             'main',
-            taps.length === 1
+            n === 1
               ? 'Volví. Tu toque me esperó en la bandeja.'
-              : `Volví. Tus ${taps.length} toques me esperaron en la bandeja.`,
+              : `Volví. Tus ${n} toques me esperaron en la bandeja, en orden.`,
           );
           await play.scene.thaw();
           play.win('saw');
           await told;
-          const inOrder = play.say('main', 'Los atiendo en orden, de a uno.');
-          await takeThem(play, taps.length);
-          await inOrder;
-          const longest = tookText(waitOf(taps[0]));
-          await play.say(
-            'main',
-            taps.length === 1
-              ? `Esperó ${longest} por culpa de la caja.`
-              : `El primero fue el que más esperó: ${longest}.`,
-          );
-          if (!again) await play.say('main', 'Esa ronda mía se llama event loop.');
+          const taking = takeThem(play, n);
+          if (!again) {
+            await play.say('main', 'Tomo uno, termino y voy al siguiente: eso es el event loop.');
+          }
+          await taking;
           return;
         }
         play.show('main', 'No llegaste a tocarlo con la caja puesta. ¿Probamos otra vez?');
@@ -71,79 +76,93 @@ export function queue(): LevelScript {
     },
 
     async solved(play) {
-      let ask = 'Cortala vos. Que ningún toque pase la raya.';
-      let cuts = CUTS;
-      play.scene.hang(PRIMES_BOX); // the touches that waited stay there, to be compared
-      await play.say('main', '¿Y si me la das en pedazos?');
-      for (;;) {
-        play.goal.set(LINE_MS);
-        play.scene.scissors(true);
-        play.show('main', ask);
-        const pieces = Number(await play.ask(...cuts.map(cutInto)));
-        play.show('main', '¡Ahí va! Tocá «Tocame» todo el tiempo.');
-        await play.scene.cut(pieces);
-        await play.wait(900);
-        const work = await play.mainWorksInPieces({
-          ms: LONG_MS,
-          pieces,
-          meanwhile: 'Un pedazo, un vistazo a la bandeja. ¡Tocá!',
-        });
-        const finer = finerThan(pieces);
-        const good = holdsTheLine(work) || !finer.length;
-        const told = play.say('main', verdict(work));
-        await play.scene.thaw();
-        if (good) play.win('fixed');
-        await told;
-        if (good) {
-          if (work.music === 'whole') {
-            await play.say('main', '¿Oíste? En pedazos, mi música no se corta.');
-          }
-          await play.say('main', price(work));
-          return;
-        }
-        ask = 'En más pedazos, miro más seguido. ¿En cuántos?';
-        cuts = finer;
-        play.scene.hang(PRIMES_BOX);
+      play.show('main', '¿Y en pedazos? Cortala vos: que ningún toque pase la raya.');
+      const work = await cutIt(play, CUTS, () => photo(box++));
+      held = holdsTheLine(work) ? work.pieces : null;
+      if (work.music === 'whole') {
+        await play.say('main', '¿Oíste? En pedazos, mi música no se corta.');
       }
     },
 
     async chooses(play) {
       play.goal.set(LINE_MS);
       play.scene.tray.show(true);
-      play.hang(CLOSED_BOX);
+      play.hang('list');
       play.scene.scissors(true);
-      const told = play.say('main', 'Esta viene cerrada: se hace de un tirón.');
+      play.show('main', 'Ordenar una lista es una sola llamada: no se corta. ¿Quién?');
       await play.wait(1100);
       await play.scene.cut(2);
-      await told;
-      while ((await whoDoesIt(play, 'No se puede cortar. ¿Quién la hace?')) !== 'worker') {
+      while ((await play.ask(...WHO)) === 'main') {
         const work = await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
-        limit = work.limit;
         play.scene.tray.fill(work.taps.length);
-        const sorry = play.say('main', 'Uf. Otra vez te dejé esperando.');
+        play.show('main', 'Uf, otra vez te dejé esperando. ¿Quién ordena la próxima?');
         await play.scene.thaw();
         await takeThem(play, work.taps.length);
-        await sorry;
-        play.hang(CLOSED_BOX);
+        await play.wait(LOOK_MS);
+        play.hang('list');
       }
-      const work = await heDoesIt(play, {
-        box: CLOSED_BOX,
-        limit,
-        bravo: '¡Eso! Seguí tocando: ahora nadie espera.',
-      });
+      const work = await heDoesIt(play, '¡Eso! Seguí tocando: ahora nadie espera.');
       if ('ms' in work) {
         const n = work.taps.length;
-        await play.say(
-          'main',
+        await heLeaves(
+          play,
           n
             ? `${n === 1 ? 'Un toque' : `${n} toques`}, y ninguno esperó en la bandeja.`
             : 'La bandeja quedó vacía: nadie tuvo que esperarme.',
         );
-      }
-      await play.scene.workerLeave();
+      } else await play.scene.workerLeave();
       play.scene.tray.show(false);
     },
+
+    // Each cut costs: with how few can it be done? How long the photo takes is all there is to know.
+    encore: {
+      label: 'Otra vez, con menos cortes',
+      marks: MARKS.queue,
+      async plays(play, last) {
+        box = 3 * (last?.goes ?? 1); // each time it starts with another photo
+        play.scene.tray.show(true);
+        play.show(
+          'main',
+          `La foto lleva ${secs(LONG_MS)}. ¿Con cuántos pedazos alcanza, como mínimo?`,
+        );
+        const work = await cutIt(play, cutsAfter(last?.last ?? null), () => photo(box++));
+        return holdsTheLine(work) ? work.pieces : null;
+      },
+    },
   };
+}
+
+/**
+ * Cut into as many pieces as you say, until one cut holds the line or there is no finer one. The
+ * question is on the screen already.
+ */
+async function cutIt(play: LevelPlay, cuts: readonly number[], photo: () => Picture) {
+  for (;;) {
+    play.hang(photo(), { keeps: true }); // the touches that waited stay there
+    play.goal.set(LINE_MS);
+    play.scene.scissors(true);
+    const pieces = Number(await play.ask(...cuts.map(cutInto)));
+    play.show('main', '¡Ahí va! Tocá «Tocame» todo el tiempo.');
+    await play.scene.cut(pieces);
+    await play.wait(900);
+    const work = await play.mainWorksInPieces({
+      ms: LONG_MS,
+      pieces,
+      meanwhile: 'Un pedazo, un vistazo a la bandeja. ¡Tocá!',
+    });
+    // After one that falls short, only the finer ones are worth a try.
+    cuts = cuts.filter((n) => n > pieces);
+    if (holdsTheLine(work) || !cuts.length) {
+      const told = play.say('main', verdict(work));
+      await play.scene.thaw();
+      play.win('fixed');
+      await told;
+      return work;
+    }
+    play.show('main', `${verdict(work)} ¿En cuántos pedazos?`);
+    await play.scene.thaw();
+    await play.wait(LOOK_MS);
+  }
 }
 
 /** Main gets to the cards of his tray, one by one. */

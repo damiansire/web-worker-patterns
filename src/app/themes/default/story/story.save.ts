@@ -7,7 +7,8 @@
  *  - los retos cumplidos, de cualquier nivel;
  *  - las lecciones hechas: se marcan al usar su demo, no por entrar;
  *  - lo que se abrió, dónde se estaba y lo último que se terminó, para volver ahí;
- *  - lo que ya se festejó y cuánto se jugó con main, para el final.
+ *  - lo que ya se festejó y cuánto se jugó con main, para el final;
+ *  - cómo salió cada nivel la última vez, para compararlo con la próxima.
  *
  * Es un valor inmutable: cada operación devuelve uno nuevo. Lógica pura (se
  * testea sin TestBed); quien lee y escribe en el navegador es `StoryProgress`.
@@ -27,6 +28,15 @@ export interface StorySave {
   /** What the game already celebrated, to say it once. */
   told: readonly Milestone[];
   tally: Tally;
+  /** The levels that were played to the end, by id. */
+  marks: Readonly<Record<string, Mark>>;
+}
+
+/** How a level went the last time: a number, that each level reads its own way. */
+export interface Mark {
+  last: number;
+  /** How many times it was played to the end. */
+  goes: number;
 }
 
 /** Moments the game stops to tell: the four lessons that suffice, and the ending. */
@@ -63,6 +73,7 @@ export const EMPTY_SAVE: StorySave = {
   learned: null,
   told: [],
   tally: NO_TALLY,
+  marks: {},
 };
 
 const VERSION = 1;
@@ -115,6 +126,15 @@ export function withFreeze(save: StorySave, ms: number): StorySave {
   };
 }
 
+/**
+ * A level was played to the end, and it went like this. `before` is for whoever had already done it
+ * when nobody wrote these down.
+ */
+export function withMark(save: StorySave, levelId: string, last: number, before = 0): StorySave {
+  const goes = (save.marks[levelId]?.goes ?? before) + 1;
+  return { ...save, marks: { ...save.marks, [levelId]: { last, goes } } };
+}
+
 export function hasPath(save: StorySave, levelId: string, pathId: string): boolean {
   return (save.paths[levelId] ?? []).includes(pathId);
 }
@@ -165,13 +185,29 @@ export function parseSave(raw: string | null, shape: SaveShape): StorySave {
     learned: known(shape.places, [data['learned']])[0] ?? null,
     told: known(MILESTONES, data['told']),
     tally: parseTally(data['tally']),
+    marks: parseMarks(data['marks'], shape.challenges),
   };
 }
 
+function parseMarks(saved: unknown, levels: readonly string[]): Record<string, Mark> {
+  const marks: Record<string, Mark> = {};
+  if (!isRecord(saved)) return marks;
+  for (const id of levels) {
+    const mark = saved[id];
+    if (!isRecord(mark)) continue;
+    const { last, goes } = mark;
+    if (!isCount(last) || !isCount(goes) || !goes) continue;
+    marks[id] = { last, goes: Math.round(goes) };
+  }
+  return marks;
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
 function parseTally(saved: unknown): Tally {
   if (!isRecord(saved)) return NO_TALLY;
-  const count = (value: unknown) =>
-    typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+  const count = (value: unknown) => (isCount(value) ? Math.round(value) : 0);
   return {
     touches: count(saved['touches']),
     freezes: count(saved['freezes']),

@@ -124,6 +124,11 @@
   display: none;
 }
 
+/* ─── The "?" ─── */
+.lv .lv-ask {
+  font-size: var(--fs-body);
+}
+
 /* ─── What you can do ─── */
 .lv .lv-act {
   gap: 0.6em;
@@ -286,6 +291,14 @@
     height: calc(var(--u) * 262);
     font-size: clamp(13px, var(--u) * 16.5, 40px);
   }
+  /* The job and every touch, in the same window: it grows up the wall. Not on a phone lying down:
+     the stars are there. */
+  @media (min-height: 461px) {
+    .lv-page:has([data-scene='queue']) {
+      top: calc(var(--y0) + var(--u) * 84);
+      height: calc(var(--u) * 316);
+    }
+  }
   /* The worker's: above him, with the tail down. */
   .lv-talk[data-who='worker'] {
     right: auto;
@@ -349,13 +362,27 @@
   .lv-talk[data-who='worker'] {
     --who-x: 762;
   }
+  /* Nothing hangs over him: straight down on his cap, and clear of the "?". */
   .lv-talk[data-who='compositor'] {
-    --who-x: 632;
+    --who-x: 520;
   }
   .lv-compositor {
-    --cx: 632;
+    --cx: 628;
     --cy: 530;
     --size: 0.86;
+  }
+  /* The worker, a step to the side of the crank. */
+  &[data-scene='fan'] .lv-talk[data-who='worker'] {
+    --who-x: 798;
+  }
+  /* And here, of the one who comes to the door. */
+  &[data-scene='counter'] {
+    .lv-talk[data-who='worker'] {
+      --who-x: 732;
+    }
+    .lv-ask {
+      left: calc(var(--x0) + var(--u) * 668);
+    }
   }
   .lv-bubble {
     /* Room for the longest line: nothing below moves with each one. */
@@ -379,9 +406,35 @@
     /* All the drawing if there is room for it, once the rest (590px) has had its own. */
     height: clamp(220px, min(100cqw * 482 / 564, max(38dvh, 100dvh - 590px)), 900px);
   }
+  /* On the wall, that is always free between the scissors and the door: the title has no room for it. */
+  .lv-ask {
+    position: absolute;
+    top: 8px;
+    left: calc(var(--x0) + var(--u) * 690);
+    font-size: clamp(14px, 3.7vw, 24px);
+    transform: translateX(-50%);
+
+    button {
+      width: 3.1em;
+      height: 3.1em;
+      padding: 0;
+    }
+    /* What is new hangs from it, to the side where there is no door. */
+    span {
+      position: absolute;
+      top: calc(100% + 0.3em);
+      right: 0;
+      width: min-content;
+      font-size: 0.9em;
+      line-height: 1.2;
+      text-align: right;
+      white-space: normal;
+    }
+  }
   .lv-page {
     flex: none;
-    height: 9.4em;
+    /* Taller if there is room left, once the scene is whole and the rest (375px) has its own. */
+    height: clamp(9.4em, 100dvh - 375px - 100cqw * 482 / 564, 12.5em);
     font-size: clamp(14px, 4.1cqw, 21px);
   }
   .lv-bars {
@@ -442,6 +495,29 @@
     background: none;
     box-shadow: none;
     pointer-events: none;
+  }
+}
+
+/* ═══ What the "?" opens, in both ═══ */
+/* The signs go over everything but what main tells and the way out. */
+.lv-signs {
+  z-index: 8;
+  font-size: calc(var(--talk) * 0.92);
+}
+.lv.is-asking :is(.lv-talk, .lv-actions, .lv-ask) {
+  z-index: 9;
+}
+/* The room goes quiet: what is read now are the signs, and what he tells. */
+.lv.is-asking :is(.jh-scene, .lv-page, .lv-compositor, .lv-bars, .lv-stage > .in-slow) {
+  filter: brightness(0.87);
+}
+
+/* On a narrow phone, the longest answer in two lines as well: with a third one it goes over the page. */
+@media (max-width: 380px) {
+  .lv[data-view='tall'] .lv-act:not(:only-child, :has(.lv-cut)) {
+    gap: 0.3em;
+    padding-inline: 0.45em;
+    letter-spacing: -0.04em;
   }
 }
 

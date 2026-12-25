@@ -1,5 +1,5 @@
 import { SCENE_SVG } from './scene.art';
-import { boxSize, PRIMES_BOX } from './scene.box';
+import { boxSize } from './scene.box';
 import { HAND_X } from './scene.physics';
 import { Actor, armPath, BUILD, CARRY_X, carrying, carryY, Pose, REST } from './scene.poses';
 
@@ -35,7 +35,7 @@ describe('las poses', () => {
   });
 
   it('la caja se lleva agarrada de las dos puntas, sea grande o chica', () => {
-    const boxes = [PRIMES_BOX, { words: ['hasta', '10'], small: true }];
+    const boxes = [{ words: [] }, { words: ['hasta', '10'], small: true }];
     for (const who of ACTORS)
       for (const box of boxes) {
         const { w } = boxSize(box);

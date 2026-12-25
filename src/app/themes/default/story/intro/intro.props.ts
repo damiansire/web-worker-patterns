@@ -118,12 +118,13 @@ const SPOTS: Readonly<Record<View, Spots>> = {
   tall: {
     yarn: { x: 660, y: 476 },
     plate: { x: 752, y: 543, w: 262 },
-    sheet: { home: { x: 742, y: 192 }, read: { x: 716, y: 296 } },
+    // Under the "?" and what hangs from it, that on a short phone would go over the first lines.
+    sheet: { home: { x: 742, y: 468 }, read: { x: 716, y: 296 } },
     // The finished box takes the place on his other side.
     pile: { x: 462, y: 554 },
     ring: { x: 520, y: 506, rx: 150, ry: 56 },
     name: { x: 766, y: 476 },
-    seal: { x: 656, y: 236, r: 80 },
+    seal: { x: 656, y: 276, r: 80 },
   },
 };
 

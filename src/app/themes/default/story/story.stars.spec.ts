@@ -6,6 +6,7 @@ import {
   STAR_IDS,
   StarFacts,
   starsOf,
+  starsTell,
 } from './story.stars';
 
 const facts = (over: Partial<StarFacts> & { walkedIds?: string[] } = {}): StarFacts => ({
@@ -34,17 +35,21 @@ describe('story stars', () => {
     }
   });
 
-  it('son las mismas tres en todos los niveles, y cada una dice qué hacer en un renglón', () => {
+  it('son las mismas tres en todos los niveles, y main pide la que falta en un globo', () => {
     for (const goals of Object.values(GOALS)) {
       const stars = starsOf(goals, facts());
       expect(stars.map((s) => s.id)).toEqual(STAR_IDS);
-      expect(stars.map((s) => s.name)).toEqual([
-        'Lo viste',
-        'Lo arreglaste',
-        'Sabés cuándo usarlo',
-      ]);
-      for (const { text } of stars) expect(text.length).toBeLessThanOrEqual(52);
+      stars.forEach((star, i) => {
+        const said = starsTell(stars.map((s, j) => ({ ...s, earned: j < i })));
+        expect(said).toContain(star.text);
+        expect(said.split(/\s+/).length, said).toBeLessThanOrEqual(12);
+      });
     }
+  });
+
+  it('con las tres no falta ninguna: invita a jugarlo otra vez', () => {
+    const all = facts({ solved: true, walkedIds: ['main'], challenge: true });
+    expect(starsTell(starsOf(GOALS.fan, all))).toContain('otra vez');
   });
 
   it('las dos primeras salen de caminos que el nivel guarda', () => {

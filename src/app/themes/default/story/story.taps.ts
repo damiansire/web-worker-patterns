@@ -71,17 +71,29 @@ export function tapRows(round: Round, fullMs: number, lines = 5): { rows: TapRow
 }
 
 export type Lane = 'main' | 'worker';
+/** Who can have a box: with a clock each, the two of them, or another worker. */
+export type Doer = Lane | 'other';
+
+/** Ticks that fit in a row of lamps: after the last one, a clock is over. */
+export const LAMPS = 8;
 
 /** One go at the box: who had it and when, and the touches that main got meanwhile. */
 export interface Round {
   start: number;
   /** `to` is null while they are still at it. */
-  jobs: readonly { lane: Lane; from: number; to: number | null }[];
+  jobs: readonly { lane: Doer; from: number; to: number | null }[];
   /** How many pieces the box was cut into: there will be one job for each. */
   pieces?: number;
   taps: readonly Tap[];
   /** When the clock of each thread ticked, if they had one. */
   ticks?: Readonly<Record<Lane, readonly number[]>>;
+  /** How long it was on pause, in ms: in its times, that doesn't exist. */
+  rested?: number;
+  /**
+   * It was on pause with a worker at the box. The two clocks stop, but nobody can stop him halfway:
+   * how long a clock was silent says nothing about who had the box.
+   */
+  spoiled?: boolean;
 }
 
 /**
@@ -110,7 +122,7 @@ export function spanOf(rounds: readonly Round[], now = 0): number {
 }
 
 export interface LaneView {
-  lane: Lane;
+  lane: Doer;
   /** In percent of the bar. */
   jobs: { left: number; width: number }[];
   /**
@@ -123,10 +135,13 @@ export interface LaneView {
   ticks: number[];
 }
 
-/** The two bars of a round. The touches go on main's: he is the one who has to answer them. */
+/**
+ * The bars of a round: main's and the worker's, and another one if somebody else had a box. The
+ * touches go on main's: he is the one who has to answer them.
+ */
 export function lanesOf(round: Round, spanMs: number, now = 0): LaneView[] {
   const at = (ms: number) => ((ms - round.start) / spanMs) * 100;
-  const tookOf = (lane: Lane): LaneView['took'] => {
+  const tookOf = (lane: Doer): LaneView['took'] => {
     const jobs = round.jobs.filter((job) => job.lane === lane);
     const [from, to] = [jobs[0]?.from, jobs.at(-1)?.to];
     if (from === undefined || typeof to !== 'number') return null;
@@ -138,7 +153,8 @@ export function lanesOf(round: Round, spanMs: number, now = 0): LaneView[] {
     const out = width < TEXT_FITS || (touched && end < 80);
     return out && round.ticks ? null : { left, width, text: tookText(to - from), out };
   };
-  return (['main', 'worker'] as const).map((lane) => ({
+  const others = round.jobs.some((job) => job.lane === 'other') ? (['other'] as const) : [];
+  return (['main', 'worker', ...others] as const).map((lane) => ({
     lane,
     jobs: round.jobs
       .filter((job) => job.lane === lane)
@@ -148,7 +164,7 @@ export function lanesOf(round: Round, spanMs: number, now = 0): LaneView[] {
       })),
     took: tookOf(lane),
     taps: lane === 'main' ? round.taps.map((tap, i) => ({ left: at(tap.at), n: i + 1 })) : [],
-    ticks: (round.ticks?.[lane] ?? []).map(at),
+    ticks: (lane === 'other' ? [] : (round.ticks?.[lane] ?? [])).map(at),
   }));
 }
 
@@ -156,19 +172,40 @@ export function lanesOf(round: Round, spanMs: number, now = 0): LaneView[] {
 export const longestMs = (round: Round): number =>
   Math.max(0, ...round.jobs.map((j) => (j.lane === 'main' ? (j.to ?? j.from) - j.from : 0)));
 
+/** They tick every half a second: with less than this in between, nobody can say that one stopped. */
+const A_TICK_IS_MISSING_MS = 750;
+
+/** While somebody had the box, the longest that one of the clocks went without a tick. */
+export function silentMs({ jobs, ticks }: Round): number {
+  const longest = [ticks?.main ?? [], ticks?.worker ?? []].flatMap((clock) =>
+    jobs.map(({ from, to }) => {
+      const end = Math.min(to ?? from, clock.length < LAMPS ? Infinity : clock[LAMPS - 1]);
+      const heard = [from, ...clock.filter((at) => at > from && at < end), end];
+      return Math.max(...heard.slice(1).map((at, i) => at - heard[i]));
+    }),
+  );
+  const ms = Math.max(0, ...longest);
+  return ms < A_TICK_IS_MISSING_MS ? 0 : ms;
+}
+
 /** What a round comes down to. */
 export function roundText(round: Round): string {
+  if (round.spoiled) return 'Hubo una pausa';
+  if (round.ticks) {
+    const silent = silentMs(round);
+    return silent ? `${secs(silent)} sin un tic` : 'Los dos a la par';
+  }
   const ms = longestMs(round);
-  if (round.ticks) return ms ? `${secs(ms)} sin un tic` : 'Los dos a la par';
   if (ms >= AT_ONCE_MS) return `${secs(ms)} sin contestarte`;
-  if (round.pieces) return 'Te contestó seguido';
+  if (round.pieces) return round.taps.length ? 'Te contestó seguido' : 'Main estuvo atento';
   if (round.jobs.some((job) => job.lane === 'main')) return 'Ocupado un instante';
   return round.taps.length ? 'Te contestó siempre' : 'Main estuvo libre';
 }
 
-/** Where that doesn't fit: just how long you waited, if you did. */
+/** Where that doesn't fit: just how long you waited, or a clock did, if it was so. */
 export function waitText(round: Round): string {
-  const ms = longestMs(round);
+  if (round.spoiled) return '';
+  const ms = round.ticks ? silentMs(round) : longestMs(round);
   return ms >= AT_ONCE_MS ? secs(ms) : '';
 }
 

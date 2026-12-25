@@ -28,37 +28,37 @@ export interface Sliced {
 /** It is up to the cut and not to luck: a touch can always come when a piece has just started. */
 export const holdsTheLine = ({ longest }: Sliced): boolean => longest <= LINE_MS;
 
-/** After a cut that falls short, only the finer ones are worth a try. */
-export const finerThan = (pieces: number): readonly number[] => CUTS.filter((n) => n > pieces);
+/** With one piece less, each of them would last as long as the line, and a little more. */
+export const fewestFor = (ms: number): number => Math.floor(ms / LINE_MS) + 1;
 
-/** Next to the line, with one more digit: "0,2 s, and it passed 0,2 s" makes no sense. */
+/**
+ * Whoever plays it again looks for the fewest pieces that hold the line. Among these there is
+ * always one that does it with less than the last time, as long as there is one.
+ */
+export const cutsAfter = (last: number | null): readonly number[] =>
+  last !== null && last <= 14 ? [10, 12, 14] : [8, 14, 50];
+
+/** Next to the line, with one more digit: "it waited 0,2 s and passed 0,2 s" makes no sense. */
 const exact = (ms: number): string =>
   secs(ms) === secs(LINE_MS) && ms > LINE_MS
     ? `${(ms / 1000).toLocaleString('es', { maximumFractionDigits: 2 })}\xa0s`
     : secs(ms);
 
-/** What main says about how it went. */
+/** What main says about how it went. If it went well, with what it cost to stop so many times. */
 export function verdict(work: Sliced): string {
-  const { longest, waits } = work;
+  const { pieces, longest, stops, waits } = work;
   const worst = Math.max(0, ...waits);
   if (worst > LINE_MS) {
     return holdsTheLine(work)
       ? `Uno esperó ${exact(worst)}, y no fue por un pedazo.`
-      : `El que más esperó: ${exact(worst)}. Pasó la raya.`;
+      : `Uno esperó ${exact(worst)} y pasó la raya.`;
   }
   if (holdsTheLine(work)) {
-    return waits.length
-      ? `Ninguno pasó la raya. El peor esperó ${tookText(worst)}.`
-      : `Ni un toque. Habrías esperado ${tookText(longest)}.`;
+    if (!waits.length) return `Ni un toque. Habrías esperado ${tookText(longest)}.`;
+    const cost = stops >= WORTH_SAYING_MS ? `costó ${secs(stops)}` : 'casi no costó';
+    return `Ninguno pasó la raya, y parar ${pieces - 1} veces ${cost}.`;
   }
   return waits.length
-    ? `Tuviste suerte: cada pedazo dura ${exact(longest)}.`
+    ? `Tuviste suerte: cada uno dura ${exact(longest)}.`
     : `No tocaste. Habrías esperado hasta ${exact(longest)}.`;
-}
-
-/** What it costs to stop that many times. */
-export function price({ pieces, stops }: Sliced): string {
-  return stops >= WORTH_SAYING_MS
-    ? `Eso sí: parar ${pieces - 1} veces costó ${secs(stops)}.`
-    : `Y parar ${pieces - 1} veces casi no costó nada.`;
 }

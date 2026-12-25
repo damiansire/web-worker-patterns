@@ -27,6 +27,14 @@ describe('level code', () => {
     }
   });
 
+  it('cada paso lo cuenta quien lo hace: el worker, lo suyo', () => {
+    const his = Object.values(LEVEL_CODE)
+      .flat()
+      .filter(({ file }) => file === 'worker.js');
+    expect(his).not.toEqual([]);
+    for (const { note } of his) expect(note).not.toMatch(/^Él |su hilo|me espera|solo mío/);
+  });
+
   it('la línea que crea un worker se explica una sola vez, la primera', () => {
     for (const flavor of ['js', 'angular'] as const) {
       const explained = Object.entries(LEVEL_CODE)

@@ -1,17 +1,29 @@
 import { computed, signal } from '@angular/core';
 import { afterNextPaint } from '../../../../core/domain/thread-demo';
-import { TimedCount } from '../../../../core/domain/workers/primes.worker.logic';
+import { ChoreOrder, ChoreReport } from '../../../../core/domain/workers/chores.worker.logic';
+import { Picture } from '../../../../core/domain/workers/photo.pictures';
+import {
+  PhotoJob,
+  PhotoOrder,
+  PhotoReport,
+  Strip,
+  STRIPS,
+} from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
-import type { Load, Scene, SceneTouch, Who } from '../scene/scene';
+import type { Helper, Load, Scene, SceneTouch, Who } from '../scene/scene';
+import type { Answer, Box } from '../scene/scene.box';
 import type { Mood } from '../story.music.logic';
 import { createPace } from '../story.pace';
+import type { Mark } from '../story.save';
 import type { StarId } from '../story.stars';
-import { Lane, longestMs, Round, Tap, tappedAt, waitOf } from '../story.taps';
+import { LAMPS, Lane, longestMs, Round, silentMs, Tap, tappedAt, waitOf } from '../story.taps';
 import type { PageParts, Thing } from './level.page';
 import type { Sliced } from './level.slices';
 
 /** The compositor isn't in the scene with the other two: he is under the page. */
 export type Cast = Who | 'compositor';
+/** Whoever has a face: now and then there is one more worker, that doesn't say a word. */
+export type Face = Cast | 'other';
 
 /** Who says a line. A note is said by nobody: main is busy, he can't talk. */
 export type Speaker = Cast | 'note';
@@ -26,7 +38,7 @@ export interface Choice {
   id: string;
   label: string;
   /** Whose job it would be: the button wears their face and their color. */
-  who?: Cast;
+  who?: Face;
   /** It has no button of its own: it is answered by touching that thing of the page. */
   thing?: Thing;
   icon?: 'box' | 'door' | 'page' | 'again';
@@ -38,14 +50,31 @@ export interface Choice {
 
 export const AGAIN: Choice = { id: 'again', label: 'Otra vez', icon: 'again' };
 
+/** What is in a heavy box: a photo to fix, or a list to sort, that is one single call. */
+export type Job = Picture | 'list';
+
+/** Where a job is seen in the page. */
+export interface Sheet {
+  id: number;
+  job: Job;
+  /** Who has it, once somebody does. */
+  by: Lane | null;
+  /** How the list starts, once it is sorted. */
+  list?: readonly string[];
+}
+
 /** What a level needs from the screen it is played on. */
 export interface PlayHost {
   scene: Scene;
   page: PageParts;
-  /** The heavy job, for a fixed time, on the thread that calls it. It can go on `from` a limit. */
-  work: (ms: number, from?: number) => TimedCount;
-  /** A new worker that does that very job up to a given number (`primes.worker`). */
-  newWorker: () => WorkerLike;
+  /** The box a job comes in. */
+  box: (job: Job) => Box;
+  /** A photo fixed on the thread that calls this: a strip each time it is asked for one. */
+  fix: (job: PhotoJob) => Iterable<Strip>;
+  /** A list sorted in one call that takes about `ms`. This is how it starts. */
+  sort: (ms: number) => string[];
+  /** A new worker that does that same job. */
+  newWorker: (job: Job) => WorkerLike;
   has: (star: StarId) => boolean;
   /** Saves the star and takes it to the title. */
   win: (star: StarId) => void;
@@ -58,7 +87,11 @@ export interface PlayHost {
   hatchOpens: () => void;
   /** The code of the level comes in, whole and still. */
   showCode: () => void;
-  /** The level starts again, from its first line. */
+  /** How the level went the last time it was played to the end, or null if it isn't known. */
+  last: Mark | null;
+  /** And how it went now. */
+  leaveMark: (mark: number) => void;
+  /** Once more: the short one, for whoever has all of it. */
   restart: () => void;
 }
 
@@ -66,7 +99,7 @@ export interface PlayHost {
 export type Music = 'cut' | 'whole' | null;
 
 /** How main's go at the box went. All measured. */
-export interface MainWork extends TimedCount {
+export interface MainWork {
   ms: number;
   /** When it started and when it ended. */
   from: number;
@@ -76,10 +109,16 @@ export interface MainWork extends TimedCount {
   music: Music;
 }
 
-export type WorkerWork = { ms: number; count: number; taps: readonly Tap[] } | { error: string };
+export type WorkerWork = { ms: number; answer: Answer; taps: readonly Tap[] } | { error: string };
+/** The worker didn't get there, or he broke halfway. */
+const BROKEN = { error: 'no terminó' };
 
-/** Ticks that fit in a row of lamps. */
-export const LAMPS = 8;
+/**
+ * How many sheets there were, of all the goes: the page knows them by their number, and the photo
+ * that was lent to a worker in one go can't be the one of the next.
+ */
+let sheetsSoFar = 0;
+
 /** The touches made while main was busy come right after, before anything else that waits. */
 const FLUSH_MS = 60;
 /** The bars start a little before the job. */
@@ -112,6 +151,8 @@ export class LevelPlay {
   /** Something of his is moving: he turns the crank. */
   readonly cranks = signal(true);
   readonly rounds = signal<readonly Round[]>([]);
+  /** The jobs on the page. The last one is what is in the box. */
+  readonly sheets = signal<readonly Sheet[]>([]);
   /** The line that no touch should pass, in ms, once there is one. */
   readonly goal = signal<number | null>(null);
   readonly paused = signal(false);
@@ -122,6 +163,8 @@ export class LevelPlay {
 
   private readonly pace = createPace();
   private readonly owned = new Set<WorkerLike>();
+  /** The last photo main fixed whole, and how much he worked on each strip. */
+  private did: { picture: Picture; passes: readonly number[] } | null = null;
   private answer: ((id: string) => void) | null = null;
   /** The question on the screen goes away by itself. */
   private inviting = false;
@@ -131,9 +174,7 @@ export class LevelPlay {
   private waiting: Tap[] = [];
   /** He has it in pieces: he gets to them in between. */
   private slicing = false;
-  /** How long a job in pieces was on pause: in its round, that time doesn't exist. */
-  private rested = 0;
-  private restedAt = 0;
+  private pausedAt = 0;
 
   constructor(private readonly host: PlayHost) {}
 
@@ -200,11 +241,11 @@ export class LevelPlay {
     return id;
   }
 
-  /** The last line. From here you go on, or play it again. */
-  async goodbye(text: string): Promise<void> {
+  /** The last line. From here you go on, or play it again: the button can say what it would be. */
+  async goodbye(text: string, label = AGAIN.label): Promise<void> {
     this.told.set(true);
     this.show('main', text);
-    await this.ask(AGAIN);
+    await this.ask({ ...AGAIN, label });
     this.host.restart();
   }
 
@@ -240,10 +281,43 @@ export class LevelPlay {
   }
 
   // ── The rounds ──
-  /** A box hangs over main: a new round. Until it falls he is free, and he answers. */
-  hang(load: Load): void {
-    this.scene.hang(load);
-    if (this.rounds().at(-1)?.jobs.length) this.open();
+  /** This is on the page, as it came. */
+  lay(...jobs: Job[]): void {
+    const last = this.sheets().slice(-jobs.length);
+    if (last.length === jobs.length && last.every(({ job, by }, i) => job === jobs[i] && !by)) {
+      return;
+    }
+    this.sheets.set(jobs.map((job) => this.sheetOf(job)));
+  }
+
+  private sheetOf(job: Job, by: Sheet['by'] = null): Sheet {
+    return { id: ++sheetsSoFar, job, by };
+  }
+
+  /**
+   * A box hangs over main: a new round. Until it falls he is free, and he answers. It can also
+   * wait for the round (`keeps`), so that what is on the screen can still be compared with it. And
+   * it can bring two photos.
+   */
+  hang(job: Job, { keeps = false, second }: { keeps?: boolean; second?: Picture } = {}): void {
+    const jobs = second ? [job, second] : [job];
+    this.scene.hang(this.boxOf(jobs));
+    this.lay(...jobs);
+    if (!keeps && this.rounds().at(-1)?.jobs.length) this.open();
+  }
+
+  private boxOf(jobs: readonly Job[]): Box {
+    const [box, second] = jobs.map((job) => this.host.box(job));
+    return second ? { ...box, second: second.print } : box;
+  }
+
+  /** Everything nobody has yet is his. */
+  private takes(by: Lane): void {
+    this.sheets.update((sheets) => sheets.map((sheet) => (sheet.by ? sheet : { ...sheet, by })));
+  }
+
+  private sheetsOf(by: Lane): readonly Sheet[] {
+    return this.sheets().filter((sheet) => sheet.by === by);
   }
 
   /** The one before stays, unless nobody got to have a box in it. */
@@ -252,6 +326,12 @@ export class LevelPlay {
       ...rounds.filter((r) => r.jobs.length),
       { start: performance.now(), jobs: [], taps: [], ...round },
     ]);
+  }
+
+  /** Somebody gets the box. The two clocks are part of what is about to happen; the rest isn't. */
+  private begin(): void {
+    const last = this.rounds().at(-1);
+    if (!last?.ticks || last.jobs.length) this.open();
   }
 
   /** Somebody asked for the compositor: the lid opens, and there he is. */
@@ -266,6 +346,11 @@ export class LevelPlay {
       ...rounds.slice(0, -1),
       { ...rounds[rounds.length - 1], ...news },
     ]);
+  }
+
+  /** The time of this round: what it was on pause doesn't exist in it. */
+  private clock(at = performance.now()): number {
+    return at - (this.rounds().at(-1)?.rested ?? 0);
   }
 
   // ── The work ──
@@ -283,42 +368,43 @@ export class LevelPlay {
    * Main does the job himself. With a `note` it is a heavy one: the page gets iced and stops for
    * real, for about `ms`. Everything that has to be seen meanwhile is on the screen before that,
    * because nobody draws until it ends. When this resolves the ice is off, and whatever is said
-   * right after changes together with it. A light one doesn't take the bars from the two clocks.
-   * A `silent` one leaves nothing at all moving, not even the ring.
+   * right after changes together with it. A `silent` one leaves nothing at all moving, not even
+   * the ring. The box is the one that hangs, unless a `job` comes down by itself.
    */
   async mainWorks({
     ms,
     note,
-    load,
+    job,
     silent = false,
+    along,
   }: {
     ms: number;
-    note?: string;
-    load?: Load;
+    note: string;
+    job?: Job;
     silent?: boolean;
+    /** What somebody else starts at the very same moment. */
+    along?: () => void;
   }): Promise<MainWork> {
-    await this.scene.dropOnMain(load);
+    if (job) this.lay(job);
+    await this.scene.dropOnMain(job && this.host.box(job));
     this.alive();
     // From here on nobody answers. Until now he could, and he did.
     this.taken = true;
     this.waiting = [];
     await this.wait(0); // on pause the page doesn't get stuck
-    const last = this.rounds().at(-1);
-    const counts = !!note || !last?.ticks;
-    // The two clocks are part of what is about to happen; what he answered until now isn't.
-    if (counts && (!last?.ticks || last.jobs.length)) this.open();
-    if (note) {
-      this.iced.set(true);
-      if (!silent) this.ring.set(ms);
-      this.show('note', note);
-    }
+    this.begin();
+    this.takes('main');
+    this.iced.set(true);
+    if (!silent) this.ring.set(ms);
+    this.show('note', note);
     await painted();
     await painted();
     this.alive();
     const music = this.listenToMusic();
-    const from = performance.now();
-    const done = this.host.work(ms); // <- the page stops here
-    const to = performance.now();
+    along?.();
+    const from = this.clock();
+    this.stopsFor(ms); // <- the page stops here
+    const to = this.clock();
     await new Promise((flushed) => setTimeout(flushed, FLUSH_MS));
     this.alive();
     // Only the ones made while he was busy waited: he was already back for the last ones. And the
@@ -329,20 +415,48 @@ export class LevelPlay {
     this.taken = false;
     this.iced.set(false);
     this.ring.set(null);
-    if (note) this.host.iceBreaks();
-    if (counts) {
-      this.add({ jobs: [{ lane: 'main', from, to }], taps });
-      if (!this.rounds().at(-1)?.ticks) {
-        this.add({ start: Math.min(from, ...taps.map((tap) => tap.at)) - LEAD_MS });
-      }
+    this.host.iceBreaks();
+    this.add({ jobs: [{ lane: 'main', from, to }], taps });
+    if (!this.rounds().at(-1)?.ticks) {
+      this.add({ start: Math.min(from, ...taps.map((tap) => tap.at)) - LEAD_MS });
     }
-    return { ...done, from, to, ms: to - from, taps, music: music() };
+    return { from, to, ms: to - from, taps, music: music() };
+  }
+
+  /** Main does what is in the box, in one go. He paints each strip: it can't be seen until later. */
+  private stopsFor(ms: number): void {
+    const his = this.sheetsOf('main');
+    for (const { id, job } of his) {
+      if (job === 'list') return this.sorted(this.host.sort(ms));
+      const passes: number[] = [];
+      for (const strip of this.host.fix({ picture: job, strips: STRIPS, ms: ms / his.length })) {
+        this.page.paint(strip, id);
+        passes.push(strip.passes);
+      }
+      this.did = { picture: job, passes };
+    }
+  }
+
+  private sorted(list: readonly string[]): void {
+    this.sheets.update((sheets) => [
+      ...sheets.slice(0, -1),
+      { ...sheets[sheets.length - 1], list },
+    ]);
+  }
+
+  /** Something so small that nobody can tell he was busy. It leaves the bars as they were. */
+  async mainDoes(load: Load, chore: () => void): Promise<void> {
+    await this.scene.dropOnMain(load);
+    await this.wait(0);
+    chore();
+    await this.scene.thaw();
+    this.alive();
   }
 
   /**
-   * The same job, one piece at a time. After each one he stops for a moment and the browser brings
-   * him whatever came: a touch waits for one piece at most. Nothing gets iced, and everything is
-   * drawn as often as he stops.
+   * The photo that hangs, one strip at a time. After each one he stops for a moment and the browser
+   * brings him whatever came: a touch waits for one strip at most. Nothing gets iced, and everything
+   * is drawn as often as he stops.
    */
   async mainWorksInPieces({
     ms,
@@ -352,45 +466,39 @@ export class LevelPlay {
     ms: number;
     pieces: number;
     meanwhile: string;
-  }): Promise<Sliced & TimedCount & { music: Music }> {
+  }): Promise<Sliced & { music: Music }> {
     await this.scene.dropOnMain();
     this.alive();
     this.open({ pieces });
+    this.takes('main');
     this.slicing = true;
-    this.rested = 0;
     this.show('main', meanwhile);
     await painted();
     await painted();
     this.alive();
 
     const music = this.listenToMusic();
-    const clock = () => performance.now() - this.rested;
     const jobs: { lane: Lane; from: number; to: number }[] = [];
-    let { limit, count } = { limit: 1, count: 0 };
-    for (let i = 1; i <= pieces; i++) {
-      const from = clock();
-      const piece = this.host.work(ms / pieces, limit);
-      const to = clock();
-      limit = piece.limit;
-      count += piece.count;
-      jobs.push({ lane: 'main', from, to });
+    const { id, job } = this.sheets()[this.sheets().length - 1];
+    let from = this.clock();
+    for (const strip of this.host.fix({ picture: job as Picture, strips: pieces, ms })) {
+      jobs.push({ lane: 'main', from, to: this.clock() });
+      this.page.paint(strip, id);
       this.add({ jobs: [...jobs], start: jobs[0].from - LEAD_MS });
-      this.scene.piece(i);
+      this.scene.piece(jobs.length);
       // <- And here he looks at his tray. With 0, the timers that are due would wait for the next one.
       await this.wait(1);
+      from = this.clock();
     }
     // The ones of the last piece come right after it.
     await new Promise((flushed) => setTimeout(flushed, FLUSH_MS));
     this.alive();
     this.slicing = false;
-    this.rested = 0;
     const end = jobs[jobs.length - 1].to;
     const round = this.rounds()[this.rounds().length - 1];
     const taps = round.taps.filter((tap) => tap.at < end);
     this.add({ taps });
     return {
-      limit,
-      count,
       pieces,
       longest: longestMs(round),
       stops: jobs.slice(1).reduce((all, { from }, i) => all + from - jobs[i].to, 0),
@@ -399,48 +507,165 @@ export class LevelPlay {
     };
   }
 
-  /** The worker takes a box. You were asked to touch main meanwhile: it counts from here. */
-  async hand(load?: Load): Promise<void> {
+  /**
+   * The worker takes the box. You were asked to touch main meanwhile: it counts from here. If it is
+   * one that main already did, both are on the page, to be compared.
+   */
+  async hand(to: Helper = 'worker'): Promise<void> {
     this.alive();
-    this.open();
-    await this.scene.handToWorker(load);
+    this.begin();
+    if (this.sheets().every((sheet) => sheet.by)) {
+      // One that a worker left halfway can't be taken from him: he gets a new one.
+      const mains = this.sheetsOf('main');
+      const his = mains.length ? mains : this.sheets();
+      this.sheets.set([...mains, ...his.map(({ job }) => this.sheetOf(job, 'worker'))]);
+    } else this.takes('worker');
+    await this.scene.handToWorker(this.boxOf(this.sheetsOf('worker').map(({ job }) => job)), to);
     this.alive();
   }
 
   /**
-   * A real worker does the same job, with the box in his hands (`hand`). Main is free: he gets to
-   * every touch right away.
+   * A real worker does it, with the box in his hands (`hand`): exactly what main did, if he did
+   * that one, or else about `ms` of it. Main is free: he gets to every touch right away.
    */
-  async workerWorks(limit: number): Promise<WorkerWork> {
+  async workerWorks(ms: number, who: Helper = 'worker'): Promise<WorkerWork> {
     this.alive();
-    const from = performance.now();
-    const early = this.rounds()[this.rounds().length - 1].taps.map((tap) => tap.at);
-    this.add({
-      start: Math.min(from, ...early) - LEAD_MS,
-      jobs: [{ lane: 'worker', from, to: null }],
-    });
+    const his = this.sheetsOf('worker');
+    const { ticks, taps: early } = this.rounds()[this.rounds().length - 1];
+    const from = this.clock();
+    this.add({ jobs: [{ lane: who, from, to: null }] });
+    // With the two clocks, it had started with them.
+    if (!ticks) this.add({ start: Math.min(from, ...early.map((tap) => tap.at)) - LEAD_MS });
     // Main has nothing to do but wait for your touches.
     this.scene.listen(true);
-    const worker = this.host.newWorker();
-    this.owned.add(worker);
-    const result = await new Promise<{ count: number } | { error: string }>((resolve) => {
-      worker.onmessage = ({ data }: MessageEvent<{ type?: string; count?: number }>) => {
-        if (data?.type === 'result') resolve({ count: data.count ?? 0 });
-      };
-      worker.onerror = (event) => {
-        event.preventDefault();
-        resolve({ error: event.message || 'no arrancó' });
-      };
-      worker.postMessage({ command: 'compute', limit });
-    });
-    const to = performance.now();
+    // The one who has a clock does it on that same thread. Anybody else is a new worker.
+    const done =
+      ticks && who === 'worker'
+        ? await this.page.workerWorks({ picture: his[0].job as Picture, strips: STRIPS, ms })
+        : await this.newWorkerDoes(his, ms);
+    const to = this.clock();
     this.scene.listen(false);
-    this.add({ jobs: [{ lane: 'worker', from, to }] });
+    this.add({ jobs: [{ lane: who, from, to }] });
+    await this.wait(0); // with the level paused, the answer waits too
+    if (!done) return BROKEN;
+    const { taps } = this.rounds()[this.rounds().length - 1];
+    return { answer: this.answerOf(his), ms: to - from, taps };
+  }
+
+  /**
+   * One for each, of the two that came: they start together, and none of them waits for the other.
+   * Resolves with main's go, and with what the worker gives.
+   */
+  async bothWork({
+    ms,
+    note,
+  }: {
+    ms: number;
+    note: string;
+  }): Promise<(MainWork & { answer: Answer }) | { error: string }> {
+    this.alive();
+    const [first, last] = this.sheets();
+    const his = { ...first, by: 'worker' as const };
+    this.sheets.set([his, last]);
+    await this.scene.handToWorker(this.boxOf([his.job]));
+    this.alive();
+    const worker = this.hires(his.job);
+    // He is there with his canvas before the page stops: from then on, nobody can bring them.
+    const order = this.orderFor(his, ms);
+    const { picture } = order.job;
+    if ((await this.asks(worker, { ...order, job: { picture, passes: [] } })) === null) {
+      this.fires(worker);
+      return BROKEN;
+    }
+    let from = 0;
+    let doing: Promise<number | null> | undefined;
+    const along = () => {
+      from = this.clock();
+      doing = this.asks(worker, { ...order, canvas: order.canvas && 'same' }, his);
+    };
+    const main = await this.mainWorks({ job: last.job, ms, note, along });
+    const took = await doing;
+    this.fires(worker);
+    if (typeof took !== 'number') {
+      // His own is done anyway: he doesn't keep it over his head while you choose again.
+      await this.scene.thaw();
+      return BROKEN;
+    }
+    const { jobs } = this.rounds()[this.rounds().length - 1];
+    this.add({ jobs: [...jobs, { lane: 'worker', from, to: from + took }] });
+    return { ...main, answer: this.answerOf([his]) };
+  }
+
+  /** A worker that comes just for this, and is over with it. False if he broke. */
+  private async newWorkerDoes(sheets: readonly Sheet[], ms: number): Promise<boolean> {
+    const worker = this.hires(sheets[0].job);
+    let done = true;
+    if (sheets[0].job === 'list') done = await this.asksToSort(worker, ms);
+    else {
+      for (const sheet of sheets) {
+        const order = this.orderFor(sheet, ms / sheets.length);
+        done &&= (await this.asks(worker, order, sheet)) !== null;
+      }
+    }
+    this.fires(worker);
+    return done;
+  }
+
+  private hires(job: Job): WorkerLike {
+    const worker = this.host.newWorker(job);
+    this.owned.add(worker);
+    return worker;
+  }
+
+  private fires(worker: WorkerLike): void {
     worker.terminate();
     this.owned.delete(worker);
-    await this.wait(0); // with the level paused, the answer waits too
-    if ('error' in result) return result;
-    return { ...result, ms: to - from, taps: this.rounds()[this.rounds().length - 1].taps };
+  }
+
+  private orderFor({ id, job }: Sheet, ms: number): PhotoOrder {
+    const picture = job as Picture;
+    const how = this.did?.picture === job ? { passes: this.did.passes } : { strips: STRIPS, ms };
+    return { job: { picture, ...how }, canvas: this.host.page.lend(id) };
+  }
+
+  /** Resolves with how long it took him, or null if he broke. */
+  private asks(worker: WorkerLike, order: PhotoOrder, sheet?: Sheet): Promise<number | null> {
+    return new Promise((resolve) => {
+      worker.onerror = (event) => {
+        event.preventDefault();
+        resolve(null);
+      };
+      worker.onmessage = ({ data }: MessageEvent<PhotoReport>) => {
+        if (data.type === 'done') resolve(data.ms);
+        else if (sheet) this.host.page.paint(data.strip, sheet.id);
+      };
+      const { canvas } = order;
+      worker.postMessage(order, canvas && canvas !== 'same' ? [canvas] : []);
+    });
+  }
+
+  private asksToSort(worker: WorkerLike, ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      worker.onerror = (event) => {
+        event.preventDefault();
+        resolve(false);
+      };
+      worker.onmessage = ({ data }: MessageEvent<ChoreReport>) => {
+        if (data.type !== 'done') return;
+        this.sorted(data.first ?? []);
+        resolve(true);
+      };
+      worker.postMessage({ id: 1, type: 'sort', ms } satisfies ChoreOrder);
+    });
+  }
+
+  /** What was in the box, to be handed over now that it is done. */
+  private answerOf(sheets: readonly Sheet[]): Answer {
+    const id = sheets[0].id;
+    const list = this.sheets().find((sheet) => sheet.id === id)?.list;
+    if (list) return { list };
+    const { print, second } = this.boxOf(sheets.map(({ job }) => job));
+    return { print: print!, second };
   }
 
   // ── The two clocks ──
@@ -453,7 +678,16 @@ export class LevelPlay {
   /** One of them ticked, at `at`. */
   tick(lane: Lane, at: number): void {
     const ticks = this.rounds().at(-1)?.ticks;
-    if (ticks) this.add({ ticks: { ...ticks, [lane]: [...ticks[lane], at] } });
+    if (ticks) this.add({ ticks: { ...ticks, [lane]: [...ticks[lane], this.clock(at)] } });
+  }
+
+  /**
+   * The longest that one of them went without a tick, with somebody at a box. Null if a pause is
+   * what stopped them.
+   */
+  silence(): number | null {
+    const round = this.rounds().at(-1);
+    return !round || round.spoiled ? null : silentMs(round);
   }
 
   /** How many times each one ticked between two moments. */
@@ -473,15 +707,15 @@ export class LevelPlay {
     if (this.over) return;
     const handled = performance.now();
     const at = tappedAt(timeStamp, handled);
+    const tap = { at: this.clock(at), handled: this.clock(handled), spot };
     if (this.taken) {
-      this.waiting.push({ at, handled, spot });
+      this.waiting.push(tap);
       return;
     }
     if (!this.rounds().length) this.open();
     const { jobs, taps, ticks } = this.rounds()[this.rounds().length - 1];
     // Once the box is done the round is over, and what it left on the screen is being told.
     if (ticks || (!this.slicing && jobs.some((job) => job.to !== null))) return;
-    const tap = { at: at - this.rested, handled: handled - this.rested, spot };
     this.add({ taps: [...taps, tap] });
     if (this.slicing) this.host.scene.tray.pass(taps.length + 1);
   }
@@ -496,6 +730,15 @@ export class LevelPlay {
   // ── The level ──
   has(star: StarId): boolean {
     return this.host.has(star);
+  }
+
+  get last(): Mark | null {
+    return this.host.last;
+  }
+
+  leaveMark(mark: number): void {
+    this.alive();
+    this.host.leaveMark(mark);
   }
 
   win(star: StarId): void {
@@ -516,19 +759,26 @@ export class LevelPlay {
   pause(): void {
     if (this.paused() || this.over) return;
     this.paused.set(true);
-    this.restedAt = performance.now();
+    this.pausedAt = performance.now();
+    const round = this.rounds().at(-1);
+    if (round?.ticks && round.jobs.some((job) => job.to === null)) this.add({ spoiled: true });
     this.pace.pause();
     this.host.scene.pause(true);
     this.host.page.pause(true);
   }
 
-  resume(): void {
+  /** With `again`, the line that was being read gets all its time back. */
+  resume(again = false): void {
     if (!this.paused() || this.over) return;
     this.paused.set(false);
-    if (this.slicing) this.rested += performance.now() - this.restedAt;
+    const round = this.rounds().at(-1);
+    // Whatever stopped with the level didn't notice. A worker did not stop.
+    if (this.slicing || (round?.ticks && !round.spoiled)) {
+      this.add({ rested: (round?.rested ?? 0) + performance.now() - this.pausedAt });
+    }
     this.host.scene.pause(false);
     this.host.page.pause(false);
-    this.pace.resume();
+    this.pace.resume(again);
   }
 
   private alive(): void {

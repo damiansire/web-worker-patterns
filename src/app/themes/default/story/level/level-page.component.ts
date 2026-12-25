@@ -14,6 +14,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { createLampsWorker } from '../../../../core/domain/workers/lamps.factory';
 import {
@@ -23,13 +24,15 @@ import {
   LampSize,
   LampsReport,
 } from '../../../../core/domain/workers/lamps.worker.logic';
+import { PhotoJob, Strip } from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
+import { Photo } from '../photo/photo.component';
 import { ScriptedScene } from '../story.levels';
-import { Lane, longestMs, Round, secs, tapRows } from '../story.taps';
+import { LAMPS, Lane, longestMs, Round, secs, tapRows } from '../story.taps';
 import { LevelFace } from './level-face.component';
 import { LevelStrip, SLID_PX } from './level-strip.component';
-import type { PageParts, Thing } from './level.page';
-import { Choice, LAMPS } from './level.play';
+import type { Animated, Movers, PageParts, Thing } from './level.page';
+import { Choice, Sheet } from './level.play';
 
 const TICK_MS = 500;
 /** The longest wait a bar has to show, if nothing took longer. */
@@ -54,7 +57,7 @@ const FINGER =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-level-page',
   host: { '(click)': 'pick($event)' },
-  imports: [LevelFace, LevelStrip, NgTemplateOutlet],
+  imports: [LevelFace, LevelStrip, NgTemplateOutlet, Photo],
   template: `
     <section class="pg" aria-label="Tu página">
       <p class="top">
@@ -81,7 +84,16 @@ const FINGER =
             </div>
           }
           @case ('fan') {
-            @if (sign() !== undefined) {
+            @if (bars(); as bars) {
+              <div class="bars">
+                @for (bar of bars; track bar) {
+                  <div class="bar" [class.alive]="bar === 'transform' || bar === 'opacity'">
+                    <code>{{ bar }}</code>
+                    <div class="fills" [attr.data-by]="bar"><i></i></div>
+                  </div>
+                }
+              </div>
+            } @else if (sign() !== undefined) {
               <div class="sign" [class.alive]="sign() === 'css'">
                 <i #spinner class="spinner" [class.by-css]="sign() === 'css'"></i>
                 <span>cargando</span>
@@ -90,7 +102,7 @@ const FINGER =
               @for (thing of things; track thing.id) {
                 <figure
                   class="thing"
-                  [class.alive]="thing.id !== 'clock'"
+                  [class.alive]="!isMains(thing.id)"
                   [class.is-pick]="pickOf(thing.id)"
                   [class.is-bet]="bet() === thing.id"
                   [attr.data-thing]="thing.id"
@@ -98,11 +110,15 @@ const FINGER =
                   <div class="shows">
                     @switch (thing.id) {
                       @case ('clock') {
-                        <div class="clock"><i #hand></i></div>
+                        <div class="clock">
+                          <i #hand [class.by-css]="!isMains('clock')"></i>
+                        </div>
                       }
                       @case ('fan') {
                         <div class="fan">
-                          <div class="blades"><i></i><i></i><i></i></div>
+                          <div #blades class="blades" [class.by-css]="!isMains('fan')">
+                            <i></i><i></i><i></i>
+                          </div>
                         </div>
                       }
                       @case ('strip') {
@@ -118,13 +134,21 @@ const FINGER =
                   </div>
                   <figcaption>
                     @if (pickOf(thing.id)) {
-                      <button type="button" class="says">{{ thing.name }}</button>
+                      @if (moverOf(thing.id); as mover) {
+                        <button type="button" class="mover">
+                          <span class="lv-sr">{{ thing.name }}, con</span> {{ mover }}
+                        </button>
+                      } @else {
+                        <button type="button" class="says">{{ thing.name }}</button>
+                      }
                     } @else if (credits()[thing.id]; as who) {
                       <default-level-face [who]="who" />
                       <span class="lv-sr">
                         {{ thing.name }}: de eso se ocupa
                         {{ who === 'main' ? 'main' : 'el compositor' }}
                       </span>
+                    } @else if (moverOf(thing.id); as mover) {
+                      <span class="mover">{{ mover }}</span>
                     } @else {
                       <span class="says">{{ bet() === thing.id ? 'tu apuesta' : thing.name }}</span>
                     }
@@ -134,17 +158,40 @@ const FINGER =
             }
           }
           @case ('queue') {
+            <ng-container [ngTemplateOutlet]="album" />
             <button #touchMe type="button" class="touch alive" (click)="touched.emit($event)">
               Tocame
             </button>
             <ng-container [ngTemplateOutlet]="taps" />
           }
           @default {
-            <ng-container [ngTemplateOutlet]="taps" />
+            <ng-container [ngTemplateOutlet]="album" />
           }
         }
       </div>
     </section>
+
+    <!-- What comes in the boxes: as it came, and as it is being left. -->
+    <ng-template #album>
+      <div class="album" [style.--n]="sheets().length">
+        @for (sheet of sheets(); track sheet.id) {
+          <figure class="sheet" [class.alive]="sheet.by === 'worker'">
+            @if (sheet.job === 'list') {
+              <ol class="names" aria-label="Una lista de nombres">
+                @for (name of sheet.list ?? jumbled; track $index) {
+                  <li>{{ name }}</li>
+                }
+              </ol>
+            } @else {
+              <default-photo [picture]="sheet.job" />
+            }
+            @if (sheet.by; as who) {
+              <default-level-face [who]="who" />
+            }
+          </figure>
+        }
+      </div>
+    </ng-template>
 
     <!-- One bar per touch, as long as it waited. -->
     <ng-template #taps>
@@ -182,6 +229,8 @@ export class LevelPage implements PageParts {
   readonly iced = input(false);
   /** The round whose touches are shown. */
   readonly round = input<Round | null>(null);
+  /** The jobs that are on it. */
+  readonly sheets = input<readonly Sheet[]>([]);
   /** The line that no touch should pass, in ms. */
   readonly goal = input<number | null>(null);
   /** Meanwhile, how long main is going to be away, in ms. */
@@ -200,10 +249,14 @@ export class LevelPage implements PageParts {
   private readonly mainLamps = viewChild<ElementRef<HTMLCanvasElement>>('mainLamps');
   private readonly workerLamps = viewChild<ElementRef<HTMLCanvasElement>>('workerLamps');
   private readonly hand = viewChild<ElementRef<HTMLElement>>('hand');
+  private readonly blades = viewChild<ElementRef<HTMLElement>>('blades');
   private readonly spinner = viewChild<ElementRef<HTMLElement>>('spinner');
   private readonly touchMe = viewChild<ElementRef<HTMLButtonElement>>('touchMe');
   private readonly strip = viewChild(LevelStrip);
+  private readonly photos = viewChildren(Photo);
 
+  /** The list, before anybody sorts it. */
+  protected readonly jumbled = ['Zárate', 'Gómez', 'Acosta'];
   protected readonly title = signal<string | null>(null);
   /** The "cargando" sign: who moves it (null: nobody yet), or undefined if it isn't there. */
   protected readonly sign = signal<'main' | 'css' | null | undefined>(undefined);
@@ -229,6 +282,9 @@ export class LevelPage implements PageParts {
     { id: 'fan', name: 'ventilador' },
     { id: 'strip', name: 'tira' },
   ];
+  /** How the first two are moved, once it is told: the clock is main's until then. */
+  private readonly movers = signal<Movers | null>(null);
+  protected readonly bars = signal<readonly Animated[] | null>(null);
   /** The one you said was going to stop. */
   protected readonly bet = signal<Thing | null>(null);
   /** Who moves each one. Until it is found out, all there is under it is its name. */
@@ -242,7 +298,7 @@ export class LevelPage implements PageParts {
   private icedAt = 0;
   private slidPx = 0;
 
-  /** How many workers came: more than one only if the first couldn't start. */
+  /** How many workers came: more than one if the first couldn't start, or was left halfway. */
   protected readonly workers = signal(1);
 
   private readonly injector = inject(Injector);
@@ -258,10 +314,12 @@ export class LevelPage implements PageParts {
   private broke = false;
   private paints = false;
   private denied: ((reason: string) => void) | null = null;
+  /** He has a heavy job: he doesn't hear anything until he is done. */
+  private worked: ((done: boolean) => void) | null = null;
 
   constructor() {
     afterNextRender(() => {
-      if (this.scene() === 'counter') this.callWorker();
+      if (this.scene() === 'counter') this.ready = this.callWorker();
       if (this.scene() === 'fan') this.turn();
     });
     effect(() => {
@@ -286,6 +344,8 @@ export class LevelPage implements PageParts {
   reset(): void {
     this.title.set(null);
     this.sign.set(undefined);
+    this.movers.set(null);
+    this.bars.set(null);
     this.bet.set(null);
     this.credits.set({});
     this.strip()?.rewind();
@@ -294,7 +354,26 @@ export class LevelPage implements PageParts {
     clearInterval(this.timer);
     this.lit = 0;
     this.paintMain();
-    this.order({ type: 'reset' });
+    if (this.worked) {
+      // In the middle of a job he would get to this too late: another one comes in his place.
+      this.worker?.terminate();
+      this.worked = null;
+      this.ready = this.callAnother();
+    } else this.order({ type: 'reset' });
+  }
+
+  // ── The photos ──
+  paint(strip: Strip, sheet: number): void {
+    this.photoOf(sheet)?.paint(strip);
+  }
+
+  lend(sheet: number): OffscreenCanvas | null {
+    return this.photoOf(sheet)?.lend() ?? null;
+  }
+
+  /** The list never comes with a photo beside it: the ones on the page are as many as the sheets. */
+  private photoOf(sheet: number): Photo | undefined {
+    return this.photos()[this.sheets().findIndex(({ id }) => id === sheet)];
   }
 
   /** For the keyboard: with main busy, the focus is already where it has to be. */
@@ -322,37 +401,41 @@ export class LevelPage implements PageParts {
     }, this.everyMs);
   }
 
-  async workerReady(): Promise<boolean> {
-    if (this.broke) {
-      this.workers.update((n) => n + 1);
-      await new Promise<void>((drawn) =>
-        afterNextRender(() => drawn(), { injector: this.injector }),
-      );
-      this.callWorker();
-    }
+  workerReady(): Promise<boolean> {
+    if (this.broke) this.ready = this.callAnother();
     return this.ready;
   }
 
-  private callWorker(): void {
+  /** With a canvas of his own: the other one's can't be given twice. */
+  private async callAnother(): Promise<boolean> {
+    this.broke = false;
+    this.workers.update((n) => n + 1);
+    await new Promise<void>((drawn) => afterNextRender(() => drawn(), { injector: this.injector }));
+    return this.callWorker();
+  }
+
+  /** Resolves when he is there, or false if he couldn't start. */
+  private callWorker(): Promise<boolean> {
     this.worker?.terminate();
     this.resized?.disconnect();
-    this.broke = false;
     const canvas = this.workerLamps()!.nativeElement;
     const worker = createLampsWorker();
     this.worker = worker;
     // Handed over, the canvas is the worker's: from here on only he can paint it.
     const given = canvas.transferControlToOffscreen?.() ?? null;
     this.paints = !!given;
-    this.ready = new Promise((resolve) => {
+    const ready = new Promise<boolean>((resolve) => {
       worker.onerror = (event) => {
         event.preventDefault();
         this.broke = true;
         resolve(false);
+        this.worked?.(false);
       };
       worker.onmessage = ({ data }: MessageEvent<LampsReport>) => {
         if (data.type === 'ready') return resolve(true);
         if (data.type === 'no-page') return this.denied?.(data.reason);
-        if (!this.paints) this.paint(canvas, data.n, 'worker');
+        if (data.type === 'worked') return this.worked?.(true);
+        if (!this.paints) this.light(canvas, data.n, 'worker');
         this.tick.emit({ lane: 'worker', at: data.at - performance.timeOrigin });
       };
     });
@@ -364,9 +447,10 @@ export class LevelPage implements PageParts {
     this.resized = new ResizeObserver(() => {
       this.paintMain();
       if (this.paints) this.order({ type: 'resize', size: this.sizeOf(canvas) });
-      else this.paint(canvas, 0, 'worker');
+      else this.light(canvas, 0, 'worker');
     });
     this.resized.observe(canvas);
+    return ready;
   }
 
   private order(command: LampsCommand): void {
@@ -384,10 +468,10 @@ export class LevelPage implements PageParts {
 
   private paintMain(): void {
     const canvas = this.mainLamps()?.nativeElement;
-    if (canvas) this.paint(canvas, this.lit, 'main');
+    if (canvas) this.light(canvas, this.lit, 'main');
   }
 
-  private paint(canvas: HTMLCanvasElement, lit: number, lane: Lane): void {
+  private light(canvas: HTMLCanvasElement, lit: number, lane: Lane): void {
     const size = this.sizeOf(canvas);
     canvas.width = size.width;
     canvas.height = size.height;
@@ -402,6 +486,15 @@ export class LevelPage implements PageParts {
     const [on, glow] =
       lane === 'main' ? ['--thread-main', '--pp-peach'] : ['--thread-worker', '--pp-violet'];
     return { on: color(on), glow: color(glow), off: color('--pp-well'), ink: color('--ink') };
+  }
+
+  async workerWorks(job: PhotoJob): Promise<boolean> {
+    const done = await new Promise<boolean>((resolve) => {
+      this.worked = resolve;
+      this.order({ type: 'work', job });
+    });
+    this.worked = null;
+    return done;
   }
 
   // ── The title ──
@@ -446,7 +539,23 @@ export class LevelPage implements PageParts {
     this.sign.set(by);
   }
 
-  /** What main moves: a turn of the hand (and of the sign, if it is his) on every frame. */
+  drive(movers: Movers): void {
+    this.movers.set(movers);
+  }
+
+  load(bars: readonly Animated[]): void {
+    this.bars.set(bars);
+  }
+
+  protected moverOf(thing: Thing): string | undefined {
+    return thing === 'strip' ? undefined : this.movers()?.[thing];
+  }
+
+  protected isMains(thing: Thing): boolean {
+    return (this.moverOf(thing) ?? (thing === 'clock' ? 'JavaScript' : 'CSS')) === 'JavaScript';
+  }
+
+  /** What main moves, on every frame: the hand of the clock, or whatever is his by now. */
   private turn(): void {
     let last = performance.now();
     const step = (now: number) => {
@@ -455,13 +564,14 @@ export class LevelPage implements PageParts {
       last = now;
       const degrees = (this.turned / TURN_MS) * 360;
       const angle = this.calm() ? Math.floor(degrees / 30) * 30 : degrees;
-      this.hand()?.nativeElement.style.setProperty('transform', `rotate(${angle.toFixed(1)}deg)`);
-      if (this.sign() === 'main') {
-        this.spinner()?.nativeElement.style.setProperty(
+      const rotate = (what: ElementRef<HTMLElement> | undefined, times: number) =>
+        what?.nativeElement.style.setProperty(
           'transform',
-          `rotate(${(angle * (this.calm() ? 1 : 3)).toFixed(1)}deg)`,
+          `rotate(${(angle * (this.calm() ? 1 : times)).toFixed(1)}deg)`,
         );
-      }
+      if (this.isMains('clock')) rotate(this.hand(), 1);
+      if (this.isMains('fan')) rotate(this.blades(), 3);
+      if (this.sign() === 'main') rotate(this.spinner(), 3);
       this.frame = requestAnimationFrame(step);
     };
     cancelAnimationFrame(this.frame);

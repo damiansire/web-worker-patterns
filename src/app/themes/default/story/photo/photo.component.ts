@@ -1,14 +1,14 @@
 import {
-  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   input,
   viewChild,
 } from '@angular/core';
 import { PHOTO, Picture } from '../../../../core/domain/workers/photo.pictures';
 import { paintStrip, Strip } from '../../../../core/domain/workers/photo.worker.logic';
-import { oldImage, PHOTO_NAMES } from './photo.print';
+import { PHOTO_NAMES, printsOf } from './photo.print';
 
 /**
  * A photo on the page: the old one and, over it, as much of it as is fixed. Main puts the strips
@@ -20,7 +20,7 @@ import { oldImage, PHOTO_NAMES } from './photo.print';
   selector: 'default-photo',
   host: { role: 'img', '[attr.aria-label]': "'Foto: ' + names[picture()]" },
   template: `
-    <canvas #old [width]="size.width" [height]="size.height"></canvas>
+    <img [src]="old()" alt="" />
     <canvas #fixed [width]="size.width" [height]="size.height"></canvas>
   `,
   styles: `
@@ -30,6 +30,7 @@ import { oldImage, PHOTO_NAMES } from './photo.print';
       aspect-ratio: 8 / 5;
       overflow: hidden;
     }
+    img,
     canvas {
       position: absolute;
       inset: 0;
@@ -43,16 +44,8 @@ export class Photo {
 
   protected readonly size = PHOTO;
   protected readonly names = PHOTO_NAMES;
-  private readonly old = viewChild.required<ElementRef<HTMLCanvasElement>>('old');
+  protected readonly old = computed(() => printsOf(this.picture()).old);
   private readonly fixed = viewChild.required<ElementRef<HTMLCanvasElement>>('fixed');
-
-  constructor() {
-    // After the canvas got its size: that empties it.
-    afterRenderEffect(() => {
-      const image = oldImage(this.picture());
-      this.old().nativeElement.getContext('2d')?.putImageData(image, 0, 0);
-    });
-  }
 
   /** Main fixed a strip: it is seen as soon as he lets go of the page. */
   paint(strip: Strip): void {

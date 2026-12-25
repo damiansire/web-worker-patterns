@@ -86,10 +86,10 @@ function rowsOf(
   return rows;
 }
 
-/** The old photo, as it came. */
-export function oldPhoto(picture: Picture): Uint8ClampedArray<ArrayBuffer> {
-  const sums = new Float64Array(width * height * 3);
-  read(picture, 0, sums, 0);
+/** The old photo, as it came. In steps, a smaller one, that is quicker to make. */
+export function oldPhoto(picture: Picture, step = 1): Uint8ClampedArray<ArrayBuffer> {
+  const sums = new Float64Array((width / step) * (height / step) * 3);
+  read(picture, 0, sums, 0, step);
   return rowsOf(sums, 1, 1);
 }
 
@@ -143,8 +143,11 @@ export function paintStrip(
 // ── What the page and the worker tell each other ──
 export interface PhotoOrder {
   job: PhotoJob;
-  /** Missing when the browser can't lend one: then each strip goes back in a message. */
-  canvas: OffscreenCanvas | null;
+  /**
+   * Missing when the browser can't lend one: then each strip goes back in a message. It can come
+   * before the job, with a job of no strips at all, and then the next order is for the same one.
+   */
+  canvas: OffscreenCanvas | 'same' | null;
 }
 
 export type PhotoReport =

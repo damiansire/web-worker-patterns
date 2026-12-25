@@ -1,11 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
-import { Lane, lanesOf, Round, roundText, spanOf, waitText } from '../story.taps';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { lanesOf, LaneView, Round, roundText, spanOf, waitText } from '../story.taps';
 import { LevelFace } from './level-face.component';
 
 /**
  * What main and the worker did in the last round, one thick bar each: the box they had, for as
  * long as they had it, and your touches on main's. On main's the box comes with ice: meanwhile
- * the page didn't answer. When it is over one phrase says it, and the round before stays in grey.
+ * the page didn't answer. If another worker had it, there is one more bar. When it is over one
+ * phrase says it, and the round before stays in grey.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +58,8 @@ import { LevelFace } from './level-face.component';
       <b>{{ text() }}</b>
       @if (before(); as text) {
         <span class="whole">antes: {{ text }}</span>
+      } @else if (last(); as text) {
+        <span class="last">la vez pasada: {{ text }}</span>
       }
       @if (waitBefore(); as text) {
         <span class="short">antes: {{ text }}</span>
@@ -62,6 +73,8 @@ export class LevelBars {
   readonly rounds = input.required<readonly Round[]>();
   /** The worker is in the room, even if he isn't doing the box. */
   readonly worker = input(false);
+  /** How it went the last time the level was played: it is there until there is a round before. */
+  readonly last = input<string | null>(null);
 
   private readonly round = computed(() => this.rounds().at(-1) ?? null);
   protected readonly inPieces = computed(() => !!this.round()?.pieces);
@@ -71,10 +84,10 @@ export class LevelBars {
   );
   private readonly now = signal(0);
 
-  protected readonly lanes = computed(() => {
+  protected readonly lanes = computed((): LaneView[] => {
     const round = this.round();
     if (!round || !(round.jobs.length || round.ticks)) {
-      return (['main', 'worker'] as Lane[]).map((lane) => ({
+      return (['main', 'worker'] as const).map((lane) => ({
         lane,
         jobs: [],
         took: null,
@@ -106,9 +119,10 @@ export class LevelBars {
   constructor() {
     effect((onCleanup) => {
       if (!this.going()) return;
+      const rested = untracked(this.round)?.rested ?? 0;
       let frame = 0;
       const step = () => {
-        this.now.set(performance.now());
+        this.now.set(performance.now() - rested);
         frame = requestAnimationFrame(step);
       };
       step();

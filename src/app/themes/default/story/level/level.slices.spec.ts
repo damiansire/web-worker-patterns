@@ -1,4 +1,4 @@
-import { CUTS, finerThan, holdsTheLine, LINE_MS, price, Sliced, verdict } from './level.slices';
+import { CUTS, cutsAfter, fewestFor, holdsTheLine, LINE_MS, Sliced, verdict } from './level.slices';
 
 const cut = (sliced: Partial<Sliced>): Sliced => ({
   pieces: 25,
@@ -9,9 +9,26 @@ const cut = (sliced: Partial<Sliced>): Sliced => ({
 });
 
 describe('la caja en pedazos', () => {
-  it('cada corte es una grilla cuadrada, y cada uno más fino que el anterior', () => {
-    for (const n of CUTS) expect(Number.isInteger(Math.sqrt(n)), String(n)).toBe(true);
-    expect([...CUTS].sort((a, b) => a - b)).toEqual(CUTS);
+  it('de los cortes que se ofrecen alguno no alcanza y alguno sí, y van del más grueso al más fino', () => {
+    const fewest = fewestFor(2200);
+    expect(2200 / fewest).toBeLessThan(LINE_MS);
+    expect(2200 / (fewest - 1)).toBeGreaterThanOrEqual(LINE_MS);
+    for (const cuts of [CUTS, cutsAfter(null), cutsAfter(25), cutsAfter(14)]) {
+      expect([...cuts].sort((a, b) => a - b)).toEqual(cuts);
+      expect(cuts[0]).toBeLessThan(fewest);
+      expect(cuts.at(-1)).toBeGreaterThan(fewest);
+    }
+  });
+
+  it('la próxima vez hay uno que alcanza con menos, hasta llegar al mínimo', () => {
+    const fewest = fewestFor(2200);
+    let last: number | null = null;
+    const found: number[] = [];
+    for (let go = 0; go < 4; go++) {
+      last = cutsAfter(last).find((n) => n >= fewest)!;
+      found.push(last);
+    }
+    expect(found).toEqual([14, 12, 12, 12]);
   });
 
   it('sostiene la raya el corte, no la suerte: manda el pedazo más largo', () => {
@@ -20,33 +37,22 @@ describe('la caja en pedazos', () => {
     expect(holdsTheLine(cut({ longest: LINE_MS }))).toBe(true);
   });
 
-  it('después de uno que no alcanza sólo se ofrecen los más finos', () => {
-    expect(finerThan(4)).toEqual([25, 100]);
-    expect(finerThan(25)).toEqual([100]);
-    expect(finerThan(100)).toEqual([]);
-  });
-
   it('dice lo que pasó con los toques que hubo, y si no hubo, lo que habrían esperado', () => {
     const big = { pieces: 4, longest: 552 };
     expect(verdict(cut({ ...big, waits: [90, 540, 300] }))).toBe(
-      'El que más esperó: 0,5\xa0s. Pasó la raya.',
+      'Uno esperó 0,5\xa0s y pasó la raya.',
     );
     expect(verdict(cut({ ...big, waits: [90, 30] }))).toBe(
-      'Tuviste suerte: cada pedazo dura 0,6\xa0s.',
+      'Tuviste suerte: cada uno dura 0,6\xa0s.',
     );
     expect(verdict(cut(big))).toBe('No tocaste. Habrías esperado hasta 0,6\xa0s.');
-    expect(verdict(cut({ waits: [12, 80] }))).toBe(
-      'Ninguno pasó la raya. El peor esperó menos de 0,1\xa0s.',
-    );
-    expect(verdict(cut({ waits: [12, 160] }))).toBe(
-      'Ninguno pasó la raya. El peor esperó 0,2\xa0s.',
-    );
+    expect(verdict(cut({ waits: [12, 160] }))).toMatch(/^Ninguno pasó la raya, y parar/);
     expect(verdict(cut({}))).toBe('Ni un toque. Habrías esperado menos de 0,1\xa0s.');
   });
 
   it('apenas pasada la raya, lo dice con un decimal más', () => {
     expect(verdict(cut({ pieces: 4, longest: 552, waits: [228] }))).toBe(
-      'El que más esperó: 0,23\xa0s. Pasó la raya.',
+      'Uno esperó 0,23\xa0s y pasó la raya.',
     );
   });
 
@@ -55,20 +61,22 @@ describe('la caja en pedazos', () => {
   });
 
   it('parar cuesta, y lo que cuesta se midió: si es muy poco, no inventa un número', () => {
-    expect(price(cut({ pieces: 100, stops: 494 }))).toBe('Eso sí: parar 99 veces costó 0,5\xa0s.');
-    expect(price(cut({ stops: 122 }))).toBe('Eso sí: parar 24 veces costó 0,1\xa0s.');
-    expect(price(cut({ stops: 40 }))).toBe('Y parar 24 veces casi no costó nada.');
+    const waits = [40];
+    expect(verdict(cut({ waits, pieces: 100, stops: 494 }))).toBe(
+      'Ninguno pasó la raya, y parar 99 veces costó 0,5\xa0s.',
+    );
+    expect(verdict(cut({ waits, stops: 122 }))).toContain('parar 24 veces costó 0,1\xa0s');
+    expect(verdict(cut({ waits, stops: 40 }))).toContain('parar 24 veces casi no costó.');
   });
 
-  it('todo lo que dice entra en un globo', () => {
+  it('todo lo que dice entra en un globo, con la pregunta que viene si no alcanzó', () => {
     const waits = [[], [40], [160], [228], [640]];
     for (const pieces of CUTS) {
       for (const longest of [22, 88, 552]) {
         for (const w of waits) {
           const work = cut({ pieces, longest, waits: w });
-          for (const line of [verdict(work), price(work)]) {
-            expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
-          }
+          const line = verdict(work) + (holdsTheLine(work) ? '' : ' ¿En cuántos pedazos?');
+          expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
         }
       }
     }

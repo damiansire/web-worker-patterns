@@ -9,6 +9,7 @@ import {
   withFreeze,
   withLearned,
   withLesson,
+  withMark,
   withPath,
   withTold,
   withTouch,
@@ -108,6 +109,37 @@ describe('story save', () => {
     expect(withFreeze(frozen, 0)).toBe(frozen);
     expect(withFreeze(frozen, NaN)).toBe(frozen);
     expect(parseSave(serializeSave(frozen), SHAPE)).toEqual(frozen);
+  });
+
+  it('cómo salió un nivel queda escrito al lado de cuántas veces se jugó', () => {
+    const once = withMark(EMPTY_SAVE, 'prologo', 2400);
+    expect(once.marks).toEqual({ prologo: { last: 2400, goes: 1 } });
+    const twice = withMark(once, 'prologo', 0);
+    expect(twice.marks).toEqual({ prologo: { last: 0, goes: 2 } });
+    expect(parseSave(serializeSave(twice), SHAPE)).toEqual(twice);
+    // Whoever had it done before these were written down has played it at least once.
+    expect(withMark(EMPTY_SAVE, 'prologo', 0, 1).marks['prologo'].goes).toBe(2);
+    expect(withMark(once, 'prologo', 0, 1).marks['prologo'].goes).toBe(2);
+  });
+
+  it('una marca rota no se lee, y una partida de antes no tiene ninguna', () => {
+    const marks = (value: unknown) =>
+      parseSave(JSON.stringify({ version: 1, challenges: [], marks: value }), SHAPE).marks;
+    expect(marks(undefined)).toEqual({});
+    expect(marks(['prologo'])).toEqual({});
+    expect(marks({ prologo: 7, otro: { last: 1, goes: 1 } })).toEqual({});
+    for (const broken of [
+      { last: -1, goes: 1 },
+      { last: 'x', goes: 1 },
+      { last: 3 },
+      { goes: 2 },
+    ]) {
+      expect(marks({ prologo: broken })).toEqual({});
+    }
+    expect(marks({ prologo: { last: 3, goes: 0 } })).toEqual({});
+    expect(marks({ prologo: { last: 1234.5, goes: 2, more: 1 } })).toEqual({
+      prologo: { last: 1234.5, goes: 2 },
+    });
   });
 
   it('lo que ya se festejó queda dicho', () => {

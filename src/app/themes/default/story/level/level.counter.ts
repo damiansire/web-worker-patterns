@@ -1,12 +1,26 @@
-import { LevelScript, theBoxFalls, tryAnother } from './level.beats';
-import { LevelPlay } from './level.play';
+import type { Picture } from '../../../../core/domain/workers/photo.pictures';
+import { album, LevelScript, LONG_MS, theBoxFalls, tryAnother } from './level.beats';
+import { MARKS } from './level.marks';
+import type { Choice, LevelPlay } from './level.play';
 
 /** Both rows light together for a while, so that what stops had been seen going. */
 const TOGETHER_MS = 1200;
 
+/** Any of the three can do it. What changes is whose clock waits for the box: only his. */
+const WHO: readonly (Choice & { id: 'main' | 'worker' | 'other' })[] = [
+  { id: 'main', label: 'Main', who: 'main' },
+  { id: 'worker', label: 'El worker', who: 'worker' },
+  { id: 'other', label: 'Otro worker', who: 'other' },
+];
+
 /** "Tic, tac": two clocks at the same time, one on each thread, and a box for main. */
 export function counter(): LevelScript {
+  const photo = album(1);
+  let silent: number | null = null;
+
   return {
+    mark: () => silent,
+
     missing: 'Te falta la primera estrella: mirá qué luces se frenan.',
     goodbye: 'Listo. Un reloj parejo, en un worker.',
 
@@ -16,6 +30,7 @@ export function counter(): LevelScript {
       // One clock alone has nothing to be compared with.
       while (!(await play.page.workerReady())) await tryAnother(play);
       const work = await theBoxFalls(play, {
+        job: photo(0),
         ask: 'Soltame la caja y mirá mis luces.',
         ready: 'Arrancamos los dos… ¡y ahí va!',
         note: 'Main está ocupado. ¿Qué luces siguen?',
@@ -45,6 +60,7 @@ export function counter(): LevelScript {
 
     async solved(play) {
       await play.clocksDone();
+      silent = play.silence();
       play.win('fixed');
       await play.say(
         'worker',
@@ -55,7 +71,48 @@ export function counter(): LevelScript {
     },
 
     chooses: retitle,
+
+    encore: {
+      label: 'Otra vez, sin frenar relojes',
+      marks: MARKS.counter,
+      plays: (play, last) => withoutStopping(play, photo(last?.goes ?? 1)),
+    },
   };
+}
+
+/** A box, and two clocks that can't stop. Resolves with how long one of them did. */
+async function withoutStopping(play: LevelPlay, photo: Picture): Promise<number | null> {
+  for (;;) {
+    while (!(await play.page.workerReady())) await tryAnother(play);
+    play.hang(photo);
+    play.show('main', 'Viene otra foto. Que no pare ningún reloj. ¿Quién la arregla?');
+    const who = (await play.ask(...WHO)) as (typeof WHO)[number]['id'];
+    play.show('main', `Arrancamos los dos… ¡y ${who === 'other' ? 'que venga otro' : 'ahí va'}!`);
+    play.startClocks();
+    if (who === 'main') {
+      await play.wait(TOGETHER_MS);
+      await play.mainWorks({ ms: LONG_MS, note: 'Main está ocupado. ¿Qué luces siguen?' });
+      const told = play.say('main', 'Volví. Paró mi reloj: la caja la tenía yo.');
+      await play.scene.thaw();
+      await told;
+    } else {
+      // Getting to him takes the box about as long.
+      await play.hand(who);
+      play.show('main', who === 'worker' ? 'Yo estoy libre. Mirá sus luces.' : 'Mirá las luces.');
+      const work = await play.workerWorks(LONG_MS, who);
+      if ('error' in work) {
+        await play.scene.fumble(who);
+        await tryAnother(play, who);
+        continue;
+      }
+      await play.scene.deliver(work.answer, who);
+      if (who === 'worker') {
+        await play.say('worker', 'Paró mi reloj: yo también hago una cosa por vez.');
+      } else await play.say('main', 'Somos tres hilos: tres cosas a la vez.');
+    }
+    await play.clocksDone();
+    return play.silence();
+  }
 }
 
 /** Not everything goes to a worker: the page can only be touched by main. */
@@ -68,9 +125,7 @@ async function retitle(play: LevelPlay): Promise<void> {
       { id: 'worker', label: 'El worker', who: 'worker' },
     );
     if (who === 'main') {
-      await play.mainWorks({ ms: 0, load: { words: ['título'], small: true } });
-      play.page.retitle(title);
-      await play.scene.thaw();
+      await play.mainDoes({ words: ['título'], small: true }, () => play.page.retitle(title));
       play.win('knows');
       play.scene.celebrate('main');
       await play.say('main', 'Hecho. La página la toco solo yo.');

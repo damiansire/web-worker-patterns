@@ -12,6 +12,10 @@
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
 //   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
+//   --  el worker al que main le prestaba el canvas justo antes de trabarse no pintaba nada hasta
+//       que main volvía; y al jugar otra vez, el canvas ya prestado dejaba el nivel muerto
+//   --  la ayuda de los niveles tapaba lo que explicaba; en un teléfono, un cartel que cae fuera de
+//       la pantalla o debajo de otra cosa no se puede tocar
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
 //   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
@@ -42,8 +46,8 @@ async function openExample(page, id) {
   await page.waitForSelector('article h1, main h1', { timeout: 10_000 });
 }
 
-/** Opens the ending as whoever has the twelve stars. */
-async function openFinale(page) {
+/** Whoever has the twelve stars. */
+async function withAllStars(page) {
   await page.addInitScript(() => {
     const paths = {
       'conoce-a-main': ['seen'],
@@ -55,6 +59,10 @@ async function openFinale(page) {
     const challenges = Object.keys(paths).slice(1);
     localStorage.setItem('wwp-story', JSON.stringify({ version: 1, paths, challenges }));
   });
+}
+
+async function openFinale(page) {
+  await withAllStars(page);
   await openExample(page, 'final');
 }
 
@@ -433,6 +441,30 @@ await check(
   },
 );
 
+await check(
+  'niveles · otra vez: el worker pinta con main trabado, y cada vuelta trae sus fotos',
+  async (page) => {
+    await withAllStars(page);
+    await openExample(page, 'prologo');
+    const level = await playerOf(page);
+    const wide = (lane) =>
+      page
+        .locator(`.lv-bars [data-lane="${lane}"] .job`)
+        .evaluate((job) => parseFloat(job.style.width));
+    const told = [];
+    for (const again of ['Otra vez, con dos fotos', 'Otra vez']) {
+      await page.evaluate(() => (window.__said = []));
+      await level.press(again);
+      await level.press('Una cada uno');
+      told.push(await level.says('sin atenderte'));
+      // At the same time, and not one after the other: his canvas didn't need main.
+      const [main, worker] = [await wide('main'), await wide('worker')];
+      assert(worker < main * 1.7, `el worker tardó ${(worker / main).toFixed(1)} veces main`);
+    }
+    return told.join(' · ');
+  },
+);
+
 await check('01 · con main ocupado, los tics del worker no paran', async (page) => {
   await openExample(page, '01-setinterval-counter');
   const level = await playerOf(page);
@@ -494,6 +526,48 @@ await check('02 · con la caja en pedazos, main contesta entre uno y otro', asyn
   return `entera ${whole}ms · el pedazo más largo ${longest || 'menos de 50'}ms`;
 });
 
+await check(
+  'niveles · los carteles del «?» se pueden tocar todos, y el nivel sigue donde estaba',
+  async (page) => {
+    await openExample(page, '02-main-thread');
+    const level = await playerOf(page);
+    await level.says('Soltá la caja');
+    // While the box comes down from the ceiling, it has no sign yet.
+    await page.waitForFunction(
+      () => {
+        const edges = (it) => document.querySelector(it)?.getBoundingClientRect();
+        return edges('.jh-print')?.top > edges('.lv-bubble').bottom;
+      },
+      null,
+      { timeout: 5_000 },
+    );
+    await page.getByRole('button', { name: 'Qué es cada cosa', exact: true }).tap();
+    const signs = page.locator('default-story-signs').getByRole('button');
+    await signs.first().waitFor();
+    const bubble = page.locator('.lv-bubble');
+    const told = [await bubble.innerText()];
+    for (const sign of await signs.all()) {
+      await sign.tap({ timeout: 3_000 }); // it doesn't, if there is something over it
+      // Main tells about that one, and not something he had already told.
+      await page.waitForFunction(
+        (before) => !before.includes(document.querySelector('.lv-bubble').innerText),
+        told,
+        { timeout: 3_000 },
+      );
+      told.push(await bubble.innerText());
+    }
+    const count = told.length - 1;
+    assert(count >= 4, `había ${count} carteles`);
+    await level.press('Listo');
+    await signs.first().waitFor({ state: 'detached', timeout: 3_000 });
+    await level.press('Soltar la caja');
+    await level.says('Main está ocupado');
+    return `${count} carteles`;
+  },
+  // A phone, once its browser took its share: where they have the least room.
+  { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true },
+);
+
 await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo movía', async (page) => {
   await openExample(page, '16-compositor-vs-main');
   const level = await playerOf(page);
@@ -516,7 +590,7 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
 
   // The bet is on the page itself: its things are the buttons.
   await level.press('tira');
-  await level.says('La tira siguió. Se frenó mi reloj');
+  await level.says('Se frenó mi reloj y lo demás siguió');
   const { drawnAt, longTasks } = await page.evaluate(() => window.__probe);
   const freeze = longTasks.reduce((a, b) => (b.duration > a.duration ? b : a));
   assert(freeze.duration > 1500, `la caja trabó a main solo ${freeze.duration}ms`);
@@ -809,7 +883,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 25;
+const EXPECTED_CHECKS = 27;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

@@ -25,15 +25,12 @@ import { tellIntro } from './intro/intro.script';
 import { firstMissing, STEP_TITLES } from './intro/intro.steps';
 import { INSETS, placeOver, View, viewFor } from './level/level.layout';
 import { Piece, pieces } from './level/level.words';
+import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
 import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId } from './story.levels';
 import { INTRO_THINGS, newIn, tells, ThingId } from './story.signs';
-
-/** A phone lying down has no height to put one thing below the other, however narrow it is. */
-const viewOf = (width: number): View =>
-  innerHeight <= 460 && width >= 600 ? 'wide' : viewFor(width, innerHeight);
 
 /** What is told in slow motion, for whoever asks. */
 const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
@@ -119,7 +116,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
       </header>
       <ng-template #ask>
         <default-ask-button
-          class="in-ask"
+          class="lv-ask"
           [open]="asking()"
           [news]="fresh()?.name ?? null"
           [off]="play()?.iced() ?? false"
@@ -206,7 +203,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
               class="in-slow"
               (click)="explain({ text: 'En cámara lenta.', meaning })"
             >
-              <span>en cámara lenta</span>
+              <span>en&nbsp;cámara lenta</span>
             </button>
           }
         </ng-template>
@@ -269,9 +266,12 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
 
         @if (asking()) {
           <default-story-signs
-            class="in-signs"
-            clear=".lv-bubble, .lv-actions, .in-ask, .in-count, .in-pause"
-            rather=".lv-page, .in-paper, .jh-block-box, .jh-tray-front, .jh-main-head, .jh-card"
+            class="lv-signs"
+            clear=".lv-bubble, .lv-actions, .lv-ask, .in-count, .in-pause"
+            rather="
+              .lv-page, .in-paper, .jh-block-box, .jh-tray-front, .jh-card,
+              .jh-crown, .jh-main-head, .jh-badge, .jh-plaque
+            "
             [things]="things()"
             [told]="asked()"
             [fresh]="marked()"
@@ -368,7 +368,7 @@ export class StoryIntroComponent {
   /** It stopped because the player left the tab. */
   protected readonly away = signal(false);
 
-  protected readonly view = signal<View>(viewOf(innerWidth));
+  protected readonly view = signal<View>(viewFor(innerWidth, innerHeight));
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private scene?: Scene;
   private props?: IntroProps;
@@ -380,7 +380,7 @@ export class StoryIntroComponent {
     afterNextRender(() => {
       const host = this.sceneEl().nativeElement;
       const set = this.setEl().nativeElement;
-      const scene = createScene(host, this.calm, { bare: true, juggles: false });
+      const scene = createScene(host, this.calm, { juggles: false });
       const props = createProps(host, this.airEl().nativeElement, scene, this.calm);
       this.scene = scene;
       this.props = props;
@@ -448,6 +448,7 @@ export class StoryIntroComponent {
     const play = new IntroPlay({
       scene,
       props,
+      box: () => photoBox('snow'),
       desk: this.desk,
       page: () => this.page(),
       finished: (id) => this.progress.completePath(INTRO_ID, id),
@@ -524,7 +525,7 @@ export class StoryIntroComponent {
   }
 
   protected closeAsk(): void {
-    this.askButton()?.takeBack('.in-signs, .lv-act');
+    this.askButton()?.takeBack('.lv-signs, .lv-act');
     this.asking.set(false);
     this.play()?.resume(true);
   }
@@ -547,14 +548,16 @@ export class StoryIntroComponent {
   protected togglePause(): void {
     const play = this.play();
     if (!play) return;
+    // Read first: a word or the signs had it stopped too, and from there this goes to the pause.
+    const stopped = this.stopped();
     this.clearAside();
-    if (play.paused()) play.resume();
+    if (stopped) play.resume();
     else play.pause();
   }
 
   /** Everything where it fits, for the room there is. */
   private arrange(first = false): void {
-    const view = viewOf(this.setEl().nativeElement.clientWidth);
+    const view = viewFor(this.setEl().nativeElement.clientWidth, innerHeight);
     if (view === this.view() && !first) return;
     this.view.set(view);
     this.scene?.frame(INSETS[view], { set: view });

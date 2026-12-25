@@ -21,7 +21,7 @@
   isolation: isolate;
 }
 /* Only main and his box: here there is no worker yet, and a single thing moves. */
-.hm :is(.jh-cord, .jh-lampshade, .jh-bulb, .jh-door-at, .jh-slab-worker) {
+.hm :is(.jh-cord, .jh-lampshade, .jh-bulb, .jh-door-at) {
   display: none;
 }
 /* What pops over his head has to fit between the page and the rope. */

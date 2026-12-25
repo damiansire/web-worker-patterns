@@ -8,10 +8,17 @@ import { fixPhoto, paintStrip, PhotoOrder, PhotoReport } from './photo.worker.lo
 const report = (message: PhotoReport, transfer: Transferable[] = []) =>
   postMessage(message, transfer);
 
+/** The canvas he was lent last. */
+let last: OffscreenCanvasRenderingContext2D | null = null;
+
 addEventListener('message', ({ data: { job, canvas } }: MessageEvent<PhotoOrder>) => {
   const start = performance.now();
   const strips = fixPhoto(job);
-  const ctx = canvas?.getContext('2d');
+  const ctx = canvas === 'same' ? last : (canvas?.getContext('2d') ?? null);
+  last = ctx;
+  // The first stroke on a canvas waits for main, and only then is it on the page. With this one,
+  // that is nothing yet, the ones that matter don't need him: a canvas can come ahead of its job.
+  ctx?.clearRect(0, 0, 1, 1);
   const next = () => {
     const { value: strip } = strips.next();
     if (!strip) return report({ type: 'done', ms: performance.now() - start });
