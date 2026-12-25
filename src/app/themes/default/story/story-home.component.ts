@@ -16,15 +16,18 @@ import { Router, RouterLink } from '@angular/router';
 import { afterNextPaint } from '../../../core/domain/thread-demo';
 import { countPrimesFor } from '../../../core/domain/workers/primes.worker.logic';
 import { ThemeService } from '../../../theming/theme.service';
+import { AskButton } from './ask-button.component';
 import { createScene, Scene } from './scene/scene';
 import { MAIN_AT } from './scene/scene.art';
 import { PRIMES_BOX } from './scene/scene.box';
 import { StoryListComponent } from './story-list.component';
 import { StoryProgress } from './story-progress.service';
+import { StorySigns } from './story-signs.component';
 import { afterTug, frameFor, greeting, homeSpot, tugFor } from './story.home';
 import { findLevel, levelsOf } from './story.levels';
 import { FINALE_ID } from './story.next-step';
 import { createPace } from './story.pace';
+import { HOME_THINGS, tells, ThingId } from './story.signs';
 
 /** Where the foot of the box hangs, in units of the drawing: over the balls main juggles. */
 const HANGS_AT = 118;
@@ -54,10 +57,16 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-home',
-  imports: [RouterLink, StoryListComponent],
+  imports: [AskButton, RouterLink, StoryListComponent, StorySigns],
+  host: { '(document:keydown.escape)': 'closeAsk()' },
   template: `
     <article class="hm">
-      <div #stage class="hm-stage" [attr.data-phase]="phase()">
+      <div
+        #stage
+        class="hm-stage"
+        [attr.data-phase]="phase()"
+        [attr.data-talking]="asked() ? 'main' : null"
+      >
         <div class="jh hm-scene">
           <div class="jh-stage">
             <div #scene class="jh-scene" aria-hidden="true"></div>
@@ -77,7 +86,7 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
             </div>
           </header>
           <div #words class="hm-talk" aria-live="polite">
-            @if (says(); as line) {
+            @if (asking() ? tells(asked()) : says(); as line) {
               <p class="pp-bubble hm-says">
                 {{ line }}
                 <svg class="pp-bubble-tail hm-tail" viewBox="0 0 34 36" aria-hidden="true">
@@ -106,6 +115,25 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
           <span class="hm-sign">{{ tugs() ? '¿más?' : 'no tirar' }}</span>
           <span class="hm-grip"></span>
         </button>
+
+        @if (asking()) {
+          <default-story-signs
+            class="hm-signs"
+            clear=".hm-play, .hm-says, .hm-ask"
+            rather=".hm-title, .hm-sign, .hm-grip, .jh-block-box, .jh-main-head"
+            [things]="things"
+            [told]="asked()"
+            [keys]="byKeys"
+            (asked)="asked.set($event)"
+            (closed)="closeAsk()"
+          />
+        }
+        <default-ask-button
+          class="hm-ask"
+          [open]="asking()"
+          [off]="phase() !== 'idle'"
+          (pressed)="toggleAsk($event)"
+        />
       </div>
 
       <default-story-list class="hm-list" />
@@ -122,12 +150,19 @@ export class StoryHomeComponent {
   private readonly sceneHost = viewChild.required<ElementRef<HTMLElement>>('scene');
   private readonly page = viewChild.required<ElementRef<HTMLElement>>('page');
   private readonly words = viewChild.required<ElementRef<HTMLElement>>('words');
+  private readonly askButton = viewChild.required(AskButton);
 
   /** `stuck`: main has the box and the page doesn't answer, for real. */
   protected readonly phase = signal<'idle' | 'falls' | 'stuck' | 'after'>('idle');
   protected readonly says = signal('');
   protected readonly tugs = signal(0);
   protected readonly held = signal(false);
+  /** The signs are up, and main tells about the last one that was touched. */
+  protected readonly asking = signal(false);
+  protected readonly asked = signal<ThingId | null>(null);
+  protected byKeys = false;
+  protected readonly things = HOME_THINGS;
+  protected readonly tells = tells;
   protected readonly go = computed(() => {
     if (!this.progress.started()) return { id: this.progress.next().id, label: 'Jugar' };
     const { id, label } = this.progress.next();
@@ -145,6 +180,11 @@ export class StoryHomeComponent {
   /** "Jugar" was touched with the page blocked: it goes, but late, as it would in any page. */
   private late = false;
   private left = false;
+  private calm = false;
+  /** What he goes back to after answering something. */
+  private resting = '';
+  /** What already had its answer in words. It moves every time, but it says it once. */
+  private readonly answered = new Set<ThingId>();
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -156,15 +196,20 @@ export class StoryHomeComponent {
 
     afterNextRender(() => {
       const stage = this.stage().nativeElement;
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const scene = createScene(this.sceneHost().nativeElement, calm, { bare: true });
+      this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const scene = createScene(this.sceneHost().nativeElement, this.calm, { bare: true });
       this.scene = scene;
       const frame = () => this.frame(scene);
       const resize = new ResizeObserver(frame);
+      const page = this.page().nativeElement;
       resize.observe(stage);
-      resize.observe(this.page().nativeElement);
+      resize.observe(page);
+      page.addEventListener('click', (event) => this.touchedPage(event));
       frame();
       scene.hang(PRIMES_BOX, { y: HANGS_AT });
+      scene.onTouch(({ who }) => {
+        if (who === 'box' && this.phase() === 'idle') this.touchedBox();
+      });
       const onTouch = (event: PointerEvent) => {
         if (this.wasBlocked(event)) this.touches++;
       };
@@ -215,6 +260,7 @@ export class StoryHomeComponent {
   /** One line after the other, each with its time to be read. The last one stays. */
   private async say(lines: readonly string[]): Promise<void> {
     this.talk.stop();
+    this.resting = lines.at(-1) ?? '';
     for (const [i, line] of lines.entries()) {
       this.says.set(line);
       if (i < lines.length - 1) await this.talk.read(line);
@@ -234,6 +280,60 @@ export class StoryHomeComponent {
     stage.style.setProperty('--x', `${spot.x}px`);
     stage.style.setProperty('--y', `${spot.y}px`);
     stage.style.setProperty('--rope', `${spot.x + (ROPE_X - MAIN_AT.x) * spot.k}px`);
+  }
+
+  // ── What answers when it is touched ──
+  /** Said once, and then he goes back to what he was saying. */
+  private answer(thing: ThingId, line: string): void {
+    if (this.answered.has(thing)) return;
+    this.answered.add(thing);
+    void this.say([line, this.resting]);
+  }
+
+  private moves(thing: Element | null, places: readonly string[]): void {
+    if (this.calm) return;
+    const steps = places.map((translate) => ({ translate }));
+    thing?.animate(steps, 200);
+  }
+
+  /** It is heavy: it doesn't even swing. */
+  private touchedBox(): void {
+    const box = this.stage().nativeElement.querySelector('.jh-block-box');
+    this.moves(box, ['0 0', '-2px 0', '2px 1px', '-1px 0', '0 0']);
+    this.answer('box', 'Pesa tanto que ni se mueve. Mejor dejala ahí.');
+  }
+
+  private touchedPage(event: MouseEvent): void {
+    if (this.phase() !== 'idle' || !this.scene || this.wasBlocked(event)) return;
+    if ((event.target as Element).closest('a')) return;
+    this.moves(this.page().nativeElement, ['0 0', '2px 3px', '0 0']);
+    const svg = this.sceneHost().nativeElement.querySelector('svg')!;
+    const from = new DOMPoint(event.clientX, event.clientY);
+    const attend: (from: DOMPoint) => void = this.scene.attend;
+    attend(from.matrixTransform(svg.getScreenCTM()!.inverse()));
+    this.answer('page', 'Ese toque en la página lo atendí yo.');
+  }
+
+  // ── The signs: the room is quiet while they are up ──
+  protected toggleAsk({ detail }: MouseEvent): void {
+    if (this.asking()) {
+      this.closeAsk();
+      return;
+    }
+    this.asked.set(null);
+    this.byKeys = !detail;
+    this.asking.set(true);
+    this.talk.pause();
+    this.scene?.pause(true);
+  }
+
+  protected closeAsk(): void {
+    if (!this.asking()) return;
+    this.askButton().takeBack('.hm-signs');
+    this.asking.set(false);
+    this.asked.set(null);
+    this.scene?.pause(false);
+    this.talk.resume(true);
   }
 
   // ── The rope: a touch drops the box; from the second time on, holding it makes it bigger ──
