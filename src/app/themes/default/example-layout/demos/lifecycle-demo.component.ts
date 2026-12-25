@@ -70,9 +70,10 @@ const STEPS = 10;
         var(--pp-violet-tile) 0.4em 0.8em
       );
     }
+    /* Lost with the worker, and drawn like it: only the place where they were. */
     [data-status='terminated'] :is(.is-done, .is-now) {
-      border-color: var(--ink);
-      background: var(--thread-blocked);
+      border: 2px dashed var(--ink-muted);
+      background: none;
     }
     [data-status='done'] .is-done {
       background: var(--pp-green-2);
