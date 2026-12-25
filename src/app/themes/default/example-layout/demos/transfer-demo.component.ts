@@ -108,6 +108,8 @@ const MISS_MS = 1300;
         --bar-tall: 28px;
         --bar-text: 4.3em;
       }
+    }
+    @include small {
       .t-what {
         inset: 0 0.25em;
         white-space: nowrap;
