@@ -10,8 +10,8 @@ export interface SceneSet {
   worker: number;
   door: number;
   /**
-   * Where main leaves a finished box, from his feet: on the side where nothing is said. If that is
-   * where the tray is, on the other one, and then it doesn't stay.
+   * Where main leaves a finished box, from his feet: small, where nothing covers it and it covers
+   * nothing. With no room for it there, it doesn't stay.
    */
   done: { x: number; y: number; scale: number; stays: boolean };
   /** How low the worker's words come out at his side: where nothing covers the scene. */
@@ -36,7 +36,7 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
   home: {
     worker: WORKER_AT.x,
     door: DOOR_X,
-    done: { x: -186, y: 28, scale: 0.86, stays: false },
+    done: { x: -132, y: 26, scale: 0.6, stays: false },
     says: 358,
     tray: { x: 690, y: 520, scale: 1 },
     content: CONTENT,
@@ -44,7 +44,7 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
   wide: {
     worker: 1130,
     door: 1222,
-    done: { x: 196, y: 28, scale: 0.86, stays: true },
+    done: { x: 150, y: 52, scale: 0.55, stays: true },
     says: 440,
     tray: { x: 800, y: 518, scale: 1 },
     content: { x: -92, y: 44, w: 1408, h: 516 },

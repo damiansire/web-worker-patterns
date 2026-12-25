@@ -444,20 +444,7 @@ export function createScene(
    */
   const skyY = () => Math.min(-6, svg.viewBox.baseVal.y - 120);
   const handsCenter = () => ({ x: mainX() + 2, y: FLOOR_Y + HAND_Y - alto });
-  const trayArt = createTray($('.jh-tray'), calm, handsCenter);
-  let trayIsUp = false;
-  /** The tray is at his right: where he leaves what he finished, if there is room there. */
-  const trayTakesItsPlace = () => trayIsUp && set.done.x > 0;
-  const tray: Tray = {
-    ...trayArt,
-    show(on) {
-      trayIsUp = on;
-      if (trayTakesItsPlace() && !busy && !workerBusy && hanging === null) {
-        gsap.to(block, { autoAlpha: 0, duration: dur(0.2) });
-      }
-      trayArt.show(on);
-    },
-  };
+  const tray = createTray($('.jh-tray'), calm, handsCenter);
 
   // ── Vida ──
   if (!calm) {
@@ -1362,8 +1349,6 @@ export function createScene(
     new Promise((resolve) => {
       const x = mainX();
       const { done } = set;
-      const side = done.x * (trayTakesItsPlace() ? -1 : 1);
-      const stays = done.stays && side === done.x;
       busy = false;
       hold(false);
       lookAt = null;
@@ -1382,13 +1367,12 @@ export function createScene(
           .to(main.brows, { y: 0, rotation: 0, duration: dur(0.15) }, 0)
           // First down and then out of the way: right over his side there may be a window or a
           // bubble, and it would pass behind.
-          .to(block, { x: x + side, duration: dur(0.42), ease: 'power1.inOut' }, 0)
+          .to(block, { x: x + done.x, duration: dur(0.42), ease: 'power1.inOut' }, 0)
           .to(
             block,
             {
-              // On the side of the talk, clear of the bubble.
-              y: FLOOR_Y + done.y + (side === done.x ? 0 : 22),
-              rotation: Math.sign(side) * 7,
+              y: FLOOR_Y + done.y,
+              rotation: Math.sign(done.x) * 7,
               scale: Math.min(0.9, done.scale * downScale),
               duration: dur(0.42),
               ease: 'power2.out',
@@ -1396,8 +1380,8 @@ export function createScene(
             0,
           )
           .call(() => {
-            dust(x + side, FLOOR_Y + done.y - 8, 6, 70);
-            impacto(x + side, FLOOR_Y, 0.25);
+            dust(x + done.x, FLOOR_Y + done.y - 8, 6, 70);
+            impacto(x + done.x, FLOOR_Y, 0.25);
           })
           .set(doneMark, { autoAlpha: 1 })
           .fromTo(
@@ -1411,7 +1395,7 @@ export function createScene(
             resolve();
           });
         // With no room for it at his side, it doesn't stay in the way.
-        if (!stays) reaction.to(block, { autoAlpha: 0, duration: dur(0.3) }, '+=1');
+        if (!done.stays) reaction.to(block, { autoAlpha: 0, duration: dur(0.3) }, '+=1');
       });
     });
 
