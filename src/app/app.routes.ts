@@ -17,6 +17,13 @@ export const routes: Routes = [
     children: [
       { path: '', loadComponent: () => inject(ThemeService).active().home() },
       { path: 'example/:id', loadComponent: () => inject(ThemeService).active().exampleLayout() },
+      {
+        path: 'prueba/:id',
+        loadComponent: () => {
+          const { trial, home } = inject(ThemeService).active();
+          return (trial ?? home)();
+        },
+      },
     ],
   },
   // Catch-all: cualquier URL fuera del árbol (link viejo, typo, ejemplo

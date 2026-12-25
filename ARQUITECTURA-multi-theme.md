@@ -207,6 +207,7 @@ export interface ThemePack {
   shell: () => Promise<Type<unknown>>;
   home: () => Promise<Type<unknown>>;
   exampleLayout: () => Promise<Type<unknown>>;
+  trial?: () => Promise<Type<unknown>>; // pantallas de prueba: tienen dirección y ningún enlace
 
   // CSS de librería UI a inyectar SOLO cuando este theme está activo
   stylesheets?: string[]; // urls o paths a hojas de estilo globales
@@ -455,6 +456,7 @@ export const routes: Routes = [
     children: [
       { path: '', loadComponent: homeFromActiveTheme },
       { path: 'example/:id', loadComponent: layoutFromActiveTheme },
+      { path: 'prueba/:id', loadComponent: trialFromActiveTheme }, // sin `trial`, la portada
     ],
   },
 ];
@@ -523,7 +525,9 @@ bandeja, una tarjeta por toque. La traba de esta charla es actuada, y un cartel 
 El final (`story-finale`) llega con las doce estrellas: lo que hizo quien jugó, en números; una cosa más,
 donde main se traba de verdad copiando miles de cositas para el worker (se mide en el aparato, con tope de
 tiempo y de memoria), y un archivo para llevarse, `public/mi-primer-worker.html`, con un worker que anda
-al abrirlo con doble clic.
+al abrirlo con doble clic. Quien quiere lo arma antes (`story-build`): cinco tiras desordenadas que se
+ponen en el orden en que pasan. Ese código está en un solo lugar, `core/domain/workers/first-worker.ts`: es
+el que se muestra, el que corre y el del archivo, y `first-worker.spec.ts` falla si dejan de ser el mismo.
 
 Los que no tienen escena son **lecciones** (`example-layout/`): se prueban en cualquier orden, sin
 estrellas ni candado. Empiezan por lo que se toca: la demo, con main sentado en el borde, una frase suya
@@ -566,6 +570,15 @@ themes/default/story/
 │   ├── level.words|code|parts.ts # las palabras que se explican, el código y la ayuda
 │   └── level-*.component.ts # «tu página», las barras, el código, la ayuda: solo dibujan
 ├── story-progress.service.ts# signals + localStorage sobre todo eso; arma la lista
+├── trial/                   # las pantallas de prueba (`/prueba/:id`)
+│   ├── six.deal.ts          # «Seis cajas»: qué cajas vienen y qué pasa con cada una en cada lugar
+│   ├── six.play.ts          # el motor: una vuelta entera, sin dibujar ni medir
+│   ├── six.works.ts         # quién hace el trabajo de verdad: main, main en pedazos o un worker
+│   ├── six.stage.ts         # las dos piezas (una escena cada una) y lo que va de una a la otra
+│   ├── minute.desk.ts       # «Un minuto»: las tarjetas de la mesa y qué muestra la página con cada una
+│   ├── minute.play.ts       # el motor: qué viene después, sin dibujar ni medir
+│   ├── minute.works.ts      # quién cuenta de verdad: un worker, y al final main
+│   └── minute.stage.ts      # las manos, las tarjetas que van y vienen, y el cuarto de main
 ├── scene/                   # el motor de la escena (SVG + GSAP + resortes): solo actúa
 └── story-*.component.ts     # portada, lista, intro, nivel, final: solo dibujan
 ```
@@ -596,6 +609,11 @@ Reglas del juego que son tests, no prosa:
 Sumar un nivel con escena: su guion en `level/` (y en `LEVEL_SCRIPTS`), su código en `level.code.ts`,
 su entrada en `LEVELS` (`story.levels.ts`), su dibujo en `story.pictures.ts` y sus metas en `GOALS`
 (`story.stars.ts`). La lista, el progreso y las estrellas lo toman solos.
+
+Una pantalla de prueba vive en `trial/` y se abre sólo con su dirección (`/t/default/prueba/seis-cajas`,
+`/t/default/prueba/un-minuto`). Baja su código aparte, no guarda nada y lo que se toca ahí no cuenta para el final (`isStory` en
+`story.tally.ts`). Es para decidir jugándola: si se queda, pasa a ser parte del juego; si no, se borra
+la carpeta.
 
 ---
 

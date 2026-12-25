@@ -1,0 +1,643 @@
+/*
+ * «Armá tu primer worker»: main at one side, the worker at the other and the strips in between.
+ * Everything is measured from the screen it has (`cqw`, `cqh`), and the characters from `--unit`,
+ * one unit of their drawing.
+ */
+:host {
+  display: block;
+  height: 100%;
+  container-type: size;
+}
+.bu {
+  --wall: #d9a486;
+  --floor: #f7ecdd;
+  --gap: clamp(12px, 2.4cqh, 34px);
+  --talk: max(var(--fs-talk), 2.5cqh);
+  --center: min(46cqw, 84cqh);
+  --left: calc((100cqw - var(--center) - var(--gap) * 4) / 2);
+  --right: var(--left);
+  --unit: min(0.152cqh, var(--left) / 262);
+  /* The strips. */
+  --row-h: 11.4cqh;
+  --row-gap: 1.5cqh;
+  --does: 2.9cqh;
+  --code: 2.15cqh;
+  position: relative;
+  display: grid;
+  grid-template-areas: 'main center worker' 'go go go';
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: var(--left) var(--center) var(--right);
+  gap: 0 var(--gap);
+  height: 100%;
+  padding: var(--gap);
+  overflow: hidden;
+  background: var(--wall);
+  isolation: isolate;
+}
+.bu-title {
+  grid-area: center;
+  align-self: start;
+  font-size: min(var(--fs-title), 6cqh);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+/* No room for it, but it is still there for whoever listens to the page. */
+@mixin only-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.is-home .bu-title {
+  @include only-heard;
+}
+.bu-back {
+  position: absolute;
+  z-index: 3;
+  top: var(--gap);
+  left: var(--gap);
+  width: max(44px, 5.6cqh);
+  height: max(44px, 5.6cqh);
+  padding: 0;
+  background: var(--pp-well);
+
+  svg {
+    width: 55%;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+/* ─── The two of them, on the floor ─── */
+.bu-main,
+.bu-worker {
+  align-self: end;
+  justify-self: center;
+  margin-bottom: calc(var(--unit) * 24);
+}
+.bu-main {
+  grid-area: main;
+}
+.bu-main::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(var(--gap) + var(--unit) * 92);
+  border-top: max(2px, var(--unit) * 3) solid var(--ink);
+  background: var(--floor);
+}
+.bu-worker {
+  grid-area: worker;
+}
+/* Nobody has made it yet: only the hole. */
+.bu-worker.is-missing {
+  filter: brightness(0);
+  opacity: 0.16;
+}
+.bu-worker:not(.is-missing) {
+  animation: born 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.bu-worker.is-busy {
+  animation: busy 0.24s ease-in-out infinite alternate;
+}
+.bu-worker.is-glad {
+  animation: glad 0.42s cubic-bezier(0.3, 0, 0.6, 1) 6 alternate;
+}
+@keyframes born {
+  from {
+    transform: translateY(-40%) scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes busy {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(1.6deg) translateY(-2%);
+  }
+}
+@keyframes glad {
+  to {
+    transform: translateY(-13%);
+  }
+}
+
+.bu-says {
+  grid-area: main;
+  align-self: end;
+  justify-self: center;
+  max-width: 100%;
+  margin-bottom: calc(var(--unit) * 300 + var(--talk) * 1.5);
+}
+.bu-says p {
+  font-size: var(--talk);
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+  animation: says 0.2s ease-out;
+}
+.bu-says svg {
+  top: calc(100% - 0.12em);
+  left: calc(50% - 0.75em);
+  width: 1.5em;
+  height: 1.6em;
+}
+@keyframes says {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+/* ─── What goes from one to the other: it starts in front of one and ends in front of the other ─── */
+.bu-lane {
+  --letter: calc(var(--unit) * 74);
+  position: relative;
+  z-index: 2;
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: end;
+  height: calc(var(--unit) * 46);
+  margin: 0 calc((var(--right) - var(--letter)) / 2) calc(var(--unit) * 14)
+    calc((var(--left) - var(--letter)) / 2);
+  pointer-events: none;
+}
+.bu-trip {
+  position: absolute;
+  inset: 0 var(--letter) 0 0;
+  transform: translateX(100%);
+  animation: trip 0.75s cubic-bezier(0.45, 0.1, 0.5, 0.95);
+}
+.bu-trip--back {
+  transform: none;
+  animation-name: trip-back;
+}
+@keyframes trip {
+  from {
+    transform: none;
+  }
+}
+@keyframes trip-back {
+  from {
+    transform: translateX(100%);
+  }
+}
+.bu-letter {
+  width: var(--letter);
+  height: 100%;
+  border: max(2px, var(--unit) * 3) solid var(--ink);
+  border-radius: calc(var(--unit) * 5);
+  background:
+    linear-gradient(33deg, transparent 49.2%, var(--ink) 49.2% 52.6%, transparent 52.6%) 0 0 / 51%
+      70% no-repeat,
+    linear-gradient(-33deg, transparent 49.2%, var(--ink) 49.2% 52.6%, transparent 52.6%) 100% 0 /
+      51% 70% no-repeat,
+    var(--pp-peach);
+  animation: hop 0.75s;
+}
+.bu-letter.is-worker {
+  background-color: var(--pp-violet-2);
+}
+@keyframes hop {
+  0%,
+  100% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  50% {
+    transform: translateY(calc(var(--unit) * -210)) rotate(-6deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+}
+/* The answer, open. */
+.bu-total {
+  display: grid;
+  place-items: center;
+  width: calc(var(--unit) * 170);
+  margin-left: calc((var(--letter) - var(--unit) * 170) / 2);
+  background: var(--pp-violet);
+  font-size: calc(var(--unit) * 33);
+  font-weight: 800;
+  animation: open 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes open {
+  from {
+    transform: scale(0.3);
+  }
+}
+.bu-primes {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--unit) * 246);
+  width: var(--letter);
+  font-size: calc(var(--unit) * 40);
+  font-weight: 800;
+
+  b {
+    position: absolute;
+    right: 0;
+    left: 0;
+    text-align: center;
+    opacity: 0;
+    animation: prime 0.5s ease-out calc(var(--i) * 0.2s) both;
+  }
+}
+@keyframes prime {
+  0% {
+    transform: translateY(60%) scale(0.5);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-90%);
+    opacity: 0;
+  }
+}
+
+/* ─── The strips ─── */
+.bu-strips {
+  position: relative;
+  grid-area: center;
+  align-self: center;
+  height: calc(var(--row-h) * 5 + var(--row-gap) * 4);
+}
+.bu-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template: 'n does' auto 'n code' auto / auto minmax(0, 1fr);
+  gap: 0.1em 0.9em;
+  align-content: center;
+  align-items: center;
+  height: var(--row-h);
+  padding: 0 0.8em;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--pp-peach);
+  box-shadow: 2px 4px 0 var(--ink);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--does);
+  text-align: left;
+  transform: translate(var(--aside), calc(var(--row) * (100% + var(--row-gap)))) rotate(var(--tilt));
+  transition:
+    transform 0.42s cubic-bezier(0.3, 1.25, 0.5, 1),
+    box-shadow 0.2s;
+  cursor: pointer;
+}
+.bu-strip.is-worker {
+  background: var(--pp-violet);
+}
+.bu-strip:not(.is-placed):hover {
+  box-shadow: 3px 6px 0 var(--ink);
+}
+.bu-strip.is-lit {
+  outline: max(4px, 0.18em) solid #f3c24f;
+  outline-offset: 2px;
+}
+.bu-strip.is-placed {
+  z-index: 1;
+  box-shadow: none;
+  transform: translate(0, calc(var(--row) * (100% + var(--row-gap))));
+  cursor: default;
+}
+.bu-n {
+  display: grid;
+  grid-area: n;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border: 2px dashed var(--ink);
+  border-radius: 50%;
+  font-weight: 800;
+}
+.is-placed .bu-n {
+  border-style: solid;
+  background: var(--ink);
+  color: #fffdf8;
+}
+.bu-does {
+  grid-area: does;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.bu-code {
+  grid-area: code;
+  font-family: var(--font-mono);
+  font-size: var(--code);
+  font-variant-ligatures: none;
+  line-height: 1.3;
+}
+
+/* ─── To do it at home ─── */
+.bu-home {
+  display: grid;
+  grid-area: center;
+  gap: calc(var(--gap) * 0.7);
+  align-self: center;
+  animation: says 0.35s ease-out;
+}
+.bu-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 2em;
+}
+.bu-line {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  font-size: calc(var(--talk) * 0.92);
+  font-weight: 700;
+
+  b {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fffdf8;
+  }
+  code {
+    display: inline-block;
+    padding: 0.15em 0.7em;
+    border-radius: 0.4em;
+    background: var(--ink);
+    color: #f3c24f;
+    font-family: var(--font-mono);
+  }
+}
+.bu-folder {
+  display: grid;
+  gap: calc(var(--gap) * 0.6);
+  padding: calc(var(--gap) * 0.6);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--pp-sand);
+}
+.bu-sheets {
+  display: grid;
+  gap: calc(var(--gap) * 0.5);
+}
+.bu-sheet {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--pp-well);
+
+  figcaption {
+    padding: 0.2em 0.8em;
+    border-bottom: 2px solid var(--ink);
+    background: var(--pp-peach);
+    font-size: calc(var(--code) * 1.05);
+    font-weight: 800;
+  }
+  pre {
+    margin: 0;
+    padding: 0.5em 0.8em;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: var(--code);
+    font-variant-ligatures: none;
+    line-height: 1.38;
+  }
+  i {
+    color: var(--ink-muted);
+    font-style: normal;
+  }
+}
+.bu-sheet.is-worker figcaption {
+  background: var(--pp-violet);
+}
+.bu-go {
+  display: flex;
+  grid-area: go;
+  gap: var(--gap);
+  align-items: stretch;
+  justify-content: center;
+  padding-top: var(--gap);
+}
+.bu .bu-btn {
+  --btn: max(var(--fs-body), 2.1cqh);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: max(48px, var(--btn) * 3.2);
+  padding: 0.4em 1.5em;
+  border-width: 2px;
+  border-radius: 12px;
+  font-size: var(--btn);
+  font-weight: 800;
+  text-align: center;
+
+  small {
+    color: var(--pp-ink-2);
+    font-size: 0.82em;
+    font-weight: 600;
+  }
+}
+.bu .bu-btn--plain {
+  background: var(--pp-well);
+}
+
+/* With the buttons under it, the middle has less height. */
+.is-home {
+  --code: 1.95cqh;
+}
+
+/* Upright: he talks above, the two of them under it and then the strips. */
+@container (max-aspect-ratio: 1/1) {
+  .bu {
+    --gap: clamp(9px, 1.9cqh, 24px);
+    --center: calc(100cqw - var(--gap) * 2);
+    --left: calc(50cqw - var(--gap));
+    --unit: min(0.06cqh, 0.16cqw);
+    --row-h: min(9.9cqh, 26cqw);
+    --row-gap: 1.2cqh;
+    --does: clamp(15.5px, 2.2cqh, 5.4cqw);
+    --code: min(1.8cqh, 3.3cqw);
+    grid-template-areas: 'says says' 'main worker' 'center center' 'go go';
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: var(--left) var(--left);
+    gap: var(--gap) 0;
+  }
+  .bu-title {
+    @include only-heard;
+  }
+  .bu-says {
+    display: grid;
+    grid-area: says;
+    align-content: end;
+    justify-self: start;
+    min-height: calc(var(--talk) * 6.1);
+    margin: 0 0 calc(var(--talk) * 0.9) calc(max(44px, 5.6cqh) + var(--gap));
+  }
+  .bu-says svg {
+    left: calc(var(--left) / 2 - 44px - var(--gap));
+  }
+  .bu-main::before {
+    top: calc(var(--gap) * 2 + var(--talk) * 7 + var(--unit) * 204);
+    height: auto;
+  }
+  .bu-lane {
+    grid-row: 2;
+  }
+  @keyframes hop {
+    50% {
+      transform: translateY(calc(var(--unit) * -90)) rotate(-6deg);
+    }
+  }
+  .bu .bu-btn {
+    flex: 1 1 0;
+    padding-inline: 0.3em;
+  }
+  /* The files take the whole screen: main, small, next to what he says. */
+  .is-home {
+    --talk: clamp(14px, 2.2cqh, 4.2cqw);
+    --unit: min(0.045cqh, 0.09cqw);
+    grid-template-areas: 'main says' 'center center' 'go go';
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--gap) calc(var(--talk) * 1.4);
+
+    .bu-back {
+      display: none;
+    }
+    .bu-says {
+      margin-left: 0;
+    }
+
+    .bu-main::before {
+      top: calc(var(--gap) + var(--unit) * 214);
+    }
+  }
+}
+/* A phone on its side: he talks above his head, and the file is as wide as the screen. */
+@container (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .bu {
+    --gap: 8px;
+    --talk: clamp(14px, 2cqw, 17px);
+    --left: 29cqw;
+    --right: 13cqw;
+    --center: calc(100cqw - var(--left) - var(--right) - var(--gap) * 4);
+    --unit: min(0.115cqh, var(--right) / 190);
+    --row-h: calc((100cqh - var(--gap) * 2 - 23px) / 5);
+    --row-gap: 5px;
+    --does: 15px;
+    --code: 12px;
+  }
+  .bu-title {
+    @include only-heard;
+  }
+  .is-home {
+    --code: min(1.82cqw, 12px);
+    --unit: 0.066cqh;
+    grid-template-areas: 'back main says go' 'center center center center';
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 6px 10px;
+
+    .bu-back {
+      position: static;
+      grid-area: back;
+      align-self: center;
+    }
+    /* The arrow does the same. */
+    .bu-btn--plain {
+      display: none;
+    }
+    .bu-says {
+      margin-left: calc(var(--talk) * 0.9);
+    }
+
+    .bu-main::before {
+      content: none;
+    }
+    .bu-go {
+      gap: 8px;
+      align-self: center;
+      padding: 0;
+    }
+    .bu-btn {
+      min-height: 44px;
+      padding-inline: 0.8em;
+    }
+    .bu-home,
+    .bu-folder {
+      gap: 5px;
+    }
+    .bu-sheets {
+      grid-template-columns: 1fr 1fr;
+    }
+    pre {
+      padding-block: 0.25em;
+    }
+  }
+}
+/* Next to him, small: the tail comes out of the side. */
+@mixin beside-main {
+  .is-home {
+    .bu-worker,
+    .bu-lane {
+      display: none;
+    }
+    .bu-main {
+      align-self: center;
+      margin: 0;
+    }
+    .bu-says {
+      grid-area: says;
+      align-self: center;
+      justify-self: start;
+      min-height: 0;
+      margin-block: 0;
+    }
+    .bu-says svg {
+      top: auto;
+      right: calc(100% - 0.12em);
+      bottom: 0.6em;
+      left: auto;
+      transform: rotate(90deg);
+    }
+  }
+}
+@container (max-aspect-ratio: 1/1) {
+  @include beside-main;
+}
+@container (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  @include beside-main;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bu * {
+    animation: none !important;
+    transition: none !important;
+  }
+  /* Still, but there: he is counting. */
+  .bu-primes {
+    display: flex;
+    gap: 0.4em;
+    justify-content: center;
+
+    b:nth-child(-n + 3) {
+      position: static;
+      opacity: 1;
+    }
+  }
+}

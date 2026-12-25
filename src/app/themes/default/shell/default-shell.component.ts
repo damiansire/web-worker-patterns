@@ -186,7 +186,8 @@ export class DefaultShellComponent {
     afterNextRender(
       () => {
         const buttons = this.side().nativeElement.querySelectorAll<HTMLElement>('.sh-reset button');
-        buttons[buttons.length - 1]?.focus();
+        // It is always in sight: the list stays where it was.
+        buttons[buttons.length - 1]?.focus({ preventScroll: true });
       },
       { injector: this.injector },
     );

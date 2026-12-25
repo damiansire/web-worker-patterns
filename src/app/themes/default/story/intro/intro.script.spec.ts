@@ -30,6 +30,7 @@ function rehearse({ from = 0, missing = null as string | null, desk = signal(EMP
     put: vi.fn(),
     tug: vi.fn(),
     seal: vi.fn(),
+    peek: vi.fn(),
     hands: vi.fn(),
     wait: vi.fn(),
     rest: vi.fn(),
@@ -131,6 +132,21 @@ describe('la charla de «Conocé a main»', () => {
     play.onTouch({ who: 'box', at: 0, ...NOWHERE }, NOWHERE);
     await pass(300);
     expect(scene.dropOnMain).toHaveBeenCalled();
+  });
+
+  it('al golpear la puerta se asoman, salvo con la página trabada', async () => {
+    const { play, props } = rehearse({ from: step('busy') });
+    const knock = () => play.onTouch({ who: 'door', at: 0, ...NOWHERE }, NOWHERE);
+    await pass(300);
+    knock();
+    expect(props.peek).toHaveBeenCalledWith(true);
+
+    props.peek.mockClear();
+    play.choose('box');
+    await pass(3000);
+    expect(play.iced()).toBe(true);
+    knock();
+    expect(props.peek).not.toHaveBeenCalled();
   });
 
   it('con main ocupado lo que tocás espera en orden, y la página cambia recién cuando lo hace', async () => {

@@ -1,0 +1,173 @@
+/* "Tu página" in "Un minuto". It fits in whatever room it gets: everything is measured in it. */
+default-minute-page {
+  --line: max(2px, calc(var(--k, 1px) * 2.4));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  container-type: size;
+  border: var(--line) solid var(--ink);
+  border-radius: calc(var(--k, 1px) * 13);
+  background: var(--pp-well);
+  box-shadow: calc(var(--k, 1px) * 4) calc(var(--k, 1px) * 5) 0 var(--ink);
+}
+.min-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin: 0;
+  padding: 0.3em 0.9em;
+  border-bottom: var(--line) solid var(--ink);
+  border-radius: calc(var(--k, 1px) * 10) calc(var(--k, 1px) * 10) 0 0;
+  background: var(--pp-sand);
+  font-size: max(13px, 7.6cqh);
+  font-weight: 700;
+
+  i {
+    width: 0.7em;
+    height: 0.7em;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--thread-blocked);
+  }
+  i:nth-child(2) {
+    background: #f3c24f;
+  }
+  i:nth-child(3) {
+    margin-right: 0.4em;
+    background: var(--pp-green-3);
+  }
+}
+.min-content {
+  display: grid;
+  align-content: space-evenly;
+  padding: 3cqh 5cqw;
+  font-size: max(15px, 9.6cqh);
+
+  :is(button, .min-field) {
+    min-height: max(38px, 25cqh);
+  }
+  button {
+    font: inherit;
+    font-weight: 700;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+}
+.min-row {
+  display: flex;
+  align-items: center;
+  gap: 4cqw;
+}
+.min-heart {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0 0.3em 0 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+
+  svg {
+    width: 2.1em;
+    overflow: visible;
+  }
+  path {
+    fill: #f08d7c;
+    stroke: var(--ink);
+    stroke-width: 2.6;
+    stroke-linejoin: round;
+  }
+  b {
+    min-width: 1.2em;
+    font-size: 1.25em;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.min-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0.6em;
+  overflow: hidden;
+  border: var(--line) solid var(--ink);
+  border-radius: calc(var(--k, 1px) * 9);
+  background: #fff;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  white-space: pre;
+
+  i {
+    width: max(2px, 0.09em);
+    height: 1.2em;
+    margin-left: 0.08em;
+    background: var(--ink);
+    animation: min-caret 1.1s steps(1) infinite;
+  }
+}
+@keyframes min-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.min-count {
+  padding: 0 0.9em;
+  border: var(--line) solid var(--ink);
+  border-radius: calc(var(--k, 1px) * 9);
+  background: var(--pp-sand);
+  box-shadow: 0 calc(var(--k, 1px) * 4) 0 var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    translate 0.1s,
+    box-shadow 0.1s;
+
+  &.is-asked {
+    translate: 0 calc(var(--k, 1px) * 4);
+    box-shadow: 0 0 0 var(--ink);
+  }
+}
+.min-total {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  transform-origin: 0 50%;
+  white-space: nowrap;
+}
+/* A page that doesn't answer doesn't blink either. */
+default-minute-page.pp-iced {
+  position: absolute;
+
+  .min-field i {
+    animation: none;
+  }
+}
+/* On a phone on its side the page is taller than wide: one thing per line. */
+@container (max-aspect-ratio: 1.35) {
+  .min-bar {
+    font-size: 14px;
+  }
+  .min-content {
+    font-size: max(15px, 6.4cqw);
+
+    :is(button, .min-field) {
+      min-height: max(42px, 17cqh);
+    }
+  }
+  .min-row {
+    display: grid;
+    gap: 4cqh;
+  }
+  .min-heart {
+    justify-self: start;
+  }
+  .min-total {
+    min-height: 1.3em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .min-field i {
+    animation: none;
+  }
+}

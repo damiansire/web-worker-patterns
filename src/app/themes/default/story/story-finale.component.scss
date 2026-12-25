@@ -273,6 +273,12 @@
   left: calc(50% - 0.75em);
 }
 
+/* ─── The five strips: a screen of its own ─── */
+.fi-build {
+  position: absolute;
+  inset: 0;
+}
+
 /* ─── Where to go from here ─── */
 .fi-go {
   display: flex;
@@ -354,33 +360,28 @@
     left: 30%;
   }
 }
-/* A phone: the buttons, one under the other. */
+/* A phone: the buttons, two by two. */
 @container (max-aspect-ratio: 1/1) and (max-width: 560px) {
   .fi {
     --unit: min(0.092cqh, 0.2cqw);
   }
   .fi-go {
-    flex-direction: column;
-    gap: 10px;
-  }
-  .fi .fi-btn {
-    min-height: 52px;
-  }
-}
-/* A short one: there is no height for three rows of buttons. */
-@container (max-aspect-ratio: 1/1) and (max-width: 560px) and (max-height: 690px) {
-  .fi {
-    --gap: 10px;
-  }
-  .fi-go {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 10px;
   }
-  .fi-btn:first-child {
+  .fi-btn:only-child {
     grid-column: 1 / -1;
   }
   .fi .fi-btn {
-    padding-inline: 0.5em;
+    min-height: 52px;
+    padding-inline: 0.3em;
+  }
+}
+/* A short one. */
+@container (max-aspect-ratio: 1/1) and (max-width: 560px) and (max-height: 690px) {
+  .fi {
+    --gap: 10px;
   }
 }
 /* A phone on its side: no room above anybody. */
@@ -391,7 +392,8 @@
   }
   .fi .fi-btn {
     min-height: 44px;
-    padding-block: 0.2em;
+    padding: 0.2em min(1.5em, (100cqw - 580px) / 8);
+    font-size: min(var(--fs-body), 2.28cqw);
     line-height: 1.15;
   }
   .fi-go {

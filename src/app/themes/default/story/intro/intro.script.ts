@@ -112,6 +112,7 @@ const recap: Step = async (play) => {
   play.props.seal();
   await play.say('¡Listo, ya me conocés!');
   play.scene.invite(true);
+  play.props.peek();
   play.show('Para las cajas pesadas tengo ayuda: los workers.');
 };
 

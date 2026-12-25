@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+button.pp-btn {
+  gap: 0.6em;
+  width: auto;
+  min-width: max(44px, 2.5em);
+  min-height: max(44px, 2.5em);
+  padding: 0 0.8em;
+  font-size: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
+b {
+  font-size: 1.2em;
+  font-weight: 800;
+}
+button.pp-btn svg {
+  width: 1.1em;
+  height: 1.1em;
+  stroke-width: 3.4;
+}
+[aria-expanded='true'] {
+  background: var(--pp-sand);
+}
+:disabled {
+  opacity: 0.45;
+}

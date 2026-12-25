@@ -1,0 +1,309 @@
+import { computed, signal } from '@angular/core';
+import { createPace } from '../story.pace';
+import { comesBack, dealFor, fateOf, Given, Job, Place, scoreOf, Slot } from './six.deal';
+import type { Away, Blocked, Result } from './six.works';
+import * as words from './six.words';
+
+/**
+ * A round of "Seis cajas": the boxes come down one at a time, the player says who does each one,
+ * and what happens happens. What was sent away goes on by itself while the next one comes. It
+ * doesn't draw anything nor work: it tells the stage and the ones who work what to do.
+ */
+export interface Line {
+  who: 'main' | 'worker';
+  text: string;
+}
+
+/** What is seen. Every promise resolves when it was seen. */
+export interface SixScene {
+  /** It comes down and waits. If it is the one that has just come back, it is already there. */
+  hang(job: Job): Promise<void>;
+  /** A big one falls on main, and everything stays still: the real work can start. */
+  onMain(job: Job): Promise<void>;
+  offMain(job: Job): Promise<void>;
+  /** A small one: straight to his hands. */
+  inHands(job: Job): Promise<void>;
+  /** Into the tube. */
+  post(job: Job): Promise<void>;
+  /** Out of the tube, to the arms of the worker. */
+  caught(job: Job): Promise<void>;
+  /** The worker sends the answer back. */
+  answer(job: Job, label: string): Promise<void>;
+  /** The worker can't, and it comes back through the tube. */
+  giveBack(job: Job): Promise<void>;
+  cut(job: Job): Promise<void>;
+  /** What is left of a job that was cut, from 1 to 0. */
+  pieces(job: Job, left: number): void;
+  bin(job: Job): Promise<void>;
+  /** It goes there and comes back. */
+  refuse(job: Job, place: Place): Promise<void>;
+  /** The answer gets to the page. */
+  land(job: Job): Promise<void>;
+  cheer(): void;
+}
+
+/** The ones who work (`SixWorks`). */
+export interface SixHands {
+  readonly busy: boolean;
+  now(job: Job): Result;
+  block(job: Job): Promise<Blocked>;
+  inPieces(job: Job, left: (share: number) => void): Promise<{ longestMs: number }>;
+  away(job: Job): Promise<Away>;
+}
+
+export type Phase =
+  /** A box is on its way. */
+  | 'coming'
+  /** It is the player's turn. */
+  | 'choose'
+  /** The box is going where they said. */
+  | 'moving'
+  /** There are no more boxes, and somebody is still working. */
+  | 'waiting'
+  /** The page is ready to be tried. */
+  | 'ready'
+  | 'over';
+
+/** Nobody has to press the button to see how it went. */
+const PRESS_MS = 9000;
+/** The party, before the numbers. */
+const PARTY_MS = 1700;
+
+export class SixPlay {
+  readonly round = signal(1);
+  readonly jobs = signal<readonly Job[]>([]);
+  readonly phase = signal<Phase>('coming');
+  /** The box that the player has to give to somebody. */
+  readonly job = signal<Job | null>(null);
+  readonly line = signal<Line | null>(null);
+  /** Main has a big one: the page doesn't answer. */
+  readonly stuck = signal(false);
+  /** What the page already has. */
+  readonly filled = signal<ReadonlySet<Slot>>(new Set());
+  readonly total = signal<number | null>(null);
+  readonly first = signal<readonly string[]>([]);
+  readonly given = signal<readonly Given[]>([]);
+  readonly score = computed(() => scoreOf(this.given()));
+
+  private pace = createPace();
+  /** Each round is a life: what was left of the previous one doesn't go on. */
+  private life = 0;
+  private places = new Map<number, Place[]>();
+  private choose: ((place: Place) => void) | null = null;
+  private pressed: (() => void) | null = null;
+  /** What goes on by itself: the worker's jobs and the pieces. */
+  private pending = new Set<Promise<void>>();
+  /** How many boxes the worker had in this round. */
+  private toWorker = 0;
+  /** The worker can only hold one box, and main cuts one at a time. */
+  private atWorker = Promise.resolve();
+  private atScissors = Promise.resolve();
+
+  constructor(
+    private readonly scene: SixScene,
+    private readonly hands: SixHands,
+    private readonly random: () => number = Math.random,
+  ) {}
+
+  /** The player says who does it. */
+  give(place: Place): void {
+    const { choose } = this;
+    this.choose = null;
+    choose?.(place);
+  }
+
+  /** The button of the page was pressed. */
+  press(): void {
+    if (this.phase() === 'waiting') this.say(words.WAIT_FOR_IT);
+    if (this.phase() === 'ready') this.pressed?.();
+  }
+
+  stop(): void {
+    this.life++;
+    this.pace.stop();
+  }
+
+  async start(round = 1): Promise<void> {
+    this.stop();
+    const { life } = this;
+    const gone = () => life !== this.life;
+    this.pace = createPace();
+    this.places = new Map();
+    this.pending = new Set();
+    this.atWorker = this.atScissors = Promise.resolve();
+    this.toWorker = 0;
+    const deal = dealFor(round, this.random);
+    this.round.set(round);
+    this.jobs.set(deal);
+    this.given.set([]);
+    this.stuck.set(false);
+    this.total.set(null);
+    this.first.set([]);
+    // What nobody asks for in this round is already there.
+    this.filled.set(new Set(deal.some((j) => j.slot === 'button') ? [] : ['button']));
+    this.say(round === 1 ? words.FIRST_LINE : words.NEXT_ROUND);
+
+    const waiting = [...deal];
+    const back = (job: Job) => waiting.unshift(job);
+    for (;;) {
+      const job = waiting.shift();
+      if (!job) {
+        if (!this.pending.size) break;
+        this.job.set(null);
+        this.phase.set('waiting');
+        await Promise.race(this.pending);
+        if (gone()) return;
+        continue;
+      }
+      this.job.set(job);
+      this.phase.set('coming');
+      await this.scene.hang(job);
+      if (gone()) return;
+      this.phase.set('choose');
+      const place = await new Promise<Place>((chosen) => (this.choose = chosen));
+      if (gone()) return;
+      this.phase.set('moving');
+      this.line.set(null);
+      this.places.set(job.id, [...(this.places.get(job.id) ?? []), place]);
+      await this.happen(job, place, back, gone);
+      if (gone()) return;
+    }
+
+    this.job.set(null);
+    this.phase.set('ready');
+    this.say(words.READY);
+    await Promise.race([
+      new Promise<void>((done) => (this.pressed = done)),
+      this.pace.wait(PRESS_MS),
+    ]);
+    if (gone()) return;
+    this.line.set(null);
+    this.scene.cheer();
+    await this.pace.wait(PARTY_MS);
+    this.phase.set('over');
+    this.say(words.closing(this.score()));
+    await this.pace.read(words.closing(this.score()));
+    this.say(words.THE_RULE);
+  }
+
+  private say(text: string, who: Line['who'] = 'main'): void {
+    this.line.set(text ? { who, text } : null);
+  }
+
+  private async happen(
+    job: Job,
+    place: Place,
+    back: (job: Job) => void,
+    gone: () => boolean,
+  ): Promise<void> {
+    const { scene, hands } = this;
+    const fate = fateOf(job, place);
+    switch (fate) {
+      case 'stuck': {
+        await scene.onMain(job);
+        if (gone()) return;
+        this.stuck.set(true);
+        const block = await hands.block(job);
+        if (gone()) return;
+        this.stuck.set(false);
+        this.finish(job, block, block.ms);
+        this.say(words.afterStuck(job, block.ms, block.touches));
+        return scene.offMain(job);
+      }
+      case 'quick': {
+        await scene.inHands(job);
+        if (gone()) return;
+        const result = hands.now(job);
+        this.say(words.afterQuick(job, result.total ?? 0));
+        await scene.land(job);
+        if (!gone()) this.finish(job, result);
+        return;
+      }
+      case 'away':
+      case 'no-page':
+        return this.sendAway(job, back, gone);
+      case 'cut': {
+        await scene.cut(job);
+        if (gone()) return;
+        this.say(words.whileCut(job));
+        this.atScissors = this.atScissors.then(async () => {
+          if (gone()) return;
+          const { longestMs } = await hands.inPieces(job, (left) => scene.pieces(job, left));
+          if (!gone()) this.finish(job, {}, longestMs);
+        });
+        this.goOn(this.atScissors);
+        return;
+      }
+      case 'binned':
+        await scene.bin(job);
+        if (gone()) return;
+        this.say(words.BINNED);
+        return this.finish(job);
+      default: {
+        await scene.refuse(job, place);
+        const reason = words.COMES_BACK[fate];
+        if (reason) this.say(reason.text, reason.who);
+        back(job);
+      }
+    }
+  }
+
+  /** To the worker. The next box comes once he has this one, or right away if he was busy. */
+  private async sendAway(job: Job, back: (job: Job) => void, gone: () => boolean): Promise<void> {
+    const { scene, hands } = this;
+    const comeBack = comesBack(fateOf(job, 'worker'));
+    await scene.post(job);
+    if (gone()) return;
+    // If he is really busy, it goes to wait where messages do. If not, he gets it when it falls.
+    const early = hands.busy ? hands.away(job) : null;
+    early?.catch(() => undefined); // whoever waits for it will see to it
+    let has: () => void = () => undefined;
+    const caught = new Promise<void>((done) => (has = done));
+    const trip = this.atWorker.then(async () => {
+      if (gone()) return;
+      await scene.caught(job);
+      has();
+      if (gone()) return;
+      try {
+        const away = await (early ?? hands.away(job));
+        if (gone()) return;
+        if (away.noPage) {
+          await scene.giveBack(job);
+          if (gone()) return;
+          const reason = words.COMES_BACK['no-page'];
+          if (reason) this.say(reason.text, reason.who);
+          return back(job);
+        }
+        await scene.answer(job, away.total === undefined ? '¡ya!' : String(away.total));
+        if (gone()) return;
+        this.finish(job, away);
+        const text = words.afterTrip(job, away.total ?? 0, away);
+        if (text) this.say(text, 'worker');
+      } catch {
+        if (gone()) return;
+        await scene.giveBack(job);
+        this.say(words.WORKER_BROKE);
+        back(job);
+      }
+    });
+    this.atWorker = trip;
+    this.goOn(trip);
+    if (early) return;
+    await (comeBack ? trip : caught);
+    if (!gone() && !comeBack) this.say(words.whileAway(job, this.toWorker++));
+  }
+
+  private goOn(work: Promise<void>): void {
+    this.pending.add(work);
+    void work.finally(() => this.pending.delete(work));
+  }
+
+  /** It is done, and the page has it. */
+  private finish(job: Job, { total, first }: Result = {}, stuckMs = 0): void {
+    if (total !== undefined) this.total.set(total);
+    if (first) this.first.set(first);
+    this.filled.update((slots) => new Set(slots).add(job.slot));
+    const places = this.places.get(job.id) ?? [];
+    this.given.update((given) => [...given, { job, places, stuckMs }]);
+  }
+}

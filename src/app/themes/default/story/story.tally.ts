@@ -22,6 +22,9 @@ export interface Heartbeat {
   loadingUntil: number;
 }
 
+/** The screens of the story. What is played on a trial (`/prueba/…`) is not part of it. */
+export const isStory = (url: string): boolean => !/\/prueba(\/|$)/.test(url);
+
 /** For how long the page was stuck between two beats, in ms. Zero when it was not. */
 export function stuckFor({ last, now, touchedAt, loadingUntil }: Heartbeat): number {
   const late = now - last - BEAT_MS;

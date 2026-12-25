@@ -62,10 +62,13 @@ export function createLevelAudio({ drum }: { drum: boolean }): LevelAudio | null
   sfxBus.gain.value = 0.8;
   sfxBus.connect(master);
 
+  // Leaving the screen with that same touch closes it before it wakes up: nobody is listening.
+  const wake = () => void ctx.resume().catch(() => undefined);
+
   // El navegador no deja sonar hasta que la persona toca algo. Si se llegó con
   // un clic (desde el índice) ya se puede; si no, arranca con el primer toque.
   const unlock = () => {
-    if (ctx.state === 'suspended' && !isMuted && !held) void ctx.resume();
+    if (ctx.state === 'suspended' && !isMuted && !held) wake();
   };
   addEventListener('pointerdown', unlock, true);
   addEventListener('keydown', unlock, true);
@@ -334,13 +337,13 @@ export function createLevelAudio({ drum }: { drum: boolean }): LevelAudio | null
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);
       master.gain.setTargetAtTime(m ? 0 : 0.7, now, 0.05);
-      if (!m && !held) void ctx.resume();
+      if (!m && !held) wake();
     },
     cuts: () => (isMuted || ctx.state !== 'running' ? null : cuts),
     hold(on) {
       held = on;
       if (on) void ctx.suspend();
-      else if (!isMuted) void ctx.resume();
+      else if (!isMuted) wake();
     },
     destroy() {
       clearTimeout(timer);

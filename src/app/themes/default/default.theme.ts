@@ -13,4 +13,5 @@ export const DEFAULT_THEME: ThemePack = {
   // scene open as lessons).
   home: () => import('./story/story-home.component').then((m) => m.StoryHomeComponent),
   exampleLayout: () => import('./story/story-level.component').then((m) => m.StoryLevelComponent),
+  trial: () => import('./story/trial/story-trial.component').then((m) => m.StoryTrialComponent),
 };

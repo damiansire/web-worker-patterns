@@ -142,6 +142,37 @@
   transform: rotate(-90deg);
 }
 
+/* ─── The "?" and its signs ─── */
+.hm-ask {
+  position: absolute;
+  z-index: 4;
+  top: clamp(12px, 2.4cqh, 40px);
+  right: clamp(12px, 2.4cqh, 40px);
+  font-size: max(16px, calc(var(--talk) * 0.9));
+}
+.hm-signs {
+  z-index: 3;
+  font-size: max(15px, calc(var(--talk) * 0.86));
+}
+/* The room goes quiet: what is read now are the signs, and what he tells. */
+.hm-stage:has(.hm-signs) :is(.hm-scene, .hm-page, .hm-rope) {
+  filter: brightness(0.87);
+}
+.hm-stage[data-talking] .jh-main-head .jh-mouth {
+  fill: var(--jh-ink);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: hm-telling 0.17s ease-in-out infinite alternate;
+}
+@keyframes hm-telling {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1.3);
+  }
+}
+
 /* ─── The rope with its sign ─── */
 .hm-rope {
   --line: max(2px, calc(var(--k) * 3));
@@ -204,8 +235,11 @@
   transform: translateX(-50%) translateY(calc(var(--k) * 26));
   transition-duration: 0.12s;
 }
+/* It let go of the box: it goes up until there is another one, off what pops over his head. */
 .hm-rope[aria-disabled] {
   cursor: default;
+  transform: translateX(-50%) translateY(calc(var(--k) * -330));
+  transition: transform 0.35s ease-in;
 }
 .hm-rope:focus-visible {
   outline: 3px solid var(--ink);
@@ -318,6 +352,12 @@
   .hm-talk {
     align-items: end;
     min-height: 0;
+  }
+  /* The page takes all the width: the "?" goes below it, across from the rope. */
+  .hm-ask {
+    top: calc(var(--y) - var(--k) * 338);
+    right: auto;
+    left: 12px;
   }
   /* Always the same size: nothing jumps when he says something shorter. */
   .hm-says {

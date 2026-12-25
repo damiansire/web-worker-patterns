@@ -46,6 +46,11 @@ export interface IntroProps {
   turn(part: 'take' | 'back' | 'name'): Promise<void>;
   /** The big stamp of the end. */
   seal(): void;
+  /**
+   * The door opens a bit, and two eyes under a helmet look out: somebody lives there. If it was
+   * knocked at, it takes a moment to be heard.
+   */
+  peek(knocked?: boolean): void;
   /** From the units of the drawing to the screen. */
   onScreen(at: Point): Point;
   /** Puts everything where it goes in that view. */
@@ -139,6 +144,12 @@ const FINGER =
   'M-3 -15a3.4 3.4 0 0 1 6.8 0V-3l8 2q4 1.4 3.4 5.6L13 13Q12 16 8.600 16H-2Q-5 16 -7 13L-12.500 4.500Q-14 1.500 -11 0.500Q-9 0 -7 2L-3 6Z';
 const CHECK = 'M-7 0.500L-2 6L8 -6';
 const YARN_LINES = 'M-26 -10C-8 -22 14 -22 26 -8M-28 6C-6 -8 18 -6 28 8M-18 22C0 10 16 12 22 20';
+
+/** The hole of the door, as the scene draws it, and how much of the door is left when it is ajar. */
+const HOLE = { x: 1014, y: 194, width: 122, height: 236 };
+const AJAR = 0.36;
+/** Whoever looks out waits this far to the side. */
+const ASIDE = 84;
 
 /** Main's arms, as the scene draws them, in his own units. */
 const ARMS = {
@@ -246,6 +257,69 @@ export function createProps(
       const reach = Math.min(7, far / 26);
       pupil.style.transform = `translate(${((dx / far) * reach).toFixed(1)}px, ${((dy / far) * reach).toFixed(1)}px)`;
     }
+  };
+
+  /** Two or three words over something that was touched: only the last ones. */
+  let lastWord: SVGTextElement | null = null;
+  const pop = (at: Point, text: string) => {
+    lastWord?.remove();
+    const word = svgEl(front, 'text', { class: 'jh-pop', y: at.y, 'text-anchor': 'middle' });
+    lastWord = word;
+    word.textContent = text;
+    // By the side of the room, its edge would cut it.
+    const { x, w } = SETS[view].content;
+    const half = word.getComputedTextLength() / 2 + 8;
+    word.setAttribute('x', String(clamp(at.x, x + half, x + w - half)));
+    gsap
+      .timeline({ onComplete: () => word.remove() })
+      .from(word, { opacity: 0, y: calm ? 0 : 16, duration: calm ? 0 : 0.2 })
+      .to(word, { opacity: 0, duration: calm ? 0 : 0.3 }, '+=1.1');
+  };
+  const bounce = (pieces: readonly Element[]) => {
+    if (calm) return;
+    const jump = [{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }];
+    for (const piece of pieces) piece.animate(jump, { duration: 240, easing: 'ease-out' });
+  };
+
+  // ── Whoever is behind the door ──
+  const door = $('.jh-door');
+  const behind = layer('in-behind', door);
+  behind.setAttribute('clip-path', 'url(#in-hole)');
+  svgEl(svgEl(behind, 'clipPath', { id: 'in-hole' }), 'rect', HOLE);
+  const somebody = svgEl(behind, 'g');
+  // The worker of the scene himself, leaning on the frame.
+  svgEl(somebody, 'g', {
+    transform: 'translate(1098 440) rotate(-8) scale(0.94)',
+  }).append($('.jh-worker-all').cloneNode(true));
+  for (const pupil of somebody.querySelectorAll<SVGGElement>('.jh-pupil')) {
+    pupil.style.transform = 'translate(-4px, 2px)';
+  }
+  gsap.set(somebody, { x: ASIDE });
+  let peeking = false;
+  let introduced = false;
+  const turnDoor = (scaleX: number, seconds: number, ease: string) =>
+    go(door, { scaleX, svgOrigin: `${HOLE.x} ${HOLE.y}`, ease }, seconds);
+  const peek = async (knocked = false) => {
+    if (peeking) return;
+    peeking = true;
+    if (knocked) await pause(0.25);
+    void turnDoor(AJAR, 0.24, 'power2.out');
+    await go(somebody, { x: 0, ease: 'back.out(1.5)' }, 0.42);
+    // The knock is still over the door.
+    if (knocked) await pause(0.6);
+    if (!introduced) pop({ x: SETS[view].door, y: 118 }, '¿me llamaron?');
+    introduced = true;
+    await pause(1.5);
+    void go(somebody, { x: ASIDE, ease: 'power2.in' }, 0.24);
+    await pause(0.12);
+    await turnDoor(1, 0.26, 'back.out(1.6)');
+    peeking = false;
+  };
+  const shutDoor = () => {
+    gsap.killTweensOf([door, somebody]);
+    gsap.set(door, { scaleX: 1, svgOrigin: `${HOLE.x} ${HOLE.y}` });
+    gsap.set(somebody, { x: ASIDE });
+    peeking = false;
   };
 
   // ── The thread and its ball ──
@@ -393,7 +467,7 @@ export function createProps(
       resting: true,
     };
   };
-  const pile = svgEl(bench, 'g');
+  const pile = svgEl(bench, 'g', { class: 'in-pile' });
   const arms = svgEl(bench, 'g');
   const right = makeArm('r');
   const left = makeArm('l');
@@ -527,6 +601,23 @@ export function createProps(
     return g;
   };
   let done = 0;
+  // How many wait, and how many are done. With the box in his arms he doesn't answer.
+  const trayEl = $('.jh-tray');
+  trayEl.addEventListener('pointerdown', ({ target }) => {
+    if (!armed) return;
+    if (pile.contains(target as Node)) {
+      bounce([pile]);
+      pop(
+        { x: spots.pile.x + 20, y: spots.pile.y - 74 },
+        done === 1 ? '1 hecha' : `${done} hechas`,
+      );
+      return;
+    }
+    bounce(Array.from(trayEl.children).filter((piece) => piece !== bench));
+    const n = cards.size;
+    const wait = n === 1 ? '1 espera' : `${n} esperan`;
+    pop({ x: tray.x + 60 * tray.scale, y: tray.y - 100 * tray.scale }, n ? wait : 'está vacía');
+  });
 
   // ── The turn: his thread, around him ──
   /** The half in front of him, and the one behind. Each one with its own ball: only one is seen. */
@@ -551,8 +642,17 @@ export function createProps(
     unroll();
   };
   const nameRing = () => {
-    if (ring) ring.name = plate(front, spots.name, 176, 'event loop');
-    return ring?.name;
+    if (!ring) return;
+    const name = plate(front, spots.name, 176, 'event loop');
+    name.classList.add('in-loop');
+    // Once more around.
+    name.addEventListener('pointerdown', () => {
+      if (ring?.at !== 1) return;
+      ring.at = 0;
+      void roll(1, 1.7);
+    });
+    ring.name = name;
+    return name;
   };
   const ringPieces = () =>
     ring ? [...ring.halves.map(({ g }) => g), ring.name?.parentElement] : [];
@@ -708,6 +808,7 @@ export function createProps(
   };
   const reset = () => {
     stopAll();
+    shutDoor();
     for (const piece of [yarn, sheet, ...ringPieces(), ...front.children]) piece?.remove();
     yarn = yarnBall = sheet = ring = null;
     air.replaceChildren();
@@ -844,12 +945,14 @@ export function createProps(
         },
       );
     },
+    peek: (knocked) => void peek(knocked),
     onScreen: (at) => screen(at),
     place,
     reset,
     destroy() {
       gsap.ticker.remove(draw);
       stopAll();
+      shutDoor();
       air.replaceChildren();
     },
   };

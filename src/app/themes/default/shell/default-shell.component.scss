@@ -93,6 +93,8 @@
   min-height: 0;
   padding: 12px 8px 14px 10px;
   overflow-y: auto;
+  /* What is at the bottom doesn't cover where you are. */
+  scroll-padding-bottom: 4.4em;
   scrollbar-width: thin;
   visibility: hidden;
   transform: translateX(-100%);
@@ -167,14 +169,18 @@
   }
 }
 
-/* ─── Empezar de cero: al fondo, lejos de lo que se juega ─── */
+/* ─── Empezar de cero: al fondo, lejos de lo que se juega, y a la vista aunque la lista siga ─── */
 .sh-reset {
+  position: sticky;
+  /* Over the padding of the list, too. */
+  bottom: -14px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: auto;
-  padding: 0.8em 8px 0;
+  margin: auto 0 -14px;
+  padding: 0.5em 8px 0.7em;
   border-top: 1px solid var(--pp-line-strong);
+  background: var(--pp-paper);
 }
 .sh-reset p {
   flex-basis: 100%;
@@ -183,7 +189,6 @@
 .sh-reset .pp-btn {
   min-height: 44px;
   font-size: 1em;
-  scroll-margin: 14px;
 }
 .sh-reset-ask {
   min-height: 2.2em;

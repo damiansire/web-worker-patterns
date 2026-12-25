@@ -21,7 +21,7 @@
 //
 // Uso: node scripts/test/e2e-demos.mjs [distDir]
 
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -257,6 +257,45 @@ await check('final · el worker que te llevás anda al abrirlo con doble clic', 
     await rm(file, { force: true });
   }
 });
+
+await check(
+  'final · las cinco tiras arman un worker que cuenta, y los dos archivos andan',
+  async (page) => {
+    await openFinale(page);
+    await page.getByRole('button', { name: /^Armalo vos/ }).click();
+    const strip = (does) => page.locator('.bu-strip', { hasText: does });
+    // Too soon: main says why, and nothing is lost.
+    await strip('Mostrá la respuesta').click();
+    await page.waitForSelector('text=Todavía no hay ninguna respuesta.');
+    const order = [
+      ['Creá el worker', 'Ahí está. Se sentó'],
+      ['Mandale un mensaje', 'no sabe qué hacer'],
+      ['Cuando llega, contá', 'no nos dijo nada'],
+      ['Contestá', 'nadie abrió el mensaje'],
+      ['Mostrá la respuesta', '¡Anda! Contó 216.816 primos'],
+    ];
+    for (const [does, says] of order) {
+      await strip(does).click();
+      await page.waitForSelector(`text=${says}`, { timeout: 30_000 });
+    }
+
+    // What it says to copy, copied as it is into two files with a server.
+    const download = page.waitForEvent('download', { timeout: 20_000 });
+    await page.getByRole('link', { name: /^Llevármelo/ }).click({ timeout: 20_000 });
+    const html = await readFile(await (await download).path(), 'utf8');
+    const [index, worker] = await page.evaluate((text) => {
+      const file = new DOMParser().parseFromString(text, 'text/html');
+      return ['index-html', 'worker-js'].map((id) => file.getElementById(id).textContent);
+    }, html);
+    const files = { 'index.html': ['text/html', index], 'worker.js': ['text/javascript', worker] };
+    await page.route('http://mi-worker.test/*', (route) => {
+      const [contentType, body] = files[new URL(route.request().url()).pathname.slice(1)];
+      return route.fulfill({ contentType, body });
+    });
+    await page.goto('http://mi-worker.test/index.html');
+    await page.waitForSelector('text=216816 primos', { timeout: 30_000 });
+  },
+);
 
 /**
  * Whoever plays a level with a scene: presses its buttons and writes down all that is said. The
@@ -729,7 +768,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 23;
+const EXPECTED_CHECKS = 24;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

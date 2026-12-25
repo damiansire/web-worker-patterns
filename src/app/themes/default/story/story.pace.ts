@@ -17,12 +17,14 @@ export interface Pace {
   /** The line was already read: go on. */
   skip(): void;
   pause(): void;
-  resume(): void;
+  /** Goes on where it was. With `again`, the line that was being read gets all its time back. */
+  resume(again?: boolean): void;
   /** Whatever was waiting never goes on: the screen is gone, or the level starts over. */
   stop(): void;
 }
 
 interface Waiting {
+  all: number;
   left: number;
   since: number;
   timer: ReturnType<typeof setTimeout> | 0;
@@ -44,7 +46,7 @@ export function createPace(now: () => number = () => performance.now()): Pace {
   };
   const hold = (ms: number, reading: boolean) =>
     new Promise<void>((done) => {
-      const w: Waiting = { left: ms, since: now(), timer: 0, reading, done };
+      const w: Waiting = { all: ms, left: ms, since: now(), timer: 0, reading, done };
       waiting.add(w);
       if (!paused) run(w);
     });
@@ -63,10 +65,13 @@ export function createPace(now: () => number = () => performance.now()): Pace {
         w.left = Math.max(0, w.left - (now() - w.since));
       }
     },
-    resume() {
+    resume(again = false) {
       if (!paused) return;
       paused = false;
-      for (const w of waiting) run(w);
+      for (const w of waiting) {
+        if (again && w.reading) w.left = w.all;
+        run(w);
+      }
     },
     stop() {
       for (const w of waiting) clearTimeout(w.timer);

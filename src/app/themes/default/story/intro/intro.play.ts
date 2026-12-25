@@ -334,9 +334,13 @@ export class IntroPlay {
     if (kind === 'hold') this.held?.();
   }
 
-  /** The box over him is as good as its button. Main laughs; busy, that touch waits in the tray. */
+  /**
+   * The box over him is as good as its button, and somebody is behind the door. Main laughs; busy,
+   * that touch waits in the tray.
+   */
   onTouch({ who }: SceneTouch, at: Point): void {
     if (who === 'box') this.choose('box');
+    if (who === 'door' && !this.over && !this.iced()) this.props.peek(true);
     if (this.over || who !== 'main') return;
     if (this.reply()?.id === 'greet') this.choose('greet');
     if (this.iced()) void this.drop({ kind: 'poke' }, at);
@@ -350,11 +354,12 @@ export class IntroPlay {
     this.host.scene.pause(true);
   }
 
-  resume(): void {
+  /** Goes on. After looking at something else (`again`), the line has all its time to be read. */
+  resume(again = false): void {
     if (!this.paused() || this.over) return;
     this.paused.set(false);
     this.host.scene.pause(false);
-    this.pace.resume();
+    this.pace.resume(again);
   }
 
   private alive(): void {
