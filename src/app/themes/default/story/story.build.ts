@@ -1,3 +1,5 @@
+import type { MainPose } from './story-figure.component';
+
 /**
  * «Armá tu primer worker»: five strips of paper, shuffled, that go in the order in which things
  * happen. Each one that is placed does what it says, and what is still missing shows: the worker
@@ -15,6 +17,8 @@ export interface Strip {
   code: string;
   /** What main says once it is placed: what is missing now. */
   then: string;
+  /** How he looks while he says it. */
+  face: MainPose;
   /** What he says when it is too soon for it, whatever is missing. */
   early: string;
 }
@@ -27,6 +31,7 @@ export const STRIPS: readonly Strip[] = [
     does: 'Creá el worker',
     code: "new Worker('worker.js')",
     then: 'Ahí está. Se sentó: nadie le pidió nada.',
+    face: 'watch',
     early: '',
   },
   {
@@ -35,6 +40,7 @@ export const STRIPS: readonly Strip[] = [
     does: 'Mandale un mensaje',
     code: 'worker.postMessage(60_000_000)',
     then: 'Le llegó, pero no sabe qué hacer.',
+    face: 'doubt',
     early: '¿A quién? Todavía no hay worker.',
   },
   {
@@ -43,6 +49,7 @@ export const STRIPS: readonly Strip[] = [
     does: 'Cuando llega, tirá dados',
     code: 'onmessage = (mensaje) => {…}',
     then: 'Los tiró todos, y no nos dijo nada.',
+    face: 'sorry',
     early: '¿Cuántos? Todavía no le llegó nada.',
   },
   {
@@ -51,6 +58,7 @@ export const STRIPS: readonly Strip[] = [
     does: 'Contestá',
     code: 'postMessage(seises)',
     then: 'Contestó, y nadie abrió el mensaje.',
+    face: 'peek',
     early: '¿Contestar qué? Todavía no tiró.',
   },
   {
@@ -59,6 +67,7 @@ export const STRIPS: readonly Strip[] = [
     does: 'Mostrá la respuesta',
     code: 'worker.onmessage = (mensaje) => {…}',
     then: '',
+    face: 'glad',
     early: 'Todavía no hay ninguna respuesta.',
   },
 ];

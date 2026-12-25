@@ -36,6 +36,12 @@ describe('armá tu primer worker', () => {
     expect(rows.slice(2)).toEqual(deal.filter((strip) => !STRIPS.slice(0, 2).includes(strip)));
   });
 
+  it('main festeja una sola vez: cuando no falta ninguna', () => {
+    expect(STRIPS.map(({ face }) => face === 'glad')).toEqual([false, false, false, false, true]);
+    // The other times something is missing, and he doesn't look as if nothing had happened.
+    STRIPS.slice(0, -1).forEach(({ face }) => expect(face).not.toBe('sit'));
+  });
+
   it('main dice algo en cada caso, en no más de doce palabras', () => {
     STRIPS.slice(1).forEach(({ early }) => expect(early).not.toBe(''));
     STRIPS.slice(0, -1).forEach(({ then }) => expect(then).not.toBe(''));

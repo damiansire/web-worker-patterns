@@ -92,6 +92,12 @@
 .ink {
   fill: var(--ink);
 }
+.mouth {
+  fill: var(--ink);
+}
+.tongue {
+  fill: #f08d7c;
+}
 .line,
 .note {
   fill: none;
@@ -152,6 +158,9 @@
 }
 .arms-open {
   animation-duration: 0.7s;
+}
+.arms-up {
+  animation-duration: 0.3s;
 }
 .note {
   stroke-width: 4;

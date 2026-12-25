@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { PAGE_CODE, runFirstWorker, WORKER_CODE } from '../../../core/domain/workers/first-worker';
-import { StoryFigureComponent } from './story-figure.component';
+import { MainPose, StoryFigureComponent } from './story-figure.component';
 import {
   dealStrips,
   DOUBLE_CLICK,
@@ -94,16 +94,11 @@ const LOOSE: readonly (readonly [number, number])[] = [
         }
       </div>
 
-      <default-story-figure
-        class="bu-main"
-        who="main"
-        data-main
-        [pose]="sixes() === null ? 'sit' : 'whistle'"
-      />
+      <default-story-figure class="bu-main" who="main" data-main [pose]="face()" />
       <default-story-figure
         class="bu-worker"
         who="worker"
-        pose="sit"
+        [pose]="lost() ? 'lost' : 'sit'"
         [class.is-missing]="!placed()"
         [class.is-new]="placed() === 1"
         [class.is-busy]="throwing()"
@@ -233,6 +228,10 @@ export class StoryBuildComponent {
   protected readonly placed = signal(0);
   protected readonly rows = computed(() => rowsOf(this.deal, this.placed()));
   protected readonly says = signal(WHAT_TO_DO);
+  /** How main looks: it goes with what he says. */
+  protected readonly face = signal<MainPose>('sit');
+  /** The worker has a message, and nobody told it what to do with it. */
+  protected readonly lost = computed(() => this.placed() === 2 && this.says() !== '');
   protected readonly throwing = signal(false);
   /** The dice in front of the worker. They are new ones each time, so they fly again. */
   protected readonly dice = signal<readonly { spots: string }[]>([]);
@@ -271,7 +270,7 @@ export class StoryBuildComponent {
     this.turn++;
     this.throwing.set(false);
     this.tooSoon.update((n) => n + 1);
-    this.says.set(strip.early);
+    this.say(strip.early, 'doubt');
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     button.animate(
       { translate: ['0', '-0.5em', '0.45em', '-0.3em', '0.2em', '0'] },
@@ -283,15 +282,20 @@ export class StoryBuildComponent {
     const turn = ++this.turn;
     this.placed.update((n) => n + 1);
     this.tooSoon.set(0);
-    this.says.set('');
+    this.say('', 'watch');
     if (strip.id === 'throw') this.throwDice();
     // The worker picks them up: they are about to be thrown for real.
     if (strip.id === 'show') this.dice.set([]);
     await this.pace.wait(ACT_MS[strip.id]);
     if (turn !== this.turn) return;
     this.throwing.set(false);
-    if (strip.then) this.says.set(strip.then);
-    else await this.run();
+    if (strip.then) this.say(strip.then, strip.face);
+    else await this.run(strip.face);
+  }
+
+  private say(line: string, face: MainPose): void {
+    this.says.set(line);
+    this.face.set(face);
   }
 
   private throwDice(): void {
@@ -302,8 +306,8 @@ export class StoryBuildComponent {
   }
 
   /** The five are in their place: that very text runs, in a worker of its own. */
-  private async run(): Promise<void> {
-    this.says.set(LET_US_SEE);
+  private async run(face: MainPose): Promise<void> {
+    this.say(LET_US_SEE, 'watch');
     this.throwDice();
     const { answer, stop } = runFirstWorker();
     this.stopWorker = stop;
@@ -316,13 +320,14 @@ export class StoryBuildComponent {
     } catch {
       // The browser doesn't allow it: nobody throws, and the file works the same.
       this.dice.set([]);
+      face = 'sorry';
     }
     this.throwing.set(false);
-    this.says.set(line);
+    this.say(line, face);
     await this.pace.read(line);
     const wasHere = this.host.contains(document.activeElement);
     this.home.set(true);
-    this.says.set(DOUBLE_CLICK);
+    this.say(DOUBLE_CLICK, 'watch');
     if (!wasHere) return;
     afterNextRender(() => this.take()?.nativeElement.focus({ preventScroll: true }), {
       injector: this.injector,
@@ -331,6 +336,6 @@ export class StoryBuildComponent {
 
   protected takeIt(): void {
     this.taken.emit();
-    this.says.set(matchMedia('(pointer: fine)').matches ? TAKEN : TAKEN_ON_A_PHONE);
+    this.say(matchMedia('(pointer: fine)').matches ? TAKEN : TAKEN_ON_A_PHONE, 'sit');
   }
 }
