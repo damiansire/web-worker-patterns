@@ -435,12 +435,12 @@
     .lv-bars {
       --track: 1.3em;
     }
-    /* The second button goes over them. */
-    &:has(.lv-act:nth-child(2):last-child, .lv-meaning) .lv-bars {
+    /* What a word means goes over them. */
+    &:has(.lv-meaning) .lv-bars {
       visibility: hidden;
     }
-    /* And a third one would end up out of the screen: they go side by side. */
-    .lv-actions:has(.lv-act:nth-child(3)) {
+    /* Side by side: one below the other, the second one would go over the bars. */
+    .lv-actions:has(.lv-act:nth-child(2)) {
       grid-auto-flow: column;
       grid-auto-columns: 1fr;
 
@@ -448,7 +448,8 @@
         padding-inline: 0.2em;
         font-size: 14px;
       }
-      default-level-face {
+      default-level-face,
+      .lv-again {
         display: none;
       }
     }
@@ -476,6 +477,11 @@
 @media (max-width: 700px) and (max-height: 460px) {
   .lv[data-view='wide'] .lv-set {
     --talk: 15px;
+  }
+  /* Three lines at most: the fourth one goes over the bars. */
+  .lv[data-view='wide'] .lv-actions:has(.lv-act:nth-child(2)) .lv-act:not(:has(.lv-cut)) {
+    font-size: 13px;
+    letter-spacing: -0.04em;
   }
 }
 
