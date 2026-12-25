@@ -9,7 +9,7 @@ class DummyScreen {}
 
 const FIRST = '/t/default/example/00-meet-main';
 
-/** On a phone the list is a drawer over the screen; with room, it is always at the side. */
+/** The list is a drawer over the screen, on a phone and on a big one: only there when asked for. */
 describe('DefaultShell', () => {
   let fixture: ComponentFixture<DefaultShellComponent>;
   const el = () => fixture.nativeElement as HTMLElement;
@@ -19,12 +19,7 @@ describe('DefaultShell', () => {
     await fixture.whenStable();
   };
 
-  const open = async (wide: boolean) => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: wide,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
+  beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -37,15 +32,15 @@ describe('DefaultShell', () => {
     });
     fixture = TestBed.createComponent(DefaultShellComponent);
     await fixture.whenStable();
-  };
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
   });
 
-  it('en el celular, abrir la lista tapa la pantalla: no se puede usar hasta cerrarla', async () => {
-    await open(false);
+  it('empieza cerrada, y la pantalla es toda para lo que se juega', () => {
     expect(find('.sh-side')!.hasAttribute('inert')).toBe(true);
+    expect(find('.sh-main')!.hasAttribute('inert')).toBe(false);
+    expect(find('.sh-menu')!.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('abrir la lista tapa la pantalla: no se puede usar hasta cerrarla', async () => {
     await press('.sh-menu');
     expect(find('.sh-side')!.hasAttribute('inert')).toBe(false);
     expect(find('.sh-main')!.hasAttribute('inert')).toBe(true);
@@ -54,7 +49,6 @@ describe('DefaultShell', () => {
   });
 
   it('Escape cierra la lista y devuelve el foco al botón que la abrió', async () => {
-    await open(false);
     await press('.sh-menu');
     find('.sh-side .ls-item')!.focus();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -64,7 +58,6 @@ describe('DefaultShell', () => {
   });
 
   it('elegir un nivel cierra la lista y el foco va a la pantalla nueva', async () => {
-    await open(false);
     await press('.sh-menu');
     find('.sh-side .ls-item')!.focus();
     await TestBed.inject(Router).navigateByUrl(FIRST);
@@ -73,10 +66,12 @@ describe('DefaultShell', () => {
     expect(document.activeElement).toBe(find('.sh-main'));
   });
 
-  it('con lugar, la lista está siempre y no tapa nada', async () => {
-    await open(true);
-    expect(find('.sh-menu')).toBeNull();
-    expect(find('.sh-side')!.hasAttribute('inert')).toBe(false);
+  it('elegir el nivel en el que ya estás también cierra la lista', async () => {
+    await TestBed.inject(Router).navigateByUrl(FIRST);
+    await press('.sh-menu');
+    await TestBed.inject(Router).navigateByUrl(FIRST);
+    await fixture.whenStable();
     expect(find('.sh-main')!.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(find('.sh-main'));
   });
 });

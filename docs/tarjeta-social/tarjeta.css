@@ -3,7 +3,7 @@
    el botón, main y la caja que cuelga con su cartel, y el título va más grande que
    en pantalla para que se lea. */
 .sh {
-  grid-template-rows: minmax(0, 1fr) !important;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) !important;
 }
 .sh-top,
 .sh-side,
@@ -13,11 +13,7 @@
 .hm-for {
   display: none !important;
 }
-.sh-body {
-  grid-template-columns: minmax(0, 1fr) !important;
-}
 .sh-main {
-  grid-column: 1 !important;
   padding: 14px !important;
   overflow: hidden !important;
 }
