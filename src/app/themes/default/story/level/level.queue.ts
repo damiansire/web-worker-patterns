@@ -8,7 +8,7 @@ export function queue(): LevelScript {
   let limit = 0;
 
   return {
-    missing: 'Te falta una estrella: tocá «Tocame» con la caja puesta.',
+    missing: 'Te falta la primera estrella: tocá mientras tengo la caja.',
     goodbye: 'Listo. Lo cortito lo hago yo; lo largo, un worker.',
 
     async happens(play, again) {

@@ -11,7 +11,7 @@ export function fan(): LevelScript {
   let mainMs = 0;
 
   return {
-    missing: 'Te falta una estrella: mirá qué sigue con la caja puesta.',
+    missing: 'Te falta la primera estrella: mirá qué se frena.',
     goodbye: 'Listo. Lo que no puede frenarse, con CSS.',
 
     opening: (play) => play.say('main', 'Ese reloj lo muevo yo, con JavaScript.'),

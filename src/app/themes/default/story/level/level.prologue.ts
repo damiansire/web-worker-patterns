@@ -10,7 +10,7 @@ export function prologue(): LevelScript {
   let mainMs = 0;
 
   return {
-    missing: 'Te falta una estrella: tocame con la caja puesta.',
+    missing: 'Te falta la primera estrella: tocame con la caja puesta.',
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
     opening: (play) => play.say('main', 'Atiendo tus clics, corro el código y dibujo.'),

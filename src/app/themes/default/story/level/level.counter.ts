@@ -7,7 +7,7 @@ const TOGETHER_MS = 1200;
 /** "Tic, tac": two clocks at the same time, one on each thread, and a box for main. */
 export function counter(): LevelScript {
   return {
-    missing: 'Te falta una estrella: mirá mis luces cuando cae la caja.',
+    missing: 'Te falta la primera estrella: mirá qué luces se frenan.',
     goodbye: 'Listo. Un reloj parejo, en un worker.',
 
     opening: (play) => play.say('main', 'Cada uno prende una luz cada medio segundo.'),
