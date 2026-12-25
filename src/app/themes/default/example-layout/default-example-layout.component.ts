@@ -108,7 +108,8 @@ type Side = 'notes' | 'code';
                       >✓</span
                     >
                     <span>
-                      <b>{{ stage.missionDone() ? 'Hecha:' : 'Misión:' }}</b> {{ mission }}
+                      <b>{{ stage.missionDone() ? 'Hecha:' : 'Misión:' }}</b>
+                      {{ stage.mission() ?? mission }}
                     </span>
                   </p>
                 }

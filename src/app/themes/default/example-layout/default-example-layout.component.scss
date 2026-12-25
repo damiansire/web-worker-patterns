@@ -157,7 +157,7 @@ default-example-layout {
 
   .pp-btn {
     min-height: var(--e-tall);
-    padding: 0.45em 1.1em;
+    padding: 0.45em var(--e-pad, 1.1em);
     border-radius: 0.6em;
     font-size: 1em;
     text-align: center;

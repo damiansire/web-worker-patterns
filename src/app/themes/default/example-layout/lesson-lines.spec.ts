@@ -107,9 +107,14 @@ const SAID: Record<string, lines.Line[]> = {
   }).map(lines.fallbackLine),
   '14': every<Parameters<typeof lines.offscreenLine>[0]>({
     supported: either,
-    running: either,
+    failed: either,
     blocked: either,
+    sent: either,
+    finger: either,
+    hasMap: either,
+    ending: [null, 'led', 'fell', 'straight', 'mapped', 'alone'],
     kept: [null, ...either],
+    again: either,
   }).map(lines.offscreenLine),
   '04': every<Parameters<typeof lines.offloadLine>[0]>({
     phase: ['idle', 'main', 'worker'],

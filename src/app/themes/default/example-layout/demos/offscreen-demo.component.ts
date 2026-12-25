@@ -17,95 +17,186 @@ import { formatTime } from '../../../../core/utils/format-time';
 import { DefaultButton } from '../../primitives/default-button.component';
 import { offscreenLine } from '../lesson-lines';
 import { LessonStage } from '../lesson-stage.service';
+import { BridgeSceneComponent } from './bridge-scene.component';
 
 /** A clock that goes less than this without being painted did not stop for anybody. */
 const FELT_MS = 100;
 
-/** Lesson 14: two clocks that are the same one, painted by main and by a worker. */
+/**
+ * Lesson 14: what a worker paints goes on with main busy, and what main has to tell it does not
+ * get there. Two clocks that are the same one, and a bridge that turns.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-offscreen-demo',
   host: { class: 'e-demo-body' },
-  imports: [DefaultButton],
+  imports: [BridgeSceneComponent, DefaultButton],
   template: `
     @if (svc.error(); as error) {
       <p class="pp-callout e-foot e-danger" role="alert">El worker falló: {{ error }}</p>
     }
-    <div class="k-clocks">
-      <figure>
-        <canvas #main width="480" height="480" role="img" aria-label="Reloj de main"></canvas>
-        <figcaption>
+    <div class="o-scene" [class.has-bridge]="svc.supported()">
+      <div class="o-clock o-main">
+        <button type="button" [attr.aria-label]="ofClocks()" (click)="toggle()">
+          <canvas #main width="480" height="480"></canvas>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icon()" /></svg>
+        </button>
+        <p>
           <b>Lo pinta main</b>
           <span>{{ said(svc.gaps()?.main) }}</span>
-        </figcaption>
-      </figure>
-      <figure [class.k-alive]="svc.supported()">
-        <canvas #worker width="480" height="480" role="img" aria-label="Reloj del worker"></canvas>
-        <figcaption>
-          <b>{{ svc.supported() ? 'Lo pinta el worker' : 'También lo pinta main' }}</b>
+        </p>
+      </div>
+      <div class="o-clock" [class.o-alive]="svc.supported()">
+        <button type="button" [attr.aria-label]="ofClocks()" (click)="toggle()">
+          <canvas #worker width="480" height="480"></canvas>
+          @if (!svc.error()) {
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icon()" /></svg>
+          }
+        </button>
+        <p>
+          <b>{{ svc.supported() ? 'Lo pinta el worker' : 'También main' }}</b>
           <span>{{ said(svc.gaps()?.worker) }}</span>
-        </figcaption>
-      </figure>
+        </p>
+      </div>
+      @if (svc.supported()) {
+        <default-bridge-scene
+          class="o-bridge"
+          [goal]="svc.crossing().goal"
+          (finger)="svc.lead($event)"
+        />
+      }
     </div>
-    <div class="e-two">
-      <default-button
-        variant="main"
-        [disabled]="svc.blocked() || !svc.running()"
-        (pressed)="svc.block()"
-      >
+    <div class="e-two" [class.o-two]="svc.supported()">
+      <default-button variant="main" [disabled]="svc.blocked()" (pressed)="svc.block()">
         Ocupar a main
       </default-button>
-      <default-button (pressed)="svc.running() ? svc.pause() : svc.run()">
-        {{ svc.running() ? 'Frenar los relojes' : 'Que anden los relojes' }}
-      </default-button>
+      @if (svc.supported()) {
+        <default-button
+          variant="worker"
+          [disabled]="svc.blocked() || svc.error() !== null"
+          (pressed)="move().act()"
+        >
+          {{ move().label }}
+        </default-button>
+      }
     </div>
   `,
   styles: `
-    .k-clocks {
+    .o-scene {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
       gap: 12px;
     }
-    figure {
-      display: flex;
-      align-items: center;
-      gap: 0.4em 1.2em;
-      margin: 0;
+    .has-bridge {
+      grid-template: 'main bridge worker' auto / minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 0 20px;
+    }
+    .has-bridge .o-main {
+      grid-area: main;
+    }
+    .has-bridge .o-alive {
+      grid-area: worker;
+    }
+    .o-bridge {
+      grid-area: bridge;
+      width: calc(620 * var(--e-u));
+    }
+    .o-clock {
+      display: grid;
+      justify-items: center;
+      gap: 0.5em;
+      text-align: center;
+      line-height: 1.3;
     }
     /* This one is not under the ice: whoever paints it is not busy. */
-    .k-alive {
+    .o-alive {
       position: relative;
       z-index: 6;
     }
+    .o-clock button {
+      position: relative;
+      width: min(100%, 9.6em);
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
     canvas {
-      flex: 0 1 11.5em;
-      min-width: 0;
-      width: 0;
+      display: block;
+      width: 100%;
       aspect-ratio: 1;
     }
-    figcaption {
-      display: grid;
-      gap: 0.2em;
-      line-height: 1.3;
+    .o-clock svg {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 1.7em;
+      border: 1.5px solid var(--ink);
+      border-radius: 50%;
+      background: var(--pp-well);
+      fill: var(--ink);
+    }
+    .o-clock p {
+      margin: 0;
     }
     b {
+      display: block;
       font-weight: 800;
     }
     /* Room for what is said after: nothing moves when it arrives. */
     span {
+      display: block;
       min-height: 1.3em;
     }
+    /* A big monitor: the card already takes all the height there is. */
+    @container e-demo (min-width: 1700px) {
+      .o-bridge {
+        width: calc(485 * var(--e-u));
+      }
+      .o-clock button {
+        width: 10.5em;
+      }
+    }
     @container e-demo (max-width: 760px) {
-      figure {
-        flex-direction: column;
-        text-align: center;
+      .has-bridge {
+        grid-template: 'main worker' auto 'bridge bridge' auto / minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px 10px;
       }
-      canvas {
-        flex: none;
-        width: min(100%, 11.5em);
+      /* With the code open there is width to spare, and the height is what is missing. */
+      .o-bridge {
+        justify-self: center;
+        width: min(100%, max(260px, 43vh));
       }
-      span {
+      .has-bridge .o-clock {
+        grid-template-columns: 74px minmax(0, 1fr);
+        align-items: center;
+        justify-items: start;
+        gap: 10px;
+        font-size: var(--fs-label);
+        text-align: left;
+      }
+      .has-bridge span {
         min-height: 2.6em;
+      }
+      .o-clock svg {
+        right: -4px;
+        bottom: -3px;
+      }
+      /* One next to the other: the clocks, the bridge and the way out fit on a phone. */
+      .o-two {
+        --e-pad: 0.4em;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @container e-demo (max-width: 310px) {
+      .has-bridge .o-clock {
+        grid-template-columns: 58px minmax(0, 1fr);
+        gap: 8px;
       }
     }
   `,
@@ -115,11 +206,32 @@ export class OffscreenDemo {
   private readonly example = inject(ExampleLayoutController).example;
   private readonly main = viewChild.required<ElementRef<HTMLCanvasElement>>('main');
   private readonly worker = viewChild.required<ElementRef<HTMLCanvasElement>>('worker');
+  private readonly bridge = viewChild(BridgeSceneComponent);
   /** Whether the clock of the worker went on while main was busy. Null until it is tried. */
   private readonly kept = computed(() => {
     const gaps = this.svc.gaps();
     return gaps && gaps.worker < FELT_MS;
   });
+  private readonly ending = computed(() => this.svc.crossing().ending);
+  private readonly hasMap = computed(() => this.svc.crossing().hasMap);
+
+  /** What can be done with the walker now: one thing at a time. */
+  protected readonly move = computed(() => {
+    if (this.hasMap() && this.ending() === 'alone') {
+      return { label: 'Sacarle el mapa', act: () => this.svc.giveMap(false) };
+    }
+    if (!this.hasMap() && this.ending() === 'fell') {
+      return { label: 'Darle el mapa', act: () => this.svc.giveMap(true) };
+    }
+    return { label: 'Que cruce', act: () => this.svc.cross() };
+  });
+
+  protected readonly ofClocks = computed(() =>
+    this.svc.running() ? 'Frenar los relojes' : 'Que anden los relojes',
+  );
+  protected readonly icon = computed(() =>
+    this.svc.running() ? 'M8 7h2.6v10H8zM13.4 7H16v10h-2.6z' : 'M9.5 7l7.5 5-7.5 5z',
+  );
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.svc.close());
@@ -129,7 +241,8 @@ export class OffscreenDemo {
       this.svc.open(
         example,
         face(this.main().nativeElement, '--pp-peach-2'),
-        face(this.worker().nativeElement, '--pp-violet-2'),
+        face(this.worker().nativeElement, this.svc.supported() ? '--pp-violet-2' : '--pp-peach-2'),
+        this.bridge()?.scene(),
       );
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.svc.run();
     });
@@ -137,20 +250,33 @@ export class OffscreenDemo {
       line: () =>
         offscreenLine({
           supported: this.svc.supported(),
-          running: this.svc.running(),
+          failed: this.svc.error() !== null,
           blocked: this.svc.blocked(),
+          sent: this.svc.crossing().goal !== null,
+          finger: this.svc.crossing().byFinger,
+          hasMap: this.hasMap(),
+          ending: this.ending(),
           kept: this.kept(),
+          again: this.svc.crossing().trip > 0,
         }),
-      // Where a worker cannot paint there is no clock that goes on: having tried is enough.
-      done: () => this.kept() === true || (!this.svc.supported() && this.svc.gaps() !== null),
+      // Where a worker cannot paint nobody crosses anything: having tried is enough.
+      done: () => this.ending() === 'alone' || (!this.svc.supported() && this.svc.gaps() !== null),
+      mission: () => (this.svc.supported() ? null : 'Ocupá a main y mirá'),
       stuck: () => this.svc.blocked(),
+      // The worker is not on the edge: he is the one on the bridge.
+      workers: () => [],
     });
+  }
+
+  protected toggle(): void {
+    if (this.svc.running()) this.svc.pause();
+    else this.svc.run();
   }
 
   /** What is said of a clock once main was busy. */
   protected said(gapMs: number | undefined): string {
     if (gapMs === undefined) return '';
-    return gapMs < FELT_MS ? 'No dejó de pintar.' : `Estuvo ${formatTime(gapMs)} sin pintar.`;
+    return gapMs < FELT_MS ? 'No paró.' : `Se paró ${formatTime(gapMs)}.`;
   }
 }
 

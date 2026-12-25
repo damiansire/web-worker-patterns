@@ -1,3 +1,4 @@
+import type { Ending } from '../../../core/domain/bridge-crossing';
 import { Keep, Round, waitOf } from '../../../core/domain/search-round';
 import type { LifecycleStatus } from '../../../core/services/lifecycle-demo.service';
 import type { Handing } from '../../../core/services/transfer-demo.service';
@@ -266,19 +267,47 @@ export function wallLine(s: {
     : main(`Pintaron doce cada uno, y quedaron ${s.missing} sin pintar.`);
 }
 
-/** Lesson 14: two clocks. `kept`: the one of the worker went on painting while main was busy. */
+/**
+ * Lesson 14: main paints one clock and the worker the other, and the worker crosses a bridge that
+ * turns. `sent`: he is on his way. `finger`: to where the finger is, or already there. `again`:
+ * he fell once, and the map he got was taken away.
+ */
 export function offscreenLine(s: {
   supported: boolean;
-  running: boolean;
+  failed: boolean;
   blocked: boolean;
+  sent: boolean;
+  finger: boolean;
+  hasMap: boolean;
+  ending: Ending | null;
   kept: boolean | null;
+  again: boolean;
 }): Line {
-  if (s.blocked) return main('Estoy ocupado. No puedo pintar el mío.');
-  if (!s.running) return main('Los relojes están frenados. ¿Los hacés andar?');
+  if (s.blocked) {
+    if (!s.supported) return main('Estoy ocupado. No puedo pintar ninguno.');
+    if (!s.sent) return main('Estoy ocupado. No puedo pintar el mío.');
+    return s.hasMap
+      ? main('Estoy ocupado. Ahora va solo.')
+      : main('Le dije que cruce y me ocupaste.');
+  }
   if (!s.supported) return main('Acá un worker no puede pintar. Los pinto yo a los dos.');
-  if (s.kept) return worker('El mío siguió: lo pinto yo, no main.');
+  if (s.failed) return main('El worker no llegó. Sin él no hay quien cruce.');
+  if (s.finger) return main('Oigo tu dedo y se lo cuento. Ocupame.');
+  if (s.sent) {
+    return s.hasMap
+      ? main('Yo ni le hablo: va con el mapa.')
+      : main('Yo lo guío: le aviso dónde doblar.');
+  }
+  if (s.ending === 'alone') return main('Cruzó sin mí. Eso sí: tu dedo lo sigo oyendo yo.');
+  if (s.ending === 'mapped') return main('Fue solo, y yo estaba libre. Ocupame.');
+  if (s.hasMap) return main('Ahora sabe el camino. Ocupame de nuevo.');
+  if (s.ending === 'fell') return main('Doblaba, y no le pude avisar. ¿Y si tiene el mapa?');
+  if (s.ending === 'straight') return main('Ese tramo era derecho. Ocupame de nuevo y mirá.');
+  if (s.ending === 'led') return main('Llegó, porque le avisé dónde doblar. Ocupame.');
+  if (s.again) return main('Otra vez sin mapa: depende de mí.');
+  if (s.kept) return main('Mi reloj se paró. El del worker, no. Que cruce.');
   if (s.kept === false) return main('Esta vez se frenaron los dos. Probá de nuevo.');
-  return main('Uno lo pinto yo y otro el worker. ¿Y si me ocupás?');
+  return main('Un reloj lo pinto yo; el otro, el worker. Ocupame.');
 }
 
 /**

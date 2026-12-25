@@ -25,6 +25,8 @@ export interface LessonScript {
   line: () => Line;
   /** The mission was done: it marks itself, nobody has to press "done". */
   done: () => boolean;
+  /** Another mission, where the one of the lesson cannot be done. */
+  mission?: () => string | null;
   /**
    * Main is about to work for real and the page will not answer until it finishes. It has to
    * be true one painted frame BEFORE (`afterNextPaint`): later nobody can draw it.
@@ -67,6 +69,7 @@ export class LessonStage {
   readonly accomplished = computed(() => this.script()?.done() ?? false);
   readonly next = computed(() => this.progress.nextStep(this.id()));
 
+  readonly mission = computed(() => this.script()?.mission?.() ?? null);
   readonly line = computed(() => this.script()?.line() ?? null);
   readonly stuck = computed(() => this.script()?.stuck?.() ?? false);
   readonly hands = computed(() => this.script()?.hands ?? null);

@@ -6,6 +6,7 @@ import { LessonStage } from './lesson-stage.service';
 
 const LESSON = '03-basic-communication';
 const answered = signal(false);
+const alone = signal(false);
 
 @Component({ template: '' })
 class Demo {
@@ -13,6 +14,7 @@ class Demo {
     inject(LessonStage).play({
       line: () => ({ who: 'main', text: 'Mandale algo.' }),
       done: () => answered(),
+      mission: () => (alone() ? 'Contestate vos.' : null),
     });
   }
 }
@@ -21,6 +23,7 @@ describe('LessonStage', () => {
   beforeEach(() => {
     localStorage.clear();
     answered.set(false);
+    alone.set(false);
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -53,6 +56,14 @@ describe('LessonStage', () => {
     expect(stage.line()).toBeNull();
     expect(stage.accomplished()).toBe(false);
     expect(stage.missionDone()).toBe(true);
+  });
+
+  it('where the mission cannot be done, the demo asks for another one', () => {
+    const stage = TestBed.inject(LessonStage);
+    TestBed.createComponent(Demo);
+    expect(stage.mission()).toBeNull();
+    alone.set(true);
+    expect(stage.mission()).toBe('Contestate vos.');
   });
 
   it('without the cast on the page nothing flies, and nobody waits for it', async () => {
