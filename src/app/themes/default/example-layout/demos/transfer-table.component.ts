@@ -327,10 +327,13 @@ const PAINTED: Name = { short: 'con bigotes', long: 'La foto que main pintó' };
         visibility: hidden;
       }
     }
-    /* A window that is not tall: the two rows and the buttons, as close as they fit. */
-    @media (max-height: 760px) {
+    /*
+     * A window that is not tall, or a laptop with the explanation open at its side: the two rows
+     * and the buttons, as close as they fit.
+     */
+    @media (max-height: 760px), (min-width: 1000px) and (max-height: 1040px) {
       :host {
-        --w: min(calc((var(--all) - 2 * var(--gap)) / 3), 9em);
+        --w: min(calc((var(--all) - 2 * var(--gap)) / 3), 8.4em);
         --worker-x: calc(var(--all) - 3 * var(--w) - 2 * var(--gap));
       }
     }
