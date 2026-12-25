@@ -11,6 +11,7 @@ let size: LampSize = { width: 0, height: 0 };
 let palette: LampPalette | null = null;
 let total = 0;
 let lit = 0;
+let everyMs = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const report = (message: LampsReport) => postMessage(message);
@@ -28,10 +29,16 @@ function resize(next: LampSize): void {
   paint();
 }
 
-function start(everyMs: number): void {
+function reset(): void {
   clearInterval(timer);
+  everyMs = 0;
   lit = 0;
   paint();
+}
+
+function run(): void {
+  clearInterval(timer);
+  if (!everyMs || lit >= total) return;
   timer = setInterval(() => {
     lit += 1;
     paint();
@@ -40,10 +47,13 @@ function start(everyMs: number): void {
   }, everyMs);
 }
 
-/** Asked to change the page, it tries for real: a worker has no `document`. */
+// It isn't there: a worker has no page. Declared so that the line below can be tried for real.
+declare const document: { title: string };
+
+/** Asked to change the page, it tries, and tells what it ran into. */
 function retitle(title: string): void {
   try {
-    (self as unknown as { document: { title: string } }).document.title = title;
+    document.title = title;
   } catch (error) {
     report({ type: 'no-page', reason: String(error) });
   }
@@ -56,12 +66,22 @@ addEventListener('message', ({ data }: MessageEvent<LampsCommand>) => {
       palette = data.palette;
       total = data.total;
       resize(data.size);
+      report({ type: 'ready' });
       break;
     case 'resize':
       resize(data.size);
       break;
     case 'start':
-      start(data.everyMs);
+      reset();
+      everyMs = data.everyMs;
+      run();
+      break;
+    case 'hold':
+      if (data.on) clearInterval(timer);
+      else run();
+      break;
+    case 'reset':
+      reset();
       break;
     case 'retitle':
       retitle(data.title);

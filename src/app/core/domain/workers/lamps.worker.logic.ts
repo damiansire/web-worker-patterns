@@ -31,12 +31,17 @@ export type LampsCommand =
       total: number;
     }
   | { type: 'resize'; size: LampSize }
+  /** Its clock starts, with every lamp off. */
   | { type: 'start'; everyMs: number }
+  /** Its clock stops where it is, or goes on from there. */
+  | { type: 'hold'; on: boolean }
+  /** No clock, and every lamp off. */
+  | { type: 'reset' }
   | { type: 'retitle'; title: string };
 
 /** What the worker tells the page. `at` is on the clock of the date, the only one they share. */
 export type LampsReport =
-  { type: 'tick'; n: number; at: number } | { type: 'no-page'; reason: string };
+  { type: 'ready' } | { type: 'tick'; n: number; at: number } | { type: 'no-page'; reason: string };
 
 type LampCtx = Pick<
   Ctx2D,
