@@ -3,11 +3,13 @@ import {
   album,
   callTheWorker,
   heDoesIt,
+  heLeaves,
   LevelScript,
+  LOOK_MS,
   SHORT_MS,
   theBoxFalls,
   theWorkerDoesIt,
-  whoDoesIt,
+  WHO,
 } from './level.beats';
 
 /** "Main y su malabar": the same photo, fixed by main and by a worker. */
@@ -66,29 +68,28 @@ export function prologue(): LevelScript {
       await play.say('worker', `Listo. ${comparedToMain(work.ms, mainMs)}`);
       const n = work.taps.length;
       play.win('fixed');
-      await play.say(
-        'main',
+      await heLeaves(
+        play,
         n
           ? `Esta la viste aparecer, y yo te contesté ${times(n)}.`
           : 'Esta la viste aparecer: tu página no se trabó.',
       );
-      await play.scene.workerLeave();
     },
 
     // On main it hurts again, for real; on a worker it doesn't.
     async chooses(play) {
-      for (let box = 1; ; box++) {
-        play.hang(photo(box));
-        if ((await whoDoesIt(play, 'Viene otra foto pesada. ¿Quién la arregla?')) === 'worker') {
-          await heDoesIt(play, '¡Bien! Él la arregla y yo sigo libre.');
-          await play.scene.workerLeave();
-          return;
-        }
+      let box = 1;
+      play.hang(photo(box));
+      play.show('main', 'Viene otra foto pesada. ¿Quién la arregla?');
+      while ((await play.ask(...WHO)) === 'main') {
         await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
-        const told = play.say('main', 'Uf. Otra vez te dejé esperando.');
+        play.show('main', 'Uf, otra vez te dejé esperando. ¿Quién arregla la próxima?');
         await play.scene.thaw();
-        await told;
+        await play.wait(LOOK_MS);
+        play.hang(photo(++box));
       }
+      await heDoesIt(play, '¡Bien! Él la arregla y yo sigo libre.');
+      await play.scene.workerLeave();
     },
   };
 }

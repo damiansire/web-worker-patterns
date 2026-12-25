@@ -480,7 +480,7 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
 
   // The bet is on the page itself: its things are the buttons.
   await level.press('tira');
-  await level.says('La tira siguió. Se frenó mi reloj');
+  await level.says('Se frenó mi reloj y lo demás siguió');
   const { drawnAt, longTasks } = await page.evaluate(() => window.__probe);
   const freeze = longTasks.reduce((a, b) => (b.duration > a.duration ? b : a));
   assert(freeze.duration > 1500, `la caja trabó a main solo ${freeze.duration}ms`);

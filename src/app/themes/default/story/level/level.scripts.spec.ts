@@ -352,7 +352,7 @@ describe('los guiones de los niveles', () => {
   it('en la fila, sin tocar nada no hay de qué hablar: se prueba otra vez', async () => {
     const { won, texts } = await playThrough('queue', { taps: [0, 0, 5] });
     expect(texts.filter((t) => t.startsWith('No llegaste a tocarlo'))).toHaveLength(2);
-    expect(texts).toContain('Volví. Tus 5 toques me esperaron en la bandeja.');
+    expect(texts).toContain('Volví. Tus 5 toques me esperaron en la bandeja, en orden.');
     expect(won).toEqual(['saw', 'fixed', 'knows']);
   });
 
@@ -372,14 +372,14 @@ describe('los guiones de los niveles', () => {
       ['4', '25', '100'],
       ['25', '100'],
     ]);
-    expect(texts).toContain('El que más esperó: 0,6\xa0s. Pasó la raya.');
-    expect(texts).toContain('Ninguno pasó la raya. El peor esperó menos de 0,1\xa0s.');
+    expect(texts).toContain('Uno esperó 0,6\xa0s y pasó la raya. ¿En cuántos pedazos?');
+    expect(texts).toContain('Ninguno pasó la raya, y parar 24 veces casi no costó.');
     expect(won).toEqual(['saw', 'fixed', 'knows']);
   });
 
   it('con pedazos largos no se gana por no haber tocado', async () => {
     const { asked, texts } = await playThrough('queue', { cuts: ['4', '100'], tapsInPieces: 0 });
-    expect(texts).toContain('No tocaste. Habrías esperado hasta 0,6\xa0s.');
+    expect(texts).toContain('No tocaste. Habrías esperado hasta 0,6\xa0s. ¿En cuántos pedazos?');
     expect(asked.filter((ids) => ids.includes('100'))).toHaveLength(2);
     expect(texts).toContain('Ni un toque. Habrías esperado menos de 0,1\xa0s.');
   });
@@ -460,10 +460,10 @@ describe('los guiones de los niveles', () => {
   });
 
   it.each([
-    ['clock', '¡Le diste! Se frenó mi reloj: lo muevo con JavaScript.'],
-    ['fan', 'El ventilador siguió. Se frenó mi reloj: lo muevo con JavaScript.'],
-    ['strip', 'La tira siguió. Se frenó mi reloj: lo muevo con JavaScript.'],
-    ['drop', 'Volví. Se frenó mi reloj: lo muevo con JavaScript.'],
+    ['clock', '¡Le diste! Se frenó mi reloj. ¿Quién movía lo demás?'],
+    ['fan', 'Se frenó mi reloj y lo demás siguió. ¿Quién lo movía?'],
+    ['strip', 'Se frenó mi reloj y lo demás siguió. ¿Quién lo movía?'],
+    ['drop', 'Se frenó mi reloj y lo demás siguió. ¿Quién lo movía?'],
   ])('se apuesta antes de verlo, y errar no saca nada: %s', async (bet, told) => {
     const { texts, asked, won } = await playThrough('fan', { bet });
     expect(asked[0]).toEqual(['clock', 'fan', 'strip', 'drop']);
@@ -473,12 +473,12 @@ describe('los guiones de los niveles', () => {
 
   it('el compositor sale recién cuando main pregunta quién movía lo que no se frenó', async () => {
     const still = await playThrough('fan');
-    expect(still.cameOut).toBe('¿Y quién movía el ventilador, si yo estaba ocupado?');
+    expect(still.cameOut).toBe('¡Le diste! Se frenó mi reloj. ¿Quién movía lo demás?');
     expect(still.events.filter((event) => event.includes(': '))).toEqual(WHOSE);
     expect(still.events.filter((event) => event === 'hatch')).toHaveLength(1);
     // Only to whoever slid it with main busy: it followed them.
-    const slid = await playThrough('fan', { slides: true });
-    expect(slid.cameOut).toBe('La tira te siguió. ¿Quién la movía, si yo estaba ocupado?');
+    const slid = await playThrough('fan', { slides: true, bet: 'fan' });
+    expect(slid.cameOut).toBe('Se frenó mi reloj y la tira te siguió. ¿Quién la movía?');
     for (const id of SCENES.slice(0, -1)) {
       expect((await playThrough(id)).cameOut, id).toBeUndefined();
     }
@@ -503,10 +503,7 @@ describe('los guiones de los niveles', () => {
     ['queue', ['¿Oíste? En pedazos, mi música no se corta.']],
     [
       'fan',
-      [
-        '¿Oíste? Mi música se cortó y el tambor no. ¿Quién más hay?',
-        'El tambor no: ese lo toca el hilo de audio.',
-      ],
+      ['¿Oíste? Mi música se cortó y el tambor no.', 'El tambor no: ese lo toca el hilo de audio.'],
     ],
   ] as const)(
     '%s: de la música se habla con el sonido prendido, y sin él nadie la nombra',
@@ -524,7 +521,7 @@ describe('los guiones de los niveles', () => {
     expect(texts.filter((text) => text === LINE)).toHaveLength(1);
     // Not after the four long ones: those did cut it.
     expect(texts.indexOf(LINE)).toBeGreaterThan(
-      texts.indexOf('En más pedazos, miro más seguido. ¿En cuántos?'),
+      texts.findIndex((text) => text.endsWith('¿En cuántos pedazos?')),
     );
   });
 

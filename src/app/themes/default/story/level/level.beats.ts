@@ -143,13 +143,12 @@ export async function theWorkerDoesIt(
 }
 
 /** Another box hangs over main: who does it? */
-export function whoDoesIt(play: LevelPlay, ask: string): Promise<string> {
-  play.show('main', ask);
-  return play.ask(
-    { id: 'main', label: 'Main', who: 'main' },
-    { id: 'worker', label: 'Un worker', who: 'worker' },
-  );
-}
+export const WHO: readonly Choice[] = [
+  { id: 'main', label: 'Main', who: 'main' },
+  { id: 'worker', label: 'Un worker', who: 'worker' },
+];
+/** Time to see what main left done, before another box comes. */
+export const LOOK_MS = 1100;
 
 /** You gave it to the worker, and that was the right answer: the star comes before the work. */
 export async function heDoesIt(play: LevelPlay, bravo: string): Promise<WorkerWork> {
@@ -165,6 +164,13 @@ export async function heDoesIt(play: LevelPlay, bravo: string): Promise<WorkerWo
   } else await play.scene.fumble();
   await told;
   return work;
+}
+
+/** It is over: the worker goes back in while main is still telling it. */
+export async function heLeaves(play: LevelPlay, text: string): Promise<void> {
+  const told = play.say('main', text);
+  await play.wait(LOOK_MS);
+  await Promise.all([told, play.scene.workerLeave()]);
 }
 
 /** The script of the worker didn't arrive, or it broke. Nobody pretends that it did. */
