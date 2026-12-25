@@ -12,6 +12,7 @@
 //   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
+//   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
 //   12  un solo worker sumaba y nadie pisaba a nadie: ahora son dos sobre la misma memoria
@@ -446,6 +447,56 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
   await stars.waitFor({ timeout: 30_000 });
 });
 
+await check('sonido · la música se corta con main, y el tambor sigue sin él', async (page) => {
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode) {
+        // It keeps the last 0.7 s that sounded. Read as soon as main is back, all of it is from
+        // when he was busy.
+        const ear = new AnalyserNode(this.context, { fftSize: 32768 });
+        const wave = new Float32Array(ear.fftSize);
+        connect.call(this, ear);
+        window.__heard = { audio: this.context, whileBusy: null };
+        let last = performance.now();
+        setInterval(() => {
+          const now = performance.now();
+          if (now - last > 1500) {
+            ear.getFloatTimeDomainData(wave);
+            window.__heard.whileBusy = wave.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+          }
+          last = now;
+        }, 20);
+      }
+      return connect.call(this, to, ...rest);
+    };
+  });
+  const audioIs = (state) =>
+    page.waitForFunction((s) => window.__heard?.audio.state === s, state, { timeout: 5_000 });
+  const whileBusy = () => page.evaluate(() => window.__heard.whileBusy);
+
+  await openExample(page, 'prologo');
+  let level = await playerOf(page);
+  await level.press('Música y sonidos');
+  await audioIs('running');
+  await level.press('Pausa');
+  await audioIs('suspended');
+  await level.press('Seguir');
+  await audioIs('running');
+  await level.press('Soltar la caja');
+  await level.says('la toco yo');
+  const alone = await whileBusy();
+  assert(alone !== null && alone < 0.001, `con main ocupado seguía sonando algo: ${alone}`);
+
+  // The speaker stays as it was left, and here there is a drum that main gave away whole.
+  await openExample(page, '16-compositor-vs-main');
+  level = await playerOf(page);
+  await level.press('No sé');
+  await level.says('Mi música se cortó y el tambor no');
+  const drum = await whileBusy();
+  assert(drum > 0.01, `con main ocupado el tambor no se escuchó: ${drum}`);
+});
+
 await check('01 · salir a mitad de la jugada no deja nada corriendo', async (page) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -578,7 +629,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 15;
+const EXPECTED_CHECKS = 18;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
