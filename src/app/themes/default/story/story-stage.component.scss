@@ -210,12 +210,14 @@
   --fs-label: clamp(12.5px, calc((100cqi - 24px) / 26), 24px);
 }
 @media (max-width: 620px) {
-  .lv-side {
+  /* The code takes all the width there is. */
+  .lv-side[data-what='code'] {
     padding-inline: 8px;
-  }
-  .lv-side-head {
-    margin-inline: -8px;
-    padding-inline: 14px 8px;
+
+    .lv-side-head {
+      margin-inline: -8px;
+      padding-inline: 8px;
+    }
   }
 }
 

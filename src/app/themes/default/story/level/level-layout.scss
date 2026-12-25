@@ -322,9 +322,11 @@
     min-height: 68px;
     margin-top: auto;
     padding: 6px 2px calc(8px + env(safe-area-inset-bottom));
-    background: linear-gradient(transparent, var(--pp-paper) 6px);
-    /* The frame leaves a strip under it: nothing half cut there. */
-    box-shadow: 0 12px 0 var(--pp-paper);
+    background: var(--pp-paper);
+    /* The frame leaves a strip under it, and there is a gap over it: nothing half cut there. */
+    box-shadow:
+      0 12px 0 var(--pp-paper),
+      0 -3px 3px var(--pp-paper);
   }
   .lv-act,
   .lv-meaning {
@@ -371,6 +373,19 @@
       --track: 1.5em;
       gap: 0.1em;
     }
+  }
+}
+
+/* Touching leaves the last button "hovered": an answer already given would look chosen. */
+@media (hover: none) {
+  .lv .lv-act.pp-btn--main:hover:not(:disabled) {
+    background: var(--pp-peach);
+  }
+  .lv .lv-act.pp-btn--worker:hover:not(:disabled) {
+    background: var(--pp-violet);
+  }
+  .lv .lv-act.is-plain:hover:not(:disabled) {
+    background: var(--pp-well);
   }
 }
 

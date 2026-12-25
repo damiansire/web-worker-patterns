@@ -39,7 +39,7 @@ import { LEVEL_CODE } from './level.code';
         font-size: var(--fs-body);
       }
       default-code-flavor {
-        max-width: 22em;
+        max-width: 24em;
       }
       ol {
         display: grid;
