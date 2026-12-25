@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import { DOOR_X, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
+import { DOOR_X, LIGHT_Y, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
 import { Balls, createBalls } from './scene.balls';
 import { Box, boxSize, drawBox, PRIMES_BOX } from './scene.box';
 import {
@@ -19,14 +19,13 @@ import { createTray, Tray } from './scene.tray';
 /**
  * Escena de la historia: `main` (el hilo principal) hace malabares con tus
  * toques. Tres capas que no se pisan (ver la skill de animación vectorial):
- *  - vida: respiración, parpadeo, malabar, viento; se pausa fuera de pantalla;
+ *  - vida: respiración, parpadeo, malabar; se pausa fuera de pantalla;
  *  - toque: resortes que suman velocidad (tocar, arrastrar, soltar);
  *  - reacción: los gags guionados con GSAP (el cálculo cae, el worker ataja).
  *
  * La escena NO calcula nada: el componente corre el cálculo real (en el main o
  * en un worker) y le avisa. Cuando el cálculo va en el main, la escena queda
- * quieta de verdad porque vive en ese hilo: el monitor marca el plano rojo y el
- * reloj salta, igual que el pulso del theme.
+ * quieta de verdad porque vive en ese hilo.
  *
  * Busy is not frozen: with the box in his arms main stays in color, looking at it. What gets
  * iced is the page (`.pp-iced`), and that is up to whoever uses the scene.
@@ -119,7 +118,7 @@ export interface Scene {
 }
 
 export interface SceneOptions {
-  /** Only what the levels use: no clock, no pulse and no plants. */
+  /** They all are now. The home page and «Conocé a main» still ask for it. */
   bare?: boolean;
   /**
    * What main juggles while he is free: some balls of his own and your touches (by default), only
@@ -154,8 +153,6 @@ export type Load = Box | BlockLabel;
 
 const GRAVITY = 2400;
 const FLOOR_Y = MAIN_AT.y;
-const ECG_N = 95;
-const ECG_STEP_MS = 25;
 const HAND_Y = -60; // altura de las manos de main sobre sus pies
 const BLOCK_ON_MAIN = MAIN_AT.y - 244;
 const BLOCK_ON_WORKER = WORKER_AT.y - 186;
@@ -179,11 +176,10 @@ const POKE_WORKER = ['¡a la orden!', '¡boing!', '¡ups!'];
 export function createScene(
   host: HTMLElement,
   calm: boolean,
-  { bare = false, juggles = true, workerIn: startsIn = false }: SceneOptions = {},
+  { juggles = true, workerIn: startsIn = false }: SceneOptions = {},
 ): Scene {
   host.innerHTML = SCENE_SVG;
   const svg = host.querySelector('svg') as SVGSVGElement;
-  svg.classList.toggle('jh-bare', bare);
   const $ = <T extends Element = SVGGElement>(sel: string): T => svg.querySelector(sel) as T;
   const $$ = (sel: string): SVGElement[] => Array.from(svg.querySelectorAll<SVGElement>(sel));
   const cueListeners: ((cue: SceneCue) => void)[] = [];
@@ -240,29 +236,12 @@ export function createScene(
   const fx = $('.jh-fx');
   const fxFloor = $('.jh-fx-floor');
   const fxWall = $('.jh-fx-wall');
-  const front = $('.jh-front');
-  const ecgLive = $<SVGPathElement>('.jh-ecg-live');
-  const ecgDead = $<SVGPathElement>('.jh-ecg-dead');
-  const led = $('.jh-led');
-  const secHand = $('.jh-sec');
-  const minHand = $('.jh-min');
-  const hourHand = $('.jh-hour');
-
-  // ── Detalle por código (con semilla: sale igual en cada carga) ──
-  const ticks = $('.jh-ticks');
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const r0 = i % 3 === 0 ? 40 : 46;
-    el(ticks, 'path', {
-      class: 'jh-tick',
-      d: `M${Math.sin(a) * r0} ${-Math.cos(a) * r0}L${Math.sin(a) * 51} ${-Math.cos(a) * 51}`,
-    });
-  }
-  const grid = $('.jh-grid');
-  for (let x = 656; x < 850; x += 24)
-    el(grid, 'path', { class: 'jh-grid-line', d: `M${x} 86V184` });
-  for (let y = 98; y < 184; y += 24)
-    el(grid, 'path', { class: 'jh-grid-line', d: `M656 ${y}H844` });
+  /** What sways when something hits the room: each light, with its beam and its pool on the floor. */
+  const lights = (['main', 'worker'] as const).map((who) => ({
+    who,
+    beam: $(`.jh-beams .jh-light-${who}`).parentElement!,
+    pool: $(`.jh-pools .jh-light-${who}`),
+  }));
 
   let heldScale = HELD.scale;
   /** A small box, once it is down, doesn't get much smaller. */
@@ -281,29 +260,6 @@ export function createScene(
     const out = box.small ? 12 : 0;
     doneMark.setAttribute('transform', `translate(${w / 2 - 4 + out} ${8 - h - out})`);
   };
-
-  // Planta en primer plano: hojas que enmarcan, más densas en los bordes.
-  const plantL = el(front, 'g', { class: 'jh-plant jh-plant-left' });
-  const plantR = el(front, 'g', { class: 'jh-plant' });
-  const leaf = (g: SVGGElement, baseX: number, i: number, dir: number) => {
-    const h = 120 + seeded(i + 3) * 150;
-    const lean = dir * (30 + seeded(i + 9) * 110);
-    const x = baseX + (seeded(i + 17) - 0.5) * 50;
-    const w = 16 + seeded(i + 23) * 14;
-    // A point at a share of the way from the root to the tip, and to one side of that line. The
-    // width goes across the leaf, not across the page: a leaf that leans a lot stays a leaf.
-    const len = Math.hypot(lean, h);
-    const at = (along: number, side: number) =>
-      `${(x + lean * along + (h / len) * side).toFixed(1)} ${(572 - h * along + (lean / len) * side).toFixed(1)}`;
-    el(g, 'path', {
-      class: i % 3 ? 'jh-leaf' : 'jh-leaf jh-leaf-light',
-      d: `M${at(0, 0)}C${at(0.45, -w)} ${at(0.86, -w * 0.5)} ${at(1, 0)}C${at(0.8, w * 0.6)} ${at(0.4, w)} ${at(0, 0)}Z`,
-    });
-  };
-  for (let i = 0; i < 9; i++) leaf(plantL, 40, i, i % 2 ? 1 : 0.6);
-  for (let i = 0; i < 8; i++) leaf(plantR, 1170, i + 40, i % 2 ? -1 : -0.6);
-  el(plantL, 'path', { class: 'jh-pot', d: 'M-14 620L104 620L88 486L2 486Z' });
-  el(plantR, 'path', { class: 'jh-pot', d: 'M1106 620L1224 620L1216 494L1114 494Z' });
 
   const starPath = 'M0 -9L2.6 -2.8L9 -2.8L3.8 1.2L5.6 8L0 4L-5.6 8L-3.8 1.2L-9 -2.8L-2.6 -2.8Z';
 
@@ -338,7 +294,6 @@ export function createScene(
   let set = SETS.home;
   let workerIn = startsIn;
   let workerBusy = false;
-  /** From the hit until he puts the box down: main answers nobody, touches just get noted. */
   /** The box: on its way to his arms, or being worked on. He only answers in the first one. */
   let busy: false | 'catching' | 'working' = false;
   /** Everything is coming to rest before the page blocks: see `still`. */
@@ -353,21 +308,17 @@ export function createScene(
   let sparkCall: gsap.core.Tween | null = null;
   let drag: { id: number; x0: number; y0: number; active: boolean } | null = null;
   let lastNow = performance.now();
-  // Al cargar, los primeros cuadros tardan (se está armando la página): no es el
-  // congelamiento que la escena quiere mostrar, así que no se marca en rojo.
-  let ignoreGapsUntil = lastNow + 1200;
-  let ecgAcc = 0;
-  let beat = 0;
-  const ecg: { y: number; dead: boolean }[] = Array.from({ length: ECG_N }, () => ({
-    y: 150,
-    dead: false,
-  }));
-
   // Las animaciones sueltas no se guardan: al desmontar se matan todas las de la
   // escena de una vez (ver destroy). Así una escena que vive horas no acumula nada.
   const add = <T>(make: () => T): T => make();
   let blinkCall: gsap.core.Tween | null = null;
-  let ledCall: gsap.core.Tween | null = null;
+
+  /** The light is on the worker too: he is coming in, or he has a box. */
+  const workerActs = (on: boolean) => svg.classList.toggle('jh-worker-acts', on);
+  const workerIsBusy = (on: boolean) => {
+    workerBusy = on;
+    workerActs(on);
+  };
 
   gsap.set(worker.pose, { autoAlpha: startsIn ? 1 : 0 });
   // El origen (los pies del bloque) se fija UNA vez: volver a pasarle svgOrigin a
@@ -808,63 +759,6 @@ export function createScene(
   svg.addEventListener('lostpointercapture', onUp);
   svg.addEventListener('pointerleave', onLeave);
 
-  // ── Monitor y reloj (información: corren también sin movimiento) ──
-  const ecgPath = (dead: boolean) => {
-    let d = '';
-    let open = false;
-    for (let i = 0; i < ECG_N; i++) {
-      const s = ecg[i];
-      const x = 656 + i * 2;
-      const mine = s.dead === dead || (i > 0 && ecg[i - 1].dead === dead);
-      if (mine) {
-        d += `${open ? 'L' : 'M'}${x} ${s.y.toFixed(1)}`;
-        open = true;
-      } else open = false;
-    }
-    return d;
-  };
-  const pushEcg = (gapMs: number) => {
-    if (gapMs > 90 && performance.now() < ignoreGapsUntil) {
-      ecgAcc = 0;
-      return;
-    }
-    const froze = gapMs > 90;
-    if (froze) {
-      const n = Math.min(ECG_N, Math.round(gapMs / ECG_STEP_MS));
-      for (let k = 0; k < n; k++) {
-        ecg.push({ y: 140, dead: true });
-        ecg.shift();
-      }
-      ecgAcc = 0;
-      led.classList.add('is-dead');
-      ledCall?.kill();
-      ledCall = gsap.delayedCall(1.6, () => led.classList.remove('is-dead'));
-      return;
-    }
-    ecgAcc += gapMs;
-    while (ecgAcc >= ECG_STEP_MS) {
-      ecgAcc -= ECG_STEP_MS;
-      beat += ECG_STEP_MS;
-      const ph = beat % 800;
-      const y = ph < 25 ? 104 : ph < 50 ? 162 : ph < 75 ? 132 : 140 + (seeded(beat) - 0.5) * 2;
-      ecg.push({ y, dead: false });
-      ecg.shift();
-    }
-  };
-  const clock = () => {
-    const d = new Date();
-    const s = d.getSeconds();
-    const ms = d.getMilliseconds();
-    const tickIn = calm ? 1 : Math.min(1, ms / 120);
-    const sec = (s - 1 + tickIn) * 6;
-    secHand.setAttribute('transform', `rotate(${sec})`);
-    minHand.setAttribute('transform', `rotate(${(d.getMinutes() + s / 60) * 6})`);
-    hourHand.setAttribute(
-      'transform',
-      `rotate(${((d.getHours() % 12) + d.getMinutes() / 60) * 30})`,
-    );
-  };
-
   // ── Cada cuadro ──
   const gaze = (
     pupils: SVGElement[],
@@ -886,30 +780,30 @@ export function createScene(
       p.setAttribute('transform', `translate(${ox.toFixed(2)} ${oy.toFixed(2)})`);
   };
 
+  let swayed = NaN;
+  /** Everything that is light moves `by` that much where it touches the floor. */
+  const sway = (by: number) => {
+    // At rest, almost always: it is a lot to paint again for nothing.
+    if (Math.abs(by - swayed) < 0.05) return;
+    swayed = by;
+    pool.setAttribute('cx', (MAIN_AT.x + by).toFixed(1));
+    const angle = ((-Math.atan2(by, FLOOR_Y - LIGHT_Y) * 180) / Math.PI).toFixed(3);
+    for (const light of lights) {
+      const x = light.who === 'main' ? MAIN_AT.x : set.worker;
+      light.beam.setAttribute('transform', `translate(${x} 0) rotate(${angle} 0 ${LIGHT_Y})`);
+      light.pool.setAttribute('cx', (x + by).toFixed(1));
+    }
+  };
+
   const tick = () => {
     const now = performance.now();
-    const gapMs = now - lastNow;
+    const dt = Math.min((now - lastNow) / 1000, MAX_STEP);
     lastNow = now;
-    const dt = Math.min(gapMs / 1000, MAX_STEP);
-    if (!bare) {
-      pushEcg(gapMs);
-      ecgLive.setAttribute('d', ecgPath(false));
-      ecgDead.setAttribute('d', ecgPath(true));
-      clock();
-    }
     heat = Math.max(0, heat - dt * 0.45);
 
     if (!calm) {
       if (now > windUntil) windTarget = 0.1;
       wind += (windTarget - wind) * Math.min(1, dt * (windTarget > wind ? 6 : 1.1));
-      if (!bare) {
-        const t = now / 1000;
-        const a = Math.sin(t * (1.4 + wind * 7)) * (0.7 + wind * 2.4) + (wind - 0.1) * windDir * 5;
-        front.setAttribute(
-          'transform',
-          `translate(600 572) skewX(${(-a).toFixed(2)}) translate(-600 -572)`,
-        );
-      }
       r.lamp.t = (wind - 0.1) * windDir * 4;
 
       // Los accesorios siguen la velocidad del cuerpo, no su posición.
@@ -975,7 +869,7 @@ export function createScene(
     worker.armR.setAttribute('transform', `rotate(${r.warmR.x.toFixed(2)})`);
     worker.hat.setAttribute('transform', `rotate(${r.hat.x.toFixed(2)} 0 8)`);
     lamp.setAttribute('transform', `rotate(${r.lamp.x.toFixed(2)} 470 0)`);
-    pool.setAttribute('cx', (470 + Math.sin((r.lamp.x * Math.PI) / 180) * 492).toFixed(1));
+    sway(Math.sin((r.lamp.x * Math.PI) / 180) * FLOOR_Y);
 
     // Mirada: hacia lo que pasa o hacia el puntero.
     const recent = pointer && now - pointer.at < 2500 ? pointer : null;
@@ -1015,12 +909,6 @@ export function createScene(
     if (on) stop();
     else start();
   };
-  // Pestaña oculta: el navegador frena los cuadros, pero eso no es main congelado.
-  const onVisibility = () => {
-    lastNow = performance.now();
-    ignoreGapsUntil = lastNow + 300;
-  };
-  document.addEventListener('visibilitychange', onVisibility);
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       inSight = e.isIntersecting;
@@ -1343,7 +1231,7 @@ export function createScene(
       workerTl?.kill();
       reaction?.kill();
       reaction = null;
-      workerBusy = true;
+      workerIsBusy(true);
       const tl = add(() => gsap.timeline({ onComplete: resolve }));
       workerTl = tl;
       enterDoor(tl);
@@ -1432,7 +1320,7 @@ export function createScene(
         workerTl = gsap
           .timeline({
             onComplete: () => {
-              workerBusy = false;
+              workerIsBusy(false);
               done();
             },
           })
@@ -1479,7 +1367,7 @@ export function createScene(
         workerTl = gsap
           .timeline({
             onComplete: () => {
-              workerBusy = false;
+              workerIsBusy(false);
               done();
             },
           })
@@ -1509,11 +1397,13 @@ export function createScene(
         gsap.timeline({
           onComplete: () => {
             entering = null;
+            workerActs(workerBusy);
             resolve();
           },
         }),
       );
       entering = tl;
+      workerActs(true);
       enterDoor(tl);
     });
 
@@ -1541,7 +1431,7 @@ export function createScene(
     alReposo();
     hanging = null;
     svg.classList.remove('jh-hanging');
-    workerBusy = false;
+    workerIsBusy(false);
     workerLookAt = null;
     workerIn = startsIn;
     armsDown();
@@ -1580,15 +1470,12 @@ export function createScene(
     const p = new DOMPoint(x, y).matrixTransform(ctm);
     return { x: p.x - box.left, y: p.y - box.top };
   };
-  /** Moves the worker, his slab, the door and the tray to where the set says. */
+  /** Moves the worker, his light, the door and the tray to where the set says. */
   const furnish = () => {
     const at = `translate(${set.worker} ${WORKER_AT.y})`;
     worker.pose.setAttribute('transform', at);
-    $('.jh-slab-worker').setAttribute(
-      'transform',
-      `translate(${set.worker} ${WORKER_AT.y + 2}) scale(${set === SETS.tall ? 0.72 : 1})`,
-    );
     $('.jh-door-at').setAttribute('transform', `translate(${set.door - DOOR_X} 0)`);
+    swayed = NaN;
     tray.place(set.tray);
   };
   furnish();
@@ -1681,7 +1568,6 @@ export function createScene(
       touchListeners.length = 0;
       gsap.globalTimeline.resume();
       io.disconnect();
-      document.removeEventListener('visibilitychange', onVisibility);
       svg.removeEventListener('pointerdown', onDown);
       svg.removeEventListener('pointermove', onMove);
       svg.removeEventListener('pointerup', onUp);
@@ -1690,7 +1576,7 @@ export function createScene(
       svg.removeEventListener('pointerleave', onLeave);
       mainPose.removeEventListener('touchstart', noScroll);
       stopWork();
-      for (const t of [blinkCall, ledCall, reaction, workerTl, entering]) t?.kill();
+      for (const t of [blinkCall, reaction, workerTl, entering]) t?.kill();
       gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
       host.innerHTML = '';
     },

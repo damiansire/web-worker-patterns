@@ -1,9 +1,11 @@
 /**
  * Dibujo de la escena de la historia, en papel y tinta: todo es relleno plano
- * pastel con borde de tinta, sobre la grilla isométrica del escenario. Ahí vive
- * `main`, el hilo principal, con corona, haciendo malabares con tus toques,
- * parado en su baldosa; el monitor de la pared
- * es su pulso; por la puerta de la derecha entra el worker, que tiene la suya.
+ * pastel con borde de tinta. Ahí vive `main`, el hilo principal, con corona,
+ * haciendo malabares con tus toques; por la puerta de la derecha entra el worker.
+ *
+ * The room can be of two kinds, and that is up to the styles. Of paper, with its grid, and main on
+ * his tile under a lamp; or with a wall of its own color and, like on a stage, the light on whoever
+ * acts (`jh-light`).
  *
  * Coordenadas del viewBox 1200 x 560. Cada personaje tiene el origen en los
  * pies y capas anidadas: pose (dónde está), lift (arrastre y vuelo, lo escriben
@@ -20,8 +22,17 @@ export const DOOR_X = 1075;
  * y abajo es esta sala que continúa.
  */
 export const EXT = 1600;
-/** Lo que siempre tiene que verse: del reloj a la puerta, de la lámpara al borde de las baldosas. */
+/** Lo que siempre tiene que verse, de la lámpara al borde de las baldosas. */
 export const CONTENT = { x: 60, y: 30, w: 1090, h: 530 } as const;
+
+/** Where the lights of the stage hang from: way up, out of sight. */
+export const LIGHT_Y = -370;
+/** The beam of a light on the wall: `half` is how wide it is, to each side, where the floor starts. */
+const beam = (who: string, x: number, half: number) => {
+  const wide = (y: number) => (half * (y - LIGHT_Y)) / (430 - LIGHT_Y);
+  return `
+      <g transform="translate(${x} 0)"><path class="jh-light jh-light-${who}" d="M0 ${LIGHT_Y}L${wide(560)} 560H${-wide(560)}Z"/></g>`;
+};
 
 const eye = (cls: string, x: number, y: number, r: number) => `
   <g class="jh-eye ${cls}" transform="translate(${x} ${y})">
@@ -48,37 +59,15 @@ export const SCENE_SVG = `
     <pattern id="jh-p-tiles" width="128" height="64" patternUnits="userSpaceOnUse" patternTransform="translate(22 46)">
       <path class="jh-grid-floor" d="M0 32L64 0L128 32L64 64Z"/>
     </pattern>
-    <clipPath id="jh-c-screen"><rect x="656" y="86" width="188" height="98" rx="8"/></clipPath>
     <clipPath id="jh-c-floor"><rect x="${-EXT}" y="430" width="${1200 + EXT * 2}" height="${130 + EXT}"/></clipPath>
     <clipPath id="jh-c-wall"><rect x="${-EXT}" y="${-EXT}" width="${1200 + EXT * 2}" height="${430 + EXT}"/></clipPath>
   </defs>
 
   <g class="jh-back">
     <rect class="jh-wall" x="${-EXT}" y="${-EXT}" width="${1200 + EXT * 2}" height="${430 + EXT}"/>
-    <rect x="${-EXT}" y="${-EXT}" width="${1200 + EXT * 2}" height="${430 + EXT}" fill="url(#jh-p-grid)"/>
+    <rect class="jh-paper" x="${-EXT}" y="${-EXT}" width="${1200 + EXT * 2}" height="${430 + EXT}" fill="url(#jh-p-grid)"/>
 
-    <g class="jh-clock" transform="translate(175 150)">
-      <circle class="jh-trim" r="64"/>
-      <circle class="jh-white" r="56"/>
-      <g class="jh-ticks"></g>
-      <rect class="jh-shade jh-hour" x="-4" y="-30" width="8" height="34" rx="4"/>
-      <rect class="jh-shade jh-min" x="-3" y="-46" width="6" height="50" rx="3"/>
-      <g class="jh-sec"><rect class="jh-red" x="-1.5" y="-50" width="3" height="60" rx="1.5"/><circle class="jh-red" r="6"/></g>
-      <rect class="jh-plaque" x="-30" y="72" width="60" height="24" rx="6"/>
-      <text class="jh-plaque-text" y="89" text-anchor="middle">main</text>
-    </g>
-
-    <g class="jh-monitor">
-      <path class="jh-trim-line" d="M750 ${-EXT}V70"/>
-      <rect class="jh-bezel" x="640" y="70" width="220" height="130" rx="18"/>
-      <rect class="jh-screen" x="656" y="86" width="188" height="98" rx="8"/>
-      <g clip-path="url(#jh-c-screen)">
-        <g class="jh-grid"></g>
-        <path class="jh-ecg-live" d=""/>
-        <path class="jh-ecg-dead" d=""/>
-      </g>
-      <text class="jh-screen-label" x="666" y="178">pulso de main</text>
-      <circle class="jh-led" cx="836" cy="96" r="5"/>
+    <g class="jh-beams" clip-path="url(#jh-c-wall)">${beam('worker', WORKER_AT.x, 118)}${beam('main', MAIN_AT.x, 186)}
     </g>
 
     <g class="jh-door-at"><g class="jh-door-wrap">
@@ -95,14 +84,14 @@ export const SCENE_SVG = `
     </g></g>
 
     <path class="jh-floor" d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z"/>
-    <path d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z" fill="url(#jh-p-tiles)"/>
+    <path class="jh-paper" d="M${-EXT} 430H${1200 + EXT}V${560 + EXT}H${-EXT}Z" fill="url(#jh-p-tiles)"/>
     <path class="jh-horizon" d="M${-EXT} 430H${1200 + EXT}"/>
     <ellipse class="jh-pool" cx="470" cy="494" rx="230" ry="36"/>
-    <g class="jh-slab jh-slab-worker" transform="translate(${WORKER_AT.x} ${WORKER_AT.y + 2})">
-      <path class="jh-slab-side" d="M-112 0L0 34L112 0V12L0 46L-112 12Z"/>
-      <path class="jh-slab-top" d="M-112 0L0 -34L112 0L0 34Z"/>
+    <g class="jh-pools">
+      <ellipse class="jh-light jh-light-worker" cx="${WORKER_AT.x}" cy="494" rx="127" ry="24"/>
+      <ellipse class="jh-light jh-light-main" cx="${MAIN_AT.x}" cy="494" rx="201" ry="36"/>
     </g>
-    <g class="jh-slab jh-slab-main" transform="translate(${MAIN_AT.x} ${MAIN_AT.y + 2})">
+    <g class="jh-slab" transform="translate(${MAIN_AT.x} ${MAIN_AT.y + 2})">
       <path class="jh-slab-side" d="M-160 0L0 46L160 0V14L0 60L-160 14Z"/>
       <path class="jh-slab-top" d="M-160 0L0 -46L160 0L0 46Z"/>
     </g>
@@ -214,6 +203,5 @@ export const SCENE_SVG = `
   </g>
 
   <g class="jh-balls"></g>
-  <g class="jh-front"></g>
   <g class="jh-fx"></g>
 </svg>`;

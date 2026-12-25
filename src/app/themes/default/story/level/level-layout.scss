@@ -19,7 +19,7 @@
   position: relative;
   min-height: 0;
   overflow: hidden;
-  background: #faf3e9;
+  background: var(--wall, #faf3e9);
 }
 .lv-scene,
 .lv-scene .jh-stage {

@@ -111,6 +111,46 @@
   }
 }
 
+/* ─── The room: each level has its own wall, and the light goes to whoever acts ─── */
+.lv[data-scene] {
+  --floor: #f6ebdb;
+
+  .jh-lamp,
+  .jh-paper,
+  .jh-pool,
+  .jh-slab {
+    display: none;
+  }
+  .jh-light {
+    display: inline;
+    transition: opacity 0.35s;
+  }
+  /* Straight on the wall, the grey of the paper can't be read. */
+  .lv-before {
+    color: var(--ink);
+  }
+}
+.lv[data-scene='prologue'] {
+  --wall: #c98a6e;
+  --wall-lit: #e3b89f;
+}
+.lv[data-scene='counter'] {
+  --wall: #c4a15c;
+  --wall-lit: #e2ca94;
+}
+.lv[data-scene='queue'] {
+  --wall: #8fa88a;
+  --wall-lit: #bccdb7;
+}
+.lv[data-scene='fan'] {
+  --wall: #7f8fb0;
+  --wall-lit: #b3bfd6;
+}
+.lv[data-lit='main'] .jh-svg:not(.jh-worker-acts) .jh-light-worker,
+.lv[data-lit='worker'] .jh-light-main {
+  opacity: 0;
+}
+
 /* ─── The stage: main under the keyboard, and the pause ─── */
 .lv-main-key {
   position: absolute;

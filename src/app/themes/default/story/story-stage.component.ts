@@ -24,6 +24,7 @@ import { LevelBars } from './level/level-bars.component';
 import { LevelCode } from './level/level-code.component';
 import { LevelFace } from './level/level-face.component';
 import { LevelHelp } from './level/level-help.component';
+import { whoActs } from './level/level.light';
 import { LevelPage } from './level/level-page.component';
 import { LevelStar } from './level/level-star.component';
 import { INSETS, placeOver, SidePlace, sidePlaceFor, View, viewFor } from './level/level.layout';
@@ -67,6 +68,8 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
       [attr.data-view]="view()"
       [attr.data-panel]="panel() ? place() : null"
       [attr.data-talking]="talking()"
+      [attr.data-scene]="scene()"
+      [attr.data-lit]="lit()"
     >
       <header class="lv-head">
         <h1 class="lv-title">{{ level().title }}</h1>
@@ -351,6 +354,8 @@ export class StoryStageComponent {
   });
   /** Whose mouth is moving. */
   protected readonly talking = signal<Speaker | null>(null);
+  /** Who the light is on. */
+  protected readonly lit = computed(() => whoActs(this.line(), this.play()?.rounds().at(-1)));
   protected readonly workerIsIn = computed(() => this.scene() === 'counter');
 
   /** The word being explained: the talk waits for it. */
@@ -401,7 +406,6 @@ export class StoryStageComponent {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       const scene = createScene(this.sceneEl().nativeElement, this.calm, {
-        bare: true,
         // Nothing moves until you touch him: one thing at a time.
         juggles: 'touches',
         workerIn: this.workerIsIn(),
