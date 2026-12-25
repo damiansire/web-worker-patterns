@@ -485,6 +485,19 @@ describe('los guiones de los niveles', () => {
     expect(won).toEqual(['saw', 'fixed', 'knows']);
   });
 
+  it.each([
+    ['prologue', 2],
+    ['queue', 1],
+  ] as const)(
+    '%s: si no arranca con la última caja lo dice, y el nivel sigue',
+    async (id, order) => {
+      const { texts, won, goodbye } = await playThrough(id, { workerBreaks: order });
+      expect(texts).toContain('Uy, no pude arrancar. Pero era para mí.');
+      expect(won).toEqual(['saw', 'fixed', 'knows']);
+      expect(texts.at(-1)).toBe(goodbye);
+    },
+  );
+
   it('los dos relojes no arrancan hasta que el worker está', async () => {
     const { asked, texts, won } = await playThrough('counter', { workerBreaks: true });
     expect(texts).toContain('Uy, no pude arrancar. Probemos de nuevo.');

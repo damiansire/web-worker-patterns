@@ -194,8 +194,12 @@ export async function heDoesIt(play: LevelPlay, bravo: string): Promise<WorkerWo
   if ('ms' in work) {
     await play.scene.deliver(work.answer);
     play.scene.celebrate('worker');
-  } else await play.scene.fumble();
-  await told;
+    await told;
+  } else {
+    await play.scene.fumble();
+    await told;
+    await play.say('worker', 'Uy, no pude arrancar. Pero era para mí.');
+  }
   return work;
 }
 
