@@ -32,7 +32,10 @@ const MOST = 32;
         <default-lesson-bar [value]="time(team)" [full]="longest()" [text]="label(team)" />
       }
     </div>
-    <p class="e-sub">Tu navegador dice que en este aparato entran {{ spots }} a la vez.</p>
+    <p class="e-sub">
+      Tu navegador dice que en este aparato
+      {{ spots === 1 ? 'entra 1' : 'entran ' + spots }} a la vez.
+    </p>
   `,
 })
 export class LimitsDemo {
