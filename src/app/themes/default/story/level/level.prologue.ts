@@ -14,7 +14,10 @@ export function prologue(): LevelScript {
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
     // Every touch on him is a ball he catches: that says more than any explanation.
-    opening: (play) => play.say('main', 'Atiendo tus clics, corro el código y dibujo. ¡Tocame!'),
+    opening(play) {
+      play.scene.listen(true);
+      return play.say('main', 'Atiendo tus clics, corro el código y dibujo. ¡Tocame!');
+    },
 
     async happens(play, again) {
       const work = await theBoxFalls(play, {

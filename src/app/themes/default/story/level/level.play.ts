@@ -162,8 +162,12 @@ export class LevelPlay {
   async ask(...choices: Choice[]): Promise<string> {
     this.alive();
     this.choices.set(choices);
+    // Whoever asks waits for you. After the last line, nobody does.
+    const his = this.line()?.who === 'main' && !this.told();
+    if (his) this.scene.listen(true);
     const id = await new Promise<string>((answer) => (this.answer = answer));
     this.alive();
+    if (his) this.scene.listen(false);
     return id;
   }
 
@@ -179,6 +183,7 @@ export class LevelPlay {
   async invite(choice: Choice, ms: number): Promise<void> {
     this.inviting = true;
     await Promise.race([this.ask(choice), this.wait(ms)]);
+    this.scene.listen(false);
     this.inviting = false;
     this.answer = null;
     this.choices.set([]);
@@ -303,6 +308,8 @@ export class LevelPlay {
       start: Math.min(from, ...early) - LEAD_MS,
       jobs: [{ lane: 'worker', from, to: null }],
     });
+    // Main has nothing to do but wait for your touches.
+    this.scene.listen(true);
     const worker = this.host.newWorker();
     this.owned.add(worker);
     const result = await new Promise<{ count: number } | { error: string }>((resolve) => {
@@ -316,7 +323,7 @@ export class LevelPlay {
       worker.postMessage({ command: 'compute', limit });
     });
     const to = performance.now();
-    this.alive();
+    this.scene.listen(false);
     this.add({ jobs: [{ lane: 'worker', from, to }] });
     worker.terminate();
     this.owned.delete(worker);

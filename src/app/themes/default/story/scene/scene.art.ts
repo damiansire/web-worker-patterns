@@ -137,6 +137,7 @@ export const SCENE_SVG = `
             <rect class="jh-hat-brim" x="-62" y="0" width="124" height="12" rx="6"/>
             <circle class="jh-gold" cx="0" cy="-22" r="9"/>
           </g></g>
+          <g class="jh-held"><g class="jh-held-box"></g><g class="jh-answer"></g></g>
         </g>
       </g>
     </g>
@@ -174,16 +175,8 @@ export const SCENE_SVG = `
             <path class="jh-gold-dark" d="M-38 4L38 4L37 -4L-37 -4Z"/>
             <circle class="jh-gem" cx="0" cy="-8" r="5"/>
           </g></g>
-          <!-- The box while he works on it: it is part of him, so it follows his every bounce. -->
-          <g class="jh-held">
-            <g class="jh-held-box" transform="translate(4 10) scale(0.94)"></g>
-            <path class="jh-arm-ink jh-arm-ink-main" d="M-88 -108C-118 -88 -112 -44 -70 -40"/>
-            <path class="jh-arm jh-arm-main" d="M-88 -108C-118 -88 -112 -44 -70 -40"/>
-            <circle class="jh-main-dark" cx="-62" cy="-39" r="13"/>
-            <path class="jh-arm-ink jh-arm-ink-main" d="M94 -108C124 -88 118 -44 78 -40"/>
-            <path class="jh-arm jh-arm-main" d="M94 -108C124 -88 118 -44 78 -40"/>
-            <circle class="jh-main-dark" cx="70" cy="-39" r="13"/>
-          </g>
+          <!-- What he carries is part of him: it follows his every bounce. -->
+          <g class="jh-held"><g class="jh-held-box"></g></g>
         </g>
       </g>
     </g>

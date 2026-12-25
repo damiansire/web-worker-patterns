@@ -612,11 +612,11 @@ export class StoryStageComponent {
     }
     this.flying.update((stars) => new Set(stars).add(star));
     const who: Lane = star === 'fixed' ? 'worker' : 'main';
-    // Over main's crown, and higher if he jumps for it; the worker's, in his hands: over his head
-    // is what he is saying.
+    // Over main's crown, or at its side if he jumps for it; the worker's, in his hands: over his
+    // head is what he is saying.
     const from = this.stage.toScreen(
-      who === 'main' ? MAIN_AT.x : SETS[this.view()].worker,
-      MAIN_AT.y - { saw: 260, fixed: 70, knows: 345 }[star],
+      who === 'worker' ? SETS[this.view()].worker : MAIN_AT.x + (star === 'knows' ? 118 : 0),
+      MAIN_AT.y - { saw: 260, fixed: 70, knows: 285 }[star],
     );
     const stage = this.sceneEl().nativeElement.getBoundingClientRect();
     const to = target.getBoundingClientRect();

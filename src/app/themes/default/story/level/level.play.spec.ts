@@ -6,7 +6,13 @@ const BOX = { words: ['contar'] };
 
 /** A level with everything around it made of paper. `during` runs while main has the box. */
 function playWith(during: (play: LevelPlay) => void = () => undefined) {
-  const scene = new Proxy({} as Scene, { get: () => () => Promise.resolve() });
+  let listening = false;
+  const scene = new Proxy({} as Scene, {
+    get: (_, name) => (on: boolean) => {
+      if (name === 'listen') listening = on;
+      return Promise.resolve();
+    },
+  });
   const worker: WorkerLike = {
     onmessage: null,
     onerror: null,
@@ -40,7 +46,7 @@ function playWith(during: (play: LevelPlay) => void = () => undefined) {
     await vi.advanceTimersByTimeAsync(1000);
     return work;
   };
-  return { play, go };
+  return { play, go, waits: () => listening };
 }
 
 describe('LevelPlay', () => {
@@ -123,6 +129,31 @@ describe('LevelPlay', () => {
     expect(play.optional()).toBe(false);
     void play.goodbye('Listo.');
     expect(play.optional()).toBe(false); // the way on is already there
+  });
+
+  it('main te espera cuando pregunta y mientras el worker cuenta; después de la última línea, no', async () => {
+    const { play, waits } = playWith();
+    play.show('main', '¿Quién la hace?');
+    void play.ask(AGAIN);
+    expect(waits()).toBe(true);
+    play.choose(AGAIN.id);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(waits()).toBe(false);
+
+    play.show('worker', 'Probemos de nuevo.');
+    void play.ask(AGAIN);
+    expect(waits()).toBe(false);
+    play.choose(AGAIN.id);
+
+    await play.hand(BOX);
+    const working = play.workerWorks(100);
+    expect(waits()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    await working;
+    expect(waits()).toBe(false);
+
+    void play.goodbye('Listo.');
+    expect(waits()).toBe(false);
   });
 
   it('los dos relojes y la caja que cae en el medio son la misma ronda', async () => {

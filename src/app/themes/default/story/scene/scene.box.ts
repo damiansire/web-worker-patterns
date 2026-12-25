@@ -39,6 +39,30 @@ export function fitWords(words: readonly string[], width: number, max: number): 
   return Math.min(max, width / (longest * LETTER));
 }
 
+/** How wide the paper with an answer is. */
+export const ANSWER_W = 150;
+
+/** What a job gave, on a sheet of paper: the number, big, and what it counts. */
+export function drawAnswer(parent: SVGGElement, answer: string): void {
+  parent.replaceChildren();
+  const [, number, what] = /^(\S+)\s*(.*)$/.exec(answer) ?? [, answer, ''];
+  svgEl(parent, 'rect', {
+    class: 'jh-letter-paper',
+    x: -ANSWER_W / 2,
+    y: -76,
+    width: ANSWER_W,
+    height: 76,
+    rx: 8,
+  });
+  const line = (words: string, size: number, y: number) => {
+    const t = svgEl(parent, 'text', { class: 'jh-card-text', x: 0, y, 'text-anchor': 'middle' });
+    t.style.fontSize = `${size.toFixed(1)}px`;
+    t.textContent = words;
+  };
+  line(number!, fitWords([number!], ANSWER_W - 22, 38), what ? -38 : -26);
+  if (what) line(what, 21, -14);
+}
+
 /** Draws the box inside `parent`, instead of whatever was there. */
 export function drawBox(parent: SVGGElement, box: Box): void {
   parent.replaceChildren();

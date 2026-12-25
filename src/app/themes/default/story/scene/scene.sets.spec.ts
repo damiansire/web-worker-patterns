@@ -19,6 +19,24 @@ describe('labelScale', () => {
   });
 });
 
+describe('where a box that slips from the worker ends', () => {
+  it('is seen whole, lying on its side, and it is not at main’s feet', () => {
+    const { w, h } = boxSize({ words: ['título'], small: true });
+    const lying = (deg: number) => [
+      Math.sin((deg * Math.PI) / 180) * h,
+      (Math.cos((deg * Math.PI) / 180) * w) / 2,
+    ];
+    for (const name of ['wide', 'tall'] as const) {
+      const { content, slips, worker } = SETS[name];
+      const [long, half] = lying(70);
+      const foot = worker + slips;
+      const far = foot + Math.sign(slips) * (long + half);
+      expect(Math.max(foot, far), name).toBeLessThan(content.x + content.w);
+      expect(Math.min(foot, far), name).toBeGreaterThan(MAIN_AT.x + 100);
+    }
+  });
+});
+
 describe('where a finished box is left', () => {
   /** What it takes on the floor, leaning a little, in units of the drawing. */
   const left = (name: SetName) => {
