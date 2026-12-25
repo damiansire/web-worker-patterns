@@ -1,19 +1,15 @@
 .sh {
   --sh-top-h: 56px;
-  --sh-side-w: clamp(280px, 12.6vw, 440px);
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: var(--sh-top-h) minmax(0, 1fr);
   height: 100dvh;
   background: var(--pp-paper);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: var(--fs-label);
 }
-.sh:has(.sh-top) {
-  grid-template-rows: var(--sh-top-h) minmax(0, 1fr);
-}
 
-/* ─── Arriba, en angosto ─── */
+/* ─── El botón de la lista y el nombre: arriba en angosto, al costado si hay lugar ─── */
 .sh-top {
   display: flex;
   align-items: center;
@@ -29,6 +25,9 @@
 .sh-menu {
   width: 44px;
   height: 44px;
+}
+.sh-menu-name {
+  display: none;
 }
 .sh-logo {
   display: inline-flex;
@@ -73,7 +72,7 @@
   fill: #a995e0;
 }
 
-/* ─── Cuerpo: la lista + la pantalla ─── */
+/* ─── Cuerpo: la pantalla, y la lista en un cajón que la tapa ─── */
 .sh-body {
   position: relative;
   min-height: 0;
@@ -87,12 +86,18 @@
   isolation: isolate;
 }
 .sh-side {
+  position: absolute;
+  z-index: 5;
+  inset: 0 auto 0 0;
   display: flex;
   flex-direction: column;
   gap: 0.9em;
-  min-height: 0;
+  width: min(340px, 88vw);
   padding: 12px 8px 14px 10px;
   overflow-y: auto;
+  border-right: 1.5px solid var(--ink);
+  background: var(--pp-paper);
+  box-shadow: 3px 0 0 rgba(29, 27, 24, 0.14);
   /* What is at the bottom doesn't cover where you are. */
   scroll-padding-bottom: 4.4em;
   scrollbar-width: thin;
@@ -102,9 +107,6 @@
     transform 0.22s ease,
     visibility 0s 0.22s;
 }
-.sh-side .sh-logo {
-  padding: 0 6px;
-}
 .is-side-open .sh-side {
   visibility: visible;
   transform: none;
@@ -112,45 +114,88 @@
 }
 .sh-scrim {
   display: none;
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  border: 0;
+  background: rgba(29, 27, 24, 0.28);
+  cursor: default;
+}
+.is-side-open .sh-scrim {
+  display: block;
 }
 .sh-main:focus {
   outline: none;
 }
-/* Wide: the list is always in sight, in its own column. */
+/*
+ * With room, the button goes in a strip at the side: at the top it would take height, which is what
+ * the scenes are short of. The list opens under the button, that stays where it was to close it.
+ */
 @media (min-width: 1080px) {
-  .sh-body {
-    display: grid;
-    grid-template-columns: var(--sh-side-w) minmax(0, 1fr);
+  .sh {
+    --sh-strip: 4.9em;
+    grid-template: minmax(0, 1fr) / var(--sh-strip) minmax(0, 1fr);
+  }
+  .sh-top {
+    z-index: 6;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.7em;
+    padding: 10px 0 0 0.5em;
+    background: none;
+    box-shadow: none;
+  }
+  .sh-menu {
+    flex-direction: column;
+    gap: 0.1em;
+    width: 3.9em;
+    height: 3.6em;
+    font-size: 1em;
+  }
+  .sh-menu svg {
+    width: 1.5em;
+    height: 1.5em;
+  }
+  .sh-menu-name {
+    display: block;
+    font-size: 0.8em;
+    letter-spacing: -0.04em;
+  }
+  .sh-logo {
+    padding-left: 0.85em;
+  }
+  .sh:not(.is-side-open) .sh-logo-name {
+    display: none;
+  }
+  /* Over the list, the name goes next to the button, as on a phone. */
+  .is-side-open .sh-top {
+    flex-direction: row;
+    align-self: start;
+    align-items: center;
+    width: max-content;
+  }
+  .is-side-open .sh-logo {
+    padding-left: 0;
   }
   .sh-side {
-    grid-column: 1;
+    left: calc(-1 * var(--sh-strip));
+    width: 25em;
+    padding-top: 0;
+    scroll-padding-top: 5em;
+  }
+  /* What goes by when the list is moved doesn't show behind the button and the name. */
+  .sh-side::before {
+    content: '';
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex: none;
+    height: calc(3.6em + 14px);
+    margin-bottom: -0.4em;
+    background: var(--pp-paper);
   }
   .sh-main {
-    grid-column: 2;
-    height: auto;
-    min-height: 0;
-    padding: 10px 12px 12px 4px;
-  }
-}
-/* Angosto: la lista es un cajón que tapa la pantalla. */
-@media (max-width: 1079.98px) {
-  .sh-side {
-    position: absolute;
-    z-index: 5;
-    inset: 0 auto 0 0;
-    width: min(340px, 88vw);
-    background: var(--pp-paper);
-    border-right: 1.5px solid var(--ink);
-    box-shadow: 3px 0 0 rgba(29, 27, 24, 0.14);
-  }
-  .is-side-open .sh-scrim {
-    display: block;
-    position: absolute;
-    z-index: 4;
-    inset: 0;
-    border: 0;
-    background: rgba(29, 27, 24, 0.28);
-    cursor: default;
+    padding: 10px 12px 12px 0;
   }
 }
 @media (max-width: 480px) {

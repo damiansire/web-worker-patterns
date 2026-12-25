@@ -247,7 +247,7 @@
   border-radius: 14px;
 }
 
-/* ─── The list goes below when it is not always at the side ─── */
+/* ─── With room the home is a single screen; without it, the list goes below ─── */
 @media (min-width: 1080px) {
   .hm-list {
     display: none;
