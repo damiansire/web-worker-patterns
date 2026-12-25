@@ -537,7 +537,11 @@
   .in[data-view='wide'] {
     position: relative;
     grid-template: 'set' minmax(0, 1fr) / minmax(0, 1fr);
-    min-height: 310px;
+    min-height: 300px;
+
+    .lv-set {
+      row-gap: 0;
+    }
 
     .in-head {
       position: absolute;
@@ -568,6 +572,10 @@
     .lv-stage > .in-slow {
       left: calc(var(--x0) + var(--u) * 622);
     }
+    /* It would end up over the title. */
+    .lv-before {
+      display: none;
+    }
     .lv-meaning {
       width: 47cqw;
       padding: 0.4em 0.7em;
@@ -579,13 +587,45 @@
       padding-block: 0.2em;
       line-height: 1.15;
     }
+    /* One under the other, the second would hang out of the room. */
+    .lv-actions:has(.lv-act + .lv-act) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      .lv-act {
+        padding-inline: 0.3em;
+        font-size: 14px;
+      }
+      .lv-again {
+        display: none;
+      }
+    }
+    .lv-actions:has(.lv-again) {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
   }
 }
 
 /* The number says it; the title in one line, too. */
-@media (max-width: 380px) {
+@media (max-width: 380px), (max-width: 760px) and (max-height: 460px) {
   .in-dots {
     display: none;
+  }
+}
+/* A small one lying down: the talk doesn't reach the title, nor the count what is said to be slow. */
+@media (max-width: 760px) and (max-height: 460px) {
+  .in[data-view='wide'] {
+    .in-head {
+      column-gap: 8px;
+    }
+    .in-count {
+      padding-inline: 0.5em;
+    }
+    .lv-set {
+      --talk: 16px;
+    }
+    .lv-bubble {
+      padding-inline: 0.8em;
+    }
   }
 }
 

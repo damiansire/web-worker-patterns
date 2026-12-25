@@ -28,6 +28,10 @@ import { createScene, Scene } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
 import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId } from './story.levels';
 
+/** A phone lying down has no height to put one thing below the other, however narrow it is. */
+const viewOf = (width: number): View =>
+  innerHeight <= 460 && width >= 600 ? 'wide' : viewFor(width, innerHeight);
+
 /** What is told in slow motion, for whoever asks. */
 const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
   tray: 'De verdad, cada toque me lleva milésimas. Así lo podés ver.',
@@ -313,7 +317,7 @@ export class StoryIntroComponent {
   /** It stopped because the player left the tab. */
   protected readonly away = signal(false);
 
-  protected readonly view = signal<View>(viewFor(innerWidth, innerHeight));
+  protected readonly view = signal<View>(viewOf(innerWidth));
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private scene?: Scene;
   private props?: IntroProps;
@@ -471,7 +475,7 @@ export class StoryIntroComponent {
 
   /** Everything where it fits, for the room there is. */
   private arrange(first = false): void {
-    const view = viewFor(this.setEl().nativeElement.clientWidth, innerHeight);
+    const view = viewOf(this.setEl().nativeElement.clientWidth);
     if (view === this.view() && !first) return;
     this.view.set(view);
     this.scene?.frame(INSETS[view], { set: view });

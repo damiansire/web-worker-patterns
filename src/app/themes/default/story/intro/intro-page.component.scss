@@ -45,6 +45,8 @@
   flex: 1;
   min-height: 0;
   display: grid;
+  /* What is typed is cut by the field, however long; it doesn't push the window. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: space-evenly;
   justify-items: center;
   gap: 0.6em;
@@ -200,13 +202,30 @@
 }
 
 /* A short phone: side by side, so that the button of the talk doesn't cover them. */
-@media (max-width: 700px) and (max-height: 700px) {
-  .body {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
+@media (max-height: 700px) {
+  :host-context([data-view='tall']) {
+    .body {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+    .target {
+      order: 1;
+    }
   }
-  .target {
-    order: 1;
+}
+/* A small phone lying down: a low window, where both still have to be big enough for a finger. */
+@media (max-width: 760px) and (max-height: 460px) {
+  :host-context([data-view='wide']) {
+    min-height: 130px;
+
+    .body {
+      gap: 4px;
+      padding: 3px 0.4em;
+    }
+    .shown,
+    input {
+      padding-inline: 0.5em;
+    }
   }
 }
 
