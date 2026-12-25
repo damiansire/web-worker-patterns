@@ -413,10 +413,12 @@
       }
     }
     .lv-page {
+      /* Below the buttons, that don't get smaller with it. */
+      --top: max(var(--y0) + var(--u) * 114, 50px);
       left: calc(var(--x0) + var(--u) * 596);
-      top: calc(var(--y0) + var(--u) * 114);
+      top: var(--top);
       width: calc(var(--u) * 420);
-      height: calc(var(--u) * 300);
+      height: calc(var(--y0) + var(--u) * 414 - var(--top));
     }
     .lv-actions {
       gap: 5px;
