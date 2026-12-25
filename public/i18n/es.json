@@ -169,8 +169,8 @@
     },
     "07-transferable-objects": {
       "title": "Objetos transferibles",
-      "mission": "Mandá la caja sin copiarla",
-      "summary": "Normalmente postMessage copia lo que mandás, y esa copia la hace main: con muchos datos, lo ocupa. Algunos datos se pueden dar (transferir): cambian de dueño sin copiarse. Es mucho más rápido, pero quien los da se queda sin ellos.",
+      "mission": "Mandá las tres cosas sin trabarte",
+      "summary": "Normalmente postMessage copia lo que mandás, y esa copia la hace main: si son miles de objetos sueltos, lo ocupa un buen rato. Guardados en una sola caja (un ArrayBuffer) se pueden dar, o sea transferir: cambian de dueño sin copiarse. Es casi gratis, pero quien los da se queda sin ellos.",
       "terms": [
         {
           "term": "Copiar",
@@ -193,9 +193,10 @@
           "Para transferir se agrega una lista al final: postMessage(caja, [caja]).",
           "Transferir no copia nada, así que casi no depende de cuántos datos sean.",
           "Después de transferir, lo que le queda a main mide 0 bytes y ya no sirve.",
-          "Solo se transfieren algunos tipos, como ArrayBuffer, ImageBitmap u OffscreenCanvas. Un objeto común siempre se copia."
+          "Solo se transfieren algunos tipos, como ArrayBuffer, ImageBitmap u OffscreenCanvas. Un objeto común siempre se copia.",
+          "Recibir miles de objetos también ocupa a main: que el worker devuelva solo lo que se va a ver."
         ],
-        "tip": "Si después de mandar los datos ya no los vas a usar, transferilos."
+        "tip": "Si main va a volver a usar los datos, copialos. Si no, dalos."
       }
     },
     "08-shared-worker": {

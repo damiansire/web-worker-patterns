@@ -6,20 +6,23 @@ export const TRANSFER_ANGULAR: Record<string, InAngular> = {
     file: 'mandar-foto.ts',
     note: 'Si los datos están en un signal, después de darlos hay que vaciarlo: lo que guarda ya no sirve.',
     code: `import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { juntar, traerCositas, traerFoto } from './datos';
 
 @Component({
   selector: 'app-mandar-foto',
   template: \`
-    @if (foto()) {
-      <button (click)="copiar()">Copiarla</button>
-      <button (click)="dar()">Darla</button>
+    <button (click)="darCositas()">Dar las cositas</button>
+    @if (foto(); as foto) {
+      <button (click)="copiar(foto)">Copiar la foto</button>
+      <button (click)="dar(foto)">Darla</button>
     } @else {
-      <p>Ahora la tiene el worker.</p>
+      <p>La foto la tiene el worker.</p>
     }
   \`,
 })
 export class MandarFoto {
-  readonly foto = signal<ArrayBuffer | null>(new ArrayBuffer(64 * 1024 * 1024));
+  private readonly cositas = traerCositas();
+  readonly foto = signal<ArrayBuffer | null>(traerFoto());
   private readonly worker = new Worker(
     new URL('./transfer.worker', import.meta.url),
     { type: 'module' },
@@ -29,14 +32,19 @@ export class MandarFoto {
     inject(DestroyRef).onDestroy(() => this.worker.terminate());
   }
 
-  copiar() {
-    // Viaja una copia: la foto sigue acá.
-    this.worker.postMessage({ box: this.foto() });
+  darCositas() {
+    // Sueltas no se pueden dar: en una caja, sí.
+    const caja = juntar(this.cositas);
+    this.worker.postMessage(caja, [caja]);
   }
 
-  dar() {
-    const box = this.foto()!;
-    this.worker.postMessage({ box }, [box]);
+  copiar(foto: ArrayBuffer) {
+    // Viaja una copia: la foto sigue acá.
+    this.worker.postMessage(foto);
+  }
+
+  dar(foto: ArrayBuffer) {
+    this.worker.postMessage(foto, [foto]);
     this.foto.set(null); // quedó en 0 bytes
   }
 }`,

@@ -1,31 +1,43 @@
 /**
- * Lesson 07, passing without copying: transferable objects against the usual copy.
+ * Lesson 07, copied or given: loose objects can only be copied, a block of memory can be given.
  */
 export const TRANSFER_SNIPPETS: Record<string, string> = {
   'en-main.js': `const worker = new Worker(
   new URL('./transfer.worker.js', import.meta.url),
   { type: 'module' },
 );
-worker.onmessage = ({ data }) =>
-  console.log('El worker recibió', data, 'bytes');
 
-// 64 MB de datos: bytes en memoria.
-const box = new ArrayBuffer(64 * 1024 * 1024);
+// Miles de objetos sueltos solo se pueden copiar.
+// Los copia main, y mientras tanto no contesta.
+worker.postMessage(cositas);
 
-// COPIAR es lo normal. La copia la hace main, acá
-// mismo, y se queda con la suya.
-worker.postMessage({ box });
-console.log(box.byteLength); // 67108864: sigue acá
+// Con una lista al final se dan (se transfieren):
+// cambian de dueño sin copiarse. Sueltas, da error.
+// worker.postMessage(cositas, [cositas]);
 
-// DAR (transferir): la lista del final dice qué
-// cambia de dueño. No se copia nada.
-worker.postMessage({ box }, [box]);
-console.log(box.byteLength); // 0: ya no es de main`,
+// En una sola caja sí: sale en el acto.
+const caja = juntar(cositas);
+worker.postMessage(caja, [caja]);
+console.log(caja.byteLength); // 0: ya no es de main
 
-  'transfer.worker.js': `let box; // la que tiene el worker
+// ¿Main la va a usar después? Entonces se copia.
+worker.postMessage(foto);
+pintarBigotes(foto); // la del worker sigue igual
 
-addEventListener('message', ({ data }) => {
-  box = data.box;
-  postMessage(box.byteLength);
+// Un bloque de memoria (un ArrayBuffer), con un
+// número por cosita.
+function juntar(cositas) {
+  const numeros = new Uint8Array(cositas.length);
+  for (let i = 0; i < cositas.length; i++) {
+    numeros[i] = cositas[i].color;
+  }
+  return numeros.buffer;
+}`,
+
+  'transfer.worker.js': `addEventListener('message', ({ data }) => {
+  console.log('Llegó', data);
+
+  // Si main la necesita de vuelta, se la da igual:
+  // postMessage(data, [data]);
 });`,
 };
