@@ -474,7 +474,7 @@ export class SixBoxesComponent {
   }
 
   private startAudio(): void {
-    this.audio = createLevelAudio(false);
+    this.audio = createLevelAudio({ drum: false });
     this.audio?.mood(this.mood());
   }
 
