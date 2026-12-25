@@ -311,12 +311,10 @@ export function createScene(
   let weight = 1;
   /** A small one, once it is down, doesn't get much smaller. */
   let downScale = 1;
-  /** What is written on the box: on the one that falls, and on the one each of them carries. */
-  const label = (load: Load = { words: [] }) => {
+  /** What the box says: the one that falls, and on whoever is about to get it. */
+  const label = (load: Load = { words: [] }, { heldBox }: { heldBox: SVGGElement } = main) => {
     const box: Box = 'words' in load ? load : { words: load };
-    for (const place of [blockBox, main.heldBox, worker.heldBox, other?.heldBox]) {
-      if (place) drawBox(place, box);
-    }
+    for (const place of [blockBox, heldBox]) drawBox(place, box);
     const { w, h } = boxSize(box);
     boxW = w;
     boxH = h;
@@ -1440,7 +1438,7 @@ export function createScene(
   const handToWorker = (load?: Load, to: Helper = 'worker'): Promise<void> =>
     new Promise((resolve) => {
       const him = helper(to);
-      label(load);
+      label(load, him);
       hanging = null;
       svg.classList.remove('jh-hanging');
       gsap.set([cord, doneMark], { autoAlpha: 0 });

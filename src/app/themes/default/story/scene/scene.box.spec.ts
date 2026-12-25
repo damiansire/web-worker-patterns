@@ -33,6 +33,16 @@ describe('scene box', () => {
     expect(images(g)).toEqual([]);
   });
 
+  it('con dos fotos, las dos vienen gastadas, y vuelven juntas y arregladas', () => {
+    const g = group();
+    const second = { old: 'data:old2', fixed: 'data:fixed2' };
+    drawBox(g, { ...PHOTO_BOX, second });
+    expect(images(g)).toEqual([PRINT.fixed, PRINT.old, second.fixed, second.old]);
+    expect(g.querySelectorAll('.jh-print-old')).toHaveLength(2);
+    drawAnswer(g, { print: PRINT, second });
+    expect(images(g)).toEqual([PRINT.fixed, second.fixed]);
+  });
+
   it('lo que dio un trabajo es un número, la foto arreglada o cómo empieza una lista', () => {
     const g = group();
     drawAnswer(g, '348.513 primos');
