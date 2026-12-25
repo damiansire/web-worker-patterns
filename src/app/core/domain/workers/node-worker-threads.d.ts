@@ -1,13 +1,10 @@
 /**
- * Tipado ambiental mínimo de `node:worker_threads`, sólo lo que
- * `worker-real-concurrency.spec.ts` y `compute-demo.service.spec.ts` usan.
+ * The little of `node:worker_threads` that the specs use.
  *
- * El repo no trae `@types/node` (no lo necesita para `src/`: los workers reales
- * son `Worker` del DOM). Estos specs SÍ necesitan hilos de SO reales: jsdom no
- * implementa `Worker` del DOM, y usan `node:worker_threads` sólo en tests para
- * probar concurrencia real (no un mock). Sumar `@types/node` completo por esto
- * sería una dependencia nueva para un puñado de tipos; esta declaración ambiental
- * los cubre sin tocar `package.json`.
+ * The repo does not bring `@types/node` (`src/` does not need it: the real workers are the
+ * `Worker` of the DOM). Some specs do need real threads of the system, to test real concurrency
+ * and not a mock, and jsdom does not have `Worker`. The whole `@types/node` would be a new
+ * dependency for a handful of types.
  */
 declare module 'node:worker_threads' {
   export class Worker {
