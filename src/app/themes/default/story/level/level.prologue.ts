@@ -61,13 +61,19 @@ export function prologue(): LevelScript {
   };
 }
 
-/** Another heavy box. On main it hurts again, for real; on a worker it doesn't. */
+/** How far main gets in `SHORT_MS`, out of what he does in `LONG_MS`: each number costs more. */
+const LIGHTER = 0.65;
+
+/**
+ * Another heavy box, a bit lighter than the first one. On main it hurts again, for real; on a
+ * worker it doesn't. Whoever gets it second is asked for what the first one did.
+ */
 async function heavyAgain(play: LevelPlay, known: number): Promise<void> {
   // Without a first round in this visit, any number that is heavy enough will do.
-  const limit = Math.round((known || 3_000_000) / 2);
+  let limit = Math.round((known || 4_500_000) * LIGHTER);
   for (;;) {
     play.hang(PRIMES_BOX);
-    play.show('main', 'Viene otra igual de pesada. ¿Quién la hace?');
+    play.show('main', 'Viene otra caja pesada. ¿Quién la hace?');
     const who = await play.ask(
       { id: 'main', label: 'Main', who: 'main' },
       { id: 'worker', label: 'Un worker', who: 'worker' },
@@ -87,7 +93,7 @@ async function heavyAgain(play: LevelPlay, known: number): Promise<void> {
       await play.scene.workerLeave();
       return;
     }
-    await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
+    ({ limit } = await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' }));
     const told = play.say('main', 'Uf. Otra vez te dejé esperando.');
     await play.scene.thaw();
     await told;

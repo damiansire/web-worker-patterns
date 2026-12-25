@@ -265,6 +265,12 @@ describe('los guiones de los niveles', () => {
     },
   );
 
+  it('si la última caja ya la hizo main, al worker le toca hacer lo mismo que hizo él', async () => {
+    const { limits, texts } = await playThrough('prologue', { mistakes: 1 });
+    expect(limits).toEqual([REACHED.limit, REACHED.limit]);
+    expect(texts.join(' ')).not.toMatch(/igual de pesada/); // it is a lighter one
+  });
+
   it('un toque de cuando main ya terminó no se cuenta como si lo hubiera hecho esperar', async () => {
     const { texts } = await playThrough('prologue', { taps: [0, 2], late: true });
     expect(texts).toContain('Volví. Con la caja puesta no me tocaste.');
