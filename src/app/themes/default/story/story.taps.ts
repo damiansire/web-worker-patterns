@@ -189,7 +189,7 @@ export function roundText(round: Round): string {
   }
   const ms = longestMs(round);
   if (ms >= AT_ONCE_MS) return `${secs(ms)} sin contestarte`;
-  if (round.pieces) return 'Te contestó seguido';
+  if (round.pieces) return round.taps.length ? 'Te contestó seguido' : 'Main estuvo atento';
   if (round.jobs.some((job) => job.lane === 'main')) return 'Ocupado un instante';
   return round.taps.length ? 'Te contestó siempre' : 'Main estuvo libre';
 }

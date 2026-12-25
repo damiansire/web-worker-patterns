@@ -238,7 +238,8 @@ describe('story taps', () => {
       expect(roundText(cut())).toBe('0,5\xa0s sin contestarte');
       expect(waitText(cut())).toBe('0,5\xa0s');
       const fine = { ...cut(), jobs: cut().jobs.map((j) => ({ ...j, to: j.from + 22 })) };
-      expect(roundText(fine)).toBe('Te contestó seguido');
+      expect(roundText({ ...fine, taps: [tap(200, 204)] })).toBe('Te contestó seguido');
+      expect(roundText(fine)).toBe('Main estuvo atento'); // nobody touched: there was no answer
       expect(waitText(fine)).toBe('');
     });
 
