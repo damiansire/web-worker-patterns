@@ -32,6 +32,7 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-shell',
   imports: [NgTemplateOutlet, RouterOutlet, RouterLink, StoryListComponent],
+  host: { '(document:keydown.escape)': 'closeDrawer()' },
   template: `
     <ng-template #logo>
       <a class="sh-logo" [routerLink]="['/t', themeId()]">
@@ -51,6 +52,7 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
       @if (!wide()) {
         <header class="sh-top">
           <button
+            #menu
             type="button"
             class="pp-btn pp-btn--icon sh-menu"
             [attr.aria-expanded]="sideOpen()"
@@ -98,7 +100,7 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
           }
         </nav>
 
-        <main #screen class="sh-main" tabindex="-1">
+        <main #screen class="sh-main" tabindex="-1" [attr.inert]="covered() ? '' : null">
           <router-outlet />
         </main>
       </div>
@@ -114,11 +116,14 @@ export class DefaultShellComponent {
   private readonly injector = inject(Injector);
   private readonly screen = viewChild.required<ElementRef<HTMLElement>>('screen');
   private readonly side = viewChild.required<ElementRef<HTMLElement>>('side');
+  private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
   private readonly sideBySide = matchMedia(SIDE_BY_SIDE);
   protected readonly wide = signal(this.sideBySide.matches);
   /** The drawer of the narrow layout. When the list fits at the side there is nothing to open. */
   protected readonly drawerOpen = signal(false);
   protected readonly sideOpen = computed(() => this.wide() || this.drawerOpen());
+  /** The list is over the screen, which can't be used meanwhile. */
+  protected readonly covered = computed(() => this.drawerOpen() && !this.wide());
   /** "Empezar de cero" pide confirmar: borra todo lo jugado. */
   protected readonly confirming = signal(false);
 
@@ -159,9 +164,20 @@ export class DefaultShellComponent {
     });
   }
 
-  /** The next Tab goes through what is on the screen, not through the whole list again. */
+  /**
+   * The next Tab goes through what is on the screen, not through the whole list again. Once it is
+   * drawn: under the drawer it doesn't take the focus.
+   */
   private toScreen(): void {
-    this.screen().nativeElement.focus({ preventScroll: true });
+    afterNextRender(() => this.screen().nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
+  protected closeDrawer(): void {
+    if (!this.covered()) return;
+    this.drawerOpen.set(false);
+    this.menu()?.nativeElement.focus();
   }
 
   /** The button that had the focus is gone: it goes to the one that takes its place. */
@@ -179,6 +195,7 @@ export class DefaultShellComponent {
   protected reset(): void {
     this.progress.reset();
     this.confirming.set(false);
+    this.drawerOpen.set(false);
     this.toScreen();
   }
 }
