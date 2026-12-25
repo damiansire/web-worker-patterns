@@ -643,8 +643,11 @@ export class StoryStageComponent {
     if (!this.byKeyboard) return;
     afterNextRender(
       () => {
+        // From the body or from the whole screen, which takes the focus when it is entered; never
+        // from something else that was being used.
         const here = document.activeElement;
-        if (here && here !== document.body && !this.setEl().nativeElement.contains(here)) return;
+        const set = this.setEl().nativeElement;
+        if (here && !here.contains(set) && !set.contains(here)) return;
         this.actionsEl()
           .nativeElement.querySelector<HTMLElement>('.lv-act')
           ?.focus({ preventScroll: true });
