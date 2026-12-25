@@ -225,7 +225,7 @@ export const COMICS: Readonly<Record<string, readonly Vignette[]>> = {
     },
     {
       says: 'A cada worker le doy una caja.',
-      line: 'worker.postMessage(400_000)',
+      line: 'worker.postMessage(1)',
       draw: { main: 'asking', workers: [IDLE], flies: { what: 'carton', to: 'worker' } },
     },
     {

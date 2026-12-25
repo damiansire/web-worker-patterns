@@ -1,13 +1,10 @@
-import { PRIMES_WORKER } from './count-primes.snippet';
+import { BOXES_WORKER } from './open-box.snippet';
 
-/** The boxes of the lesson. It takes about five times longer to count to 600 000 than to 200 000. */
-const BOXES = `const cajas = [
-  600_000, 200_000, 600_000, 200_000,
-  600_000, 600_000, 200_000, 200_000,
-];`;
+/** The boxes of the lesson. */
+const BOXES = `const cajas = [5, 1, 5, 1, 5, 5, 1, 1];`;
 
 const TEAM = `const crear = () => new Worker(
-  new URL('./primos.worker.js', import.meta.url),
+  new URL('./cajas.worker.js', import.meta.url),
   { type: 'module' },
 );
 const equipo = Array.from({ length: 4 }, crear);`;
@@ -17,8 +14,8 @@ const equipo = Array.from({ length: 4 }, crear);`;
  * given its own beforehand.
  */
 export const WORKER_POOL_SNIPPETS: Record<string, string> = {
-  'pool.js': `// Cada caja dice hasta dónde contar: las de 600_000
-// dan unas cinco veces más trabajo que las otras.
+  'pool.js': `// Lo que pesa cada caja: las de 5 traen cinco veces
+// más trabajo que las de 1.
 ${BOXES}
 
 // Un equipo (pool) de 4 workers: nacen una vez y se
@@ -29,8 +26,8 @@ ${TEAM}
 function darleOtra(worker) {
   const caja = cajas.shift();
   if (!caja) return; // no queda ninguna: descansa
-  worker.onmessage = ({ data }) => {
-    console.log(data, 'primos hasta', caja);
+  worker.onmessage = () => {
+    console.log('Lista una de', caja);
     darleOtra(worker); // terminó: agarra otra
   };
   worker.postMessage(caja);
@@ -45,7 +42,7 @@ ${BOXES}
 ${TEAM}
 
 for (const worker of equipo) {
-  worker.onmessage = (e) => console.log(e.data);
+  worker.onmessage = () => console.log('Una menos');
 }
 
 cajas.forEach((caja, i) => {
@@ -56,5 +53,5 @@ cajas.forEach((caja, i) => {
   worker.postMessage(caja);
 });`,
 
-  'primos.worker.js': PRIMES_WORKER,
+  'cajas.worker.js': BOXES_WORKER,
 };

@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { incrementShared } from '@worker-patterns/core';
-import { countPrimesUpTo } from './primes.worker.logic';
+import { work } from './effort';
 
 /**
  * Tests con un Worker REAL, no un mock (gap detectado en la auditoría: los
@@ -17,12 +17,13 @@ import { countPrimesUpTo } from './primes.worker.logic';
  * importada, no una copia a mano que pueda divergir.
  */
 
-function primesWorkerSource(): string {
+function boxesWorkerSource(): string {
   return `
     const { parentPort } = require('node:worker_threads');
-    const countPrimesUpTo = ${countPrimesUpTo.toString()};
+    const work = ${work.toString()};
     parentPort.on('message', (msg) => {
-      parentPort.postMessage({ seq: msg.seq, count: countPrimesUpTo(msg.limit) });
+      work(msg.turns);
+      parentPort.postMessage({ seq: msg.seq });
     });
   `;
 }
@@ -44,25 +45,25 @@ describe('Worker real (node:worker_threads): FIFO y condición de carrera', () =
     'un worker real preserva el orden de ENVÍO de los mensajes (FIFO), aunque el ' +
       'último mensaje sea el más rápido de calcular',
     async () => {
-      const worker = new Worker(primesWorkerSource(), { eval: true });
+      const worker = new Worker(boxesWorkerSource(), { eval: true });
       try {
-        // Límites DECRECIENTES: si el worker reordenara por velocidad de cómputo,
-        // el mensaje 4 (limit chico, rápido) respondería antes que el 0 (limit
-        // grande, lento). Un worker real no reordena: procesa un mensaje a la vez,
+        // Trabajos cada vez más CORTOS: si el worker reordenara por velocidad de
+        // cómputo, el mensaje 4 (pocas vueltas, rápido) respondería antes que el 0
+        // (muchas, lento). Un worker real no reordena: procesa un mensaje a la vez,
         // en el orden en que llegaron a su cola.
-        const limits = [60000, 45000, 30000, 15000, 1000];
+        const jobs = [40, 30, 20, 10, 0.1].map((millions) => millions * 1e6);
         const received: number[] = [];
 
         const done = new Promise<void>((resolve, reject) => {
           worker.on('message', (raw) => {
-            const msg = raw as { seq: number; count: number };
+            const msg = raw as { seq: number };
             received.push(msg.seq);
-            if (received.length === limits.length) resolve();
+            if (received.length === jobs.length) resolve();
           });
           worker.on('error', reject);
         });
 
-        limits.forEach((limit, seq) => worker.postMessage({ seq, limit }));
+        jobs.forEach((turns, seq) => worker.postMessage({ seq, turns }));
         await done;
 
         expect(received).toEqual([0, 1, 2, 3, 4]);

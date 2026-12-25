@@ -1,4 +1,4 @@
-import { PRIMES_WORKER } from './count-primes.snippet';
+import { BOXES_WORKER } from './open-box.snippet';
 
 /**
  * Lesson 09, not enough hands: the same truck for one worker, for as many as fit and for twice.
@@ -18,7 +18,7 @@ async function medir(workers) {
 
   const trabajar = () => new Promise((listo) => {
     const worker = new Worker(
-      new URL('./primos.worker.js', import.meta.url),
+      new URL('./cajas.worker.js', import.meta.url),
       { type: 'module' },
     );
     // Agarra una y, cuando la termina, otra.
@@ -28,7 +28,7 @@ async function medir(workers) {
         return listo();
       }
       quedan--;
-      worker.postMessage(400_000);
+      worker.postMessage(1); // lo que pesa
     }
     worker.onmessage = agarrar;
     agarrar();
@@ -45,5 +45,5 @@ for (const workers of [1, lugar, lugar * 2]) {
   console.log(workers, 'workers:', ms, 'ms');
 }`,
 
-  'primos.worker.js': PRIMES_WORKER,
+  'cajas.worker.js': BOXES_WORKER,
 };

@@ -113,9 +113,8 @@ export const EXAMPLES: WorkerExample[] = [
     category: 'management',
     i18nKey: 'examples.09-worker-limits',
     demo: 'worker-limits',
-    // Reusa el worker de primos del ejemplo 04: cada tanda corre K copias a la vez.
     workerFactory: () =>
-      new Worker(new URL('../workers/primes.worker', import.meta.url), { type: 'module' }),
+      new Worker(new URL('../workers/boxes.worker', import.meta.url), { type: 'module' }),
     snippets: WORKER_LIMITS_SNIPPETS,
   },
   {
@@ -124,9 +123,8 @@ export const EXAMPLES: WorkerExample[] = [
     category: 'optimization',
     i18nKey: 'examples.10-worker-pool',
     demo: 'worker-pool',
-    // Reusa el worker de primos: el pool (scheduler) vive en el main.
     workerFactory: () =>
-      new Worker(new URL('../workers/primes.worker', import.meta.url), { type: 'module' }),
+      new Worker(new URL('../workers/boxes.worker', import.meta.url), { type: 'module' }),
     snippets: WORKER_POOL_SNIPPETS,
   },
   {

@@ -1,5 +1,5 @@
 import { InAngular } from '../code-flavor';
-import { PRIMES_WORKER_ANGULAR } from './count-primes.snippet';
+import { BOXES_WORKER_ANGULAR } from './open-box.angular';
 
 /** The code of `worker-limits.snippets.ts`, file by file, as it reads in Angular. */
 export const WORKER_LIMITS_ANGULAR: Record<string, InAngular> = {
@@ -21,7 +21,7 @@ export class Medidor {
 
     const trabajar = () => new Promise<void>((listo) => {
       const worker = new Worker(
-        new URL('./primos.worker', import.meta.url),
+        new URL('./cajas.worker', import.meta.url),
         { type: 'module' },
       );
       // Agarra una y, cuando la termina, otra.
@@ -31,7 +31,7 @@ export class Medidor {
           return listo();
         }
         quedan--;
-        worker.postMessage(400_000);
+        worker.postMessage(1);
       }
       worker.onmessage = agarrar;
       agarrar();
@@ -45,5 +45,5 @@ export class Medidor {
 }`,
   },
 
-  'primos.worker.js': PRIMES_WORKER_ANGULAR,
+  'cajas.worker.js': BOXES_WORKER_ANGULAR,
 };

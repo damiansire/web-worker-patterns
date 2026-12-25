@@ -50,14 +50,14 @@ export class WorkerPoolDemoService {
   workFromLine(example: WorkerExample, round: RoundKey, team: number, unitMs: number): void {
     const { workerFactory } = example;
     if (this.running() !== null || !workerFactory) return;
-    const tasks = this.sizes(round, unitMs).map(({ id, limit }) => ({ id, payload: limit }));
+    const tasks = this.sizes(round, unitMs).map(({ id, turns }) => ({ id, payload: turns }));
     this.begin(round);
     this.pool = new WorkerPool<number>(
       {
         poolSize: team,
         tasks,
         workerFactory: () => workerFactory(),
-        buildMessage: ({ payload }) => ({ command: 'compute', limit: payload }),
+        buildMessage: ({ payload }) => payload,
       },
       {
         onDispatch: (slot) => {
@@ -87,9 +87,7 @@ export class WorkerPoolDemoService {
         onError: (message) => this.fail(round, message),
       });
       this.change(round, (pile) => open(pile, worker, this.time()));
-      for (const { limit } of sizes.filter((box) => box.worker === worker)) {
-        host.post({ command: 'compute', limit });
-      }
+      for (const { turns } of sizes.filter((box) => box.worker === worker)) host.post(turns);
     }
   }
 
@@ -110,7 +108,7 @@ export class WorkerPoolDemoService {
     return (this.rounds().get(round) ?? []).map(({ id, worker, weight }) => ({
       id,
       worker,
-      limit: this.jobs.limitFor(unitMs * weight),
+      turns: this.jobs.turnsFor(unitMs * weight),
     }));
   }
 

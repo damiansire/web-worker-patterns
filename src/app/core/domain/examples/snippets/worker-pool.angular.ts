@@ -1,5 +1,5 @@
 import { InAngular } from '../code-flavor';
-import { PRIMES_WORKER_ANGULAR } from './count-primes.snippet';
+import { BOXES_WORKER_ANGULAR } from './open-box.angular';
 
 /** The code of `worker-pool.snippets.ts`, file by file, as it reads in Angular. */
 export const WORKER_POOL_ANGULAR: Record<string, InAngular> = {
@@ -14,12 +14,12 @@ export class EquipoDeWorkers {
   private cajas: number[] = [];
   private readonly equipo = [1, 2, 3, 4].map(
     () => new Worker(
-      new URL('./primos.worker', import.meta.url),
+      new URL('./cajas.worker', import.meta.url),
       { type: 'module' },
     ),
   );
 
-  /** Cada caja dice hasta dónde contar primos. */
+  /** Cada caja dice cuánto pesa. */
   repartir(cajas: number[]) {
     this.cajas = [...cajas];
     this.hechas.set(0);
@@ -48,7 +48,7 @@ export class RepartoAMano {
   readonly hechas = signal(0);
   private readonly equipo = [1, 2, 3, 4].map(() => {
     const worker = new Worker(
-      new URL('./primos.worker', import.meta.url),
+      new URL('./cajas.worker', import.meta.url),
       { type: 'module' },
     );
     worker.onmessage = () =>
@@ -67,5 +67,5 @@ export class RepartoAMano {
 }`,
   },
 
-  'primos.worker.js': PRIMES_WORKER_ANGULAR,
+  'cajas.worker.js': BOXES_WORKER_ANGULAR,
 };

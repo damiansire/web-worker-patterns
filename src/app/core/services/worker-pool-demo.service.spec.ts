@@ -13,12 +13,12 @@ class FakeWorker {
 
   constructor(private readonly fails = false) {}
 
-  postMessage({ limit }: { limit: number }): void {
-    this.jobs.push(limit);
+  postMessage(turns: number): void {
+    this.jobs.push(turns);
     queueMicrotask(() =>
       this.fails
         ? this.onerror?.({ message: 'boom' })
-        : this.onmessage?.({ data: { type: 'result' } } as MessageEvent),
+        : this.onmessage?.({ data: turns } as MessageEvent),
     );
   }
   terminate(): void {
@@ -41,7 +41,7 @@ describe('WorkerPoolDemoService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: JobSize, useValue: { limitFor: (ms: number) => ms } }],
+      providers: [{ provide: JobSize, useValue: { turnsFor: (ms: number) => ms } }],
     });
     svc = TestBed.inject(WorkerPoolDemoService);
     now = 0;
