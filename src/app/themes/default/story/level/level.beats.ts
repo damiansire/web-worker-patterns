@@ -24,8 +24,8 @@ export interface LevelScript {
   /** How everything is for whoever comes back once it was all found out. */
   known?(play: LevelPlay): void;
   /** How this first time went (`level.marks.ts`): the next one is compared with it. */
-  mark?(): number | null;
-  encore?: Encore;
+  mark(): number | null;
+  encore: Encore;
 }
 
 /**
@@ -64,7 +64,7 @@ export async function playLevel(
   level: LevelScript,
   way: Way = 'missing',
 ): Promise<void> {
-  if (way === 'encore' && level.encore) return playAgain(play, level.encore, level.goodbye);
+  if (way === 'encore') return playAgain(play, level.encore, level.goodbye);
   const known = way === 'missing' && play.has('fixed');
   let chose = known && play.has('knows');
   if (known && play.has('saw')) level.known?.(play);
@@ -83,11 +83,11 @@ export async function playLevel(
     await level.chooses(play);
     chose = true;
   }
-  const mark = level.mark?.() ?? null;
+  const mark = level.mark();
   if (mark !== null) play.leaveMark(mark);
   play.mood('won');
   play.showCode();
-  await play.goodbye(level.goodbye, level.encore?.label);
+  await play.goodbye(level.goodbye, level.encore.label);
 }
 
 /** One more, and how it went beside the last one. */

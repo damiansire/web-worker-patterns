@@ -568,23 +568,19 @@ describe('los guiones de los niveles', () => {
 
   describe('la segunda vez', () => {
     const ALL: StarId[] = ['saw', 'fixed', 'knows'];
-    const AGAIN_SCENES = SCENES.filter((id) => LEVEL_SCRIPTS[id]().encore);
     /** How every level can go, the last time and now. */
     const encore = (id: ScriptedScene, last: Mark | null, player: Partial<Player> = {}) =>
       playThrough(id, { cuts: ['14'], ...player, stars: ALL, way: 'encore', last });
 
-    it.each(AGAIN_SCENES)(
-      '%s: el botón dice qué cambia, y la primera deja su marca',
-      async (id) => {
-        const first = await playThrough(id);
-        expect(first.marks).toHaveLength(1);
-        expect(first.again).toMatch(/^Otra vez.+/);
-        // Whoever comes back with all of it played nothing: there is nothing new to write down.
-        expect((await playThrough(id, { stars: ALL })).marks).toEqual([]);
-      },
-    );
+    it.each(SCENES)('%s: el botón dice qué cambia, y la primera deja su marca', async (id) => {
+      const first = await playThrough(id);
+      expect(first.marks).toHaveLength(1);
+      expect(first.again).toMatch(/^Otra vez.+/);
+      // Whoever comes back with all of it played nothing: there is nothing new to write down.
+      expect((await playThrough(id, { stars: ALL })).marks).toEqual([]);
+    });
 
-    it.each(AGAIN_SCENES)('%s: es corta, y termina con lo de ahora y lo de antes', async (id) => {
+    it.each(SCENES)('%s: es corta, y termina con lo de ahora y lo de antes', async (id) => {
       const first = await playThrough(id);
       const last = { last: first.marks[0], goes: 1 };
       const { texts, marks, asked, events, won, again, restarted } = await encore(id, last);
@@ -599,7 +595,7 @@ describe('los guiones de los niveles', () => {
       expect(events).not.toContain('code');
     });
 
-    it.each(AGAIN_SCENES)('%s: una idea por globo, en doce palabras', async (id) => {
+    it.each(SCENES)('%s: una idea por globo, en doce palabras', async (id) => {
       for (const last of [null, { last: 0, goes: 1 }, { last: 1, goes: 2 }]) {
         const { texts } = await encore(id, last);
         for (const line of texts) {
