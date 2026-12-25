@@ -18,7 +18,7 @@
 .track {
   position: relative;
   flex: 1;
-  height: 1.9em;
+  height: var(--track, 1.9em);
   border: 1.5px solid var(--ink);
   border-radius: 0.6em;
   background: #fdf0e1;

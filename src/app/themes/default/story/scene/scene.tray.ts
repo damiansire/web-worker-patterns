@@ -116,10 +116,11 @@ export function createTray(
             },
           })
           .to(card, { x: (to.x - at.x) / at.scale, duration: dur(0.34), ease: 'power1.inOut' })
-          .to(card, { y: -150, duration: dur(0.16), ease: 'power2.out' }, 0)
+          // Low until it is close to him: over the tray there may be a window.
+          .to(card, { y: -66, duration: dur(0.16), ease: 'power2.out' }, 0)
           .to(
             card,
-            { y: (to.y - at.y) / at.scale, scale: 0.7, duration: dur(0.18), ease: 'power2.in' },
+            { y: (to.y - at.y) / at.scale, scale: 0.7, duration: dur(0.18), ease: 'power1.in' },
             dur(0.16),
           )
           .to(card, { opacity: 0, duration: dur(0.08) });

@@ -103,12 +103,18 @@
 }
 .taps .none,
 .taps .more {
-  justify-content: center;
   color: var(--ink-muted);
   font-weight: 600;
+}
+.taps .none {
+  justify-content: center;
   text-align: center;
   text-wrap: balance;
   white-space: normal;
+}
+/* Under the bars. */
+.taps .more {
+  padding-left: 1.88em;
 }
 
 /* ─── "Tic, tac": a row of lamps per thread ─── */
@@ -174,14 +180,20 @@ figure {
   gap: 0.35em;
   margin: 0;
 }
+/* Both texts in the same place: when it is found out, nothing moves. */
 figcaption {
+  display: grid;
+  justify-items: center;
   font-size: 0.85em;
   font-weight: 700;
   white-space: nowrap;
-}
-/* Its place is kept: when it is found out, nothing moves. */
-.is-unknown {
-  visibility: hidden;
+
+  span {
+    grid-area: 1 / 1;
+  }
+  .is-out {
+    visibility: hidden;
+  }
 }
 .clock,
 .fan {
@@ -272,6 +284,10 @@ figcaption {
   }
   .taps li {
     font-size: 0.92em;
+  }
+  .n {
+    width: 1.35em;
+    height: 1.35em;
   }
   .clock,
   .fan {

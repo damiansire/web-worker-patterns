@@ -44,7 +44,7 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
   tall: {
     worker: 762,
     door: 818,
-    done: { x: -98, y: 58, scale: 0.5, stays: true },
+    done: { x: -82, y: 58, scale: 0.5, stays: true },
     says: 358,
     tray: { x: 612, y: 556, scale: 0.82 },
     content: { x: 338, y: 86, w: 564, h: 482 },

@@ -72,13 +72,19 @@ const TURN_MS = 4000;
             } @else {
               <figure>
                 <div class="clock"><i #hand></i></div>
-                <figcaption [class.is-unknown]="!named()">lo mueve main</figcaption>
+                <figcaption>
+                  <span [class.is-out]="named()">reloj</span>
+                  <span [class.is-out]="!named()">lo mueve main</span>
+                </figcaption>
               </figure>
               <figure class="alive">
                 <div class="fan">
                   <div class="blades"><i></i><i></i><i></i></div>
                 </div>
-                <figcaption [class.is-unknown]="!named()">lo mueve el compositor</figcaption>
+                <figcaption>
+                  <span [class.is-out]="named()">ventilador</span>
+                  <span [class.is-out]="!named()">lo mueve el compositor</span>
+                </figcaption>
               </figure>
             }
           }
@@ -121,7 +127,7 @@ export class LevelPage implements PageParts {
   readonly iced = input(false);
   /** The round whose touches are shown. */
   readonly round = input<Round | null>(null);
-  /** Who moves each thing is written next to it: not before finding it out. */
+  /** Who moves each thing is written under it: not before finding it out. Until then, its name. */
   readonly named = input(false);
   /** Reduced motion: what turns, turns slowly. */
   readonly calm = input(false);
