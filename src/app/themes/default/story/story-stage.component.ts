@@ -56,7 +56,7 @@ const BETTER_SEEN =
   '.jh-crown, .jh-main-head, .jh-hat, .jh-worker-head, .jh-badge, .jh-plaque, ' +
   '.jh-print, .jh-lock, .jh-block-words, .jh-tray-front, .jh-card, .lv-compositor .him, ' +
   '.lv-page .top b, .lv-page .sheet, .lv-page .lamps, .lv-page .shows, ' +
-  '.lv-page .taps :is(li:not(.goal), b), .lv-bars .sum';
+  '.lv-page .taps :is(li:not(.goal), b), .lv-bars :is(.took b, .sum)';
 
 /** On a phone, who else comes to these levels needs a place too. */
 const CROWDED: Partial<Record<ScriptedScene, SetName>> = { fan: 'trio', counter: 'pair' };

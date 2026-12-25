@@ -41,7 +41,7 @@ import { LevelFace } from './level-face.component';
                 [style.left.%]="took.left + (took.out ? took.width : 0)"
                 [style.width.%]="took.out ? null : took.width"
               >
-                <i class="box"></i>{{ took.text }}
+                <i class="box"></i><b>{{ took.text }}</b>
               </span>
             }
             @for (left of lane.ticks; track $index) {
