@@ -8,8 +8,11 @@ import type { FrameInsets, Scene } from '../scene/scene';
  */
 export type View = 'wide' | 'tall';
 
-/** Under this, the bubble and the window don't fit at the sides of main with letters to read. */
-const MIN_WIDE = 620;
+/**
+ * Under this, the bubble and the window don't fit at the sides of main with letters to read. A
+ * small phone lying down gets just here: it has no height for one thing below the other.
+ */
+const MIN_WIDE = 600;
 
 export function viewFor(stageWidth: number, windowHeight: number): View {
   return stageWidth < MIN_WIDE || stageWidth < windowHeight * 1.02 ? 'tall' : 'wide';

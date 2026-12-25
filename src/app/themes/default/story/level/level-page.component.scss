@@ -275,7 +275,7 @@ figcaption {
 }
 
 /* On a phone the window is lower: it all fits, a little smaller. */
-:host-context([data-view='tall']) {
+@mixin smaller {
   .body {
     padding-block: 0.3em;
   }
@@ -299,6 +299,36 @@ figcaption {
   }
   .spinner {
     font-size: 0.84em;
+  }
+}
+:host-context([data-view='tall']) {
+  @include smaller;
+}
+/* And lying down it is narrow, too. */
+@media (max-height: 460px) {
+  :host-context([data-view='wide']) {
+    @include smaller;
+
+    .body {
+      padding-inline: 0.6em;
+    }
+    .body[data-scene='queue'] {
+      gap: 0.6em;
+    }
+    .touch {
+      min-width: 0;
+      padding-inline: 0.5em;
+    }
+    /* The number says it. */
+    .body[data-scene='queue'] .wait {
+      display: none;
+    }
+    figcaption {
+      max-width: 7em;
+      line-height: 1.2;
+      text-align: center;
+      white-space: normal;
+    }
   }
 }
 

@@ -94,7 +94,7 @@
 .lv-tight {
   display: none !important;
 }
-@media (max-width: 620px) {
+@media (max-width: 620px), (max-height: 460px) {
   .lv-roomy {
     display: none !important;
   }
@@ -298,6 +298,108 @@
   .lv .lv-code-btn {
     padding-inline: 9px;
     font-size: 14px;
+  }
+}
+
+/* ─── A phone lying down: the title goes over the scene, which needs all the height ─── */
+@media (max-height: 460px) {
+  .lv[data-view='wide'] {
+    position: relative;
+    row-gap: 0;
+    min-height: 286px;
+
+    .lv-head {
+      position: absolute;
+      z-index: 9;
+      inset: 4px 6px auto;
+      gap: 6px;
+      min-height: 0;
+      padding: 0;
+      /* What is under it can still be touched. */
+      pointer-events: none;
+
+      > * {
+        pointer-events: auto;
+      }
+    }
+    .lv-title {
+      font-size: 17px;
+      white-space: nowrap;
+    }
+    .lv-stars {
+      margin-left: auto;
+      font-size: 19px;
+    }
+    .lv-tools {
+      margin-left: 0;
+    }
+    .lv-set {
+      --talk: 17px;
+      gap: 6px;
+    }
+
+    .lv-bubble {
+      min-height: 3.6em;
+      padding: 0.45em 1.15em 0.45em 0.8em;
+    }
+    /* It would end up over the title. */
+    .lv-before {
+      display: none;
+    }
+    /* Low and wide: over him is what is at hand. */
+    .lv-talk[data-who='worker'] {
+      bottom: calc(100% - var(--y0) - var(--u) * 298);
+      left: calc(var(--x0) + var(--u) * 740);
+      width: min(var(--u) * 576 + 12px, 100% - var(--x0) - var(--u) * 740 - 4px);
+      font-size: 15px;
+
+      .lv-tail {
+        left: calc(var(--u) * 378);
+      }
+    }
+    .lv-page {
+      left: calc(var(--x0) + var(--u) * 596);
+      top: calc(var(--y0) + var(--u) * 114);
+      width: calc(var(--u) * 420);
+      height: calc(var(--u) * 300);
+    }
+    .lv-actions {
+      gap: 5px;
+    }
+    .lv-act {
+      min-height: 44px;
+      padding-block: 0.15em;
+      line-height: 1.15;
+    }
+    .lv-meaning {
+      width: 47cqw;
+      padding: 0.4em 0.7em;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .lv-bars {
+      --track: 1.3em;
+    }
+    /* The second button goes over them. */
+    &:has(.lv-act + .lv-act, .lv-meaning) .lv-bars {
+      visibility: hidden;
+    }
+    .lv-stopped {
+      grid-template-columns: auto auto;
+
+      h2 {
+        grid-column: 1 / -1;
+      }
+    }
+    /* Over the title, too: its own button closes it. */
+    .lv-side {
+      z-index: 10;
+    }
+  }
+}
+@media (max-width: 760px) and (max-height: 460px) {
+  .lv[data-view='wide'] .lv-set {
+    --talk: 16px;
   }
 }
 
