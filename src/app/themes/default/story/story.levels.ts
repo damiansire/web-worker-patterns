@@ -165,8 +165,8 @@ export const LEVELS: readonly Level[] = [
     chapter: 'more',
     title: 'Pintá con main ocupado',
     scene: null,
-    idea: 'un worker también puede pintar',
-    minutes: 2,
+    idea: 'un worker pinta solo, pero tu dedo lo oye main',
+    minutes: 3,
   },
 
   {
