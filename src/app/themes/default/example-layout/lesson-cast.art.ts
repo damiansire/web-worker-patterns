@@ -74,7 +74,8 @@ const BOX = `
 
 /**
  * A job in a carton, in a square of 64: closed, or open with what it had inside, which is how much
- * work it is: a feather or an iron weight. How it looks is up to its classes (`LessonCarton`).
+ * work it is: a feather or an iron weight. Or why it goes wrong: a sheet torn in half, or an arrow
+ * that goes round and round. How it looks is up to its classes (`LessonCarton`).
  */
 export const CARTON = `
   <g class="e-ct-shut">
@@ -94,6 +95,12 @@ export const CARTON = `
       <path class="e-ct-vane" d="M27 39C15 25 26 7 49 2C53 17 46 33 31 38Z"/>
       <path class="e-ct-quill" d="M25 44C28 30 35 17 46 6M33 21L31 14M37 26L44 25M30 29L25 23"/>
     </g>
+    <g class="e-ct-paper">
+      <path class="e-ct-vane" d="M43 40L45 31L40 26L46 20L42 14L46 8L56 11L51 40Z"/>
+      <path class="e-ct-vane" d="M16 40L14 6H35L31 12L36 18L30 24L36 30L32 40Z"/>
+      <path class="e-ct-quill" d="M20 13H26M20 20H29M21 27H26"/>
+    </g>
+    <path class="e-ct-loop" d="M43.3 12.5A13 13 0 1 0 45 19M45.5 4V13.5H36"/>
     <rect class="e-ct-face" x="7" y="34" width="50" height="28" rx="3"/>
     <path class="e-ct-flap" d="M7 34L0 25L10 20L17 29ZM57 34L64 25L54 20L47 29Z"/>
     <path class="e-ct-check" d="M22 47L29 54L43 41"/>

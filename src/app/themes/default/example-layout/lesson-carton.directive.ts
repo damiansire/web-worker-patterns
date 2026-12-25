@@ -14,12 +14,16 @@ import { CARTON } from './lesson-cast.art';
     'aria-hidden': 'true',
     '[class.is-open]': 'open()',
     '[class.is-heavy]': 'heavy()',
+    '[class.is-broken]': "gone() === 'broken'",
+    '[class.is-endless]': "gone() === 'endless'",
     '[class.is-done]': 'done()',
   },
 })
 export class LessonCarton {
   readonly open = input(false);
   readonly heavy = input(false);
+  /** It has something inside that goes wrong: a sheet torn in half, or a job without an end. */
+  readonly gone = input<'broken' | 'endless' | null>(null);
   readonly done = input(false);
 
   constructor() {

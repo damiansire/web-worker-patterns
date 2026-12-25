@@ -6,7 +6,7 @@ import { Paper } from './lesson-papers.component';
 
 /** How a worker of the lesson is right now. `gone`: there is only the place where it was. */
 export interface WorkerLook {
-  mood: 'idle' | 'busy' | 'waiting' | 'spent' | 'painting' | 'glad' | 'hurt' | 'gone';
+  mood: 'idle' | 'busy' | 'waiting' | 'spent' | 'painting' | 'glad' | 'hurt' | 'lost' | 'gone';
   /** It is a painter: it holds a brush with the color of its helmet. */
   brush?: boolean;
   /** Which one it is, when there are several: a number on its badge and a color on its helmet. */
@@ -14,7 +14,7 @@ export interface WorkerLook {
   /** What it is looking for, written on the box it holds while it works. */
   search?: string;
   /** The carton it holds while it works: closed, or open with what it had inside. */
-  holds?: 'box' | 'heavy' | 'light';
+  holds?: 'box' | 'heavy' | 'light' | 'endless';
   /** What was sent to it and it did not start yet. */
   pile?: readonly Paper[];
 }
@@ -43,10 +43,15 @@ export interface LessonScript {
   touch?: () => ((n: number) => void) | null;
 }
 
-/** Something that crosses from one to the other. */
-export interface Flight {
-  from: 'main' | 'worker';
-  text: string;
+/** Something that crosses from one to the other: a letter that says `text`, or an open carton. */
+export type Flight = { from: 'main' | 'worker' } & (
+  { text: string } | { carton: 'heavy' | 'broken' | 'endless' }
+);
+
+/** What only the cast can do: it is the one that has the drawings. */
+export interface Moves {
+  fly: (flight: Flight) => Promise<void>;
+  swap: (change: () => void) => Promise<void>;
 }
 
 const ONE_WORKER: readonly WorkerLook[] = [{ mood: 'idle' }];
@@ -80,7 +85,7 @@ export class LessonStage {
 
   /** While something is in the air nobody talks: the eyes follow one thing at a time. */
   readonly flying = signal(false);
-  private flier?: (flight: Flight) => Promise<void>;
+  private moves?: Moves;
 
   /** A demo calls it while it is created; it ends with the demo. */
   play(script: LessonScript): void {
@@ -95,16 +100,23 @@ export class LessonStage {
     );
   }
 
-  /** The cast is the one that knows how to make things fly. */
-  useFlier(flier: (flight: Flight) => Promise<void>): void {
-    this.flier = flier;
+  useMoves(moves: Moves): void {
+    this.moves = moves;
   }
 
   /** Sends something across the edge. Resolves when it gets there. */
   async fly(flight: Flight): Promise<void> {
-    if (!this.flier) return;
+    if (!this.moves) return;
     this.flying.set(true);
-    await this.flier(flight);
+    await this.moves.fly(flight);
+    this.flying.set(false);
+  }
+
+  /** The worker on the edge leaves and another one comes. `change`: when there is nobody there. */
+  async swap(change: () => void): Promise<void> {
+    if (!this.moves) return change();
+    this.flying.set(true);
+    await this.moves.swap(change);
     this.flying.set(false);
   }
 }

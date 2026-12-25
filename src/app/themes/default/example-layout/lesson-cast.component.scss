@@ -164,6 +164,7 @@ default-lesson-cast {
 }
 .e-ct-ring,
 .e-ct-quill,
+.e-ct-loop,
 .e-ct-check {
   fill: none;
 }
@@ -180,14 +181,17 @@ default-lesson-cast {
 .e-ct-quill {
   stroke-width: 1.8;
 }
+.e-ct-loop,
 .e-ct-check {
   stroke-width: 4.6;
 }
 .e-carton {
   &:not(.is-open) .e-ct-open,
   &.is-open .e-ct-shut,
-  &.is-heavy .e-ct-feather,
+  &:is(.is-heavy, .is-broken, .is-endless) .e-ct-feather,
   &:not(.is-heavy) .e-ct-iron,
+  &:not(.is-broken) .e-ct-paper,
+  &:not(.is-endless) .e-ct-loop,
   &:not(.is-done) .e-ct-check {
     display: none;
   }
@@ -251,6 +255,22 @@ default-lesson-cast {
   }
   .e-ct-feather {
     display: none;
+  }
+}
+/* It goes round and round, and so does what it looks at. */
+.e-worker[data-holds='endless'] .e-carton {
+  .e-ct-loop {
+    display: inline;
+    transform-origin: 32px 19px;
+    animation: e-round 1.4s linear infinite;
+  }
+  .e-ct-feather {
+    display: none;
+  }
+}
+@keyframes e-round {
+  to {
+    transform: rotate(360deg);
   }
 }
 .e-worker[data-holds='box'] .e-carton {
@@ -326,7 +346,7 @@ default-lesson-cast {
     transform: rotate(38deg) scale(1.25);
   }
 }
-.e-worker[data-mood='busy'] {
+.e-worker:is([data-mood='busy'], [data-mood='lost']) {
   .jh-worker-arm-l {
     animation: e-carry-l 0.34s ease-in-out infinite alternate;
   }
@@ -496,6 +516,39 @@ default-lesson-cast {
 .e-worker[data-hat] .jh-hat-brim {
   fill: var(--e-brim);
 }
+/* It is at it for ever: its eyes go around, and it does not see anybody. */
+.e-worker[data-mood='lost'] {
+  :is(.e-box, .e-flat) {
+    display: inline;
+  }
+  .jh-mouth {
+    display: none;
+  }
+  .jh-pupil {
+    animation: e-rove 1.4s linear infinite;
+  }
+  .jh-brow-l {
+    transform: translateY(-5px);
+  }
+  .jh-brow-r {
+    transform: translateY(3px);
+  }
+}
+@keyframes e-rove {
+  0%,
+  100% {
+    transform: translate(0, -5px);
+  }
+  25% {
+    transform: translate(5px, 0);
+  }
+  50% {
+    transform: translate(0, 5px);
+  }
+  75% {
+    transform: translate(-5px, 0);
+  }
+}
 /* It failed: dizzy, with its helmet askew. It is still there. */
 .e-worker[data-mood='hurt'] {
   .e-ouch {
@@ -586,15 +639,16 @@ default-lesson-cast {
   > * {
     grid-area: 1 / 1;
   }
-  svg {
+  .e-envelope {
     display: block;
     fill: var(--pp-well);
     stroke: var(--ink);
     stroke-width: 4;
     stroke-linejoin: round;
-  }
-  path {
-    fill: var(--pp-sand);
+
+    path {
+      fill: var(--pp-sand);
+    }
   }
   span {
     align-self: end;

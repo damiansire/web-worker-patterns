@@ -13,6 +13,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { Actor, actorDrawing } from './lesson-cast.art';
+import { LessonCarton } from './lesson-carton.directive';
 import { bubbleLetters, inLines } from './lesson-lines';
 import { fontFor, LessonPapers } from './lesson-papers.component';
 import { Flight, LessonStage } from './lesson-stage.service';
@@ -45,6 +46,8 @@ export class LessonActor {
 
 /** Long enough to be followed with the eyes, short enough not to make anybody wait. */
 const FLIGHT_MS = 620;
+/** Going down behind the demo, and the next one coming up: each. */
+const SWAP_MS = 420;
 /** The workers that fit on the edge; the rest, in a number. */
 const SHOWN = 4;
 /** Helmets of different colors, to tell the workers apart (`lesson-cast.component.scss`). */
@@ -64,7 +67,7 @@ const LETTER_MAX = 9;
   encapsulation: ViewEncapsulation.None,
   selector: 'default-lesson-cast',
   host: { '(click)': 'touched($event)' },
-  imports: [LessonActor, LessonPapers],
+  imports: [LessonActor, LessonCarton, LessonPapers],
   template: `
     <div
       class="jh e-ledge"
@@ -114,7 +117,7 @@ const LETTER_MAX = 9;
             [attr.data-hat]="hatOf(w.n)"
             [class.has-brush]="w.brush"
             [attr.data-holds]="w.holds"
-            [attr.data-n]="stage.touch() ? w.n : null"
+            [attr.data-n]="stage.touch() ? (w.n ?? 1) : null"
           >
             <g ePapers [papers]="w.pile ?? []" />
           </svg>
@@ -124,11 +127,20 @@ const LETTER_MAX = 9;
         }
       </div>
       <div #letter class="e-letter" aria-hidden="true">
-        <svg viewBox="0 0 120 84">
-          <rect x="3" y="3" width="114" height="78" rx="9" />
-          <path d="M6 8L60 46L114 8" />
-        </svg>
-        <span>{{ letterText() }}</span>
+        @if (parcel(); as inside) {
+          <svg
+            eCarton
+            [open]="true"
+            [heavy]="inside === 'heavy'"
+            [gone]="inside === 'heavy' ? null : inside"
+          ></svg>
+        } @else {
+          <svg class="e-envelope" viewBox="0 0 120 84">
+            <rect x="3" y="3" width="114" height="78" rx="9" />
+            <path d="M6 8L60 46L114 8" />
+          </svg>
+          <span>{{ letterText() }}</span>
+        }
       </div>
     </div>
   `,
@@ -143,6 +155,8 @@ export class LessonCast {
   protected readonly SHOWN = SHOWN;
   protected readonly hatOf = hatOf;
   protected readonly letterText = signal('');
+  /** What is in the air is not a letter but a carton, with this inside. */
+  protected readonly parcel = signal<'heavy' | 'broken' | 'endless' | null>(null);
   protected readonly inLines = inLines;
   protected readonly bubbleLetters = bubbleLetters;
 
@@ -154,7 +168,7 @@ export class LessonCast {
   });
 
   constructor() {
-    this.stage.useFlier((flight) => this.fly(flight));
+    this.stage.useMoves({ fly: (flight) => this.fly(flight), swap: (change) => this.swap(change) });
   }
 
   protected touched({ target }: Event): void {
@@ -162,11 +176,18 @@ export class LessonCast {
     if (n) this.stage.touch()?.(Number(n));
   }
 
-  /** The letter goes in an arc, from one hand to the other. */
-  private async fly({ from, text }: Flight): Promise<void> {
+  /** What is sent goes in an arc, from one hand to the other. */
+  private async fly(flight: Flight): Promise<void> {
+    const { from } = flight;
     const letter = this.letter().nativeElement;
-    if (!letter.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    this.letterText.set(text.length > LETTER_MAX ? text.slice(0, LETTER_MAX - 1) + '…' : text);
+    if (!letter.animate || isCalm()) return;
+    if ('carton' in flight) {
+      this.parcel.set(flight.carton);
+    } else {
+      const { text } = flight;
+      this.parcel.set(null);
+      this.letterText.set(text.length > LETTER_MAX ? text.slice(0, LETTER_MAX - 1) + '…' : text);
+    }
 
     const mainHand = this.mainSvg().nativeElement.querySelector('.jh-main-arm-r circle')!;
     const workerHand = this.crew().nativeElement.querySelector('.jh-worker-arm-l circle')!;
@@ -198,4 +219,44 @@ export class LessonCast {
       )
       .finished.catch(() => undefined); // cancelled: the lesson was left halfway
   }
+
+  /** It hops and goes down behind the demo; the next one comes up in the same place. */
+  private async swap(change: () => void): Promise<void> {
+    const crew = this.crew().nativeElement;
+    const worker = crew.querySelector('.e-worker');
+    if (!worker?.animate || isCalm()) return change();
+    const { height } = worker.getBoundingClientRect();
+    const at = (y: number) => `translateY(${y * height}px)`;
+    // Its feet go a little over the edge: it is only cut there once it is in the air.
+    const cut = (below: number) => `inset(${-height}px ${-height}px ${-below * height}px)`;
+    const move = (steps: Keyframe[], clip: Keyframe[]) => {
+      const timing = { duration: SWAP_MS, fill: 'both' as const };
+      const all = [worker.animate(steps, timing), crew.animate(clip, timing)];
+      return Promise.all(all.map(({ finished }) => finished))
+        .catch(() => undefined) // cancelled: the lesson was left halfway
+        .then(() => () => all.forEach((animation) => animation.cancel()));
+    };
+    const away = await move(
+      [
+        { transform: 'none', easing: 'ease-out' },
+        { transform: at(-0.08), offset: 0.3, easing: 'ease-in' },
+        { transform: at(1.1) },
+      ],
+      [{ clipPath: cut(0.1) }, { clipPath: cut(0), offset: 0.25 }, { clipPath: cut(0) }],
+    );
+    change();
+    await new Promise((painted) => requestAnimationFrame(painted));
+    const here = await move(
+      [
+        { transform: at(1.1), easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+        { transform: at(-0.08), offset: 0.7, easing: 'ease-in' },
+        { transform: 'none' },
+      ],
+      [{ clipPath: cut(0) }, { clipPath: cut(0), offset: 0.75 }, { clipPath: cut(0.1) }],
+    );
+    away();
+    here();
+  }
 }
+
+const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
