@@ -849,7 +849,10 @@
     width: auto;
     height: 0;
   }
+  // Over his head, up to the little squares: a long line goes to the left, and its tail stays.
   .six-talk .six-says {
+    --taken: 198px;
+    --free: calc(100cqw - var(--taken) - var(--x0) - var(--u) * 470);
     position: absolute;
     bottom: 0;
     left: calc(var(--x0) + var(--u) * 470);
@@ -858,10 +861,13 @@
     padding: 0.35em 0.9em;
     font-size: 15px;
     white-space: normal;
-    translate: -50%;
+    translate: min(-50%, var(--free) - 100%);
+  }
+  &[data-phase='over'] .six-talk .six-says {
+    --taken: 50px; // the little squares are gone
   }
   .six-talk .six-tail {
-    left: calc(50% - 0.75em);
+    left: calc(max(50%, 100% - var(--free)) - 0.75em);
     height: 1.2em;
   }
   .six-talk[data-who='worker'] .six-says {

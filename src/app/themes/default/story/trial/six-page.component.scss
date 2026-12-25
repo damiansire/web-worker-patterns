@@ -329,6 +329,22 @@
   .body {
     grid-template-columns: 1fr 1.25fr;
   }
+  .title {
+    font-size: 1.45em;
+  }
+  .list {
+    padding-inline: 0.35em;
+  }
+  .total {
+    font-size: 1em;
+  }
+  // With two photos the three names have to be seen whole too: the button gives them its place.
+  .has-two:has(.list) {
+    grid-template: 'sky sky' 0.62fr 'photo photo2' 0.9fr 'list total' 0.8fr 'list act' 0.8fr / 1.1fr 1fr;
+  }
+  .has-two:has(.list):not(:has(.total)) {
+    grid-template: 'sky sky' 0.62fr 'photo photo2' 0.9fr 'list act' 1.6fr / 1.1fr 1fr;
+  }
 }
 
 /* ─── It works: a plane goes by ─── */

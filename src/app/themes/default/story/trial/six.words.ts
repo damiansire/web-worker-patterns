@@ -13,7 +13,7 @@ export const BOX_WORDS: Readonly<Record<Job['kind'], string>> = {
 };
 
 export const FIRST_LINE = '¿A quién le das esta caja?';
-export const NEXT_ROUND = 'Página nueva, cajas nuevas. Mirá bien cada dibujo.';
+export const NEXT_ROUND = 'Página nueva. Mirá bien cada dibujo.';
 /** Nobody says it: with the box in his arms, main can't talk. */
 export const BUSY_NOTE = 'Main está ocupado. La página no contesta.';
 export const WAIT_FOR_IT = 'Esperá: todavía la están haciendo.';
@@ -24,7 +24,7 @@ export const WORKER_BROKE = 'El worker no arrancó. Dásela a otro.';
 /** Main put the box down: the page answers again. */
 export function afterStuck(job: Job, ms: number, touches: number): string {
   if (touches) return `Tocaste ${times(touches)}. Recién ahora me entero.`;
-  if (job.again) return `Quedó igual: ya estaba hecha. Y esperaste ${secs(ms)}.`;
+  if (job.again) return `Ya estaba hecha, y esperaste ${secs(ms)}.`;
   return `¡Uf! Tu página esperó ${secs(ms)}.`;
 }
 
