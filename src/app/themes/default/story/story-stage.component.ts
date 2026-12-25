@@ -32,7 +32,8 @@ import { LevelPage } from './level/level-page.component';
 import { LevelStar } from './level/level-star.component';
 import { INSETS, placeOver, SidePlace, sidePlaceFor, View, viewFor } from './level/level.layout';
 import { Choice, LevelPlay, Speaker } from './level/level.play';
-import { LEVEL_SCRIPTS, playLevel } from './level/level.scripts';
+import { MARKS } from './level/level.marks';
+import { LEVEL_SCRIPTS, playLevel, Way } from './level/level.scripts';
 import { Piece, pieces } from './level/level.words';
 import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
@@ -41,6 +42,7 @@ import { Box } from './scene/scene.box';
 import { cutLines, cutWidth } from './scene/scene.cut';
 import { SETS } from './scene/scene.sets';
 import { StoryProgress } from './story-progress.service';
+import type { Mark } from './story.save';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, ScriptedScene } from './story.levels';
 import { GOALS, countStars, StarId } from './story.stars';
@@ -245,7 +247,12 @@ const NAMES = 3;
           (tick)="play()?.tick($event.lane, $event.at)"
         />
 
-        <default-level-bars class="lv-bars" [rounds]="rounds()" [worker]="workerIsIn()" />
+        <default-level-bars
+          class="lv-bars"
+          [rounds]="rounds()"
+          [worker]="workerIsIn()"
+          [last]="lastText()"
+        />
 
         <!-- What you can do now: always in the same place. -->
         <div class="lv-actions" role="group" aria-label="Qué podés hacer" [attr.inert]="behind()">
@@ -321,7 +328,7 @@ const NAMES = 3;
             <button type="button" class="pp-btn pp-btn--pop" (click)="play()?.resume()">
               Seguir
             </button>
-            <button type="button" class="pp-btn" (click)="start(true)">Empezar de nuevo</button>
+            <button type="button" class="pp-btn" (click)="start('whole')">Empezar de nuevo</button>
             <!-- On a phone these two don't fit next to the title. -->
             <button type="button" class="pp-btn lv-tight" (click)="toggleSound()">
               {{ soundOn() ? 'Silenciar' : 'Activar el sonido' }}
@@ -381,6 +388,12 @@ export class StoryStageComponent {
   protected readonly line = computed(() => this.play()?.line() ?? null);
   protected readonly before = computed(() => this.play()?.before()?.text ?? null);
   protected readonly rounds = computed(() => this.play()?.rounds() ?? []);
+  /** How the level went the last time, before this go. */
+  private readonly last = signal<Mark | null>(null);
+  protected readonly lastText = computed(() => {
+    const last = this.last();
+    return last && MARKS[this.scene()].text(last.last);
+  });
   /** The line cut in pieces. In an array, so that each new line comes in as a new paragraph. */
   protected readonly shown = computed(() => {
     const line = this.line();
@@ -523,11 +536,13 @@ export class StoryStageComponent {
     });
   }
 
-  /** Plays the level, from its first line or from what is missing. */
-  protected start(fromTheTop = false): void {
+  protected start(way: Way = 'missing'): void {
     const scene = this.stage;
     if (!scene) return;
     const page = this.page();
+    const { id } = this.level();
+    const last = this.progress.markOf(id);
+    this.last.set(last);
     this.play()?.end();
     this.word.set(null);
     this.show(null); // nothing at the side while it is played
@@ -549,10 +564,12 @@ export class StoryStageComponent {
       iceBreaks: () => this.audio?.cue({ kind: 'ice' }),
       hatchOpens: () => this.audio?.cue({ kind: 'hatch' }),
       showCode: () => this.showCode(),
-      restart: () => this.start(true),
+      last,
+      leaveMark: (mark) => this.progress.leaveMark(id, mark, way === 'encore'),
+      restart: () => this.start('encore'),
     });
     this.play.set(play);
-    void play.run((p) => playLevel(p, LEVEL_SCRIPTS[this.scene()](), { fromTheTop }));
+    void play.run((p) => playLevel(p, LEVEL_SCRIPTS[this.scene()](), way));
   }
 
   // ── What the player does ──

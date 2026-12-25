@@ -49,6 +49,8 @@ import { LevelFace } from './level-face.component';
       <b>{{ text() }}</b>
       @if (before(); as text) {
         <span class="whole">antes: {{ text }}</span>
+      } @else if (last(); as text) {
+        <span class="last">la vez pasada: {{ text }}</span>
       }
       @if (waitBefore(); as text) {
         <span class="short">antes: {{ text }}</span>
@@ -62,6 +64,8 @@ export class LevelBars {
   readonly rounds = input.required<readonly Round[]>();
   /** The worker is in the room, even if he isn't doing the box. */
   readonly worker = input(false);
+  /** How it went the last time the level was played: it is there until there is a round before. */
+  readonly last = input<string | null>(null);
 
   private readonly round = computed(() => this.rounds().at(-1) ?? null);
   protected readonly inPieces = computed(() => !!this.round()?.pieces);

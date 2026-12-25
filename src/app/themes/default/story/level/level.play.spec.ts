@@ -76,6 +76,8 @@ function playWith(
     iceBreaks: () => undefined,
     hatchOpens: () => undefined,
     showCode: () => undefined,
+    last: null,
+    leaveMark: () => undefined,
     restart: () => undefined,
   });
   /** Main does a heavy job, from the box hanging over him to the ice breaking. */

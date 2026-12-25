@@ -2,10 +2,12 @@ import { PhotoJob, PhotoOrder, STRIPS } from '../../../../core/domain/workers/ph
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
 import { ScriptedScene } from '../story.levels';
+import type { Mark } from '../story.save';
 import { StarId } from '../story.stars';
+import { MARKS } from './level.marks';
 import type { PageParts } from './level.page';
 import { LAMPS, LevelPlay, Line } from './level.play';
-import { LEVEL_SCRIPTS, playLevel } from './level.scripts';
+import { LEVEL_SCRIPTS, playLevel, Way } from './level.scripts';
 
 /** How much main works on a photo in the tests, whatever the time he is given. */
 const PASSES = 7;
@@ -55,6 +57,9 @@ interface Player {
   slides: boolean;
   /** Plays with the sound on. */
   sound: boolean;
+  /** Whole, or the short one for whoever has it all; and how it went the last time. */
+  way: Way;
+  last: Mark | null;
 }
 
 /** Main schedules the music this far ahead: away for longer than that, and it is cut. */
@@ -65,6 +70,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const { knocks = false, stars = [], workerBreaks = false, late = false } = player;
   const taps = [...(player.taps ?? [3])];
   const cuts = [...(player.cuts ?? ['25'])];
+  const marks: number[] = [];
   let mistakes = player.mistakes ?? 0;
   let inPieces = 0;
   let musicCuts = 0;
@@ -76,6 +82,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const orders: unknown[] = [];
   let breaks = workerBreaks;
   let restarted = false;
+  /** What the button to play again said. */
+  let again: string | undefined;
   /** Each time the page got stuck: the ring of the corner, and whether the crank was turning. */
   const stuck: { ms: number; ring: number | null; cranks: boolean }[] = [];
   /** What had just been said when the compositor came out. */
@@ -204,24 +212,27 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     iceBreaks: () => events.push('ice breaks'),
     hatchOpens: () => events.push('hatch'),
     showCode: () => events.push('code'),
+    last: player.last ?? null,
+    leaveMark: (mark) => marks.push(mark),
     restart: () => (restarted = true),
   });
 
   const level = LEVEL_SCRIPTS[id]();
   let over = false;
-  const run = play.run((p) => playLevel(p, level)).then(() => (over = true));
+  const run = play.run((p) => playLevel(p, level, player.way)).then(() => (over = true));
 
   for (let i = 0; i < 3000 && !over; i++) {
     const line = play.line();
     if (line && lines.at(-1) !== line) lines.push(line);
     if (play.compositor() === 'out') cameOut ??= line?.text ?? '';
     const ids = play.choices().map((c) => c.id);
+    if (play.told()) again = play.choices()[0]?.label ?? again;
     if (ids.length && (knocks || ids[0] !== 'knock')) {
       asked.push(ids);
       events.push(`ask ${ids.join('/')}`);
       if (ids.length === 1) play.choose(ids[0]);
       else if (ids.includes('skip')) play.choose(player.gaveUp ? 'skip' : 'again');
-      else if (ids.includes('100')) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
+      else if (ids.every(Number)) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
       else if (ids.includes('strip')) play.choose(player.bet ?? 'clock');
       else play.choose(mistakes-- > 0 ? WRONG[id] : RIGHT[id]);
     }
@@ -234,6 +245,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     won,
     events,
     orders,
+    marks,
+    again,
     restarted,
     stuck,
     cameOut,
@@ -531,5 +544,61 @@ describe('los guiones de los niveles', () => {
     const knocks = (events: readonly string[]) => events.filter((event) => event === 'knock');
     expect(knocks(knocked.events)).toHaveLength(1);
     expect(knocks((await playThrough('prologue')).events)).toHaveLength(1);
+  });
+
+  describe('la segunda vez', () => {
+    const ALL: StarId[] = ['saw', 'fixed', 'knows'];
+    const AGAIN_SCENES = SCENES.filter((id) => LEVEL_SCRIPTS[id]().encore);
+    /** How every level can go, the last time and now. */
+    const encore = (id: ScriptedScene, last: Mark | null, player: Partial<Player> = {}) =>
+      playThrough(id, { cuts: ['14'], ...player, stars: ALL, way: 'encore', last });
+
+    it.each(AGAIN_SCENES)(
+      '%s: el botón dice qué cambia, y la primera deja su marca',
+      async (id) => {
+        const first = await playThrough(id);
+        expect(first.marks).toHaveLength(1);
+        expect(first.again).toMatch(/^Otra vez.+/);
+        // Whoever comes back with all of it played nothing: there is nothing new to write down.
+        expect((await playThrough(id, { stars: ALL })).marks).toEqual([]);
+      },
+    );
+
+    it.each(AGAIN_SCENES)('%s: es corta, y termina con lo de ahora y lo de antes', async (id) => {
+      const first = await playThrough(id);
+      const last = { last: first.marks[0], goes: 1 };
+      const { texts, marks, asked, events, won, again, restarted } = await encore(id, last);
+      expect(marks).toHaveLength(1);
+      expect(texts.at(-1)).toBe(MARKS[id].compare(marks[0], last.last));
+      expect(texts.length).toBeLessThan(first.texts.length);
+      expect(asked.at(-1)).toEqual(['again']);
+      expect(again).toBe('Otra vez');
+      expect(restarted).toBe(true);
+      // There is nothing to win any more, and the code was already there.
+      expect(won).toEqual([]);
+      expect(events).not.toContain('code');
+    });
+
+    it.each(AGAIN_SCENES)('%s: una idea por globo, en doce palabras', async (id) => {
+      for (const last of [null, { last: 0, goes: 1 }, { last: 1, goes: 2 }]) {
+        const { texts } = await encore(id, last);
+        for (const line of texts) {
+          expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
+          expect(line, line).toMatch(/^[«¡¿\p{Lu}\d].*[.!?…]$/u);
+        }
+      }
+    });
+
+    it('en la fila se busca el corte más grueso que sostiene la raya', async () => {
+      const go = await encore('queue', { last: 25, goes: 1 }, { cuts: ['8', '14'] });
+      expect(go.asked).toEqual([['8', '14', '50'], ['14', '50'], ['again']]);
+      expect(go.marks).toEqual([14]);
+      const next = await encore('queue', { last: 14, goes: 2 }, { cuts: ['12'] });
+      expect(next.asked[0]).toEqual(['10', '12', '14']);
+      expect(next.marks).toEqual([12]);
+      expect(next.texts.at(-1)).toBe(
+        'Alcanzó con 12 pedazos. La vez pasada, 14. Menos no se puede.',
+      );
+    });
   });
 });

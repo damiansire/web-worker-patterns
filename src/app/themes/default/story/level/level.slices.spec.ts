@@ -1,4 +1,4 @@
-import { CUTS, finerThan, holdsTheLine, LINE_MS, Sliced, verdict } from './level.slices';
+import { CUTS, cutsAfter, fewestFor, holdsTheLine, LINE_MS, Sliced, verdict } from './level.slices';
 
 const cut = (sliced: Partial<Sliced>): Sliced => ({
   pieces: 25,
@@ -9,21 +9,32 @@ const cut = (sliced: Partial<Sliced>): Sliced => ({
 });
 
 describe('la caja en pedazos', () => {
-  it('cada corte es una grilla cuadrada, y cada uno más fino que el anterior', () => {
-    for (const n of CUTS) expect(Number.isInteger(Math.sqrt(n)), String(n)).toBe(true);
-    expect([...CUTS].sort((a, b) => a - b)).toEqual(CUTS);
+  it('de los cortes que se ofrecen alguno no alcanza y alguno sí, y van del más grueso al más fino', () => {
+    const fewest = fewestFor(2200);
+    expect(2200 / fewest).toBeLessThan(LINE_MS);
+    expect(2200 / (fewest - 1)).toBeGreaterThanOrEqual(LINE_MS);
+    for (const cuts of [CUTS, cutsAfter(null), cutsAfter(25), cutsAfter(14)]) {
+      expect([...cuts].sort((a, b) => a - b)).toEqual(cuts);
+      expect(cuts[0]).toBeLessThan(fewest);
+      expect(cuts.at(-1)).toBeGreaterThan(fewest);
+    }
+  });
+
+  it('la próxima vez hay uno que alcanza con menos, hasta llegar al mínimo', () => {
+    const fewest = fewestFor(2200);
+    let last: number | null = null;
+    const found: number[] = [];
+    for (let go = 0; go < 4; go++) {
+      last = cutsAfter(last).find((n) => n >= fewest)!;
+      found.push(last);
+    }
+    expect(found).toEqual([14, 12, 12, 12]);
   });
 
   it('sostiene la raya el corte, no la suerte: manda el pedazo más largo', () => {
     expect(holdsTheLine(cut({ longest: 550, waits: [40] }))).toBe(false);
     expect(holdsTheLine(cut({ longest: 88, waits: [310] }))).toBe(true);
     expect(holdsTheLine(cut({ longest: LINE_MS }))).toBe(true);
-  });
-
-  it('después de uno que no alcanza sólo se ofrecen los más finos', () => {
-    expect(finerThan(4)).toEqual([25, 100]);
-    expect(finerThan(25)).toEqual([100]);
-    expect(finerThan(100)).toEqual([]);
   });
 
   it('dice lo que pasó con los toques que hubo, y si no hubo, lo que habrían esperado', () => {

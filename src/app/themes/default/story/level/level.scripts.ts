@@ -5,7 +5,7 @@ import { fan } from './level.fan';
 import { prologue } from './level.prologue';
 import { queue } from './level.queue';
 
-export { playLevel } from './level.beats';
+export { playLevel, type Way } from './level.beats';
 
 /** What happens in each level. A new one for every go: they remember what was measured in it. */
 export const LEVEL_SCRIPTS: Readonly<Record<ScriptedScene, () => LevelScript>> = {

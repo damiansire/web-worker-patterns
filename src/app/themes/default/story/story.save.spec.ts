@@ -128,7 +128,12 @@ describe('story save', () => {
     expect(marks(undefined)).toEqual({});
     expect(marks(['prologo'])).toEqual({});
     expect(marks({ prologo: 7, otro: { last: 1, goes: 1 } })).toEqual({});
-    for (const broken of [{ last: -1, goes: 1 }, { last: 'x', goes: 1 }, { last: 3 }, { goes: 2 }]) {
+    for (const broken of [
+      { last: -1, goes: 1 },
+      { last: 'x', goes: 1 },
+      { last: 3 },
+      { goes: 2 },
+    ]) {
       expect(marks({ prologo: broken })).toEqual({});
     }
     expect(marks({ prologo: { last: 3, goes: 0 } })).toEqual({});

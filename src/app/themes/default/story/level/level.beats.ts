@@ -1,4 +1,6 @@
 import { Picture, PICTURES } from '../../../../core/domain/workers/photo.pictures';
+import type { Mark } from '../story.save';
+import type { Marks } from './level.marks';
 import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.play';
 
 /**
@@ -21,7 +23,25 @@ export interface LevelScript {
   goodbye: string;
   /** How everything is for whoever comes back once it was all found out. */
   known?(play: LevelPlay): void;
+  /** How this first time went (`level.marks.ts`): the next one is compared with it. */
+  mark?(): number | null;
+  encore?: Encore;
 }
+
+/**
+ * The level for whoever has all of it: one try at something else, short, and with something that
+ * can go better than the last time. None of it is about being quick.
+ */
+export interface Encore {
+  /** The button that brings it says what is different. */
+  label: string;
+  marks: Marks;
+  /** Resolves with how it went, or with null if there is nothing to write down. */
+  plays(play: LevelPlay, last: Mark | null): Promise<number | null>;
+}
+
+/** From what is missing, whole again, or the short one for whoever has it all. */
+export type Way = 'missing' | 'whole' | 'encore';
 
 /** The photos of a level, one per box. No two levels start with the same one. */
 export const album =
@@ -42,9 +62,10 @@ const DROP: Choice = { id: 'drop', label: 'Soltar la caja', icon: 'box', who: 'm
 export async function playLevel(
   play: LevelPlay,
   level: LevelScript,
-  { fromTheTop = false } = {},
+  way: Way = 'missing',
 ): Promise<void> {
-  const known = !fromTheTop && play.has('fixed');
+  if (way === 'encore' && level.encore) return playAgain(play, level.encore, level.goodbye);
+  const known = way === 'missing' && play.has('fixed');
   let chose = known && play.has('knows');
   if (known && play.has('saw')) level.known?.(play);
   if (!known) {
@@ -62,9 +83,20 @@ export async function playLevel(
     await level.chooses(play);
     chose = true;
   }
+  const mark = level.mark?.() ?? null;
+  if (mark !== null) play.leaveMark(mark);
   play.mood('won');
   play.showCode();
-  await play.goodbye(level.goodbye);
+  await play.goodbye(level.goodbye, level.encore?.label);
+}
+
+/** One more, and how it went beside the last one. */
+async function playAgain(play: LevelPlay, encore: Encore, goodbye: string): Promise<void> {
+  const { last } = play;
+  const mark = await encore.plays(play, last);
+  if (mark !== null) play.leaveMark(mark);
+  play.mood('won');
+  await play.goodbye(mark === null ? goodbye : encore.marks.compare(mark, last?.last ?? null));
 }
 
 /**

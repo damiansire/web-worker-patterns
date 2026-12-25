@@ -28,8 +28,15 @@ export interface Sliced {
 /** It is up to the cut and not to luck: a touch can always come when a piece has just started. */
 export const holdsTheLine = ({ longest }: Sliced): boolean => longest <= LINE_MS;
 
-/** After a cut that falls short, only the finer ones are worth a try. */
-export const finerThan = (pieces: number): readonly number[] => CUTS.filter((n) => n > pieces);
+/** With one piece less, each of them would last as long as the line, and a little more. */
+export const fewestFor = (ms: number): number => Math.floor(ms / LINE_MS) + 1;
+
+/**
+ * Whoever plays it again looks for the fewest pieces that hold the line. Among these there is
+ * always one that does it with less than the last time, as long as there is one.
+ */
+export const cutsAfter = (last: number | null): readonly number[] =>
+  last !== null && last <= 14 ? [10, 12, 14] : [8, 14, 50];
 
 /** Next to the line, with one more digit: "it waited 0,2 s and passed 0,2 s" makes no sense. */
 const exact = (ms: number): string =>

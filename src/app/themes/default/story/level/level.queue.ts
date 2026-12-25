@@ -1,3 +1,5 @@
+import { Picture } from '../../../../core/domain/workers/photo.pictures';
+import { secs } from '../story.taps';
 import {
   album,
   heDoesIt,
@@ -9,8 +11,9 @@ import {
   theBoxFalls,
   WHO,
 } from './level.beats';
+import { MARKS } from './level.marks';
 import { AGAIN, Choice, LevelPlay } from './level.play';
-import { CUTS, finerThan, holdsTheLine, LINE_MS, verdict } from './level.slices';
+import { CUTS, cutsAfter, holdsTheLine, LINE_MS, verdict } from './level.slices';
 
 const cutInto = (pieces: number): Choice => ({
   id: String(pieces),
@@ -26,8 +29,11 @@ export function queue(): LevelScript {
   const photo = album(2);
   /** Each box brings another one. */
   let box = 0;
+  let held: number | null = null;
 
   return {
+    mark: () => held,
+
     missing: 'Te falta la primera estrella: tocá mientras tengo la caja.',
     goodbye: 'Listo. Si se puede cortar, puedo yo. Si no, un worker.',
 
@@ -70,35 +76,11 @@ export function queue(): LevelScript {
     },
 
     async solved(play) {
-      let cuts = CUTS;
       play.show('main', '¿Y en pedazos? Cortala vos: que ningún toque pase la raya.');
-      for (;;) {
-        play.hang(photo(box++), { keeps: true }); // the touches that waited stay there
-        play.goal.set(LINE_MS);
-        play.scene.scissors(true);
-        const pieces = Number(await play.ask(...cuts.map(cutInto)));
-        play.show('main', '¡Ahí va! Tocá «Tocame» todo el tiempo.');
-        await play.scene.cut(pieces);
-        await play.wait(900);
-        const work = await play.mainWorksInPieces({
-          ms: LONG_MS,
-          pieces,
-          meanwhile: 'Un pedazo, un vistazo a la bandeja. ¡Tocá!',
-        });
-        cuts = finerThan(pieces);
-        if (holdsTheLine(work) || !cuts.length) {
-          const told = play.say('main', verdict(work));
-          await play.scene.thaw();
-          play.win('fixed');
-          await told;
-          if (work.music === 'whole') {
-            await play.say('main', '¿Oíste? En pedazos, mi música no se corta.');
-          }
-          return;
-        }
-        play.show('main', `${verdict(work)} ¿En cuántos pedazos?`);
-        await play.scene.thaw();
-        await play.wait(LOOK_MS);
+      const work = await cutIt(play, CUTS, () => photo(box++));
+      held = holdsTheLine(work) ? work.pieces : null;
+      if (work.music === 'whole') {
+        await play.say('main', '¿Oíste? En pedazos, mi música no se corta.');
       }
     },
 
@@ -131,7 +113,56 @@ export function queue(): LevelScript {
       } else await play.scene.workerLeave();
       play.scene.tray.show(false);
     },
+
+    // Each cut costs: with how few can it be done? How long the photo takes is all there is to know.
+    encore: {
+      label: 'Otra vez, con menos cortes',
+      marks: MARKS.queue,
+      async plays(play, last) {
+        box = 3 * (last?.goes ?? 1); // each time it starts with another photo
+        play.scene.tray.show(true);
+        play.show(
+          'main',
+          `La foto lleva ${secs(LONG_MS)}. ¿Con cuántos pedazos alcanza, como mínimo?`,
+        );
+        const work = await cutIt(play, cutsAfter(last?.last ?? null), () => photo(box++));
+        return holdsTheLine(work) ? work.pieces : null;
+      },
+    },
   };
+}
+
+/**
+ * Cut into as many pieces as you say, until one cut holds the line or there is no finer one. The
+ * question is on the screen already.
+ */
+async function cutIt(play: LevelPlay, cuts: readonly number[], photo: () => Picture) {
+  for (;;) {
+    play.hang(photo(), { keeps: true }); // the touches that waited stay there
+    play.goal.set(LINE_MS);
+    play.scene.scissors(true);
+    const pieces = Number(await play.ask(...cuts.map(cutInto)));
+    play.show('main', '¡Ahí va! Tocá «Tocame» todo el tiempo.');
+    await play.scene.cut(pieces);
+    await play.wait(900);
+    const work = await play.mainWorksInPieces({
+      ms: LONG_MS,
+      pieces,
+      meanwhile: 'Un pedazo, un vistazo a la bandeja. ¡Tocá!',
+    });
+    // After one that falls short, only the finer ones are worth a try.
+    cuts = cuts.filter((n) => n > pieces);
+    if (holdsTheLine(work) || !cuts.length) {
+      const told = play.say('main', verdict(work));
+      await play.scene.thaw();
+      play.win('fixed');
+      await told;
+      return work;
+    }
+    play.show('main', `${verdict(work)} ¿En cuántos pedazos?`);
+    await play.scene.thaw();
+    await play.wait(LOOK_MS);
+  }
 }
 
 /** Main gets to the cards of his tray, one by one. */

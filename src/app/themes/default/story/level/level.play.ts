@@ -14,6 +14,7 @@ import type { Load, Scene, SceneTouch, Who } from '../scene/scene';
 import type { Answer, Box } from '../scene/scene.box';
 import type { Mood } from '../story.music.logic';
 import { createPace } from '../story.pace';
+import type { Mark } from '../story.save';
 import type { StarId } from '../story.stars';
 import { Lane, longestMs, Round, Tap, tappedAt, waitOf } from '../story.taps';
 import type { PageParts, Thing } from './level.page';
@@ -84,7 +85,11 @@ export interface PlayHost {
   hatchOpens: () => void;
   /** The code of the level comes in, whole and still. */
   showCode: () => void;
-  /** The level starts again, from its first line. */
+  /** How the level went the last time it was played to the end, or null if it isn't known. */
+  last: Mark | null;
+  /** And how it went now. */
+  leaveMark: (mark: number) => void;
+  /** Once more: the short one, for whoever has all of it. */
   restart: () => void;
 }
 
@@ -231,11 +236,11 @@ export class LevelPlay {
     return id;
   }
 
-  /** The last line. From here you go on, or play it again. */
-  async goodbye(text: string): Promise<void> {
+  /** The last line. From here you go on, or play it again: the button can say what it would be. */
+  async goodbye(text: string, label = AGAIN.label): Promise<void> {
     this.told.set(true);
     this.show('main', text);
-    await this.ask(AGAIN);
+    await this.ask({ ...AGAIN, label });
     this.host.restart();
   }
 
@@ -590,6 +595,15 @@ export class LevelPlay {
   // ── The level ──
   has(star: StarId): boolean {
     return this.host.has(star);
+  }
+
+  get last(): Mark | null {
+    return this.host.last;
+  }
+
+  leaveMark(mark: number): void {
+    this.alive();
+    this.host.leaveMark(mark);
   }
 
   win(star: StarId): void {
