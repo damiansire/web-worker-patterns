@@ -5,11 +5,9 @@ import { map } from 'rxjs/operators';
 import { findExample } from '../domain/examples/examples.registry';
 import { ANGULAR_CODE } from '../domain/examples/angular-code';
 import { inFlavor } from '../domain/examples/code-flavor';
-import { formatNumber } from '../utils/format-number';
 import { CodeFlavorService } from '../services/code-flavor.service';
 import { ExampleRunnerService } from '../services/example-runner.service';
 import { ExampleContentService } from '../services/example-content.service';
-import { DegradationDemoService } from '../services/degradation-demo.service';
 import { CompositorDemoService } from '../services/compositor-demo.service';
 import { ThreadLane } from '../domain/thread-lane';
 
@@ -35,13 +33,10 @@ import { ThreadLane } from '../domain/thread-lane';
 export class ExampleLayoutController {
   private readonly route = inject(ActivatedRoute);
   private readonly runner = inject(ExampleRunnerService);
-  private readonly degradation = inject(DegradationDemoService);
   private readonly compositor = inject(CompositorDemoService);
   private readonly contentSvc = inject(ExampleContentService);
   private readonly codeFlavor = inject(CodeFlavorService);
 
-  /** Trabajo del ejemplo 13: si cae al main, debe notarse el freeze. */
-  private readonly DEG_WORK = 2_000_000;
   /** Trabajo del ejemplo 16: pesado para que el bloqueo dure ~2-3s y se note el jank. */
   private readonly COMPOSITOR_WORK = 4_000_000;
 
@@ -86,14 +81,6 @@ export class ExampleLayoutController {
   readonly workerElapsedMs = computed(() => laneElapsed(this.workerLanes()));
   readonly mainElapsedMs = computed(() => laneElapsed(this.mainLanes()));
 
-  // degradation (13)
-  readonly degSupported = this.degradation.supported;
-  readonly degForce = this.degradation.forceFallback;
-  readonly degResult = this.degradation.result;
-  readonly degRunning = this.degradation.running;
-
-  readonly fmtNum = formatNumber;
-
   // compositor-jank (16)
   readonly mainFps = this.compositor.mainFps;
   readonly compMode = this.compositor.mode;
@@ -102,7 +89,6 @@ export class ExampleLayoutController {
     inject(DestroyRef).onDestroy(() => {
       // Teardown real de cada servicio (no existe un `stop()` genérico).
       this.runner.stop();
-      this.degradation.reset();
       this.compositor.reset();
     });
 
@@ -132,26 +118,6 @@ export class ExampleLayoutController {
 
   runMain(): void {
     this.runner.runMainBlockingDemo();
-  }
-
-  toggleFallback(): void {
-    this.degradation.toggleFallback();
-  }
-
-  runDeg(): void {
-    const ex = this.example();
-    if (ex) {
-      this.degradation.run(ex, this.DEG_WORK);
-    }
-  }
-
-  resetDeg(): void {
-    this.degradation.reset();
-  }
-
-  /** Formatea el round-trip: sub-10ms con un decimal, el resto entero. */
-  fmtMs(ms: number): string {
-    return formatNumber(ms, ms < 10 ? 1 : 0);
   }
 
   blockMainComp(): void {

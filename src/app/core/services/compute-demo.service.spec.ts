@@ -17,7 +17,7 @@ class FakeWorker {
   }
   /** Answers, and lets whoever was waiting go on. */
   async answer(): Promise<void> {
-    this.onmessage?.({ data: { type: 'result' } } as MessageEvent);
+    this.onmessage?.({ data: { type: 'result', count: 95 } } as MessageEvent);
     await new Promise((done) => setTimeout(done));
   }
 }
@@ -60,7 +60,7 @@ describe('ComputeDemoService', () => {
 
     compute?.();
     expect(svc.phase()).toBe('idle');
-    expect(svc.main()).toEqual({ ms: 0, frames: [] });
+    expect(svc.main()).toEqual({ ms: 0, frames: [], count: 4 });
   });
 
   it('being born is measured apart, and only the first time', async () => {
@@ -92,7 +92,7 @@ describe('ComputeDemoService', () => {
     expect(svc.worker()).toEqual({ ms: 33, frames: [16, 33] });
     t = 40;
     await fake.answer();
-    expect(svc.worker()).toEqual({ ms: 40, frames: [16, 33] });
+    expect(svc.worker()).toEqual({ ms: 40, frames: [16, 33], count: 95 });
     expect(svc.phase()).toBe('idle');
   });
 

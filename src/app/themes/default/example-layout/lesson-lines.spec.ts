@@ -73,6 +73,13 @@ const SAID: Record<string, lines.Line[]> = {
     clash: either,
     missing: [null, 0, 1, 7],
   }).map(lines.wallLine),
+  '13': every<Parameters<typeof lines.fallbackLine>[0]>({
+    phase: ['idle', 'main', 'worker'],
+    off: either,
+    failed: either,
+    worker: either,
+    main: either,
+  }).map(lines.fallbackLine),
   '14': every<Parameters<typeof lines.offscreenLine>[0]>({
     supported: either,
     running: either,

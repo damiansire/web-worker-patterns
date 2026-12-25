@@ -1,39 +1,47 @@
+import { PRIMES_FILE, PRIMES_WORKER_OF_FILE } from './count-primes.snippet';
+
 /**
- * Lesson 13, plan B: the same task when there is no worker available.
+ * Lesson 13, plan B: the same count when there is no worker available.
  */
 export const DEGRADATION_SNIPPETS: Record<string, string> = {
-  'con-plan-b.js': `import { countPrimesUpTo } from './primes.js';
-import { contarEnWorker } from './contar-en-worker.js';
+  'main.js': `import { contar } from './plan-b.js';
 
-// El MISMO trabajo, por dos caminos. El resultado es idéntico.
-export async function contar(limit) {
+// Quien la usa no sabe quién hizo la cuenta.
+console.log('Hay', await contar(5_000_000), 'primos');`,
+
+  'plan-b.js': `import { contarPrimos } from './primos.js';
+
+export async function contar(hasta) {
   if (typeof Worker !== 'undefined') {
     try {
-      return await contarEnWorker(limit); // lo ideal
+      return await contarEnWorker(hasta);
     } catch {
-      // Hay workers, pero este falló: seguimos con el plan B.
+      // Hay workers, pero este no arrancó o falló.
     }
   }
-  return countPrimesUpTo(limit); // plan B: en main, y se congela
-}`,
+  // Plan B: la misma cuenta, aunque ocupe a main.
+  return contarPrimos(hasta);
+}
 
-  'contar-en-worker.js': `// Lo ideal: un worker, envuelto en una promesa.
-export function contarEnWorker(limit) {
-  return new Promise((resolve, reject) => {
+function contarEnWorker(hasta) {
+  return new Promise((listo, fallo) => {
     const worker = new Worker(
-      new URL('./primes.worker.js', import.meta.url),
+      new URL('./primos.worker.js', import.meta.url),
       { type: 'module' },
     );
     worker.onmessage = ({ data }) => {
       worker.terminate();
-      resolve(data.count);
+      listo(data);
     };
-    worker.onerror = (e) => {
-      e.preventDefault();
+    worker.onerror = () => {
       worker.terminate();
-      reject(new Error(e.message ?? 'el worker falló'));
+      fallo();
     };
-    worker.postMessage({ command: 'compute', limit });
+    worker.postMessage(hasta);
   });
 }`,
+
+  'primos.worker.js': PRIMES_WORKER_OF_FILE,
+
+  'primos.js': PRIMES_FILE,
 };

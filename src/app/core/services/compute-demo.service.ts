@@ -10,11 +10,13 @@ export interface Run {
   ms: number;
   /** Every frame main drew during the job, counted from its start. */
   frames: readonly number[];
+  /** What came out of it: how many primes there are. Not there yet while it works. */
+  count?: number;
 }
 
 /**
- * Lesson 04: the SAME job in two places. In main it takes the whole thread, so nothing is
- * drawn until it ends; in a worker main goes on drawing, and the frames it draws are the proof.
+ * Lessons 04 and 13: the SAME job in two places. In main it takes the whole thread, so nothing
+ * is drawn until it ends; in a worker main goes on drawing, and the frames it draws prove it.
  */
 @Injectable({ providedIn: 'root' })
 export class ComputeDemoService {
@@ -24,7 +26,7 @@ export class ComputeDemoService {
   everyFrame: (run: () => void) => () => void = everyFrame;
 
   private readonly host = new WorkerHost();
-  private answered?: (ok: boolean) => void;
+  private answered?: (count: number | null) => void;
 
   readonly phase = signal<'idle' | 'main' | 'worker'>('idle');
   readonly main = signal<Run | null>(null);
@@ -41,8 +43,8 @@ export class ComputeDemoService {
     return new Promise((finished) =>
       this.defer(() => {
         const start = this.clock();
-        countPrimesUpTo(limit); // <- here the whole page stops
-        this.main.set({ ms: this.clock() - start, frames: [] });
+        const count = countPrimesUpTo(limit); // <- here the whole page stops
+        this.main.set({ ms: this.clock() - start, frames: [], count });
         this.phase.set('idle');
         finished();
       }),
@@ -62,9 +64,9 @@ export class ComputeDemoService {
         frames.push(this.clock() - start);
         this.worker.set({ ms: frames.at(-1)!, frames: [...frames] });
       });
-      const ok = await this.ask(limit);
+      const count = await this.ask(limit);
       stop();
-      this.worker.set(ok ? { ms: this.clock() - start, frames } : null);
+      this.worker.set(count === null ? null : { ms: this.clock() - start, frames, count });
     }
     this.phase.set('idle');
   }
@@ -77,7 +79,7 @@ export class ComputeDemoService {
 
   reset(): void {
     this.host.close();
-    this.answered?.(false);
+    this.answered?.(null);
     this.clear();
     this.birthMs.set(null);
     this.error.set(null);
@@ -88,19 +90,20 @@ export class ComputeDemoService {
     if (this.host.isOpen) return true;
     const start = this.clock();
     this.host.open(example, {
-      onMessage: () => this.answered?.(true),
+      onMessage: (data) => this.answered?.((data as { count: number }).count),
       onError: (message) => {
         this.error.set(message);
         this.host.close();
-        this.answered?.(false);
+        this.answered?.(null);
       },
     });
-    const ok = await this.ask(1);
-    if (ok) this.birthMs.set(this.clock() - start);
-    return ok;
+    const born = (await this.ask(1)) !== null;
+    if (born) this.birthMs.set(this.clock() - start);
+    return born;
   }
 
-  private ask(limit: number): Promise<boolean> {
+  /** What the worker answers, or `null` if it is not going to. */
+  private ask(limit: number): Promise<number | null> {
     return new Promise((answered) => {
       this.answered = answered;
       this.host.post({ command: 'compute', limit });

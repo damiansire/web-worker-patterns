@@ -222,6 +222,35 @@ export function offscreenLine(s: {
   return main('Uno lo pinto yo y otro el worker. ¿Y si me ocupás?');
 }
 
+/**
+ * Lesson 13: a worker does the count and, if it does not start, main does. `off`: we do as if it
+ * did not. `failed`: it really did not. The rest, who already did it.
+ */
+export function fallbackLine(s: {
+  phase: 'idle' | 'main' | 'worker';
+  off: boolean;
+  failed: boolean;
+  worker: boolean;
+  main: boolean;
+}): Line {
+  if (s.phase === 'worker') return main('La hace el worker, y la página sigue.');
+  if (s.phase === 'main') {
+    return s.failed
+      ? main('El worker no arrancó, así que la hago yo.')
+      : main('La hago yo. La página no contesta, pero la cuenta sale.');
+  }
+  if (s.main && s.failed) return main('El worker no arrancó, y la cuenta salió igual.');
+  if (s.main && s.worker) return main('Dio lo mismo. Solo que la página se trabó.');
+  if (s.off) {
+    return s.main
+      ? main('La cuenta salió igual. Ahora sacá la tilde y compará.')
+      : main('Sin worker, la cuenta me toca a mí. Probá.');
+  }
+  if (s.worker) return main('Listo. ¿Y si un día el worker no arranca?');
+  if (s.main) return main('Ahora que la haga el worker, y compará.');
+  return main('¿Cuántos primos hay? Que los cuente el worker.');
+}
+
 /** Lesson 04: the same count, done by each one. `size` is its name, if it is not the first. */
 export function offloadLine(s: {
   phase: 'idle' | 'main' | 'worker';

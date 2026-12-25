@@ -1,46 +1,163 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
 import { ExampleLayoutController } from '../../../../core/presentation/example-layout.controller';
+import { ComputeDemoService } from '../../../../core/services/compute-demo.service';
+import { DegradationDemoService } from '../../../../core/services/degradation-demo.service';
+import { JobSize } from '../../../../core/services/job-size.service';
+import { formatNumber } from '../../../../core/utils/format-number';
 import { DefaultButton } from '../../primitives/default-button.component';
+import { fallbackLine } from '../lesson-lines';
+import { LessonStage } from '../lesson-stage.service';
+import { LessonStrip } from '../lesson-strip.component';
 
-/** Lesson 13: the same count with a worker or, if there is none, in main. */
+/** About how long the count takes: when main does it, that the page stops has to be seen. */
+const JOB_MS = 1700;
+
+/** Lesson 13: a worker does the count and, if it does not start, main does the same one. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-fallback-demo',
   host: { class: 'e-demo-body' },
-  imports: [DefaultButton],
+  imports: [DefaultButton, LessonStrip],
   template: `
-    <p class="e-lim-cpu">¿Este navegador tiene workers? {{ ctl.degSupported() ? 'Sí' : 'No' }}</p>
-    <div class="e-send">
-      <default-button (pressed)="ctl.toggleFallback()">
-        {{ ctl.degForce() ? '☑ hacer de cuenta que no hay' : '☐ hacer de cuenta que no hay' }}
+    <div class="f-ask">
+      <default-button
+        [variant]="hasWorker() ? 'worker' : 'main'"
+        [disabled]="busy()"
+        (pressed)="count()"
+      >
+        Contar los primos
       </default-button>
-      <default-button variant="solid" [disabled]="ctl.degRunning()" (pressed)="ctl.runDeg()">
-        {{ ctl.degRunning() ? 'Procesando…' : 'Procesar' }}
-      </default-button>
-      @if (ctl.degResult() && !ctl.degRunning()) {
-        <default-button (pressed)="ctl.resetDeg()">Reiniciar</default-button>
+      <label>
+        <input
+          type="checkbox"
+          [checked]="!hasWorker()"
+          [disabled]="busy() || !plan.supported()"
+          (change)="plan.off.set(!plan.off())"
+        />
+        Hacé de cuenta que el worker no arranca
+      </label>
+    </div>
+    <div>
+      @for (row of rows(); track row.name) {
+        <div class="f-run">
+          <b>{{ row.name }}</b>
+          <span [class.is-same]="same()">{{ row.found }}</span>
+          <default-lesson-strip [run]="row.run" />
+        </div>
       }
     </div>
-    @if (ctl.degResult(); as r) {
-      @if (r.path === 'worker') {
-        <p class="pp-callout pp-callout--green e-foot e-ok">
-          <span class="e-ok-mark">✓</span> Corrió en un worker: {{ ctl.fmtNum(r.value) }} primos en
-          {{ ctl.fmtNum(r.ms) }} ms. La página no se congeló.
-        </p>
-      } @else {
-        <p class="pp-callout e-foot e-danger">
-          <span class="e-bad-mark">⚠</span> Plan B, corrió en main: {{ ctl.fmtNum(r.value) }} primos
-          en {{ ctl.fmtNum(r.ms) }} ms. La página se congeló, pero el resultado es el mismo.
-        </p>
+    <p class="e-sub">Cada rayita es un cuadro que la página alcanzó a dibujar.</p>
+  `,
+  styles: `
+    .f-ask {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 1.6em;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 0.6em;
+      min-height: 44px;
+      line-height: 1.3;
+      cursor: pointer;
+    }
+    input {
+      flex: none;
+      width: 1.4em;
+      height: 1.4em;
+      margin: 0;
+      accent-color: var(--ink);
+      cursor: pointer;
+    }
+    .f-run {
+      display: grid;
+      grid-template: 'name strip found' auto / auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px 1em;
+    }
+    .f-run + .f-run {
+      margin-top: 12px;
+    }
+    /* What each one found has its place from the start: nothing moves when it comes. */
+    span {
+      grid-area: found;
+      min-width: 16.5ch;
+      min-height: 2em;
+      padding: 0.2em 0.6em;
+      border: 1.5px solid transparent;
+      border-radius: 0.4em;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .is-same {
+      border-color: var(--pp-green-line);
+      background: var(--pp-green-tile);
+    }
+    default-lesson-strip {
+      grid-area: strip;
+    }
+    @container e-demo (max-width: 560px) {
+      .f-run {
+        grid-template: 'name found' auto 'strip strip' auto / 1fr auto;
       }
-    } @else {
-      <p class="e-hint">
-        Tocá Procesar. Después marcá «hacer de cuenta que no hay» y repetí: el resultado es
-        idéntico, pero la página se congela mientras calcula.
-      </p>
+      span {
+        text-align: right;
+      }
     }
   `,
 })
 export class FallbackDemo {
-  protected readonly ctl = inject(ExampleLayoutController);
+  protected readonly plan = inject(DegradationDemoService);
+  private readonly job = inject(ComputeDemoService);
+  private readonly jobSize = inject(JobSize);
+  private readonly example = inject(ExampleLayoutController).example;
+
+  protected readonly busy = computed(() => this.job.phase() !== 'idle');
+  protected readonly hasWorker = computed(() => this.plan.supported() && !this.plan.off());
+  protected readonly rows = computed(() =>
+    [
+      { name: 'Con worker', run: this.job.worker() },
+      { name: 'Sin worker', run: this.job.main() },
+    ].map((row) => ({
+      ...row,
+      found: row.run?.count === undefined ? '' : `${formatNumber(row.run.count)} primos`,
+    })),
+  );
+  protected readonly same = computed(
+    () => !!this.job.main() && this.job.main()?.count === this.job.worker()?.count,
+  );
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.plan.reset());
+    inject(LessonStage).play({
+      line: () =>
+        fallbackLine({
+          phase: this.job.phase(),
+          off: !this.hasWorker(),
+          failed: !!this.job.error(),
+          worker: !!this.job.worker(),
+          main: !!this.job.main(),
+        }),
+      done: () => !this.busy() && !!this.job.main() && (this.same() || !this.canCompare()),
+      stuck: () => this.job.phase() === 'main',
+      workers: () => [{ mood: this.workerMood() }],
+    });
+  }
+
+  protected count(): void {
+    const example = this.example();
+    if (example) void this.plan.count(example, this.jobSize.limitFor(JOB_MS));
+  }
+
+  /** Without a worker that starts there is nothing to compare plan B with. */
+  private canCompare(): boolean {
+    return this.plan.supported() && !this.job.error();
+  }
+
+  private workerMood() {
+    if (!this.hasWorker() || this.job.error()) return 'gone';
+    return this.job.phase() === 'worker' ? 'busy' : 'idle';
+  }
 }

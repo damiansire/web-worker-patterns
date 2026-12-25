@@ -2,49 +2,70 @@ import { InAngular } from '../code-flavor';
 
 /** The code of `degradation.snippets.ts`, file by file, as it reads in Angular. */
 export const DEGRADATION_ANGULAR: Record<string, InAngular> = {
-  'con-plan-b.js': {
-    file: 'contador-de-primos.ts',
-    note: 'Va en un servicio, y quien lo usa no sabe qué camino tomó. También sirve con SSR: en el servidor no hay Worker.',
-    code: `import { Injectable } from '@angular/core';
-import { contarEnWorker } from './contar-en-worker';
-import { countPrimesUpTo } from './primes';
+  'main.js': {
+    file: 'cuantos-primos.ts',
+    note: 'El componente le pide la cuenta a un servicio y no se entera de cuál de los dos la hizo.',
+    code: `import { Component, inject, signal } from '@angular/core';
+import { ContadorDePrimos } from './contador-de-primos';
 
-@Injectable({ providedIn: 'root' })
-export class ContadorDePrimos {
-  async contar(limit: number): Promise<number> {
-    if (typeof Worker !== 'undefined') {
-      try {
-        return await contarEnWorker(limit); // lo ideal
-      } catch {
-        // Hay workers, pero este falló: seguimos con el plan B.
-      }
-    }
-    return countPrimesUpTo(limit); // plan B: en main, y se congela
+@Component({
+  selector: 'app-cuantos-primos',
+  template: \`
+    <button (click)="contar()">Contar</button>
+    <p>{{ total() }}</p>
+  \`,
+})
+export class CuantosPrimos {
+  private readonly contador = inject(ContadorDePrimos);
+  readonly total = signal(0);
+
+  async contar() {
+    this.total.set(await this.contador.contar(5_000_000));
   }
 }`,
   },
 
-  'contar-en-worker.js': {
-    file: 'contar-en-worker.ts',
-    note: 'Es una función suelta, igual que sin Angular: solo suma los tipos.',
-    code: `// Lo ideal: un worker, envuelto en una promesa.
-export function contarEnWorker(limit: number): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(
-      new URL('./primes.worker', import.meta.url),
-      { type: 'module' },
-    );
-    worker.onmessage = ({ data }) => {
-      worker.terminate();
-      resolve(data.count);
-    };
-    worker.onerror = (e) => {
-      e.preventDefault();
-      worker.terminate();
-      reject(new Error(e.message ?? 'el worker falló'));
-    };
-    worker.postMessage({ command: 'compute', limit });
-  });
+  'plan-b.js': {
+    file: 'contador-de-primos.ts',
+    note: 'También sirve con SSR: en el servidor puede no haber Worker.',
+    code: `import { Injectable } from '@angular/core';
+import { contarPrimos } from './primos';
+
+@Injectable({ providedIn: 'root' })
+export class ContadorDePrimos {
+  async contar(hasta: number): Promise<number> {
+    if (typeof Worker !== 'undefined') {
+      try {
+        return await this.contarEnWorker(hasta);
+      } catch {
+        // Hay workers, pero este no arrancó o falló.
+      }
+    }
+    // Plan B: la misma cuenta, aunque ocupe a main.
+    return contarPrimos(hasta);
+  }
+
+  private contarEnWorker(hasta: number) {
+    return new Promise<number>((listo, fallo) => {
+      const worker = new Worker(
+        new URL('./primos.worker', import.meta.url),
+        { type: 'module' },
+      );
+      worker.onmessage = ({ data }) => {
+        worker.terminate();
+        listo(data);
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        fallo();
+      };
+      worker.postMessage(hasta);
+    });
+  }
 }`,
   },
+
+  'primos.worker.js': 'same',
+
+  'primos.js': 'same',
 };

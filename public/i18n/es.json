@@ -355,9 +355,9 @@
       }
     },
     "13-graceful-degradation": {
-      "title": "Degradación elegante",
+      "title": "Plan B",
       "mission": "El mismo resultado, sin workers",
-      "summary": "A veces no se puede usar un worker: el navegador no lo tiene o su archivo no cargó. Para que la página funcione igual, hace falta un plan B: hacer la misma cuenta en main.",
+      "summary": "Casi todos los navegadores tienen workers, pero igual puede pasar que el tuyo no arranque: su archivo no cargó, o una regla de seguridad del sitio lo frenó. Para que la página funcione igual hace falta un plan B: que la misma cuenta la haga main.",
       "terms": [
         {
           "term": "Plan B (fallback)",
@@ -370,9 +370,13 @@
         {
           "term": "typeof Worker",
           "meaning": "la pregunta «¿este navegador tiene workers?», escrita en código."
+        },
+        {
+          "term": "onerror",
+          "meaning": "el aviso de que el worker falló o no pudo arrancar. Ahí también entra el plan B."
         }
       ],
-      "note": "La clave es que la función no sepa dónde está corriendo: recibe datos y devuelve un resultado. El worker es solo una forma de llamarla desde otro hilo, así que el plan B no repite código. Esto también pasa cuando la página se arma en el servidor, donde Worker puede no existir.",
+      "note": "La clave es que la cuenta no sepa quién la llama: recibe un número y devuelve otro. El worker es solo una forma de hacerla en otro hilo, así que el plan B no repite código. Lo mismo sirve cuando la página se arma en el servidor, donde Worker puede no existir.",
       "takeaways": {
         "title": "Puntos clave",
         "items": [
