@@ -1380,9 +1380,9 @@ export function createScene(
             scale: heldScale,
           })
           .to(main.brows, { y: 0, rotation: 0, duration: dur(0.15) }, 0)
-          // Down on the floor and out of the way: done.
+          // First down and then out of the way: right over his side there may be a window or a
+          // bubble, and it would pass behind.
           .to(block, { x: x + side, duration: dur(0.42), ease: 'power1.inOut' }, 0)
-          .to(block, { y: FLOOR_Y - 46, duration: dur(0.2), ease: 'power2.out' }, 0)
           .to(
             block,
             {
@@ -1390,10 +1390,10 @@ export function createScene(
               y: FLOOR_Y + done.y + (side === done.x ? 0 : 22),
               rotation: Math.sign(side) * 7,
               scale: Math.min(0.9, done.scale * downScale),
-              duration: dur(0.22),
-              ease: 'power2.in',
+              duration: dur(0.42),
+              ease: 'power2.out',
             },
-            dur(0.2),
+            0,
           )
           .call(() => {
             dust(x + side, FLOOR_Y + done.y - 8, 6, 70);

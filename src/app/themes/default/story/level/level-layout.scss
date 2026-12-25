@@ -57,8 +57,10 @@
     opacity: 0;
   }
 }
-/* Main is about to stop for real: an entrance would be left halfway. */
-.pp-bubble--ice .lv-line {
+/* Main is about to stop for real: an entrance would be left halfway. And when he is back, he says it
+   in that very instant. */
+.pp-bubble--ice .lv-line,
+.is-back .lv-line {
   animation: none;
 }
 /* What was said before, for whoever was still reading it. */

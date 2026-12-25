@@ -63,13 +63,22 @@
     repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.55) 0 0.35em, transparent 0.35em 1.1em),
     #cfe4f5;
 }
-/* The box, as in the scene. */
+/* The box, as in the scene. Not a gradient: it shows up in the very frame main comes back, and the
+   first time the graphics card draws one like that it takes a quarter of a second to get ready. */
 .box {
+  position: relative;
   flex: none;
   width: 1.05em;
   height: 0.95em;
   border-radius: 0.2em;
-  background: linear-gradient(var(--pp-ink-2) 66%, #f3c24f 66% 80%, var(--pp-ink-2) 80%);
+  background: var(--pp-ink-2);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 66% 0 20%;
+    background: #f3c24f;
+  }
 }
 .tap {
   position: absolute;

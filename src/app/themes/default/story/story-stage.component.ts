@@ -150,6 +150,7 @@ const PRIMES = EXAMPLES.find((e) => e.id === '04-offloading-computation')!;
             class="pp-bubble lv-bubble"
             [class.pp-bubble--violet]="line()?.who === 'worker'"
             [class.pp-bubble--ice]="line()?.who === 'note'"
+            [class.is-back]="play()?.before()?.who === 'note'"
           >
             <svg class="pp-bubble-tail lv-tail" viewBox="0 0 80 40" aria-hidden="true">
               <path d="M0 4L76 24L0 34" />
