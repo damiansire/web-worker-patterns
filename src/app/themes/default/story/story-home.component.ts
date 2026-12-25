@@ -209,7 +209,7 @@ export class StoryHomeComponent {
     afterNextRender(() => {
       const stage = this.stage().nativeElement;
       this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const scene = createScene(this.sceneHost().nativeElement, this.calm, { bare: true });
+      const scene = createScene(this.sceneHost().nativeElement, this.calm);
       this.scene = scene;
       const frame = () => this.frame(scene);
       const resize = new ResizeObserver(frame);

@@ -380,7 +380,7 @@ export class StoryIntroComponent {
     afterNextRender(() => {
       const host = this.sceneEl().nativeElement;
       const set = this.setEl().nativeElement;
-      const scene = createScene(host, this.calm, { bare: true, juggles: false });
+      const scene = createScene(host, this.calm, { juggles: false });
       const props = createProps(host, this.airEl().nativeElement, scene, this.calm);
       this.scene = scene;
       this.props = props;

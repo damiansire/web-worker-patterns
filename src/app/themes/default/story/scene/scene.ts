@@ -142,7 +142,7 @@ export interface Scene {
 }
 
 export interface SceneOptions {
-  /** They all are now. The home page and «Conocé a main» still ask for it. */
+  /** They all are now: it goes away as soon as nobody asks for it. */
   bare?: boolean;
   /**
    * What main juggles while he is free: some balls of his own and your touches (by default), only

@@ -244,7 +244,7 @@
 
 /* ─── In the drawing ─── */
 /* Nobody works here but main. */
-.in :is(.jh-slab-worker, .jh-worker-pose) {
+.in .jh-worker-pose {
   visibility: hidden;
 }
 .in-armed :is(.jh-main-arm-l, .jh-main-arm-r) {
