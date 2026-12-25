@@ -78,6 +78,8 @@ const FELT_MS = 100;
     </div>
   `,
   styles: `
+    @use '../small' as *;
+
     /* Room for the longest version: when the worker is born, nothing moves. */
     .o-note {
       min-height: 1.4em;
@@ -111,6 +113,37 @@ const FELT_MS = 100;
       input {
         order: 1;
         flex: 1 0 100%;
+      }
+    }
+    @include small {
+      .o-size {
+        flex-wrap: nowrap;
+        min-height: 44px;
+        font-size: var(--fs-label);
+      }
+      input {
+        order: 0;
+        flex: 1;
+      }
+    }
+    /* Each one with its strip under it, and the two side by side. */
+    @include lying {
+      .e-runs:not(.e-runs--short) {
+        grid-template: auto auto / repeat(2, minmax(0, 1fr));
+        grid-auto-flow: column;
+        gap: 6px 12px;
+
+        > * {
+          margin: 0;
+        }
+      }
+      default-button {
+        --e-pad: 0.3em;
+        display: grid;
+        line-height: 1.15;
+      }
+      .o-note {
+        min-height: 2.8em;
       }
     }
   `,

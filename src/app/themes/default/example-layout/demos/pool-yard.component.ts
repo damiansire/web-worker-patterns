@@ -60,6 +60,8 @@ import { placesOf } from './pool-yard.logic';
     }
   `,
   styles: `
+    @use '../small' as *;
+
     :host {
       position: relative;
       display: block;
@@ -210,6 +212,24 @@ import { placesOf } from './pool-yard.logic';
         --b: calc(var(--pitch) - 6 * var(--u));
         --near: var(--b);
         height: var(--bays-h);
+      }
+    }
+    @include standing {
+      :host {
+        --b: min(11cqw, 48px);
+        --near: min(12.4cqw, 54px);
+        --bays-h: calc(2 * var(--near) + var(--strip) + 6px);
+        --line-y: calc(var(--bays-h) + 9px);
+      }
+    }
+    @include lying {
+      :host {
+        --w: var(--e-toy);
+        --gap: 6px;
+        --b: calc(var(--w) / 8 - 2px);
+        --near: min(calc(var(--bay) * 0.62), calc((100vh - 282px) / 2));
+        --bays-h: calc(2 * var(--near) + var(--strip) + 6px);
+        --line-y: calc(var(--bays-h) + 9px);
       }
     }
     @media (prefers-reduced-motion: reduce) {

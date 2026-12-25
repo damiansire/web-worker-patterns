@@ -55,6 +55,8 @@ const MOST = 32;
     </p>
   `,
   styles: `
+    @use '../small' as *;
+
     .k-docks {
       display: grid;
       gap: 12px;
@@ -86,6 +88,22 @@ const MOST = 32;
       .k-dock {
         grid-template: 'truck truck' auto 'run ms' auto / auto minmax(0, 1fr);
         gap: 12px 14px;
+      }
+    }
+    @include lying {
+      .k-docks {
+        --e-pad: 0.3em;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .k-dock {
+        grid-template: 'truck' auto 'run' auto 'ms' auto / minmax(0, 1fr);
+        gap: 6px;
+        text-align: center;
+
+        default-button {
+          display: grid;
+        }
       }
     }
   `,

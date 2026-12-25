@@ -82,6 +82,8 @@ const FELT_MS = 100;
     </div>
   `,
   styles: `
+    @use '../small' as *;
+
     .o-scene {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -197,6 +199,31 @@ const FELT_MS = 100;
       .has-bridge .o-clock {
         grid-template-columns: 58px minmax(0, 1fr);
         gap: 8px;
+      }
+    }
+    @include standing {
+      .has-bridge {
+        gap: 8px;
+      }
+      .has-bridge .o-clock {
+        grid-template-columns: 64px minmax(0, 1fr);
+      }
+    }
+    /* The bridge to the right, as tall as there is room for, and the clocks one over the other. */
+    @include lying {
+      .has-bridge {
+        --bridge: min(56cqw, calc((100vh - 216px) * 1.86));
+        grid-template: 'main bridge' 1fr 'worker bridge' 1fr / minmax(0, 1fr) var(--bridge);
+        gap: 6px 10px;
+      }
+      .o-bridge {
+        width: auto;
+        justify-self: stretch;
+      }
+      .has-bridge .o-clock {
+        grid-template-columns: 58px minmax(0, 1fr);
+        gap: 6px;
+        line-height: 1.2;
       }
     }
   `,

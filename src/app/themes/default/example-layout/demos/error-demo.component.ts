@@ -78,7 +78,7 @@ const BOXES = [
       </ul>
       <p class="e-sub x-raw">
         @if (rawError(); as raw) {
-          El error, como lo da el navegador: <br /><code>{{ raw }}</code>
+          El error crudo: <code>{{ raw }}</code>
         }
       </p>
       <div class="x-wait">
@@ -91,6 +91,8 @@ const BOXES = [
     </div>
   `,
   styles: `
+    @use '../small' as *;
+
     .x-lab {
       display: grid;
       grid-template: 'boxes wait' auto 'raw wait' auto / minmax(0, 1fr) auto;
@@ -209,6 +211,91 @@ const BOXES = [
           width: auto;
           text-align: start;
         }
+      }
+    }
+    @include standing {
+      .x-lab,
+      .x-boxes {
+        gap: 8px;
+      }
+      li {
+        --e-pad: 0.35em;
+        grid-template-columns: 9.7em minmax(0, 1fr);
+        gap: 7px;
+      }
+      .x-name {
+        gap: 0.35em;
+        width: auto;
+
+        svg {
+          width: 2.2em;
+        }
+      }
+      .x-heard p {
+        gap: 0.3em;
+      }
+      .x-raw {
+        min-height: 2.8em;
+      }
+      .x-wait default-patience-clock {
+        width: 66px;
+      }
+    }
+    /* The three boxes side by side, and under each one what main got to know. */
+    @include lying {
+      .x-lab {
+        grid-template: 'boxes boxes' auto 'wait raw' auto / auto minmax(0, 1fr);
+        gap: 6px 12px;
+      }
+      .x-boxes {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      li {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        gap: 4px;
+        font-size: var(--fs-label);
+      }
+      .x-name {
+        justify-content: center;
+        width: auto;
+      }
+      .x-heard {
+        align-content: start;
+        min-height: 5.4em;
+        border: 0;
+      }
+      .x-heard p {
+        display: block;
+      }
+      .x-mark:has(> :empty) {
+        display: none;
+      }
+      .x-wait {
+        --e-pad: 0.45em;
+        grid-template-columns: auto auto;
+        justify-items: start;
+        gap: 2px 8px;
+
+        b {
+          grid-column: 1 / -1;
+          width: auto;
+          font-size: var(--fs-label);
+        }
+        default-patience-clock {
+          grid-row: auto;
+          order: 1;
+          width: 56px;
+        }
+        default-button {
+          order: 2;
+        }
+      }
+      .x-raw {
+        align-self: center;
+        min-height: 0;
+        line-height: 1.25;
       }
     }
   `,

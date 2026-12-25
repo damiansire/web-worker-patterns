@@ -77,6 +77,8 @@ const MISS_MS = 1300;
     </div>
   `,
   styles: `
+    @use '../small' as *;
+
     /* As wide as its longest name: the bars do not move when it changes. */
     default-button {
       min-width: 7.75em;
@@ -96,6 +98,19 @@ const MISS_MS = 1300;
       /* Out of a bar that has no room for it. */
       &.is-beside {
         justify-content: flex-end;
+      }
+    }
+    @include lying {
+      :host {
+        --side: clamp(160px, 34cqw, 210px);
+      }
+      default-lesson-bar {
+        --bar-tall: 28px;
+        --bar-text: 4.3em;
+      }
+      .t-what {
+        inset: 0 0.25em;
+        white-space: nowrap;
       }
     }
   `,

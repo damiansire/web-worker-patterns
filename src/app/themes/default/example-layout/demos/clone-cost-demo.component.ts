@@ -31,10 +31,16 @@ const MOST = WAYS[WAYS.length - 1].pieces;
     <div class="c-toy">
       <div class="c-ways">
         @for (way of ways; track way.pieces) {
-          <default-button variant="main" [disabled]="svc.running()" (pressed)="measure(way.pieces)">
-            {{ way.name }}
-          </default-button>
-          <b>{{ time(way.pieces) }}</b>
+          <div class="c-way">
+            <default-button
+              variant="main"
+              [disabled]="svc.running()"
+              (pressed)="measure(way.pieces)"
+            >
+              {{ way.name }}
+            </default-button>
+            <b>{{ time(way.pieces) }}</b>
+          </div>
         }
       </div>
       <wwp-clone-cost-chart [curves]="svc.curves()" [ruler]="svc.ruler()" [heaviest]="heaviest" />
@@ -44,6 +50,8 @@ const MOST = WAYS[WAYS.length - 1].pieces;
     </p>
   `,
   styles: `
+    @use '../small' as *;
+
     .c-toy {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
@@ -51,21 +59,65 @@ const MOST = WAYS[WAYS.length - 1].pieces;
     }
     .c-ways {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 3.8em;
-      gap: 12px 16px;
       align-content: center;
+      gap: 12px;
+    }
+    .c-way {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 3.8em;
       align-items: center;
+      gap: 0 16px;
+    }
+    default-button {
+      display: grid;
     }
     b {
+      min-height: 1.45em;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
+    /* The three side by side, each one with its time under it. */
     @container e-demo (max-width: 560px) {
       .c-toy {
         grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
       }
       .c-ways {
-        gap: 8px 16px;
+        --e-pad: 0.3em;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .c-way {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 1fr auto;
+        align-items: stretch;
+        gap: 4px;
+        line-height: 1.2;
+        text-align: center;
+      }
+    }
+    @include standing {
+      wwp-clone-cost-chart {
+        --cc-tall: clamp(5em, 100vh - 548px, 12em);
+      }
+    }
+    @include lying {
+      .c-toy {
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 10px;
+      }
+      .c-ways {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+      }
+      .c-way {
+        grid-template: auto / minmax(0, 1fr) 3.4em;
+        align-items: center;
+        gap: 6px;
+        text-align: start;
+      }
+      wwp-clone-cost-chart {
+        --cc-tall: calc(100vh - 264px);
       }
     }
   `,

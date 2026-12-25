@@ -59,7 +59,7 @@ const PER_ROW = 8;
           </default-button>
         }
       </div>
-      <p class="e-sub">
+      <p class="e-sub w-note" [class.is-over]="svc.last()">
         @if (svc.supported()) {
           Esto necesita un permiso del servidor. Si recién empezás, salteátelo.
         } @else {
@@ -69,6 +69,8 @@ const PER_ROW = 8;
     </div>
   `,
   styles: `
+    @use '../small' as *;
+
     .w-wall {
       display: grid;
       grid-template-columns: repeat(${2 * PER_ROW + 1}, minmax(0, 1fr));
@@ -125,6 +127,48 @@ const PER_ROW = 8;
       .w-foot {
         flex-direction: column;
         align-items: flex-start;
+      }
+    }
+    /* Before the first round the note, and then the button in its place. */
+    @include small {
+      .w-wall {
+        gap: 4px;
+
+        span {
+          height: 1.9em;
+        }
+      }
+      .w-foot {
+        display: grid;
+        align-items: center;
+
+        > * {
+          grid-area: 1 / 1;
+        }
+      }
+      .w-why {
+        z-index: 1;
+      }
+      .w-note.is-over {
+        visibility: hidden;
+      }
+    }
+    @include lying {
+      .w-wall {
+        grid-column: 1;
+        gap: 3px;
+      }
+      .w-foot {
+        grid-column: 1;
+      }
+      .e-runs {
+        grid-area: 1 / 2 / span 2;
+      }
+      .pp-callout + .w-wall + .e-runs {
+        grid-row: 2 / span 2;
+      }
+      default-lesson-bar {
+        --bar-text: 4.1em;
       }
     }
     @media (prefers-reduced-motion: reduce) {

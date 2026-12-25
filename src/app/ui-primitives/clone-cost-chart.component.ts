@@ -40,7 +40,7 @@ import { formatTime } from '../core/utils/format-time';
     }
     svg {
       width: 100%;
-      height: 12em;
+      height: var(--cc-tall, 12em);
       overflow: visible;
       border-bottom: 1.5px solid var(--ink);
       border-left: 1.5px solid var(--ink);
@@ -81,7 +81,7 @@ import { formatTime } from '../core/utils/format-time';
     .cc-y {
       display: flex;
       justify-content: space-between;
-      gap: 1.2em;
+      gap: 0.8em;
     }
     .cc-y {
       justify-content: start;

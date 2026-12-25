@@ -37,7 +37,7 @@ const JOB_MS = 1700;
         Hacé de cuenta que el worker no arranca
       </label>
     </div>
-    <div>
+    <div class="f-runs">
       @for (row of rows(); track row.name) {
         <div class="f-run">
           <b>{{ row.name }}</b>
@@ -49,6 +49,8 @@ const JOB_MS = 1700;
     <p class="e-sub">Cada rayita es un cuadro que la página alcanzó a dibujar.</p>
   `,
   styles: `
+    @use '../small' as *;
+
     .f-ask {
       display: flex;
       flex-wrap: wrap;
@@ -104,6 +106,41 @@ const JOB_MS = 1700;
       }
       span {
         text-align: right;
+      }
+    }
+    @include standing {
+      .f-run {
+        row-gap: 2px;
+      }
+      .f-run + .f-run {
+        margin-top: 6px;
+      }
+      span {
+        min-height: 1.85em;
+        padding-block: 0.1em;
+      }
+    }
+    @include lying {
+      .f-ask {
+        flex-wrap: nowrap;
+        gap: 14px;
+        line-height: 1.2;
+      }
+      .f-runs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .f-run {
+        grid-template: 'name' auto 'strip' auto 'found' auto / minmax(0, 1fr);
+        gap: 4px;
+      }
+      .f-run + .f-run {
+        margin: 0;
+      }
+      span {
+        min-width: 0;
+        text-align: start;
       }
     }
   `,

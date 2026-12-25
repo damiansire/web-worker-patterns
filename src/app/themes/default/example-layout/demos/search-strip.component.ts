@@ -54,6 +54,8 @@ const LATE = 78;
     </div>
   `,
   styles: `
+    @use '../small' as *;
+
     :host {
       display: block;
       container: s-strip / inline-size;
@@ -149,6 +151,12 @@ const LATE = 78;
 
       &.is-yours {
         background: var(--pp-gold);
+      }
+    }
+    @include lying {
+      .s-typed,
+      .s-track {
+        height: 1.85em;
       }
     }
     @media (prefers-reduced-motion: reduce) {

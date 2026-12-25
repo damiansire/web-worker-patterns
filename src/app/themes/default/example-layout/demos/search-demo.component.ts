@@ -86,6 +86,8 @@ const WAYS: { keep: Keep; name: string }[] = [
     </div>
   `,
   styles: `
+    @use '../small' as *;
+
     .q-all {
       display: grid;
       gap: 10px;
@@ -235,6 +237,60 @@ const WAYS: { keep: Keep; name: string }[] = [
         }
         default-search-strip {
           margin-top: 4px;
+        }
+      }
+    }
+    @include small {
+      .q-all {
+        gap: 8px;
+      }
+      .q-box,
+      input {
+        height: 44px;
+      }
+      .q-found {
+        gap: 0.6em;
+        height: 5.3em;
+        padding: 0.2em 0.8em;
+      }
+      .q-picture {
+        width: 4.2em;
+        height: 4.2em;
+      }
+    }
+    /* Each button next to its strip. */
+    @include standing {
+      .q-ways {
+        gap: 8px;
+
+        > div {
+          display: grid;
+          grid-template-columns: 7.8em minmax(0, 1fr);
+          align-items: end;
+          gap: 10px;
+        }
+      }
+    }
+    @include lying {
+      .q-all {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 14px;
+      }
+      .q-found {
+        flex-direction: column;
+        justify-content: center;
+        height: auto;
+        min-height: 8em;
+      }
+      .q-list {
+        justify-items: center;
+      }
+      .q-ways {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+
+        > div {
+          display: block;
         }
       }
     }

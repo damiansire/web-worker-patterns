@@ -94,13 +94,16 @@ const PAINTED: Name = { short: 'con bigotes', long: 'La foto que main pintó' };
     </svg>
   `,
   styles: `
+    @use '../small' as *;
+
     :host {
       position: relative;
       display: block;
+      --all: 100cqw;
       --gap: 8px;
       --who: 1.5em;
       --name: 1.7em;
-      --w: calc((100cqw - 2 * var(--gap)) / 3);
+      --w: calc((var(--all) - 2 * var(--gap)) / 3);
       --h: calc(var(--w) * 0.7);
       --main-x: 0px;
       --worker-x: 0px;
@@ -324,19 +327,19 @@ const PAINTED: Name = { short: 'con bigotes', long: 'La foto que main pintó' };
         visibility: hidden;
       }
     }
-    /* A phone lying down: the two rows and the buttons, as close as they fit. */
+    /* A window that is not tall: the two rows and the buttons, as close as they fit. */
     @media (max-height: 760px) {
       :host {
-        --w: min(calc((100cqw - 2 * var(--gap)) / 3), 9em);
-        --worker-x: calc(100cqw - 3 * var(--w) - 2 * var(--gap));
+        --w: min(calc((var(--all) - 2 * var(--gap)) / 3), 9em);
+        --worker-x: calc(var(--all) - 3 * var(--w) - 2 * var(--gap));
       }
     }
     @container e-demo (min-width: 640px) {
       :host {
         --mid: calc(120 * var(--e-u));
         --gap: calc(10 * var(--e-u));
-        --w: min(calc((100cqw - var(--mid) - 4 * var(--gap)) / 6), calc(176 * var(--e-u)));
-        --worker-x: calc(100cqw - 3 * var(--w) - 2 * var(--gap));
+        --w: min(calc((var(--all) - var(--mid) - 4 * var(--gap)) / 6), calc(176 * var(--e-u)));
+        --worker-x: calc(var(--all) - 3 * var(--w) - 2 * var(--gap));
         --worker-y: var(--main-y);
         height: calc(var(--who) + var(--h) + var(--name));
       }
@@ -347,6 +350,23 @@ const PAINTED: Name = { short: 'con bigotes', long: 'La foto que main pintó' };
         50% {
           transform: translateY(-28%) scale(1.06);
         }
+      }
+    }
+    @include standing {
+      :host {
+        --h: calc(var(--w) * 0.58);
+      }
+    }
+    @include lying {
+      :host {
+        --all: var(--e-toy);
+        --gap: 6px;
+        --name: 2.5em;
+        --h: min(calc(var(--w) * 0.7), calc((100vh - 248px) / 2));
+      }
+      /* The longest names take two lines. */
+      .t-place {
+        line-height: 1.1;
       }
     }
     @media (prefers-reduced-motion: reduce) {

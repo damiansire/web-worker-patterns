@@ -81,8 +81,15 @@ const WAYS: { way: Way; name: string }[] = [
     </div>
   `,
   styles: `
+    @use '../small' as *;
+
     default-lesson-bar {
       --bar-tall: var(--e-tall);
+    }
+    @include lying {
+      default-lesson-bar {
+        --bar-tall: 32px;
+      }
     }
   `,
 })
