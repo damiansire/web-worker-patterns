@@ -1,0 +1,243 @@
+/*
+ * How the drawings of `six.art.ts` are painted: what the scene doesn't have, what is drawn on each
+ * box, the scissors and the bin. Not encapsulated, like the rest of "Seis cajas".
+ */
+.six :is(.six-wall, .six-tube, .six-mouth, .six-can, .six-steel, .six-ring, .six-pivot, .six-lump) {
+  stroke: var(--ink);
+  stroke-width: 3.2;
+}
+.six-wall {
+  fill: #e9d9c4;
+}
+.six-brick {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  opacity: 0.35;
+}
+.six-crease {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.six-slot,
+.six-mouth {
+  fill: var(--pp-ink-2);
+}
+.six-tube,
+.six-lump {
+  fill: var(--pp-violet-2);
+}
+.six-mouth-at {
+  transition: scale 0.16s cubic-bezier(0.3, 1.9, 0.6, 1);
+}
+.is-sucking .six-mouth-at {
+  scale: 1.16;
+}
+.six-rope {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+/* The cable of the page: whatever hangs from it can't leave main's room. */
+.six-cable path {
+  fill: none;
+}
+.six-cable-ink {
+  stroke: var(--ink);
+  stroke-width: 11;
+}
+.six-cable-in {
+  stroke: #7db4e3;
+  stroke-width: 5.5;
+}
+.six-plug {
+  fill: #7db4e3;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.six-piece {
+  rect {
+    fill: var(--pp-ink-2);
+    stroke: var(--ink);
+    stroke-width: 2.6;
+  }
+  path {
+    stroke: #f3c24f;
+    stroke-width: 5;
+    stroke-linecap: butt;
+  }
+}
+.six-mail {
+  rect {
+    fill: #fffdf8;
+    stroke: var(--ink);
+    stroke-width: 3.2;
+  }
+  path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.4;
+  }
+}
+.six-confetti {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+/* ─── The drawing on a box ─── */
+.six-paper {
+  fill: #fffdf8;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.six-thin {
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  fill: none;
+}
+rect.six-thin[fill] {
+  fill: revert-layer;
+}
+.six-letter,
+.six-words {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.six-letter {
+  font-size: 19px;
+  fill: var(--ink);
+}
+.six-words {
+  fill: #fffdf8;
+}
+.six-arrow {
+  fill: none;
+  stroke: #f3c24f;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* One piece, of metal: it can't be cut. */
+.six-solid {
+  .jh-block-face {
+    fill: #b4c1cb;
+  }
+  .jh-block-side {
+    fill: #7f8d98;
+  }
+  .jh-strap {
+    fill: #8d9ba6;
+  }
+  .six-words {
+    fill: var(--ink);
+  }
+}
+.six-arrow--ink {
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+.six-rivet {
+  fill: #e6edf2;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+/* ─── The scissors and the bin ─── */
+.six-shadow {
+  fill: var(--ink);
+  opacity: 0.14;
+}
+.six-steel {
+  fill: #dfe6eb;
+}
+.six-arm-ink,
+.six-arm {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+.six-arm {
+  stroke: var(--pp-peach-2);
+  stroke-width: 7;
+}
+.six-ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 12;
+}
+.six-ring + .six-ring,
+.six-hole {
+  stroke: var(--pp-peach-2);
+  stroke-width: 6;
+}
+.six-pivot {
+  fill: #f3c24f;
+}
+.six-blade {
+  transform-origin: 0 0;
+  transition: transform 0.12s ease-out;
+}
+.six-blade--l {
+  transform: rotate(-9deg);
+}
+.six-blade--r {
+  transform: rotate(9deg);
+}
+:is(.is-open, .is-over > default-six-art) .six-blade--l {
+  transform: rotate(-24deg);
+}
+:is(.is-open, .is-over > default-six-art) .six-blade--r {
+  transform: rotate(24deg);
+}
+.is-shut .six-blade--l {
+  transform: rotate(-1deg);
+}
+.is-shut .six-blade--r {
+  transform: rotate(1deg);
+}
+.is-stuck .six-blade--l {
+  transform: rotate(-17deg);
+}
+.is-stuck .six-blade--r {
+  transform: rotate(17deg);
+}
+.six-can {
+  fill: #c9d3da;
+}
+.six-can--lid {
+  fill: #dfe6eb;
+}
+.six-lid {
+  transform-origin: -40px -70px;
+  transition: transform 0.16s ease-out;
+}
+:is(.is-open, .is-over > default-six-art) .six-lid {
+  transform: rotate(-58deg);
+}
+.is-hit {
+  animation: six-shake 0.32s linear;
+}
+@keyframes six-shake {
+  25% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+  75% {
+    transform: rotate(-2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-hit {
+    animation: none;
+  }
+  .six-blade,
+  .six-lid,
+  .six-mouth-at {
+    transition: none;
+  }
+}

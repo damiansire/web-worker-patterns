@@ -238,7 +238,7 @@ const readSound = () => {
       }
     </ng-template>
   `,
-  styleUrls: ['../scene/scene.scss', './six-boxes.component.scss'],
+  styleUrls: ['../scene/scene.scss', './six.art.scss', './six-boxes.component.scss'],
 })
 export class SixBoxesComponent {
   protected readonly themeId = inject(ThemeService).activeId;
