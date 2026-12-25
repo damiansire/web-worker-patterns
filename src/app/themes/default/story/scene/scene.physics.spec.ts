@@ -1,4 +1,4 @@
-import { jugglePoint, MAX_STEP, seeded, spring, stepSprings } from './scene.physics';
+import { jugglePoint, MAX_STEP, seeded, spread, spring, stepSprings } from './scene.physics';
 
 describe('scene physics', () => {
   it('un resorte golpeado oscila y vuelve a su objetivo', () => {
@@ -43,5 +43,19 @@ describe('scene physics', () => {
     const end = jugglePoint(0.9999);
     const start = jugglePoint(1.0001);
     expect(Math.hypot(end.x - start.x, end.y - start.y)).toBeLessThan(1);
+  });
+
+  it('las marcas de muchos toques en el mismo lugar se leen todas, y quedan cerca', () => {
+    const marks = spread(
+      Array.from({ length: 9 }, () => ({ x: 470, y: 380 })),
+      32,
+    );
+    expect(marks[0]).toEqual({ x: 470, y: 380 });
+    marks.forEach((a, i) => {
+      expect(Math.hypot(a.x - 470, a.y - 380)).toBeLessThan(90);
+      marks.slice(i + 1).forEach((b) => {
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(32);
+      });
+    });
   });
 });

@@ -1,0 +1,94 @@
+import { PRIMES_BOX } from '../scene/scene.box';
+import { comparedToMain, secs, times } from '../story.taps';
+import { callTheWorker, LevelScript, SHORT_MS, theBoxFalls, theWorkerDoesIt } from './level.beats';
+import { LevelPlay } from './level.play';
+
+/** "Main y su malabar": the same box, on main and on a worker. */
+export function prologue(): LevelScript {
+  /** How far main got: the worker is asked for exactly that. */
+  let limit = 0;
+  let mainMs = 0;
+
+  return {
+    missing: 'Te falta una estrella: tocame con la caja puesta.',
+    goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
+
+    opening: (play) => play.say('main', 'Atiendo tus clics, corro el código y dibujo.'),
+
+    async happens(play, again) {
+      const work = await theBoxFalls(play, {
+        ask: 'Esa caja es un trabajo pesado. Soltala y tocame.',
+        note: 'Main está ocupado y la página no contesta. ¡Tocalo!',
+        again,
+      });
+      limit = work.limit;
+      mainMs = work.ms;
+      const n = work.taps.length;
+      play.scene.marks(work.taps.flatMap((tap) => tap.spot ?? []));
+      const told = play.say(
+        'main',
+        n
+          ? `Volví. Me tocaste ${times(n)} y no te contesté.`
+          : 'Volví. Con la caja puesta no me tocaste.',
+      );
+      await play.scene.thaw();
+      if (n) play.win('saw');
+      await told;
+      if (again) return play.scene.marks([]);
+      await play.say(
+        'main',
+        n ? 'Vos lo hiciste bien. Yo no estaba.' : `Estuve ${secs(mainMs)} sin atender a nadie.`,
+      );
+      play.scene.marks([]);
+      await play.say('main', 'Soy un hilo: hago una cosa por vez.');
+    },
+
+    async solved(play) {
+      await callTheWorker(play, 'Golpeá la puerta: ahí atrás hay un worker.');
+      await play.say('worker', 'Soy otro hilo. Dame la misma caja.');
+      const work = await theWorkerDoesIt(play, limit, 'Tocame ahora, mientras él cuenta.');
+      await play.say('worker', `Listo. ${comparedToMain(work.ms, mainMs)}`);
+      const n = work.taps.length;
+      play.win('fixed');
+      await play.say(
+        'main',
+        n ? `Y yo te contesté ${times(n)}, al toque.` : 'Y yo seguí libre: tu página no se trabó.',
+      );
+      await play.scene.workerLeave();
+    },
+
+    chooses: (play) => heavyAgain(play, limit),
+  };
+}
+
+/** Another heavy box. On main it hurts again, for real; on a worker it doesn't. */
+async function heavyAgain(play: LevelPlay, known: number): Promise<void> {
+  // Without a first round in this visit, any number that is heavy enough will do.
+  const limit = Math.round((known || 3_000_000) / 2);
+  for (;;) {
+    play.hang(PRIMES_BOX);
+    play.show('main', 'Viene otra igual de pesada. ¿Quién la hace?');
+    const who = await play.ask(
+      { id: 'main', label: 'Main', who: 'main' },
+      { id: 'worker', label: 'Un worker', who: 'worker' },
+    );
+    if (who === 'worker') {
+      await play.scene.workerEnter();
+      await play.scene.handToWorker();
+      play.win('knows');
+      const told = play.say('worker', '¡Esa es mía! Y main te sigue atendiendo.');
+      const work = await play.workerWorks(limit);
+      if ('ms' in work) {
+        await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);
+        play.scene.celebrate('worker');
+      } else await play.scene.fumble();
+      await told;
+      await play.scene.workerLeave();
+      return;
+    }
+    await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
+    const told = play.say('main', 'Uf. Otra vez te dejé esperando.');
+    await play.scene.thaw();
+    await told;
+  }
+}

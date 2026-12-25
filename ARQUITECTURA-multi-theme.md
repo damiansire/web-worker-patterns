@@ -497,13 +497,14 @@ reales, `ExampleLayoutController`, progreso de `core/domain/learning`). Adentro 
 la misma regla del repo: **la regla se escribe como lógica pura y la pantalla solo la dibuja**.
 
 Cómo se ve ("papel y tinta"): el shell pone la barra de arriba y el índice de niveles al costado
-(los capítulos como carpetas; reemplazó al mapa el 2026-11-20). Cada nivel es una charla en una escena:
-main pregunta, lo que se le contesta son los botones y quien hizo el trabajo cuenta cómo le fue, en un
-globo a su lado (con lugar, adentro del escenario; si no, justo debajo). Congelado, main no puede
-hablar: el globo es de hielo. Al terminar se le pregunta por qué, y esa respuesta es lo que deja el
-nivel. Debajo, la cinta de hilos; al costado, el código que se arma paso a paso y las estrellas como
-lista de metas. Los colores nombran cosas:
-durazno es main, violeta el worker, verde lo que anda y rojo lo que traba. Las piezas (tarjeta,
+(los capítulos como carpetas; reemplazó al mapa el 2026-11-20). Cada nivel es una charla en una escena que
+sigue sola: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
+se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede
+hablar el que avisa es un cartel. Al volver, cada toque dice cuánto esperó. Después entra un worker, hace
+la misma caja y main contesta al toque; y al final viene otra y hay que elegir a quién dársela. Debajo,
+dos barras con lo que hizo cada hilo, medido. Las tres estrellas van junto al título, y el código llega al
+terminar, entero y quieto. Los colores nombran cosas: durazno es main, violeta el worker, verde seguir y
+rojo lo que salió mal. Las piezas (tarjeta,
 botón, etiqueta, aviso, casilla) son clases globales `pp-*` de `themes/default/styles/_theme.scss`;
 los dibujos son relleno plano con borde de tinta, sin degradados.
 
@@ -523,40 +524,47 @@ registry (`angular-code.ts`) para no pesar en la carga inicial.
 ```
 themes/default/story/
 ├── story.levels.ts          # qué niveles hay, en qué orden, cuál destraba a cuál
-├── story.stars.ts           # las tres estrellas por nivel y el reto de cada uno
+├── story.stars.ts           # las tres estrellas, las mismas en todos los niveles
 ├── story.save.ts            # el guardado propio del juego (lee sin confiar, nunca tira)
-├── story.threads.logic.ts   # la cinta "Hilos del navegador"
+├── story.taps.ts            # tus toques, lo que esperó cada uno y las dos barras de hilos
+├── story.pace.ts            # el ritmo de la charla, con una pausa que le para el reloj
 ├── story.intro.logic.ts     # el nivel de entrada: la charla con main, su fila, pintar
 ├── story.music.logic.ts     # la música como partitura
 │      └─ todo lo de arriba: sin Angular ni DOM, con su `*.spec.ts` sin TestBed
-├── story.scripts.ts         # el guion de cada nivel: qué corre dónde (trabajo real) y su código
-├── story.parts.ts           # la ficha «¿Qué es cada cosa?»: cada cosa de la pantalla, explicada
+├── level/                   # un nivel con guion
+│   ├── level.play.ts        # el motor: la charla, las rondas y el trabajo de verdad
+│   ├── level.beats.ts       # lo que tienen en común: te pasa, se arregla, elegís
+│   ├── level.<nivel>.ts     # el guion de cada uno; se lee como una obra
+│   ├── level.words|code|parts.ts # las palabras que se explican, el código y la ayuda
+│   └── level-*.component.ts # «tu página», las barras, el código, la ayuda: solo dibujan
 ├── story-progress.service.ts# signals + localStorage sobre levels/stars/save; arma el índice
 ├── scene/                   # el motor de la escena (SVG + GSAP + resortes): solo actúa
-└── story-*.component.ts     # portada, nivel, intro, cinta: solo dibujan
+└── story-*.component.ts     # portada, nivel, intro: solo dibujan
 ```
 
 Cómo se reparten las responsabilidades en un nivel:
 
-| Pieza                       | Sabe                                                                                | No sabe                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `scene/scene.ts`            | actuar: caer, congelarse, atajar, festejar; avisa lo que pasa (`onCue`, `onJuggle`) | qué nivel es, qué se calcula, si se ganó                                         |
-| `story.scripts.ts`          | qué trabajo real corre en cada camino y qué muestra la escena; mide el reto         | cómo se dibuja ni dónde se guarda                                                |
-| `story-stage.component.ts`  | cablear guion ↔ escena ↔ cinta ↔ código ↔ progreso                                  | reglas (las pide a la lógica pura)                                               |
-| `story-progress.service.ts` | guardar y exponer como signals                                                      | las reglas de estrellas y destrabe (son de `story.stars.ts` / `story.levels.ts`) |
+| Pieza                       | Sabe                                                                                    | No sabe                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `scene/scene.ts`            | actuar: caer, abrazar la caja, atajar, festejar; avisa lo que pasa (`onCue`, `onTouch`) | qué nivel es, qué se calcula, si se ganó                                         |
+| `level/level.<nivel>.ts`    | qué se dice y en qué orden, y qué estrella se gana dónde                                | cómo se mide, cómo se dibuja ni dónde se guarda                                  |
+| `level/level.play.ts`       | correr el trabajo de verdad, medirlo y llevar la cuenta de los toques                   | qué dice cada nivel, cómo se dibuja                                              |
+| `story-stage.component.ts`  | cablear guion ↔ escena ↔ «tu página» ↔ barras ↔ código ↔ progreso                       | reglas (las pide a la lógica pura)                                               |
+| `story-progress.service.ts` | guardar y exponer como signals                                                          | las reglas de estrellas y destrabe (son de `story.stars.ts` / `story.levels.ts`) |
 
 Reglas del juego que son tests, no prosa:
 
 - Un nivel se supera recorriendo su camino `pattern`; eso destraba el siguiente con escena
   (`story.levels.spec.ts`).
-- Cada nivel con guion da tres estrellas: superarlo, ver todos sus caminos y cumplir su reto. Los
-  caminos que `story.stars.ts` declara tienen que ser los del guion (`story.stars.spec.ts` lo
-  vigila: si se desfasan, falla).
+- Todos los niveles con guion dan las mismas tres estrellas: lo viste, lo arreglaste y sabés cuándo
+  usarlo. Ninguna premia ser rápido. Un guardado viejo no pierde ninguna (`story.stars.spec.ts`).
+- Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): sólo esperan a quien juega
+  para soltar la caja y para elegir, ningún globo pasa de doce palabras y equivocarse no cierra nada.
 - El guardado se lee sin confiar: uno roto, viejo o editado a mano arranca de cero y lo que no se
   reconoce se descarta (`story.save.spec.ts`), igual que el progreso neutral.
 
-Sumar un nivel con escena: su guion en `story.scripts.ts`, su entrada en `SCENES`
-(`story.levels.ts`) y sus metas en `GOALS` (`story.stars.ts`). El índice, el progreso y las
+Sumar un nivel con escena: su guion en `level/` (y en `LEVEL_SCRIPTS`), su código en `level.code.ts`,
+su entrada en `SCENES` (`story.levels.ts`) y sus metas en `GOALS` (`story.stars.ts`). El índice, el progreso y las
 estrellas lo toman solos.
 
 ---

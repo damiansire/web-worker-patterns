@@ -15,11 +15,13 @@ export interface LevelAudio {
   /** Un efecto de sonido. */
   cue(cue: AudioCue): void;
   setMuted(muted: boolean): void;
+  /** The level is on pause, or nobody is watching: it goes silent, and later goes on from there. */
+  hold(on: boolean): void;
   destroy(): void;
 }
 
 /** Los efectos: los de la escena, más los de la pantalla. */
-export type AudioCue = SceneCue | { kind: 'choose' } | { kind: 'win' };
+export type AudioCue = SceneCue | { kind: 'choose' } | { kind: 'win' } | { kind: 'ice' };
 
 const LOOKAHEAD_S = 0.12;
 const TICK_MS = 25;
@@ -32,6 +34,7 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
   if (!Ctx) return null;
   const ctx = new Ctx();
   let isMuted = muted;
+  let held = false;
   const master = ctx.createGain();
   master.gain.value = muted ? 0 : 0.7;
   master.connect(ctx.destination);
@@ -45,7 +48,7 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
   // El navegador no deja sonar hasta que la persona toca algo. Si se llegó con
   // un clic (desde el índice) ya se puede; si no, arranca con el primer toque.
   const unlock = () => {
-    if (ctx.state === 'suspended' && !isMuted) void ctx.resume();
+    if (ctx.state === 'suspended' && !isMuted && !held) void ctx.resume();
   };
   addEventListener('pointerdown', unlock, true);
   addEventListener('keydown', unlock, true);
@@ -223,10 +226,15 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
         // Silbido de caída de dibujo animado.
         tone('sine', 1500, t, 0.18, 0.42, sfxBus, -0.2, 320);
         break;
-      case 'thaw':
-        // Hielo que se quiebra y un "brrr".
-        hiss(t, 0.35, 0.25, 'highpass', 3000);
-        for (let i = 0; i < 6; i++) tone('square', 120, t + 0.05 + i * 0.045, 0.06, 0.035, sfxBus);
+      case 'ice':
+        // The ice of the page breaks: a crack, and the pieces.
+        hiss(t, 0.32, 0.18, 'highpass', 3000);
+        [2093, 2637, 3520].forEach((f, i) =>
+          tone('sine', f, t + 0.05 + i * 0.06, 0.09, 0.22, sfxBus, 0.3),
+        );
+        break;
+      case 'knock':
+        for (const at of [t, t + 0.16]) tone('triangle', 210, at, 0.5, 0.07, sfxBus, 0.5, 130);
         break;
       case 'door':
         tone('sawtooth', 170, t, 0.07, 0.35, sfxBus, 0.6, 240);
@@ -274,7 +282,12 @@ export function createLevelAudio(muted: boolean): LevelAudio | null {
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);
       master.gain.setTargetAtTime(m ? 0 : 0.7, now, 0.05);
-      if (!m) void ctx.resume();
+      if (!m && !held) void ctx.resume();
+    },
+    hold(on) {
+      held = on;
+      if (on) void ctx.suspend();
+      else if (!isMuted) void ctx.resume();
     },
     destroy() {
       clearTimeout(timer);

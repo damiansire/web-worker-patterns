@@ -1,4 +1,3 @@
-import { SCRIPTS } from './story.scripts';
 import {
   countStars,
   GOALS,
@@ -29,11 +28,9 @@ const OLD: Record<keyof typeof GOALS, { paths: string[]; goal: string }> = {
 };
 
 describe('story stars', () => {
-  it('los caminos de cada nivel son los de su guion (no se desfasan)', () => {
-    expect(Object.keys(GOALS).sort()).toEqual(Object.keys(SCRIPTS).sort());
-    for (const [scene, goals] of Object.entries(GOALS)) {
-      const script = SCRIPTS[scene as keyof typeof SCRIPTS];
-      expect([...goals.paths].sort()).toEqual(script.paths.map((p) => p.id).sort());
+  it('un nivel guarda todos los caminos que guardaba antes', () => {
+    for (const [scene, { paths }] of Object.entries(OLD)) {
+      expect(GOALS[scene as keyof typeof GOALS].paths).toEqual(expect.arrayContaining(paths));
     }
   });
 

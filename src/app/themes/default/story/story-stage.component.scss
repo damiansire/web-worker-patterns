@@ -1,253 +1,150 @@
 /*
- * Pantalla de un nivel con escena. Sin encapsulación (comparte hoja con la
- * escena): todo cuelga de `.lv`. Las piezas (tarjeta, botón, etiqueta, aviso,
- * casilla) son las del kit `pp-*` del theme; acá va solo la maquetación.
- *
- * Ancho: dos columnas que ocupan el alto de la ventana, sin scroll de página:
- * la hoja (encabezado, escenario con la charla, hilos) y el costado (código, metas).
- * Angosto: una sola columna que se recorre, con la charla pegada al escenario.
+ * The screen of a level: the title, what is at hand, and the panel for the code or the help.
+ * Where the scene and the talk go is in `level/level-layout.scss`.
  */
 .lv {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 440px);
-  gap: 12px;
-  height: 100%;
-  min-height: 600px;
+  grid-template:
+    'head' auto
+    'set' minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 10px;
+  min-height: 100%;
+  color: var(--ink);
 }
-.lv-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.lv-head {
+  grid-area: head;
+}
+.lv-set {
+  grid-area: set;
+}
+.lv-side {
+  grid-area: side;
+}
+.lv[data-view='wide'] {
+  height: 100%;
+  min-height: 420px;
 }
 
-/* ─── La hoja: encabezado, escenario, hilos ─── */
-.lv-sheet {
+/* ─── The title, and what is at hand ─── */
+.lv-head {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  min-height: 0;
-  padding: 14px 16px 16px;
-  border: 1px solid var(--pp-line);
-  border-radius: 14px;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 220px), var(--pp-sheet);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 1px 0 rgba(80, 60, 35, 0.05),
-    0 18px 40px -30px rgba(80, 60, 35, 0.45);
-}
-.lv-crumb {
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-.lv-title-row {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 6px 16px;
+  min-height: 48px;
+  padding-inline: 6px;
 }
 .lv-title {
-  font-size: clamp(22px, 2.3vw, 30px);
+  font-size: var(--fs-title);
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
-.lv-tags {
+.lv-stars {
   display: flex;
-  flex-wrap: wrap;
-  margin-left: auto;
-  gap: 8px;
-  list-style: none;
+  align-items: center;
+  gap: 0.18em;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font-size: calc(var(--fs-title) * 0.72);
+  cursor: pointer;
 }
-.lv-tag-star {
-  width: 12px;
-  height: 12px;
-  fill: var(--pp-gold);
-  stroke: var(--ink);
-  stroke-width: 1.8;
-  stroke-linejoin: round;
+.lv-stars .is-new {
+  animation: lv-star-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-.lv-sub {
-  margin-top: 2px;
-  color: var(--ink-muted);
-  font-size: 13px;
+@keyframes lv-star-in {
+  from {
+    transform: scale(1.7) rotate(-20deg);
+  }
 }
-
-/* ─── El escenario ─── */
-/* The stage and the talk. `--x0`, `--y0` and `--u` (set by the component) are where the
-   origin of the drawing is and how much one of its units measures. */
-.lv-set {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  min-height: 0;
-}
-.lv-stage {
-  position: relative;
-  flex: 1;
-  min-height: 180px;
-  overflow: hidden;
-  background: #faf3e9;
-}
-.lv-scene,
-.lv-scene .jh-stage {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  aspect-ratio: auto;
+.lv-flying {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
 }
 .lv-tools {
   display: flex;
   gap: 8px;
+  margin-left: auto;
 }
-.lv-tool {
-  min-height: 30px;
-  padding-block: 2px;
-  font-size: 12px;
+.lv-tools .pp-btn {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: var(--fs-body);
+  font-weight: 700;
 }
-.lv-tool.pp-btn--icon {
-  width: 30px;
+.lv-tools .pp-btn--icon {
+  width: 2.7em;
 }
-.lv-tool-mark {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  margin-right: 3px;
-  border: 1.4px solid var(--ink);
-  border-radius: 50%;
+.lv-tools .pp-btn[aria-pressed='true'],
+.lv-tools .pp-btn[aria-expanded='true'] {
   background: var(--pp-sand);
-  font-size: 11px;
-  line-height: 1;
+}
+.lv .lv-tools .pp-btn svg {
+  width: 1.35em;
+  height: 1.35em;
+  stroke-width: 2.1;
+}
+/* On a phone, the sound and the help are in the pause. */
+.lv-tight {
+  display: none !important;
+}
+@media (max-width: 620px) {
+  .lv-roomy {
+    display: none !important;
+  }
+  .lv .lv-tight {
+    display: inline-flex !important;
+  }
+}
+.lv-code-btn.is-new {
+  animation: lv-code-in 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 2;
+}
+@keyframes lv-code-in {
+  40% {
+    transform: scale(1.12);
+  }
 }
 
-/* ─── The talk, below the stage: the tail points up at whoever talks ─── */
-.lv-talk {
-  --who-x: 470; /* where they stand, in units of the drawing */
-  flex: none;
+/* ─── The stage: main under the keyboard, and the pause ─── */
+.lv-main-key {
+  position: absolute;
+  left: calc(var(--x0) + var(--u) * 352);
+  top: calc(var(--y0) + var(--u) * 236);
+  width: calc(var(--u) * 236);
+  height: calc(var(--u) * 262);
+  border: 0;
+  border-radius: calc(var(--u) * 60);
+  background: none;
+  color: transparent;
+  pointer-events: none;
+}
+.lv-main-key:focus-visible {
+  outline: 3px dashed var(--ink);
+}
+/* It covers everything that was going on, and nothing else: the title stays. */
+.lv-stopped {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(200px, 32%, 290px);
+  place-content: center;
+  justify-items: stretch;
   gap: 12px;
-  font-size: 14.5px;
-}
-.lv-talk[data-who='worker'] {
-  --who-x: 800;
-}
-.lv-bubble {
-  display: grid;
-  align-content: center;
-  /* Room for the longest line: the stage doesn't change size with each one. */
-  min-height: 7.8em;
-  padding-block: 0.8em;
-}
-.lv-tail {
-  bottom: 100%;
-  left: clamp(0.8em, calc(var(--x0, 0px) + var(--u, 0px) * var(--who-x) - 1em), calc(100% - 3em));
-  width: 2em;
-  height: 2em;
-  transform: rotate(-90deg);
-}
-.lv-words {
-  display: grid;
-  gap: 0.4em;
-  font-weight: 600;
-  line-height: 1.42;
-  text-wrap: pretty;
-  animation: lv-line-in 0.28s ease-out;
-}
-@keyframes lv-line-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-/* Main is about to freeze for real: an entrance would be left halfway. */
-.pp-bubble--ice .lv-words {
-  animation: none;
-}
-.lv-ask {
-  font-weight: 800;
-}
-.lv-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 9px;
-}
-.lv .lv-actions .pp-btn {
-  min-height: 42px;
-  padding: 0.45em 1em;
-  border-radius: 0.7em;
-  font-size: 0.95em;
-}
+  border-radius: 12px;
+  background: rgba(247, 239, 228, 0.88);
+  font-size: var(--fs-body);
+  text-align: center;
 
-/* ─── The talk, inside the stage and in units of the drawing: it grows with it. Main's
-   bubble is on the left and the worker's on the right, each with the tail to its mouth ─── */
-.lv-set.is-inside {
-  --talk-right: calc(100% - var(--x0) - var(--u) * 322);
-  --talk-width: min(var(--u) * 460, var(--x0) + var(--u) * 322 - 16px);
-
-  .lv-stage {
-    position: absolute;
-    inset: 0;
+  h2 {
+    font-size: var(--fs-title);
+    font-weight: 800;
   }
-  .lv-talk {
-    display: block;
-    font-size: clamp(15px, var(--u) * 16.5, 28px);
-  }
-  .lv-bubble,
-  .lv-actions {
-    position: absolute;
-    right: var(--talk-right);
-    width: var(--talk-width);
-  }
-  .lv-bubble {
-    bottom: calc(100% - var(--y0) - var(--u) * 432);
-    min-height: 5em;
-    padding-block: 1em;
-    /* Touches go through to the scene. */
-    pointer-events: none;
-  }
-  .lv-actions {
-    top: calc(var(--y0) + var(--u) * 450);
-    padding-right: calc(var(--u) * 20); /* clear of main's tile */
-    flex-flow: row wrap;
-    gap: 0.6em;
-  }
-  .lv-actions .pp-btn {
-    min-height: 2.6em;
-  }
-  .lv-tail {
-    bottom: 1.9em;
-    left: 100%;
-    width: 2.6em;
-    height: 1.3em;
-    transform: none;
-  }
-  .lv-talk[data-who='worker'] {
-    .lv-bubble {
-      right: auto;
-      left: calc(var(--x0) + var(--u) * 926);
-      width: min(var(--u) * 400, 100% - var(--x0) - var(--u) * 926 - 14px);
-    }
-    .lv-tail {
-      right: 100%;
-      left: auto;
-      width: 2.1em;
-      height: 1.05em;
-      transform: scaleX(-1);
-    }
-  }
-  /* The plant in front of main's bubble makes room for it. */
-  .jh-plant-left {
-    display: none;
+  .pp-btn {
+    min-width: 13em;
+    min-height: 52px;
+    font-size: 1em;
   }
 }
 
@@ -268,375 +165,130 @@
   }
 }
 
-/* ─── "¿Qué es cada cosa?": every part of the screen, named ─── */
-.lv-parts {
-  width: min(560px, calc(100vw - 24px));
-  max-height: min(760px, calc(100dvh - 24px));
-  margin: auto;
-  padding: 0;
-  overflow-y: auto;
-  color: var(--ink);
-  font-family: var(--font-body);
-}
-.lv-parts::backdrop {
-  background: rgba(29, 27, 24, 0.34);
-}
-/* The title takes the focus so the card opens at its top; it is not a control. */
-#lv-parts-title:focus {
-  outline: none;
-}
-.lv-parts-title {
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-}
-.lv-parts-body {
-  display: grid;
-  gap: 14px;
-  padding: 18px 20px 20px;
-}
-.lv-parts-list {
-  display: grid;
-  gap: 12px;
-}
-.lv-parts-list dt {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 13.5px;
-  font-weight: 800;
-}
-.lv-parts-list dt i {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--ink);
-  border-radius: 50%;
-  background: var(--pp-sand);
-}
-.lv-parts-list dt i[data-part='main'] {
-  background: var(--pp-peach-2);
-}
-.lv-parts-list dt i[data-part='worker'] {
-  background: var(--pp-violet-2);
-}
-.lv-parts-list dt i[data-part='balls'],
-.lv-parts-list dt i[data-part='fan'] {
-  background: var(--pp-green-2);
-}
-.lv-parts-list dt i[data-part='block'] {
-  border-radius: 3px;
-  background: var(--ink);
-}
-.lv-parts-list dt i:is([data-part='board'], [data-part='threads'], [data-part='code']) {
-  border-radius: 3px;
-}
-.lv-parts-list dt i[data-part='queue'] {
-  border-style: dashed;
-  background: var(--pp-well);
-}
-.lv-parts-list dd {
-  margin: 3px 0 0 23px;
-  color: var(--pp-ink-2);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.lv-threads {
-  flex: none;
-}
-
-/* ─── El costado ─── */
+/* ─── The panel: the code, or the help ─── */
 .lv-side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  --talk: calc(var(--fs-body) * 1.1);
+  display: grid;
+  align-content: start;
+  gap: 14px;
   min-width: 0;
-  min-height: 0;
-}
-/* ─── El código, paso a paso ─── */
-.lv-code {
-  /* The steps measure their offsetTop from here (see `showStep`). */
-  position: relative;
-  flex: 1;
-  min-height: 120px;
-  padding: 0 14px 14px;
-  overflow-y: auto;
+  padding: 0 18px 18px;
   scrollbar-width: thin;
   scrollbar-color: var(--pp-line-strong) transparent;
 }
-/* Sticky: the switch between JavaScript and Angular is always at hand. */
-.lv-code-head {
+.lv-side:focus {
+  outline: none;
+}
+.lv-side-head {
   position: sticky;
-  z-index: 1;
+  z-index: 2;
   top: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  margin-inline: -14px;
-  padding: 9px 14px 8px;
+  justify-content: space-between;
+  gap: 12px;
+  margin-inline: -18px;
+  padding: 10px 10px 8px 18px;
   background: var(--pp-card);
-}
-/* On its own line when the title leaves it no room. */
-.lv-code-flavor {
-  flex: 1 1 190px;
-  max-width: 260px;
-}
-.lv-code-count {
-  margin-right: auto;
-  color: var(--ink-muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-.lv-steps {
-  display: grid;
-  gap: 14px;
-  margin-top: 4px;
-  list-style: none;
-}
-.lv-step {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-}
-.lv-step.is-new {
-  animation: lv-step-in 0.4s ease-out;
-}
-@keyframes lv-step-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-.lv-step-note {
-  display: flex;
-  gap: 9px;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-.lv-step-n {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--pp-ink-2);
-  border-radius: 50%;
-  background: var(--pp-well);
-  font-size: 11px;
-  font-weight: 700;
-}
-.lv-step.is-new .lv-step-n {
-  border: 1.5px solid var(--ink);
-  background: var(--pp-green);
-  box-shadow: 1px 1.5px 0 var(--ink);
-}
-.lv-steps-more {
-  margin-top: 10px;
-  color: var(--ink-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
 
-/* ─── Las estrellas, como lista de metas ─── */
-.lv-goals {
-  flex: none;
-  padding: 12px 14px 12px;
-  background: var(--pp-card-2);
-}
-.lv-stars {
-  display: grid;
-  gap: 7px;
-  margin-top: 8px;
-  list-style: none;
-}
-.lv-star {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  color: var(--pp-ink-2);
-  font-size: 12.5px;
-  line-height: 1.35;
-}
-.lv-star .pp-check {
-  margin-top: 1px;
-}
-.lv-star.is-earned {
-  color: var(--ink);
-  font-weight: 600;
-}
-/* The one to go for now. */
-.lv-star.is-next {
-  color: var(--ink);
-}
-.lv-star.is-next .pp-check {
-  border-color: var(--ink);
-  background: var(--pp-green-tile);
-}
-.lv-star.is-new .pp-check {
-  animation: lv-check-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-@keyframes lv-check-pop {
-  from {
-    transform: scale(0.2) rotate(-25deg);
+  h2 {
+    font-size: calc(var(--fs-body) * 1.15);
+    font-weight: 800;
+  }
+  .pp-btn {
+    width: 44px;
+    min-height: 44px;
+  }
+  svg {
+    width: 20px;
+    height: 20px;
   }
 }
 
-/* ─── El ventilador del nivel 16: lo gira el compositor (HTML fijado a la escena) ─── */
-.lv-fan {
-  position: absolute;
-  left: -64px;
-  top: -64px;
-  width: 128px;
-  height: 128px;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  background: var(--pp-well);
-  box-shadow: inset 0 0 0 8px var(--pp-sand);
+/* The code as big as its longest line lets it be: 43 letters (`level.code.spec.ts`). */
+.lv-side default-code-block {
+  --fs-label: clamp(12.5px, calc((100cqi - 24px) / 26), 24px);
 }
-.lv-fan-blades {
-  position: absolute;
-  inset: 12px;
-  animation: lv-spin 0.9s linear infinite;
-  will-change: transform;
-}
-.lv-fan-blades i {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 22px;
-  height: 50px;
-  margin-left: -11px;
-  border: 2.5px solid var(--ink);
-  border-radius: 50% 50% 40% 40%;
-  background: var(--pp-green-2);
-  transform-origin: 50% 0;
-}
-.lv-fan-blades i:nth-child(1) {
-  transform: rotate(0deg);
-}
-.lv-fan-blades i:nth-child(2) {
-  transform: rotate(120deg);
-}
-.lv-fan-blades i:nth-child(3) {
-  transform: rotate(240deg);
-}
-.lv-fan b {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 22px;
-  height: 22px;
-  margin: -11px 0 0 -11px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-.lv-fan span {
-  position: absolute;
-  left: 50%;
-  bottom: -30px;
-  transform: translateX(-50%);
-  padding: 1px 8px;
-  border: 1.5px solid var(--ink);
-  border-radius: 8px;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--ink);
-  background: var(--pp-well);
-}
-@keyframes lv-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ─── A short window (a laptop): what the scene needs, first ─── */
-@media (min-width: 901px) and (max-width: 1500px) {
-  .lv-title {
-    font-size: 24px;
-  }
-  .lv-tags li:not(:first-child) {
-    display: none;
-  }
-}
-@media (min-width: 901px) and (max-height: 820px) {
-  .lv {
-    min-height: 650px;
-  }
-  .lv-sheet {
-    gap: 9px;
-    padding: 9px 12px 12px;
-  }
-  .lv-crumb,
-  .lv-sub {
-    display: none;
-  }
-  .lv-talk {
-    font-size: 13.5px;
-  }
-  .lv-bubble {
-    min-height: 8.5em;
-  }
-}
-
-/* ─── Angosto: una columna; la charla, pegada al escenario ─── */
-@media (max-width: 900px) {
-  .lv {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    min-height: 0;
-  }
-  .lv-sheet,
+@media (max-width: 620px) {
   .lv-side {
-    display: contents;
+    padding-inline: 8px;
   }
-  .lv-head {
-    order: 1;
-    padding: 6px 4px 0;
-  }
-  .lv-tags li:not(:first-child) {
-    display: none;
-  }
-  .lv-set {
-    order: 2;
-    flex: none;
-  }
-  .lv-stage {
-    flex: none;
-    height: clamp(190px, 56vw, 420px);
-  }
-  .lv-threads {
-    order: 3;
-  }
-  .lv-code {
-    order: 4;
-    flex: none;
-    max-height: 70vh;
-  }
-  .lv-goals {
-    order: 5;
+  .lv-side-head {
+    margin-inline: -8px;
+    padding-inline: 14px 8px;
   }
 }
-@media (max-width: 640px) {
-  .lv-talk {
-    grid-template-columns: minmax(0, 1fr);
-    font-size: 15px;
+
+/* Beside the scene, as tall as it. */
+.lv[data-panel='beside'] {
+  grid-template:
+    'head head' auto
+    'set side' minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 29%, 760px);
+
+  .lv-side {
+    overflow-y: auto;
   }
-  .lv-bubble {
-    min-height: 9.5em;
+}
+/* Or over its right side: main and what he says stay in sight. */
+.lv[data-panel='over'] {
+  .lv-side {
+    z-index: 6;
+    grid-area: set;
+    justify-self: end;
+    width: clamp(340px, 29%, 760px);
+    box-shadow: -8px 0 28px rgba(60, 40, 20, 0.24);
+    overflow-y: auto;
+  }
+}
+/* Below it: the code goes on the page. The help goes over the bottom, and leaves the scene in sight. */
+.lv[data-panel='below'] {
+  grid-template:
+    'head' auto
+    'set' auto
+    'side' auto / minmax(0, 1fr);
+
+  .lv-side[data-what='help'] {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    max-height: 46dvh;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(60, 40, 20, 0.22);
+    overflow-y: auto;
+  }
+}
+
+/* ─── A phone: the title and what is at hand share one line ─── */
+.lv[data-view='tall'] {
+  gap: 6px;
+
+  .lv-head {
+    gap: 4px 8px;
+    min-height: 44px;
+    padding-inline: 2px;
+  }
+  .lv-title {
+    font-size: clamp(16px, 4.4vw, 30px);
+    text-wrap: balance;
+  }
+  .lv-stars {
+    padding: 0 2px;
+    font-size: clamp(15px, 4.2vw, 28px);
+  }
+  .lv-tools {
+    gap: 5px;
+  }
+}
+@media (max-width: 620px) {
+  .lv .lv-code-btn {
+    padding-inline: 9px;
+    font-size: 14px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv-words,
-  .lv-step.is-new,
-  .lv-star.is-new .pp-check {
+  .lv-stars .is-new,
+  .lv-code-btn.is-new {
     animation: none;
-  }
-  .lv-fan-blades {
-    animation-duration: 4s;
   }
 }

@@ -50,7 +50,7 @@ export function createTray(
   });
   const label = svgEl(g, 'text', {
     class: 'jh-tray-label',
-    y: -8,
+    y: -6,
     'text-anchor': 'middle',
   });
   label.textContent = 'bandeja de main';
@@ -63,7 +63,7 @@ export function createTray(
     inside.replaceChildren();
     cards = [];
   };
-  const dur = (s: number) => (calm ? 0 : s);
+  const dur = (s: number) => (calm ? 0.001 : s);
 
   const clockFace = (parent: SVGGElement) => {
     const tick = svgEl(parent, 'g');
