@@ -74,9 +74,10 @@ async function heavyAgain(play: LevelPlay, known: number): Promise<void> {
     );
     if (who === 'worker') {
       await play.scene.workerEnter();
-      await play.scene.handToWorker();
+      await play.hand();
       play.win('knows');
-      const told = play.say('worker', '¡Esa es mía! Y main te sigue atendiendo.');
+      // Main says it: over the worker's head there is a box, and no room for words.
+      const told = play.say('main', '¡Bien! Él cuenta y yo sigo libre.');
       const work = await play.workerWorks(limit);
       if ('ms' in work) {
         await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);

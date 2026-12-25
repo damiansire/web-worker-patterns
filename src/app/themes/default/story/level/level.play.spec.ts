@@ -1,3 +1,4 @@
+import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
 import { LevelPlay, PlayHost } from './level.play';
 
@@ -6,6 +7,17 @@ const BOX = { words: ['contar'] };
 /** A level with everything around it made of paper. `during` runs while main has the box. */
 function playWith(during: (play: LevelPlay) => void = () => undefined) {
   const scene = new Proxy({} as Scene, { get: () => () => Promise.resolve() });
+  const worker: WorkerLike = {
+    onmessage: null,
+    onerror: null,
+    onmessageerror: null,
+    postMessage: () =>
+      setTimeout(
+        () => worker.onmessage?.({ data: { type: 'result', count: 25 } } as MessageEvent),
+        400,
+      ),
+    terminate: () => undefined,
+  };
   const play: LevelPlay = new LevelPlay({
     scene,
     page: { startLamps: () => undefined } as PlayHost['page'],
@@ -13,9 +25,7 @@ function playWith(during: (play: LevelPlay) => void = () => undefined) {
       during(play);
       return { limit: 100, count: 25 };
     },
-    newWorker: () => {
-      throw new Error('nobody called a worker');
-    },
+    newWorker: () => worker,
     has: () => false,
     win: () => undefined,
     mood: () => undefined,
@@ -70,6 +80,39 @@ describe('LevelPlay', () => {
     const told = play.rounds();
     play.touch(performance.now());
     expect(play.rounds()).toBe(told);
+  });
+
+  it('una caja chiquita también queda en las barras, pero no les saca el lugar a los relojes', async () => {
+    const { play } = playWith();
+    const light = async () => {
+      void play.mainWorks({ ms: 0, load: BOX });
+      await vi.advanceTimersByTimeAsync(1000);
+    };
+    await light();
+    expect(play.iced()).toBe(false);
+    expect(play.rounds().at(-1)!.jobs).toMatchObject([{ lane: 'main' }]);
+
+    play.startClocks();
+    const clocks = play.rounds();
+    await light();
+    expect(play.rounds()).toBe(clocks);
+  });
+
+  it('con el worker, un toque cuenta desde que la caja va para él', async () => {
+    const { play, go } = playWith();
+    await go();
+    const handed = play.hand(BOX);
+    play.touch(performance.now());
+    await handed;
+    await vi.advanceTimersByTimeAsync(700);
+    const working = play.workerWorks(100);
+    play.touch(performance.now());
+    await vi.advanceTimersByTimeAsync(1000);
+    const work = await working;
+    expect('taps' in work && work.taps).toHaveLength(2);
+    const { start, taps } = play.rounds().at(-1)!;
+    expect(play.rounds()).toHaveLength(2);
+    expect(start).toBeLessThan(taps[0].at); // it fits in the bars
   });
 
   it('los dos relojes y la caja que cae en el medio son la misma ronda', async () => {

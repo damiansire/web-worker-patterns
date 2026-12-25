@@ -58,7 +58,7 @@ export function tapRows(
 ): { rows: TapRow[]; more: number } {
   const { taps } = round;
   // With main free there was no wait. With main busy there was one, even if it was short.
-  const free = !busyMs(round);
+  const free = busyMs(round) < AT_ONCE_MS;
   const shown = taps.length > lines ? taps.slice(0, lines - 1) : taps;
   const rows = shown.map((tap, i) => ({
     n: i + 1,
@@ -107,7 +107,8 @@ export interface LaneView {
   lane: Lane;
   /**
    * In percent of the bar. The text is how long it took, once it is over: at the end of the job,
-   * or out of it, right after, if it doesn't fit or there are touches there.
+   * or out of it, right after, if it doesn't fit or there are touches there. After a job the
+   * clocks go on ticking: then there is no room out of it, and only the phrase says it.
    */
   jobs: { left: number; width: number; text: string; textOut: boolean }[];
   taps: { left: number; n: number }[];
@@ -124,10 +125,11 @@ export function lanesOf(round: Round, spanMs: number, now = 0): LaneView[] {
       .map((job) => {
         const left = at(job.from);
         const width = Math.max(0, at(job.to ?? now) - left);
-        const text = job.to === null ? '' : tookText(job.to - job.from);
         const end = left + width;
         const touched = lane === 'main' && round.taps.some((tap) => at(tap.at) > end - TEXT_FITS);
-        return { left, width, text, textOut: width < TEXT_FITS || (touched && end < 80) };
+        const textOut = width < TEXT_FITS || (touched && end < 80);
+        const text = job.to === null || (textOut && round.ticks) ? '' : tookText(job.to - job.from);
+        return { left, width, text, textOut };
       }),
     taps: lane === 'main' ? round.taps.map((tap, i) => ({ left: at(tap.at), n: i + 1 })) : [],
     ticks: (round.ticks?.[lane] ?? []).map(at),
@@ -142,12 +144,13 @@ export const busyMs = (round: Round): number =>
 export function roundText(round: Round): string {
   const ms = busyMs(round);
   if (round.ticks) return ms ? `${secs(ms)} sin un tic` : 'Los dos a la par';
-  if (ms) return `${secs(ms)} sin contestarte`;
+  if (ms >= AT_ONCE_MS) return `${secs(ms)} sin contestarte`;
+  if (round.jobs.some((job) => job.lane === 'main')) return 'Ocupado un instante';
   return round.taps.length ? 'Te contestó siempre' : 'Main estuvo libre';
 }
 
-/** Same job, same computer: this much of a difference is just noise. */
-const ABOUT_THE_SAME = 1.25;
+/** Same job, same computer: this much of a difference is just noise. The two times are in sight. */
+const ABOUT_THE_SAME = 1.1;
 
 /** What the worker says about how long it took, compared to main with the same box. */
 export function comparedToMain(workerMs: number, mainMs: number): string {

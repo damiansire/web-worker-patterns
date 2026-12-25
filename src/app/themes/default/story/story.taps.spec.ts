@@ -91,6 +91,16 @@ describe('story taps', () => {
     expect(outWithTapAt(2000)).toBe(true);
   });
 
+  it('con los relojes, el tiempo de la caja no pisa los tics: o entra adentro o no va', () => {
+    const textWithTapAt = (at: number) => {
+      const jobs = [{ lane: 'main', from: 2100, to: 4300 }] as const;
+      const ticks = { main: [500, 1000, 1500, 2000, 4300, 4500, 5000, 5500], worker: [] };
+      return lanesOf({ start: 0, jobs, taps: [tap(at, 4310)], ticks }, 5700)[0].jobs[0];
+    };
+    expect(textWithTapAt(2300)).toMatchObject({ text: '2,2\xa0s', textOut: false });
+    expect(textWithTapAt(3600).text).toBe('');
+  });
+
   it('las barras de las dos vueltas van en la misma escala', () => {
     const span = spanOf([blocked, free]);
     const [main, worker] = lanesOf(blocked, span);
@@ -144,9 +154,17 @@ describe('story taps', () => {
     expect(roundText({ ...free, taps: [] })).toBe('Main estuvo libre');
   });
 
+  it('una caja chiquita en main también se cuenta, y no dice que te dejó esperando', () => {
+    const tiny: Round = { start: 0, jobs: [{ lane: 'main', from: 150, to: 150.2 }], taps: [] };
+    expect(roundText(tiny)).toBe('Ocupado un instante');
+    expect(lanesOf(tiny, spanOf([tiny]))[0].jobs[0].text).toBe('menos de 0,1\xa0s');
+    expect(tapRows({ ...tiny, taps: [tap(20, 21)] }, 2000).rows[0].text).toBe('al toque');
+  });
+
   it('el worker sólo dice que tardó lo mismo si tardó lo mismo', () => {
     expect(comparedToMain(2100, 2000)).toBe('Tardé lo mismo que main.');
-    expect(comparedToMain(1700, 2000)).toBe('Tardé lo mismo que main.');
+    expect(comparedToMain(1900, 2000)).toBe('Tardé lo mismo que main.');
+    expect(comparedToMain(2600, 2200)).toBe('Tardé un poco más que main.');
     expect(comparedToMain(3100, 2000)).toBe('Tardé un poco más que main.');
     expect(comparedToMain(1200, 2000)).toBe('Tardé un poco menos que main.');
     expect(comparedToMain(600, 2200)).toBe('Tardé menos que main.');

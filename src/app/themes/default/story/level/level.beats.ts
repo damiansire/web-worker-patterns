@@ -110,7 +110,7 @@ export async function theWorkerDoesIt(
 ): Promise<Extract<WorkerWork, { ms: number }>> {
   for (;;) {
     play.show('main', meanwhile);
-    await play.scene.handToWorker(PRIMES_BOX);
+    await play.hand(PRIMES_BOX);
     const work = await play.workerWorks(limit);
     if ('ms' in work) {
       await play.scene.deliver(`${work.count.toLocaleString('es')} primos`);

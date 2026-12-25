@@ -231,7 +231,7 @@ export class LevelPlay {
    * Main does the job himself. With a `note` it is a heavy one: the page gets iced and stops for
    * real, for about `ms`. Everything that has to be seen meanwhile is on the screen before that,
    * because nobody draws until it ends. When this resolves the ice is off, and whatever is said
-   * right after changes together with it.
+   * right after changes together with it. A light one doesn't take the bars from the two clocks.
    */
   async mainWorks({
     ms,
@@ -248,10 +248,11 @@ export class LevelPlay {
     this.taken = true;
     this.waiting = [];
     await this.wait(0); // on pause the page doesn't get stuck
+    const last = this.rounds().at(-1);
+    const counts = !!note || !last?.ticks;
+    // The two clocks are part of what is about to happen; what he answered until now isn't.
+    if (counts && (!last?.ticks || last.jobs.length)) this.open();
     if (note) {
-      // The two clocks are part of what is about to happen; what he answered until now isn't.
-      const last = this.rounds().at(-1);
-      if (!last?.ticks || last.jobs.length) this.open();
       this.iced.set(true);
       this.show('note', note);
     }
@@ -270,8 +271,8 @@ export class LevelPlay {
       .map((tap) => ({ ...tap, handled: Math.max(tap.handled, to) }));
     this.taken = false;
     this.iced.set(false);
-    if (note) {
-      this.host.iceBreaks();
+    if (note) this.host.iceBreaks();
+    if (counts) {
       this.add({ jobs: [{ lane: 'main', from, to }], taps });
       if (!this.rounds().at(-1)?.ticks) {
         this.add({ start: Math.min(from, ...taps.map((tap) => tap.at)) - LEAD_MS });
@@ -280,11 +281,26 @@ export class LevelPlay {
     return { ...done, from, to, ms: to - from, taps };
   }
 
-  /** A real worker does the same job. Main is free: he gets to every touch right away. */
+  /** The worker takes a box. You were asked to touch main meanwhile: it counts from here. */
+  async hand(load?: Load): Promise<void> {
+    this.alive();
+    this.open();
+    await this.scene.handToWorker(load);
+    this.alive();
+  }
+
+  /**
+   * A real worker does the same job, with the box in his hands (`hand`). Main is free: he gets to
+   * every touch right away.
+   */
   async workerWorks(limit: number): Promise<WorkerWork> {
     this.alive();
     const from = performance.now();
-    this.open({ start: from - LEAD_MS, jobs: [{ lane: 'worker', from, to: null }] });
+    const early = this.rounds()[this.rounds().length - 1].taps.map((tap) => tap.at);
+    this.add({
+      start: Math.min(from, ...early) - LEAD_MS,
+      jobs: [{ lane: 'worker', from, to: null }],
+    });
     const worker = this.host.newWorker();
     this.owned.add(worker);
     const result = await new Promise<{ count: number } | { error: string }>((resolve) => {

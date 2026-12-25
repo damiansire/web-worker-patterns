@@ -8,7 +8,7 @@ export function queue(): LevelScript {
   let limit = 0;
 
   return {
-    missing: 'Te falta una estrella: tocá el botón con la caja puesta.',
+    missing: 'Te falta una estrella: tocá «Tocame» con la caja puesta.',
     goodbye: 'Listo. Lo cortito lo hago yo; lo largo, un worker.',
 
     async happens(play, again) {
@@ -16,7 +16,7 @@ export function queue(): LevelScript {
       for (;;) {
         play.scene.tray.show(true);
         const work = await theBoxFalls(play, {
-          ask: 'Soltá la caja y tocá el botón varias veces.',
+          ask: 'Soltá la caja y tocá «Tocame» varias veces.',
           ready: '¡Ahí viene! Prepará el dedo…',
           note: 'Main está ocupado. ¡Tocá el botón de tu página!',
           again: retry,
@@ -95,7 +95,7 @@ async function tiny(play: LevelPlay): Promise<void> {
       return;
     }
     await play.scene.workerEnter();
-    await play.scene.handToWorker(box);
+    await play.hand(box);
     const work = await play.workerWorks(TINY);
     if ('ms' in work) {
       await play.scene.deliver(`${work.count} primos`);
