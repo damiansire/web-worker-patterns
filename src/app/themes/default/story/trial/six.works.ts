@@ -1,5 +1,4 @@
 import { inSlices } from '../../../../core/domain/slices';
-import { afterNextPaint } from '../../../../core/domain/thread-demo';
 import { createChoresWorker } from '../../../../core/domain/workers/chores.factory';
 import {
   ChoreOrder,
@@ -11,6 +10,7 @@ import {
   Strip,
 } from '../../../../core/domain/workers/chores.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
+import * as blocker from './blocker';
 import type { Job, Slot } from './six.deal';
 import { placeStars, Sky, Star, STARS } from './six.stars';
 import type { Trip } from './six.words';
@@ -34,12 +34,7 @@ export interface Result {
   total?: number;
   first?: readonly string[];
 }
-export interface Blocked extends Result {
-  /** For how long nobody attended the page. */
-  ms: number;
-  /** What was touched meanwhile. */
-  touches: number;
-}
+export interface Blocked extends Result, blocker.Blocked {}
 export interface Away extends Result, Trip {
   /** He couldn't: this is what the browser told him. */
   noPage?: string;
@@ -50,11 +45,6 @@ const PHOTO = { width: 240, height: 150 };
 const PHOTO_MS = 1600;
 const STARS_MS = 1700;
 const SORT_MS = 1400;
-/** Once the page is free, the touches it kept take a moment to arrive. */
-const TOUCHES_ARRIVE_MS = 60;
-
-const painted = () => new Promise<void>((done) => afterNextPaint(done));
-const pass = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 const photoOf = ({ picture }: Job): PhotoJob => ({
   picture: picture ?? 'hills',
@@ -76,7 +66,7 @@ export class SixWorks {
   private readonly waiting = new Map<number, Waiting>();
   private lastId = 0;
   private left = false;
-  private blocked = { from: 0, to: 0, touches: 0 };
+  private readonly blocker = new blocker.Blocker();
 
   constructor(
     private readonly desk: PageDesk,
@@ -112,20 +102,12 @@ export class SixWorks {
 
   /** The same, for a big one: what is on the screen stays there until it is over. */
   async block(job: Job): Promise<Blocked> {
-    await painted();
-    await painted();
-    const from = performance.now();
-    const result = this.now(job);
-    const to = performance.now();
-    this.blocked = { from, to, touches: 0 };
-    await pass(TOUCHES_ARRIVE_MS);
-    return { ...result, ms: to - from, touches: this.blocked.touches };
+    const { result, ms, touches } = await this.blocker.run(() => this.now(job));
+    return { ...result, ms, touches };
   }
 
-  /** A touch: was it made while the page was blocked? The event carries when it was made. */
-  noteTouch({ timeStamp }: Event): void {
-    const { from, to } = this.blocked;
-    if (timeStamp > from && timeStamp < to) this.blocked.touches++;
+  noteTouch(event: Event): void {
+    this.blocker.note(event);
   }
 
   /** In pieces, with the page answering in between. `left` goes from 1 to 0. */
