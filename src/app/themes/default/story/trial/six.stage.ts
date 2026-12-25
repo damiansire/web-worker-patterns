@@ -79,8 +79,8 @@ export class SixStage implements SixScene {
     this.parts = parts;
     this.calm = calm;
     const { mainRoom, workerRoom } = parts;
-    this.main = createScene(mainRoom, calm, { bare: true, juggles: false });
-    this.worker = createScene(workerRoom, calm, { bare: true, juggles: false, workerIn: true });
+    this.main = createScene(mainRoom, calm, { juggles: false });
+    this.worker = createScene(workerRoom, calm, { juggles: false, workerIn: true });
     for (const room of [this.main, this.worker]) room.onCue((cue) => this.cues?.(cue));
     this.arrange(view);
     gsap.ticker.add(this.tick);
