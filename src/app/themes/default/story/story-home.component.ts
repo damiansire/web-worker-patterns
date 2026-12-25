@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -31,6 +32,8 @@ import { FINALE_ID } from './story.next-step';
 import { createPace } from './story.pace';
 import { HOME_THINGS, tells, ThingId } from './story.signs';
 
+/** From here on, the screen has a bar at the top (`.pp-bar`), and the "?" goes there. */
+const WITH_BAR = '(min-width: 1080px)';
 /** Where the foot of the box hangs, in units of the drawing: over the balls main juggles. */
 const HANGS_AT = 118;
 /** The rope, next to the box. */
@@ -61,10 +64,21 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-home',
-  imports: [AskButton, RouterLink, StoryListComponent, StorySigns],
+  imports: [AskButton, NgTemplateOutlet, RouterLink, StoryListComponent, StorySigns],
   host: { '(document:keydown.escape)': 'closeAsk()' },
   template: `
+    <ng-template #ask>
+      <default-ask-button
+        class="hm-ask"
+        [open]="asking()"
+        [off]="phase() !== 'idle'"
+        (pressed)="toggleAsk($event)"
+      />
+    </ng-template>
     <article class="hm">
+      @if (wide()) {
+        <div class="hm-top pp-bar"><ng-container [ngTemplateOutlet]="ask" /></div>
+      }
       <div
         #stage
         class="hm-stage"
@@ -135,12 +149,9 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
             (closed)="closeAsk()"
           />
         }
-        <default-ask-button
-          class="hm-ask"
-          [open]="asking()"
-          [off]="phase() !== 'idle'"
-          (pressed)="toggleAsk($event)"
-        />
+        @if (!wide()) {
+          <ng-container [ngTemplateOutlet]="ask" />
+        }
       </div>
 
       <default-story-list class="hm-list" />
@@ -168,6 +179,8 @@ export class StoryHomeComponent {
     () => PICTURES[(FIRST_PHOTO + this.tugs()) % PICTURES.length],
   );
   protected readonly held = signal(false);
+  private readonly withBar = matchMedia(WITH_BAR);
+  protected readonly wide = signal(this.withBar.matches);
   /** The signs are up, and main tells about the last one that was touched. */
   protected readonly asking = signal(false);
   protected readonly asked = signal<ThingId | null>(null);
@@ -200,6 +213,9 @@ export class StoryHomeComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    const follow = ({ matches }: MediaQueryListEvent) => this.wide.set(matches);
+    this.withBar.addEventListener('change', follow);
+    destroyRef.onDestroy(() => this.withBar.removeEventListener('change', follow));
     // Starting over from the list, main has to introduce himself again.
     effect(() => {
       this.progress.started();

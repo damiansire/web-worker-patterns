@@ -61,7 +61,7 @@ const readSound = () => {
       [class.is-hinting]="hinting()"
       [class.is-sorry]="play.line()?.sorry"
     >
-      <header class="six-top">
+      <header class="six-top pp-bar">
         <h1 class="six-title">Seis cajas</h1>
         <ol class="six-pips" aria-label="Las cajas de esta vuelta">
           @for (pip of pips(); track pip.job.id) {

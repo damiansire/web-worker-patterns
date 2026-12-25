@@ -108,7 +108,7 @@ const NAMES = 3;
       [attr.data-lit]="lit()"
       [class.is-asking]="asking()"
     >
-      <header class="lv-head">
+      <header class="lv-head pp-bar">
         <h1 class="lv-title">{{ level().title }}</h1>
         <button
           type="button"

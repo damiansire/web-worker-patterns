@@ -64,7 +64,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
       [attr.data-talking]="talking()"
       [class.is-asking]="asking()"
     >
-      <header class="in-head">
+      <header class="in-head pp-bar">
         <h1 class="in-title">{{ title }}</h1>
         <div class="in-steps">
           <button

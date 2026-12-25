@@ -262,8 +262,20 @@ default-example-layout {
       'stage side' minmax(auto, 1fr)
       'words side' auto / minmax(0, 1fr) clamp(360px, 36%, 1100px);
   }
+  /* In one line, as in the levels: the title, and where it is. */
   .e-head {
     grid-area: head;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 6px;
+  }
+  .e-title {
+    line-height: 1.1;
+  }
+  .e-crumb {
+    order: 1;
+    white-space: nowrap;
   }
   .e-stage {
     grid-area: stage;
@@ -276,6 +288,12 @@ default-example-layout {
     grid-area: more;
     align-self: center;
     justify-self: end;
+    gap: 8px;
+  }
+  .pp-btn.e-more-btn {
+    min-height: max(44px, calc(var(--fs-body) * 2.4));
+    font-size: var(--fs-body);
+    font-weight: 700;
   }
   /* As tall as the toy and not one line more: the rest is read inside. */
   .e-side:not([hidden]) {
@@ -292,6 +310,12 @@ default-example-layout {
     margin: -14px -16px 0;
     padding: 12px 16px 8px;
     background: var(--pp-card);
+  }
+}
+
+@container e-ex (1000px <= width < 1350px) {
+  .e-crumb-group {
+    display: none;
   }
 }
 

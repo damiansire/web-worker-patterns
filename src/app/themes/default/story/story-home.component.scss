@@ -249,8 +249,21 @@
 
 /* ─── With room the home is a single screen; without it, the list goes below ─── */
 @media (min-width: 1080px) {
+  .hm {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
   .hm-list {
     display: none;
+  }
+  .hm-top {
+    position: relative;
+  }
+  .hm-top .hm-ask {
+    top: 50%;
+    right: 0;
+    font-size: var(--fs-body);
+    transform: translateY(-50%);
   }
 }
 @media (max-width: 1079.98px) {
