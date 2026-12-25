@@ -9,6 +9,8 @@ export interface SceneSet {
   /** Where the worker works. */
   worker: number;
   door: number;
+  /** Where another one works, at the door, so that both of them are seen. */
+  other: number;
   /**
    * Where main leaves a finished box, from his feet: small, where nothing covers it and it covers
    * nothing. With no room for it there, it doesn't stay.
@@ -41,6 +43,7 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
   home: {
     worker: WORKER_AT.x,
     door: DOOR_X,
+    other: DOOR_X,
     done: { x: -132, y: 26, scale: 0.6, stays: false },
     slips: 74,
     scissors: { up: 52, tilt: 14 },
@@ -50,6 +53,7 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
   wide: {
     worker: 1130,
     door: 1222,
+    other: 1230,
     done: { x: 150, y: 52, scale: 0.55, stays: true },
     slips: 74,
     scissors: { up: 88, tilt: -24 },
@@ -59,6 +63,7 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
   tall: {
     worker: 762,
     door: 818,
+    other: 846,
     done: { x: -82, y: 58, scale: 0.5, stays: true },
     slips: -74,
     scissors: { up: 52, tilt: 14 },

@@ -303,6 +303,15 @@
 .jh-hat-brim {
   fill: var(--pp-green-3);
 }
+/* One more worker: with his own helmet, like in the lessons where there are several. */
+.jh-other {
+  .jh-hat-dome {
+    fill: #f2aecb;
+  }
+  .jh-hat-brim {
+    fill: color-mix(in srgb, #f2aecb, var(--jh-ink) 18%);
+  }
+}
 
 /* ── Lo que cae y lo que vuela ── */
 .jh-block-side {

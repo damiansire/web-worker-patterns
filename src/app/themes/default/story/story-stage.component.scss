@@ -195,7 +195,7 @@
 
 /* Talking: the mouth opens and closes in place. */
 .lv[data-talking='main'] .jh-main-head .jh-mouth,
-.lv[data-talking='worker'] .jh-worker-head .jh-mouth {
+.lv[data-talking='worker'] .jh-worker-pose .jh-mouth {
   fill: var(--jh-ink);
   transform-box: fill-box;
   transform-origin: 50% 0;
