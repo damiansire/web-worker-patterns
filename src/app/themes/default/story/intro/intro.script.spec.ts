@@ -125,6 +125,14 @@ describe('la charla de «Conocé a main»', () => {
     expect(says()).toContain('¡Jiji!');
   });
 
+  it('tocar la caja que cuelga es dársela', async () => {
+    const { play, scene } = rehearse({ from: step('busy') });
+    await pass(300);
+    play.onTouch({ who: 'box', at: 0, ...NOWHERE }, NOWHERE);
+    await pass(300);
+    expect(scene.dropOnMain).toHaveBeenCalled();
+  });
+
   it('con main ocupado lo que tocás espera en orden, y la página cambia recién cuando lo hace', async () => {
     const { play, desk, says, props } = rehearse({ from: step('busy') });
     play.choose('box');

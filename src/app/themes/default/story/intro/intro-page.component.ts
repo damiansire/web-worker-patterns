@@ -68,6 +68,7 @@ import type { Point } from './intro.props';
         </label>
       </div>
     </section>
+    <ng-content />
   `,
   styleUrl: './intro-page.component.scss',
 })

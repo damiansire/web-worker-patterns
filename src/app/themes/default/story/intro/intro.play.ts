@@ -334,8 +334,9 @@ export class IntroPlay {
     if (kind === 'hold') this.held?.();
   }
 
-  /** Main was touched. Free, he laughs; busy, that touch waits in the tray like any other. */
+  /** The box over him is as good as its button. Main laughs; busy, that touch waits in the tray. */
   onTouch({ who }: SceneTouch, at: Point): void {
+    if (who === 'box') this.choose('box');
     if (this.over || who !== 'main') return;
     if (this.reply()?.id === 'greet') this.choose('greet');
     if (this.iced()) void this.drop({ kind: 'poke' }, at);

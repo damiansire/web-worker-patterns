@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -47,7 +48,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-intro',
-  imports: [RouterLink, IntroPage],
+  imports: [NgTemplateOutlet, RouterLink, IntroPage],
   host: { '(document:keydown)': 'onKey($event)' },
   template: `
     <article
@@ -155,14 +156,8 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
               <div #scene class="jh-scene" aria-hidden="true"></div>
             </div>
           </div>
-          @if (slow(); as meaning) {
-            <button
-              type="button"
-              class="in-slow"
-              (click)="explain({ text: 'En cámara lenta.', meaning })"
-            >
-              <span>en cámara lenta</span>
-            </button>
+          @if (!play()?.page()) {
+            <ng-container [ngTemplateOutlet]="slowly" />
           }
         </section>
 
@@ -176,8 +171,21 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
             [attr.inert]="behind()"
             (loved)="play()?.drop({ kind: 'heart' })"
             (typing)="play()?.drop(cardOf($event))"
-          />
+          >
+            <ng-container [ngTemplateOutlet]="slowly" />
+          </default-intro-page>
         }
+        <ng-template #slowly>
+          @if (slow(); as meaning) {
+            <button
+              type="button"
+              class="in-slow"
+              (click)="explain({ text: 'En cámara lenta.', meaning })"
+            >
+              <span>en cámara lenta</span>
+            </button>
+          }
+        </ng-template>
 
         <!-- What you can answer: always in the same place. -->
         <div

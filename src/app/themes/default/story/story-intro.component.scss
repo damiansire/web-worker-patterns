@@ -184,15 +184,43 @@
     border: 1.5px dashed var(--ink);
     border-radius: 99px;
     background: var(--pp-well);
+    white-space: nowrap;
   }
 }
-/* Over "tu página", between it and main: next to everything that is slow. */
+/* Over "tu página", or over where it was. */
 .in[data-view='wide'] .in-slow {
-  left: calc(var(--x0) + var(--u) * 808);
-  bottom: calc(100% - var(--y0) - var(--u) * 134);
+  left: 50%;
+  bottom: 100%;
   transform: translateX(-50%);
+  font-size: clamp(13px, var(--u) * 13, 32px);
 }
-.in[data-view='tall'] .in-slow {
+.in[data-view='wide'] .lv-stage > .in-slow {
+  left: calc(var(--x0) + var(--u) * 808);
+  bottom: calc(100% - var(--y0) - var(--u) * 138);
+}
+/* Upright there is no wall for it: on the title bar, where there is nothing. */
+.in[data-view='tall'] .lv-page {
+  position: relative;
+
+  > .in-slow {
+    top: 0;
+    right: 0.5em;
+    min-height: 2.35em;
+    font-size: 1em;
+
+    span {
+      padding: 0.3em 0.7em;
+      font-size: 0.85em;
+    }
+    /* For the finger. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+    }
+  }
+}
+.in[data-view='tall'] .lv-stage > .in-slow {
   top: 0;
   right: 8px;
   font-size: clamp(13px, 2.9vw, 22px);
@@ -224,6 +252,13 @@
 }
 .in .jh-hanging .jh-block {
   cursor: pointer;
+}
+.in .jh-block-layer {
+  transition: opacity 0.4s;
+}
+/* The box is over: the turn of main and his tray need the floor. */
+.in[data-step='recap'] .jh-block-layer {
+  opacity: 0;
 }
 .in-back,
 .in-front,
@@ -508,6 +543,12 @@
       position: absolute;
       z-index: 9;
       inset: 4px 6px auto;
+      /* What is under it can still be touched. */
+      pointer-events: none;
+
+      > * {
+        pointer-events: auto;
+      }
     }
     /* Not over the box that hangs from the ceiling. */
     .in-steps {
@@ -521,7 +562,17 @@
       left: auto;
     }
     .in-slow {
-      left: calc(var(--x0) + var(--u) * 760);
+      left: 0;
+      transform: none;
+    }
+    .lv-stage > .in-slow {
+      left: calc(var(--x0) + var(--u) * 622);
+    }
+    .lv-meaning {
+      width: 47cqw;
+      padding: 0.4em 0.7em;
+      font-size: 13px;
+      line-height: 1.25;
     }
     .lv-act {
       min-height: 44px;

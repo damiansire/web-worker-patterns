@@ -22,10 +22,10 @@ export interface IntroProps {
   /** Main moved: the ball of thread, tied to him, jumps. */
   tug(): void;
   /**
-   * Something on the set was touched, and it says the same as a button: the ball of thread, the
-   * sheet (tapped, or dragged up to main) or the box that hangs over him.
+   * Something on the set was touched, and it says the same as a button: the ball of thread, or
+   * the sheet (tapped, or dragged up to main).
    */
-  onAnswer(listener: (answer: 'greet' | 'code' | 'box') => void): void;
+  onAnswer(listener: (answer: 'greet' | 'code') => void): void;
   /** Main reads the sheet, line by line. Resolves when he is done. */
   read(): Promise<void>;
   /** A card flies from `from` (on the screen) to the tray. Resolves right above its place. */
@@ -113,8 +113,9 @@ const SPOTS: Readonly<Record<View, Spots>> = {
   tall: {
     yarn: { x: 660, y: 476 },
     plate: { x: 752, y: 543, w: 262 },
-    sheet: { home: { x: 748, y: 192 }, read: { x: 716, y: 296 } },
-    pile: { x: 384, y: 546 },
+    sheet: { home: { x: 742, y: 192 }, read: { x: 716, y: 296 } },
+    // The finished box takes the place on his other side.
+    pile: { x: 462, y: 554 },
     ring: { x: 520, y: 506, rx: 150, ry: 56 },
     name: { x: 766, y: 476 },
     seal: { x: 664, y: 236, r: 84 },
@@ -187,7 +188,7 @@ export function createProps(
   const pupils = Array.from(svg.querySelectorAll<SVGGElement>('.jh-main-head .jh-pupil'));
 
   const answers: Parameters<IntroProps['onAnswer']>[0][] = [];
-  const answer = (id: 'greet' | 'code' | 'box') => {
+  const answer = (id: 'greet' | 'code') => {
     for (const listener of answers) listener(id);
   };
 
@@ -682,12 +683,6 @@ export function createProps(
     done = 0;
   };
 
-  const onBoxDown = () => {
-    if (svg.classList.contains('jh-hanging')) answer('box');
-  };
-  const block = $('.jh-block');
-  block.addEventListener('pointerdown', onBoxDown);
-
   const place = (next: View) => {
     view = next;
     spots = SPOTS[view];
@@ -856,7 +851,6 @@ export function createProps(
       gsap.ticker.remove(draw);
       stopAll();
       air.replaceChildren();
-      block.removeEventListener('pointerdown', onBoxDown);
     },
   };
 
