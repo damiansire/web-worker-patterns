@@ -13,7 +13,7 @@ export const BOX_WORDS: Readonly<Record<Job['kind'], string>> = {
 };
 
 export const FIRST_LINE = '¿A quién le das esta caja?';
-export const NEXT_ROUND = 'Página nueva. Mirá bien cada dibujo.';
+export const NEXT_ROUND = 'Otra página. Mirá bien cada dibujo.';
 /** Nobody says it: with the box in his arms, main can't talk. */
 export const BUSY_NOTE = 'Main está ocupado. La página no contesta.';
 export const WAIT_FOR_IT = 'Esperá: todavía la están haciendo.';
