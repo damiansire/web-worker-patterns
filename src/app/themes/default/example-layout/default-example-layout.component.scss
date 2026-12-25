@@ -108,6 +108,7 @@ default-example-layout {
   color: var(--pp-ink-2);
   font-size: var(--fs-label);
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 /* ─── The toy: a piece of wall with the demo, and main sitting on its edge ─── */

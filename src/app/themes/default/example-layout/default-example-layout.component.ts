@@ -14,7 +14,9 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { CodeFlavor } from '../../../core/domain/examples/code-flavor';
 import { ExampleLayoutController } from '../../../core/presentation/example-layout.controller';
+import { CodeFlavorService } from '../../../core/services/code-flavor.service';
 import { ThemeService } from '../../../theming/theme.service';
 import { DefaultButton } from '../primitives/default-button.component';
 import { DefaultCodeBlock } from '../primitives/default-code-block.component';
@@ -40,6 +42,12 @@ import { LessonWords } from './lesson-words.component';
 
 /** What can be opened next to the toy: one at a time, and nothing to begin with. */
 type Side = 'notes' | 'code';
+
+/** For whoever has never heard of Angular: what it is, and that it can be skipped. */
+const WHICH_CODE: Readonly<Record<CodeFlavor, string>> = {
+  js: 'Angular: una herramienta para armar páginas. Es opcional.',
+  angular: 'Lo mismo, con Angular. ¿No lo usás? Volvé a JavaScript.',
+};
 
 /**
  * Default example layout: a lesson of the course (the levels that are not played in a
@@ -215,7 +223,10 @@ type Side = 'notes' | 'code';
                   <default-lesson-notes [content]="c" />
                 }
               } @else {
-                <default-code-flavor />
+                <div class="e-snip">
+                  <default-code-flavor />
+                  <p class="e-snip-note">{{ whichCode() }}</p>
+                </div>
                 @for (snip of snippets(); track $index) {
                   <div class="e-snip">
                     @if (snip.note) {
@@ -275,6 +286,8 @@ export class DefaultExampleLayoutComponent {
   protected readonly example = this.ctl.example;
   protected readonly content = this.ctl.content;
   protected readonly snippets = this.ctl.snippets;
+  private readonly codeFlavor = inject(CodeFlavorService).flavor;
+  protected readonly whichCode = computed(() => WHICH_CODE[this.codeFlavor()]);
 
   /** El nivel de la historia que corresponde a este ejemplo: de ahí sale el nombre que se muestra. */
   protected readonly level = computed(() => findLevel(this.example()?.id ?? ''));
