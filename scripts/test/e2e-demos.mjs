@@ -396,30 +396,37 @@ const msOf = (text) =>
   Number(text.replace(/[^\d,]/g, '').replace(',', '.')) * (text.endsWith('ms') ? 1 : 1000);
 const A_TIME = /^[\d,]+\s(s|ms)$/;
 
-await check('07 · darla ocupa a main menos que copiarla', async (page) => {
+await check('07 · darlas ocupa a main menos que copiarlas, y la que usa vuelve', async (page) => {
   await openExample(page, '07-transferable-objects');
-  /** Who has the box: main first, and then the worker. */
-  const see = (boxes) =>
-    page.waitForFunction(
-      (want) => [...document.querySelectorAll('.b-box')].map((b) => b.innerText).join() === want,
-      boxes,
-      { timeout: 10_000 },
-    );
-  /** What main took to send it that way, in ms. */
-  const send = async (row, way) => {
-    await page.getByRole('button', { name: way, exact: true }).click();
-    const bar = page.locator('default-lesson-bar').nth(row);
+  const press = (name) =>
+    page.getByRole('button', { name, exact: true, disabled: false }).click({ timeout: 30_000 });
+  /** How long the last thing that went that way kept main busy, in ms. */
+  const took = async (row, what) => {
+    const bar = page.locator('default-lesson-bar').nth(row).filter({ hasText: what });
     return msOf(await bar.getByText(A_TIME).innerText({ timeout: 30_000 }));
   };
 
-  // First the one that gives it, with the worker just born: it is the case that used to measure
-  // the start of the worker, and came out as slow as copying.
-  const give = await send(1, 'Darla');
-  await see('0 MB,64 MB');
-  const copy = await send(0, 'Copiarla');
-  await see('64 MB,64 MB');
-  assert(give < copy, `darla (${give}ms) no ocupó a main menos que copiarla (${copy}ms)`);
-  return `darla ${give}ms · copiarla ${copy}ms (64 MB)`;
+  // First one that is given, with the worker just born: it is the case that used to measure the
+  // start of the worker, and came out as slow as copying.
+  await press('Una foto.');
+  await press('Darla');
+  const photo = await took(1, 'una foto');
+  await press('Copiarlas');
+  const loose = await took(0, 'sueltas');
+  // The browser refuses to give loose objects: that is what brings this other button.
+  await press('Darlas');
+  await press('Juntarlas');
+  await press('Darla');
+  const box = await took(1, 'en una caja');
+  assert(photo * 3 < loose, `dar una foto (${photo}ms) ocupó a main como copiar (${loose}ms)`);
+  assert(box * 3 < loose, `dar la caja (${box}ms) ocupó a main como copiar (${loose}ms)`);
+
+  // Main wanted to paint this one: what he gave is empty for him, and the worker gives it back.
+  await press('Darla');
+  await page.getByText('Me la devolvió').waitFor({ timeout: 10_000 });
+  await press('Copiarla');
+  await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 10_000 });
+  return `sueltas ${loose}ms · en una caja ${box}ms · una foto ${photo}ms`;
 });
 
 await check('10 · la fila reparte mejor que darle todas a uno', async (page) => {
