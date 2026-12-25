@@ -71,9 +71,8 @@ try {
 
     const state = await page.evaluate(() => ({
       heading: document.querySelector('article h1, main h1')?.textContent?.trim() ?? '',
-      // In a lesson the <h1> is its story name; the title that comes from the i18n is
-      // the subtitle.
-      subtitle: document.querySelector('.e-subtitle')?.textContent?.trim() ?? '',
+      // In a lesson the <h1> is its story name; what comes from the i18n is the mission.
+      mission: document.querySelector('.e-mission')?.textContent?.trim() ?? '',
       lesson: !!document.querySelector('.e-crumb'),
       printOnlySheets: [...document.querySelectorAll('link[rel="stylesheet"]')]
         .filter((link) => link.media === 'print')
@@ -83,13 +82,13 @@ try {
     if (route.exampleId) {
       checkedExamples += 1;
       if (!state.heading) problems.push('no hay <h1> en el ejemplo');
-      if (state.heading === route.exampleId || state.subtitle === route.exampleId) {
+      if (state.heading === route.exampleId) {
         problems.push(
           `el título es el id crudo ("${route.exampleId}"): el contenido i18n no cargó`,
         );
       }
-      if (state.lesson && !state.subtitle) {
-        problems.push('la lección no muestra el título del ejemplo: el i18n no cargó');
+      if (state.lesson && !state.mission) {
+        problems.push('la lección no muestra su misión: el i18n no cargó');
       }
     }
     if (state.printOnlySheets.length > 0) {
