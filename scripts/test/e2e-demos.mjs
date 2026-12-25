@@ -27,6 +27,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { serveDist } from './serve-dist.mjs';
+import { paintWallWithTurns } from './shared-wall.mjs';
 
 const site = await serveDist('e2e-demos', process.argv[2]);
 const browser = await chromium.launch();
@@ -717,12 +718,10 @@ await check(
   async (page) => {
     await openExample(page, '12-shared-array-buffer');
     assert(await page.evaluate(() => crossOriginIsolated), 'la página no puede compartir memoria');
-    await page.getByRole('button', { name: 'Con turnos' }).click();
-    await page.waitForSelector('text=24 de 24', { timeout: 30_000 });
-    const painters = await page.locator('.w-wall b').allInnerTexts();
-    assert(painters.length === 24, `hay ${painters.length} manos de pintura en 24 ladrillos`);
-    assert(new Set(painters).size === 2, 'pintó uno solo');
-    assert(page.workers().length === 2, `hay ${page.workers().length} workers, y no 2`);
+    const wall = await paintWallWithTurns(page);
+    assert(wall.bricks === 24, `hay ${wall.bricks} manos de pintura en 24 ladrillos`);
+    assert(wall.painters === 2, 'pintó uno solo');
+    assert(wall.workers === 2, `hay ${wall.workers} workers, y no 2`);
   },
 );
 
