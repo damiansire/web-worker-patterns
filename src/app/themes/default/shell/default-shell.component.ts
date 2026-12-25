@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -7,6 +8,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
@@ -86,9 +88,9 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
               @if (confirming()) {
                 <p>¿Borrar todo lo jugado?</p>
                 <button type="button" class="pp-btn" (click)="reset()">Sí, borrar</button>
-                <button type="button" class="pp-btn" (click)="confirming.set(false)">No</button>
+                <button type="button" class="pp-btn" (click)="ask(false)">No</button>
               } @else {
-                <button type="button" class="sh-reset-ask" (click)="confirming.set(true)">
+                <button type="button" class="sh-reset-ask" (click)="ask(true)">
                   Empezar de cero
                 </button>
               }
@@ -96,7 +98,7 @@ const SIDE_BY_SIDE = '(min-width: 1080px)';
           }
         </nav>
 
-        <main #screen class="sh-main">
+        <main #screen class="sh-main" tabindex="-1">
           <router-outlet />
         </main>
       </div>
@@ -109,6 +111,7 @@ export class DefaultShellComponent {
   protected readonly progress = inject(StoryProgress);
 
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   private readonly screen = viewChild.required<ElementRef<HTMLElement>>('screen');
   private readonly side = viewChild.required<ElementRef<HTMLElement>>('side');
   private readonly sideBySide = matchMedia(SIDE_BY_SIDE);
@@ -127,6 +130,7 @@ export class DefaultShellComponent {
         this.drawerOpen.set(false);
         // A new screen starts at its top, not where the previous one was left.
         this.screen().nativeElement.scrollTop = 0;
+        this.toScreen();
         return e.urlAfterRedirects;
       }),
     ),
@@ -155,8 +159,26 @@ export class DefaultShellComponent {
     });
   }
 
+  /** The next Tab goes through what is on the screen, not through the whole list again. */
+  private toScreen(): void {
+    this.screen().nativeElement.focus({ preventScroll: true });
+  }
+
+  /** The button that had the focus is gone: it goes to the one that takes its place. */
+  protected ask(open: boolean): void {
+    this.confirming.set(open);
+    afterNextRender(
+      () => {
+        const buttons = this.side().nativeElement.querySelectorAll<HTMLElement>('.sh-reset button');
+        buttons[buttons.length - 1]?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   protected reset(): void {
     this.progress.reset();
     this.confirming.set(false);
+    this.toScreen();
   }
 }

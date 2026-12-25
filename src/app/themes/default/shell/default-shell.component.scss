@@ -109,6 +109,9 @@
 .sh-scrim {
   display: none;
 }
+.sh-main:focus {
+  outline: none;
+}
 /* Wide: the list is always in sight, in its own column. */
 @media (min-width: 1080px) {
   .sh-body {

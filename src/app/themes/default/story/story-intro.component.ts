@@ -474,8 +474,9 @@ export class StoryIntroComponent {
     if (!this.byKeyboard) return;
     afterNextRender(
       () => {
+        // On something else, it stays there. On the whole screen, it is as good as nowhere.
         const here = document.activeElement;
-        if (here && here !== document.body) return;
+        if (here && !here.contains(this.setEl().nativeElement)) return;
         if (this.play()?.pointing()) this.page()?.focus('heart');
         else {
           this.actionsEl()
