@@ -566,7 +566,7 @@ export class StoryIntroComponent {
     const view = viewFor(this.setEl().nativeElement.clientWidth, innerHeight);
     if (view === this.view() && !first) return;
     this.view.set(view);
-    this.scene?.frame(INSETS[view], { set: view });
+    this.scene?.frame(INSETS[view], { set: view === 'wide' ? 'turn' : view });
     this.props?.place(view);
   }
 
