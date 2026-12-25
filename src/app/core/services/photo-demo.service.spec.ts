@@ -133,6 +133,18 @@ describe('PhotoDemoService', () => {
     expect(fake.terminated).toBe(true);
   });
 
+  it('in a browser without workers it says so, and main can still do it', async () => {
+    svc.createWorker = () => {
+      throw new ReferenceError('Worker is not defined');
+    };
+    await svc.runWorker(JOB, sheet);
+    expect([svc.phase(), svc.worker()]).toEqual(['idle', null]);
+    expect(svc.error()).toContain('no puede crear uno');
+
+    await svc.runMain(JOB, sheet);
+    expect(svc.main()?.done).toBe(true);
+  });
+
   it('leaving halfway ends the worker and forgets the job', async () => {
     const run = svc.runWorker(JOB, sheet);
     await settle();

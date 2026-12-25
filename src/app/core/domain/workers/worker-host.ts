@@ -15,13 +15,17 @@ export interface WorkerHostHandlers {
 
 /** After an update of the site the old file is gone: reloading brings the new one. */
 const DID_NOT_LOAD = 'no se pudo cargar. Probá recargar la página.';
+/** An old browser, or one that has them turned off: `Worker` itself is not there. */
+const NO_WORKERS = 'este navegador no puede crear uno.';
 
 /**
- * Why a worker failed, from its `error` event. A mistake inside it comes with a message. If its
- * file did not load the event has none: there never was a worker (`loaded` is false).
+ * Why a worker failed, from its `error` event or from what making it threw. A mistake inside it
+ * comes with a message. If its file did not load the event has none: there never was a worker
+ * (`loaded` is false).
  */
-export function readFailure(event: unknown): { message: string; loaded: boolean } {
-  const message = (event as { message?: string } | null)?.message;
+export function readFailure(failure: unknown): { message: string; loaded: boolean } {
+  if (failure instanceof ReferenceError) return { message: NO_WORKERS, loaded: false };
+  const message = (failure as { message?: string } | null)?.message;
   return message ? { message, loaded: true } : { message: DID_NOT_LOAD, loaded: false };
 }
 
@@ -52,7 +56,14 @@ export class WorkerHost {
     if (!example.workerFactory) {
       return;
     }
-    const worker = example.workerFactory();
+    let worker: WorkerLike;
+    try {
+      worker = example.workerFactory();
+    } catch (error) {
+      // A moment later, as its `error` event would come: whoever opens it is still getting ready.
+      queueMicrotask(() => handlers.onError(readFailure(error).message));
+      return;
+    }
     this.worker = worker;
     this.openId = example.id;
     worker.onmessage = (event: MessageEvent) => handlers.onMessage(event.data);

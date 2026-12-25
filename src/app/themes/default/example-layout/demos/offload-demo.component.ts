@@ -163,6 +163,7 @@ export class OffloadDemo {
           phase: this.job.phase(),
           main: this.job.main()?.ms ?? null,
           worker: this.job.worker()?.ms ?? null,
+          failed: this.job.error() !== null,
           size: this.resized() ? this.size().name : null,
         }),
       done: () => !this.busy() && !!this.job.worker() && this.size().ms >= FELT_MS,

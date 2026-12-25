@@ -95,6 +95,16 @@ describe('LifecycleDemoService', () => {
     expect(svc.error()).toBeNull();
   });
 
+  it('where a worker cannot be made it says so, and nothing starts', () => {
+    const noWorkers = () => {
+      throw new ReferenceError('Worker is not defined');
+    };
+    svc.start({ ...example, workerFactory: noWorkers }, 10);
+    expect(svc.status()).toBe('idle');
+    expect(svc.births()).toBe(0);
+    expect(svc.error()).toContain('no puede crear uno');
+  });
+
   it('reset leaves no worker behind', () => {
     svc.start(example, 10);
     svc.reset();

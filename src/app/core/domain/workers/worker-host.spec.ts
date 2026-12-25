@@ -118,6 +118,26 @@ describe('WorkerHost', () => {
     expect(errors.at(-1)).toBe('boom');
   });
 
+  it('where a worker cannot be made it says so a moment later, and the next open tries again', async () => {
+    let tries = 0;
+    const ex = example('a', () => {
+      tries += 1;
+      throw new ReferenceError('Worker is not defined');
+    });
+    const host = new WorkerHost();
+    const errors: string[] = [];
+    const handlers = { onMessage: () => {}, onError: (m: string) => errors.push(m) };
+
+    host.open(ex, handlers);
+    expect(host.isOpen).toBe(false);
+    expect(errors).toEqual([]); // whoever opens it may not be listening yet
+    await Promise.resolve();
+    expect(errors).toEqual(['este navegador no puede crear uno.']);
+
+    host.open(ex, handlers);
+    expect(tries).toBe(2);
+  });
+
   it('post envía al worker abierto y es no-op tras close', () => {
     let w!: FakeWorker;
     const host = new WorkerHost();

@@ -384,10 +384,16 @@ export function offloadLine(s: {
   phase: 'idle' | 'main' | 'worker';
   main: number | null;
   worker: number | null;
+  failed: boolean;
   size: string | null;
 }): Line {
   if (s.phase === 'main') return main('Estoy ocupado. La página no contesta.');
   if (s.phase === 'worker') return worker('La arreglo yo. Mirá: la página sigue.');
+  if (s.failed) {
+    return s.main === null
+      ? sorry('El worker no arrancó. ¿La arreglo yo?')
+      : main(`Me ocupó ${formatTime(s.main)}. Sin worker, me toca a mí.`);
+  }
   if (s.main !== null && s.worker !== null) return offloadVerdict(s.main, s.worker);
   if (s.main !== null) return main(`Me ocupó ${formatTime(s.main)}. ¿Y si la arregla el worker?`);
   if (s.worker !== null) return main('Yo seguí atendiendo. ¿Y si la arreglo yo?');

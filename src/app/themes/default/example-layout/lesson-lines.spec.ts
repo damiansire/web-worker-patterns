@@ -126,6 +126,7 @@ const SAID: Record<string, lines.Line[]> = {
     phase: ['idle', 'main', 'worker'],
     main: [null, 0.4, 60, 1712],
     worker: [null, 0.3, 9.4, 61, 1698, 3000],
+    failed: [false, true],
     size: [null, 'chiquita'],
   }).map(lines.offloadLine),
 };
@@ -160,7 +161,7 @@ describe('lesson lines', () => {
 
   it('04: it says who won only by what was measured', () => {
     const said = (main: number, worker: number) =>
-      lines.offloadLine({ phase: 'idle', main, worker, size: null }).text;
+      lines.offloadLine({ phase: 'idle', main, worker, failed: false, size: null }).text;
     expect(said(1700, 1750)).toContain('parecido');
     expect(said(1700, 2900)).toContain('Tardé más');
     expect(said(1700, 900)).toContain('Tardé menos');

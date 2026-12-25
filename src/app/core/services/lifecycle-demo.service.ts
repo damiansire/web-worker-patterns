@@ -23,7 +23,13 @@ export class LifecycleDemoService {
 
   start(example: WorkerExample, steps: number): void {
     if (this.status() === 'running' || !example.workerFactory) return;
-    const worker = example.workerFactory();
+    let worker: WorkerLike;
+    try {
+      worker = example.workerFactory();
+    } catch (error) {
+      this.error.set(readFailure(error).message);
+      return;
+    }
     this.worker = worker;
     this.births.update((births) => births + 1);
     this.step.set(0);
