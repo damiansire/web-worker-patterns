@@ -23,6 +23,8 @@ export interface DeskLayout {
   shape: Shape;
   /** What a unit of the drawing measures. */
   k: number;
+  /** The same, for what goes around the card: on a very wide screen it is bigger. */
+  around: number;
   page: Rect;
   /** From where on it is desk. */
   edge: number;
@@ -60,22 +62,30 @@ export function layoutFor(w: number, h: number): DeskLayout {
 
 function wide(w: number, h: number): DeskLayout {
   const k = Math.min(h / 620, w / 1080);
+  // With table left over at the sides, the page and what is around the card take it.
+  const spare = Math.min(0.4, w / (1080 * k) - 1);
+  const around = k * (1 + spare * 0.6);
+  const pageW = Math.min(490 * (1 + spare), 600) * k;
   const middle = w / 2;
   const edge = 290 * k;
   const card = { x: middle, y: edge + (h - edge) * 0.44 };
-  const row = { x: middle + 190 * k, y: card.y - 16 * k };
-  const rowSize = 72 * k;
+  // The row starts next to the huge one, and there is always some table after it.
+  const from = middle + 154 * k;
+  const room = w - from - (24 + 9 * k + 60 * k * spare);
+  const rowSize = Math.min(72 * around, room / 5.4);
+  const row = { x: from + rowSize / 2, y: card.y - 16 * k };
   const noteEnd = middle - 196 * k;
-  const noteW = Math.min(320 * k, noteEnd - 20);
+  const noteW = Math.min(320 * around, noteEnd - 20);
   return {
     shape: 'wide',
     k,
-    page: { x: middle - 245 * k, y: 16 * k, w: 490 * k, h: 250 * k },
+    around,
+    page: { x: middle - pageW / 2, y: 16 * k, w: pageW, h: 250 * k },
     edge,
     card,
     size: 138 * k,
     row,
-    step: Math.min(86 * k, (w - 20 - rowSize / 2 - row.x) / (IN_ROW - 1)),
+    step: Math.min(86 * around, (room - rowSize) / (IN_ROW - 1)),
     rowSize,
     note: { x: noteEnd - noteW / 2, y: card.y - 16 * k, w: noteW, h: 110 * k },
     hand: { x: middle + 124 * k, y: card.y + 124 * k },
@@ -93,6 +103,7 @@ function tall(w: number, h: number): DeskLayout {
   return {
     shape: 'tall',
     k,
+    around: k,
     page: { x: middle - across / 2, y: 10 * k, w: across, h: 194 * k },
     edge,
     card,
@@ -122,6 +133,7 @@ function low(w: number, h: number): DeskLayout {
   return {
     shape: 'low',
     k,
+    around: k,
     page,
     edge: 0,
     card,

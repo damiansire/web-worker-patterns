@@ -11,7 +11,8 @@ import {
 
 /** The stage in a monitor, two laptops, a tablet, phones and phones on their side. */
 const STAGES: readonly (readonly [number, number])[] = [
-  [3364, 1238],
+  [2952, 1263],
+  [1367, 797],
   [1630, 760],
   [1060, 610],
   [1350, 640],
@@ -85,5 +86,12 @@ describe('un minuto: la forma', () => {
     expect(shapeFor(374, 742)).toBe('tall');
     expect(shapeFor(3364, 1238)).toBe('wide');
     expect(shapeFor(820, 306)).toBe('low');
+  });
+
+  it('en una pantalla muy ancha, la mesa no queda vacía a los costados', () => {
+    const [w, h] = STAGES[0];
+    const at = layoutFor(w, h);
+    expect(rowAt(at, 4).x + at.rowSize / 2).toBeGreaterThan(w * 0.94);
+    expect(at.note.x - at.note.w / 2).toBeLessThan(w * 0.22);
   });
 });

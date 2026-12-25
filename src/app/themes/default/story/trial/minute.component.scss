@@ -284,7 +284,7 @@
   width: var(--note-w);
   height: var(--note-h);
   margin: 0;
-  font-size: max(var(--fs-talk), calc(var(--k) * 19));
+  font-size: max(var(--fs-talk), calc(var(--around) * 19));
   font-weight: 700;
   line-height: 1.25;
   text-align: right;

@@ -140,6 +140,7 @@ export class MinuteStage implements MinuteScene {
     });
     const vars = {
       '--k': px(at.k),
+      '--around': px(at.around),
       '--card': px(at.size),
       '--huge': px(at.size * HUGE_SIZE),
       '--card-y': px(at.card.y),
