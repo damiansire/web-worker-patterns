@@ -525,7 +525,7 @@
     transition: height 0.35s ease-in-out;
   }
   .lv-stage:not(:has(~ .lv-page)) {
-    height: clamp(220px, min(120cqw, 52dvh), 1000px);
+    height: clamp(220px, min(150cqw, 100dvh - 300px), 1000px);
   }
   .lv-page {
     height: auto;
