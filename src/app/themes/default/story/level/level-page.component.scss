@@ -216,7 +216,8 @@
 .wait {
   flex: none;
   width: calc(var(--share) * (100% - var(--beside)));
-  min-width: 0.35em;
+  /* What didn't wait is a dot. Any narrower, it reads as a zero. */
+  min-width: 0.62em;
   height: 0.62em;
   border: max(1.5px, 0.1em) solid var(--ink);
   border-radius: 0.3em;
