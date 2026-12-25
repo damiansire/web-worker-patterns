@@ -526,7 +526,9 @@ bandeja, una tarjeta por toque. La traba de esta charla es actuada, y un cartel 
 El final (`story-finale`) llega con las doce estrellas: lo que hizo quien jugó, en números; una cosa más,
 donde main se traba de verdad copiando miles de cositas para el worker (se mide en el aparato, con tope de
 tiempo y de memoria), y un archivo para llevarse, `public/mi-primer-worker.html`, con un worker que anda
-al abrirlo con doble clic.
+al abrirlo con doble clic. Quien quiere lo arma antes (`story-build`): cinco tiras desordenadas que se
+ponen en el orden en que pasan. Ese código está en un solo lugar, `core/domain/workers/first-worker.ts`: es
+el que se muestra, el que corre y el del archivo, y `first-worker.spec.ts` falla si dejan de ser el mismo.
 
 Los que no tienen escena son **lecciones** (`example-layout/`): se prueban en cualquier orden, sin
 estrellas ni candado. Empiezan por lo que se toca: la demo, con main sentado en el borde, una frase suya

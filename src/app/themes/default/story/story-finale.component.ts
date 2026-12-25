@@ -20,13 +20,17 @@ import {
   makeLot,
 } from '../../../core/domain/workers/pile.worker.logic';
 import { ThemeService } from '../../../theming/theme.service';
+import { StoryBuildComponent } from './story-build.component';
 import { MainPose, StoryFigureComponent, WorkerPose } from './story-figure.component';
 import { StoryProgress } from './story-progress.service';
 import { howMany, mainRemembers, seconds } from './story.finale';
 import { FINALE_ID } from './story.next-step';
 
-/** What is on stage: the twelve stars, main copying his pile, and what he asks afterwards. */
-type Act = 'end' | 'pile' | 'why';
+/**
+ * What is on stage: the twelve stars; main copying his pile, and what he asks afterwards; and the
+ * five strips, for whoever wants to build a worker.
+ */
+type Act = 'end' | 'pile' | 'why' | 'build';
 
 /** The lesson that answers why the page blocked although the worker did the job. */
 const ANSWER_ID = '07-transferable-objects';
@@ -45,7 +49,7 @@ const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-story-finale',
-  imports: [RouterLink, StoryFigureComponent],
+  imports: [RouterLink, StoryBuildComponent, StoryFigureComponent],
   template: `
     <section
       #stage
@@ -102,6 +106,14 @@ const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done
                 <small>son extra</small>
               </a>
             }
+            <button
+              type="button"
+              class="pp-btn pp-btn--pop fi-btn fi-btn--plain"
+              (click)="show('build')"
+            >
+              Armalo vos
+              <small>tu primer worker</small>
+            </button>
             <a
               class="pp-btn pp-btn--pop fi-btn"
               [class.fi-btn--plain]="!nothingLeft()"
@@ -114,6 +126,16 @@ const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done
             </a>
           }
         </footer>
+      } @else if (act() === 'build') {
+        @defer (on immediate) {
+          <default-story-build
+            class="fi-build"
+            titleId="fi-title"
+            [file]="takeHome"
+            (taken)="taken.set(true)"
+            (back)="show('end')"
+          />
+        }
       } @else {
         <h1 id="fi-title" class="fi-hidden">Una cosa más</h1>
         <p class="fi-hidden" aria-live="polite">{{ status() }}</p>
@@ -237,10 +259,14 @@ export class StoryFinaleComponent {
     });
   }
 
-  protected async oneMoreThing(): Promise<void> {
-    this.act.set('pile');
-    // The button that had the focus is gone: from here, the next one is the page's.
+  protected show(act: Act): void {
+    this.act.set(act);
+    // The button that had the focus is gone: from here, the next one is on the new screen.
     this.stage().nativeElement.focus({ preventScroll: true });
+  }
+
+  protected async oneMoreThing(): Promise<void> {
+    this.show('pile');
     void this.roll();
     const worker = createPileWorker();
     try {
