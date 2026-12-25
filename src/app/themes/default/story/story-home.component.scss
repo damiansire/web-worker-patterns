@@ -235,7 +235,7 @@
 /* A phone on its side. */
 @media (max-height: 480px) and (min-width: 481px) {
   .hm-stage {
-    min-height: 320px;
+    min-height: 286px;
   }
 }
 
@@ -265,6 +265,25 @@
   }
   .hm-talk {
     min-height: calc(var(--talk) * 4.6);
+  }
+}
+/* The smallest ones: the same, tighter, so that it fits without scrolling. */
+@container (max-height: 310px) and (min-aspect-ratio: 1/1) {
+  .hm-left {
+    gap: 8px;
+  }
+  .hm-bar {
+    padding-block: 0.25em;
+  }
+  .hm-card {
+    gap: 6px;
+    padding: 8px 10px 10px;
+  }
+  .hm-says {
+    padding-block: 0.5em;
+  }
+  .hm-talk {
+    min-height: 0;
   }
 }
 
