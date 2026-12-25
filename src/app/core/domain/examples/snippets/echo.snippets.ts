@@ -2,10 +2,11 @@
  * Lesson 03, sending a message: there and back, and what can travel.
  */
 export const ECHO_SNIPPETS: Record<string, string> = {
-  'enviar-recibir.js': `// En main: se crea el worker, se lo escucha y se le
-// habla.
+  'enviar-recibir.js': `// En main: llamo a un worker. Su código está en
+// otro archivo, al lado de este.
 const worker = new Worker(
   new URL('./eco.worker.js', import.meta.url),
+  // Así, en ese archivo se puede usar import.
   { type: 'module' },
 );
 
