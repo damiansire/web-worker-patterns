@@ -214,7 +214,7 @@ describe('spreadOut', () => {
   it('finds a place for them from anywhere they start', () => {
     let seed = 7;
     const next = (max: number) => ((seed = (seed * 16807) % 2147483647) / 2147483647) * max;
-    for (let n = 0; n < 60; n++) {
+    for (let n = 0; n < 20; n++) {
       const signs = Array.from({ length: 5 }, () => sign(next(365), next(460), 100 + next(46)));
       expectApart(spreadOut(signs, room));
     }

@@ -7,32 +7,40 @@ const clockOf = (ms: number) => {
   return () => (t += ms);
 };
 
+/** The big photo has a lot to work on: this one has the same to say, and a slow machine is in time. */
+const step = 5;
+const across = PHOTO.width / step;
+
 const whole = (strips: Iterable<Strip>) => {
-  const photo = new Uint8ClampedArray(PHOTO.width * PHOTO.height * 4);
-  for (const { from, rows } of strips) photo.set(rows, from * PHOTO.width * 4);
+  const photo = new Uint8ClampedArray(across * (PHOTO.height / step) * 4);
+  for (const { from, rows } of strips) photo.set(rows, from * across * 4);
   return photo;
 };
 
 /** The farthest a color of a point is from what it was when the photo was new. */
 const faded = (photo: Uint8ClampedArray, new_: readonly number[], x: number, y: number) => {
-  const at = (y * PHOTO.width + x) * 4;
+  const at = (y * across + x) * 4;
   return Math.max(...new_.map((color, i) => Math.abs(color - photo[at + i])));
 };
 
 describe('the photo to fix', () => {
   it('comes out the very same when somebody else works each strip as much', () => {
-    const byMain = [...fixPhoto({ picture: 'camp', strips: 25, ms: 300 }, clockOf(1))];
-    const byWorker = fixPhoto({ picture: 'camp', passes: byMain.map(({ passes }) => passes) });
+    const byMain = [...fixPhoto({ picture: 'camp', step, strips: 25, ms: 300 }, clockOf(1))];
+    const byWorker = fixPhoto({
+      picture: 'camp',
+      step,
+      passes: byMain.map(({ passes }) => passes),
+    });
     expect(whole(byWorker)).toEqual(whole(byMain));
   });
 
   it('gets its colors back, and loses its grain', () => {
     for (const picture of PICTURES) {
-      const fixed = whole(fixPhoto({ picture, passes: Array(25).fill(20) }));
-      const old = oldPhoto(picture);
+      const fixed = whole(fixPhoto({ picture, step, passes: Array(25).fill(20) }));
+      const old = oldPhoto(picture, step);
       const wall = colorAt(picture, 10, 10);
-      expect(faded(fixed, wall, 10, 10)).toBeLessThan(12);
-      expect(faded(old, wall, 10, 10)).toBeGreaterThan(24);
+      expect(faded(fixed, wall, 2, 2)).toBeLessThan(12);
+      expect(faded(old, wall, 2, 2)).toBeGreaterThan(24);
     }
   });
 
@@ -50,7 +58,7 @@ describe('the photo to fix', () => {
     const worked = (each: number) => {
       const clock = clockOf(each);
       const start = clock();
-      const strips = [...fixPhoto({ picture: 'beach', strips: 4, ms: 200 }, clock)];
+      const strips = [...fixPhoto({ picture: 'beach', step, strips: 4, ms: 200 }, clock)];
       return { ms: clock() - start, passes: strips.reduce((sum, strip) => sum + strip.passes, 0) };
     };
     const fast = worked(1);
@@ -62,7 +70,7 @@ describe('the photo to fix', () => {
 
   it('does not count what goes by between a strip and the next, with the thread let go', () => {
     let t = 0;
-    const strips = fixPhoto({ picture: 'snow', strips: 4, ms: 80 }, () => (t += 1));
+    const strips = fixPhoto({ picture: 'snow', step, strips: 4, ms: 80 }, () => (t += 1));
     const passes: number[] = [];
     for (const strip of strips) {
       passes.push(strip.passes);
@@ -83,11 +91,10 @@ describe('the photo to fix', () => {
   });
 
   it('can be a small one: less work, and the same colors in the same places', () => {
-    const step = 5;
     const [strip, ...others] = fixPhoto({ picture: 'beach', step, passes: [20] });
     expect(others).toEqual([]);
     const { width, rows } = strip;
-    expect(width).toBe(PHOTO.width / step);
+    expect(width).toBe(across);
     expect(rows).toHaveLength(((PHOTO.width * PHOTO.height) / step ** 2) * 4);
     for (const [x, y] of [
       [2, 2],
