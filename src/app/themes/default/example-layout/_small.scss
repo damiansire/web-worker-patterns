@@ -1,0 +1,25 @@
+/*
+ * The windows where a lesson is short of height. There it still has to fit whole, from the title to
+ * the way out: whoever plays it never has to go down to see what happened or how to go on.
+ */
+
+/* A phone standing, with the bars of its browser taking a piece of it. */
+@mixin standing {
+  @media (max-width: 500px) and (max-height: 760px) {
+    @content;
+  }
+}
+/* A phone lying down. */
+@mixin lying {
+  @media (min-width: 560px) and (max-height: 480px) {
+    @content;
+  }
+}
+@mixin small {
+  @include standing {
+    @content;
+  }
+  @include lying {
+    @content;
+  }
+}

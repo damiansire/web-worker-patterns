@@ -104,6 +104,7 @@ type Side = 'notes' | 'code';
                 role="region"
                 aria-label="Demo interactiva"
                 [class.e-demo--back]="demoBack()"
+                [class.is-done]="stage.missionDone()"
                 [class.pp-iced]="stage.stuck()"
               >
                 @if (content()?.mission; as mission) {
@@ -111,7 +112,7 @@ type Side = 'notes' | 'code';
                     <span class="pp-check" aria-hidden="true" [class.is-on]="stage.missionDone()"
                       >✓</span
                     >
-                    <span>
+                    <span class="e-mission-what">
                       <b>{{ stage.missionDone() ? 'Hecha:' : 'Misión:' }}</b>
                       {{ stage.mission() ?? mission }}
                     </span>

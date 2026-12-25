@@ -1,3 +1,5 @@
+@use './small' as *;
+
 /*
  * The sheet of a lesson and the pieces its demos share. Not encapsulated, so they reach the
  * components of the demos: everything hangs from `.e-`. Card, button, tag and callout are
@@ -431,5 +433,155 @@ default-example-layout {
   code {
     font-family: var(--font-mono);
     font-weight: 700;
+  }
+}
+
+/* ─── Short of height: the lesson fits whole. The mission goes down to the row of the way out,
+       between its two ends, and once it is done only its tick stays ─── */
+@include small {
+  .e-crumb {
+    display: none;
+  }
+  .e-demo {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    padding: 8px 10px 9px;
+  }
+  .e-demo > *,
+  .e-demo-body {
+    grid-column: 1 / -1;
+  }
+  /* A name in two lines, and still no taller than a finger. */
+  .e-demo .pp-btn {
+    padding-block: 0.2em;
+    line-height: 1.15;
+  }
+  .e-demo-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .e-demo > .e-next {
+    display: contents;
+  }
+  .e-next-back {
+    grid-column: 1;
+    order: 1;
+  }
+  .e-demo > .e-mission {
+    grid-column: 2;
+    order: 2;
+    margin: 0;
+    line-height: 1.2;
+  }
+  .e-next-go,
+  .e-next-skip {
+    grid-column: 3;
+    order: 3;
+    align-self: center;
+  }
+  .e-demo.is-done {
+    grid-template-columns: auto auto minmax(0, 1fr);
+
+    .e-mission-what {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+@include standing {
+  .e-page {
+    gap: 6px;
+  }
+  .e-title {
+    font-size: 22px;
+  }
+  /* It only comes in to be ticked: the words of the mission need its place. */
+  .e-demo:not(.is-done) .e-mission .pp-check {
+    display: none;
+  }
+  .e-stage {
+    --fs-talk: 16px;
+    --e-u: clamp(0.34px, 0.38px + (100vh - 640px) * 0.001, 0.5px);
+    padding: 7px 6px 10px;
+  }
+  .e-runs--short {
+    gap: 8px 14px;
+  }
+}
+/* The cast to the left, with the title over it, and the toy to the right, as tall as the window. */
+@include lying {
+  .e-page {
+    position: relative;
+  }
+  .e-head {
+    position: absolute;
+    z-index: 7;
+    top: 7px;
+    left: 12px;
+  }
+  .e-title {
+    font-size: clamp(14px, 2.2vw, 20px);
+    white-space: nowrap;
+  }
+  .e-stage {
+    --fs-talk: 15px;
+    --e-u: clamp(0.44px, 0.46px + (100vh - 360px) * 0.0012, 0.54px);
+    display: grid;
+    grid-template-columns: clamp(196px, 32%, 300px) minmax(0, 1fr);
+    gap: 0 12px;
+    align-items: stretch;
+    min-height: calc(100dvh - var(--sh-top-h) - 14px);
+    padding: 7px 11px 11px 8px;
+
+    > * {
+      width: auto;
+      max-width: none;
+    }
+  }
+  .e-demo {
+    grid-template-rows: minmax(auto, 1fr) auto;
+  }
+  .e-demo-body {
+    align-content: space-evenly;
+  }
+  /* If the demo broke there is no cast to its left: only the title over it. */
+  .e-crash,
+  .e-crash + .e-next {
+    grid-column: 1 / -1;
+  }
+  .pp-card.e-crash {
+    align-self: start;
+    margin-block: 26px 10px;
+  }
+  /* The toy, and to its right the ways of doing it, each one with its bar under the button. */
+  .e-demo-body:has(> .e-runs--short) {
+    --e-side: var(--side, clamp(146px, 34cqw, 210px));
+    --e-toy: calc(100cqw - var(--e-side) - 14px);
+    grid-template-columns: var(--e-toy) var(--e-side);
+    align-items: center;
+    column-gap: 14px;
+
+    > .pp-callout {
+      grid-column: 1 / -1;
+    }
+  }
+  .e-runs--short {
+    --bar-tall: 28px;
+    --bar-text: 3.2em;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    font-size: var(--fs-label);
+
+    > :nth-child(even):not(:last-child) {
+      margin-bottom: 8px;
+    }
+    default-button {
+      display: grid;
+      font-size: var(--fs-body);
+    }
   }
 }

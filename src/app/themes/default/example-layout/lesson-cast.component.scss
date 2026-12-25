@@ -1,3 +1,5 @@
+@use './small' as *;
+
 /*
  * The edge of a lesson. `--e-u` (set by the page, on the stage) is how much one unit of the
  * drawing of the levels measures. Everything hangs from `.e-ledge` (the drawing, from `.jh`).
@@ -702,11 +704,13 @@ default-lesson-cast {
 /* With a team there is less wall left for the bubble: it has to fit some twenty letters. The team
    ends where what is inside the card does, so what each one has can go right under it. */
 @container e-stage (min-width: 58em) {
-  .e-ledge.is-crowded {
-    @include beside;
+  @media (min-height: 480.02px) {
+    .e-ledge.is-crowded {
+      @include beside;
 
-    .e-crew {
-      translate: -26px 0;
+      .e-crew {
+        translate: -26px 0;
+      }
     }
   }
 }
@@ -720,5 +724,78 @@ default-lesson-cast {
   .e-actor * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ─── Short of height (`_small.scss`) ─── */
+@include standing {
+  /* Behind the edge, and not sitting on it: his legs would cover what is there to touch. */
+  .e-main {
+    clip-path: inset(-20% -20% calc(48 * var(--e-u)));
+  }
+  .e-says {
+    min-height: calc(2 * 1.25em + 0.8em + 4px);
+    margin-bottom: 0.8em;
+  }
+  .pp-bubble.e-bubble {
+    padding: 0.35em 0.75em 0.45em;
+  }
+  .e-line {
+    line-height: 1.25;
+  }
+}
+/* To the left of the demo there is no edge to sit on: they have a shelf of their own, and his legs
+   hang over it. */
+@include lying {
+  default-lesson-cast {
+    display: grid;
+    padding-top: 26px;
+  }
+  .e-ledge {
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding-bottom: calc(48 * var(--e-u));
+
+    &::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: auto 0 0;
+      height: calc(48 * var(--e-u));
+      border: 2.5px solid var(--ink);
+      border-radius: 10px;
+      background: var(--pp-sand);
+    }
+  }
+  /* A team goes in front of him, from side to side: there is no room for them next to him. */
+  .e-ledge:is(.is-crowded, :has(.e-worker + .e-worker)) {
+    grid-template: 'says' minmax(0, 1fr) 'main' auto / minmax(0, 1fr);
+
+    .e-main {
+      width: calc(230 * var(--e-u));
+      height: calc(263 * var(--e-u));
+      margin-bottom: 0;
+    }
+    .e-crew {
+      --worker: calc(108 * var(--e-u));
+      grid-area: main;
+    }
+    .e-worker {
+      margin-bottom: calc(-4 * var(--e-u));
+    }
+  }
+  /* Three or more cover his name. */
+  .e-ledge:has(.e-worker:nth-child(3)) .e-main :is(.jh-badge, .jh-badge-text) {
+    display: none;
+  }
+  .e-says {
+    min-height: 0;
+    margin-bottom: 0.75em;
+  }
+  .pp-bubble.e-bubble {
+    padding: 0.4em 0.7em 0.5em;
+  }
+  .e-line {
+    line-height: 1.22;
+    white-space: normal;
   }
 }
