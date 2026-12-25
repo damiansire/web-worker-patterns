@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { homeSpot } from '../story.home';
-import { MAIN_AT } from './scene.art';
+import { DOORSTEP, MAIN_AT } from './scene.art';
 import { boxSize } from './scene.box';
 import { BUILD, carrying } from './scene.poses';
 import { labelScale, SetName, SETS } from './scene.sets';
@@ -27,7 +27,7 @@ describe('where a box that slips from the worker ends', () => {
       Math.sin((deg * Math.PI) / 180) * h,
       (Math.cos((deg * Math.PI) / 180) * w) / 2,
     ];
-    for (const name of ['wide', 'tall'] as const) {
+    for (const name of ['wide', 'tall', 'pair'] as const) {
       const { content, slips, worker } = SETS[name];
       const [long, half] = lying(70);
       const foot = worker + slips;
@@ -38,7 +38,7 @@ describe('where a box that slips from the worker ends', () => {
   });
 });
 
-describe('on a phone, with the compositor between the two', () => {
+describe('where there are three of them', () => {
   /** How far to our right the elbow of the worker gets with a box on his head, line and all. */
   const elbow = () => {
     const [x1, , x2, , x] = carrying('worker', boxSize({ words: [] }).w).arms[1];
@@ -49,10 +49,20 @@ describe('on a phone, with the compositor between the two', () => {
     return BUILD.worker.shoulders[1] + Math.max(...bend) + 9;
   };
 
-  it('the worker makes room for him, and he is still seen whole', () => {
+  it('on a phone the worker makes room for the compositor, and he is still seen whole', () => {
     const { content, worker } = SETS.trio;
     expect(worker).toBeGreaterThan(SETS.tall.worker + 30);
     expect(worker + elbow()).toBeLessThan(content.x + content.w);
+  });
+
+  it('the one at the door is seen whole too, next to the first one', () => {
+    for (const name of ['wide', 'pair'] as const) {
+      const { content, worker, other } = SETS[name];
+      expect(other + elbow() * DOORSTEP.scale, name).toBeLessThan(content.x + content.w);
+      expect(other - worker, name).toBeGreaterThanOrEqual(100);
+    }
+    // And the elbow of the first one doesn't get to the hand main has at his ear.
+    expect(SETS.pair.worker - elbow()).toBeGreaterThan(MAIN_AT.x + 146);
   });
 });
 
@@ -68,7 +78,7 @@ describe('where a finished box is left', () => {
   const TRAY = 118;
 
   it('is seen whole, and the tray has its own place', () => {
-    for (const name of ['wide', 'tall', 'trio'] as const) {
+    for (const name of ['wide', 'tall', 'trio', 'pair'] as const) {
       const { content, tray } = SETS[name];
       const box = left(name);
       expect(box.from).toBeGreaterThan(content.x);

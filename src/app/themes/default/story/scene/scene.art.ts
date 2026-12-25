@@ -16,6 +16,8 @@
 export const MAIN_AT = { x: 470, y: 492 } as const;
 export const WORKER_AT = { x: 800, y: 492 } as const;
 export const DOOR_X = 1075;
+/** At the door, on its step: further away, so smaller. */
+export const DOORSTEP = { y: -58, scale: 0.78 };
 /**
  * Cuánto sigue la sala fuera del viewBox (pared, piso, cables). La escena se
  * encuadra en su tarjeta (`Scene.frame`) y lo que sobra a los costados, arriba

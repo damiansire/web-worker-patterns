@@ -57,6 +57,8 @@ const BETTER_SEEN =
   '.lv-page .top b, .lv-page .sheet, .lv-page .lamps, .lv-page .shows, ' +
   '.lv-page .taps :is(li:not(.goal), b), .lv-bars .sum';
 
+/** On a phone, who else comes to these levels needs a place too. */
+const CROWDED: Partial<Record<ScriptedScene, SetName>> = { fan: 'trio', counter: 'pair' };
 /** Where main looks when the compositor talks: about there, in both views. */
 const COMPOSITOR_AT = { x: 720, y: 480 };
 
@@ -499,9 +501,8 @@ export class StoryStageComponent {
 
   // ── The layout ──
   protected readonly view = signal<View>(viewFor(innerWidth, innerHeight));
-  /** On a phone the compositor comes out between the two: the worker makes room for him. */
-  private readonly sceneSet = computed<SetName>(() =>
-    this.view() === 'tall' && this.scene() === 'fan' ? 'trio' : this.view(),
+  private readonly sceneSet = computed<SetName>(
+    () => (this.view() === 'tall' && CROWDED[this.scene()]) || this.view(),
   );
   protected readonly place = signal<SidePlace>(sidePlaceFor(innerWidth, innerHeight));
   protected readonly code = signal(false);

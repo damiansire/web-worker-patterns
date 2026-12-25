@@ -4,7 +4,8 @@ import { CONTENT, DOOR_X, WORKER_AT } from './scene.art';
  * Where things stand. Main never moves from his spot; the door and the worker's place do, so that
  * the same room works with the talk and the "tu página" window inside (`wide`), on a phone, where
  * the two of them have to fit in a narrow strip (`tall`), or three of them if the compositor comes
- * out between the two (`trio`), and at the home page (`home`).
+ * out between the two (`trio`) or another worker comes to the door (`pair`), and at the home page
+ * (`home`).
  */
 export interface SceneSet {
   /** Where the worker works. */
@@ -30,7 +31,7 @@ export interface SceneSet {
   content: { x: number; y: number; w: number; h: number };
 }
 
-export type SetName = 'home' | 'wide' | 'tall' | 'trio';
+export type SetName = 'home' | 'wide' | 'tall' | 'trio' | 'pair';
 
 /** Units of the drawing that the letters of the labels measure (`scene.scss`). */
 const LABEL_LETTERS = 20;
@@ -70,9 +71,17 @@ export const SETS: Readonly<Record<SetName, SceneSet>> = {
     slips: 74,
     scissors: { up: 88, tilt: -24 },
     tray: { x: 800, y: 518, scale: 1 },
-    content: { x: -92, y: 44, w: 1408, h: 516 },
+    content: { x: -92, y: 44, w: 1416, h: 516 },
   },
   tall: TALL,
   // A bit wider: with a box on his head, his elbow gets further than the door.
   trio: { ...TALL, worker: 798, content: { ...TALL.content, w: 574 } },
+  // The same for the one at the door, and the first one doesn't cover his face.
+  pair: {
+    ...TALL,
+    worker: 732,
+    other: 844,
+    tray: { ...TALL.tray, x: 590 },
+    content: { ...TALL.content, w: 600 },
+  },
 };

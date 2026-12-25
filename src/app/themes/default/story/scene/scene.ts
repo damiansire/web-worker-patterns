@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import { DOOR_X, LIGHT_Y, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
+import { DOORSTEP, DOOR_X, LIGHT_Y, MAIN_AT, SCENE_SVG, WORKER_AT } from './scene.art';
 import { Balls, createBalls } from './scene.balls';
 import { Body, createBody } from './scene.body';
 import { Answer, ANSWER_W, Box, boxSize, drawAnswer, drawBox, LOCK_Y } from './scene.box';
@@ -184,8 +184,6 @@ const HAND_Y = -60; // altura de las manos de main sobre sus pies
 const BLOCK_HANGING = MAIN_AT.y - 286;
 /** Where the letter is when the worker holds it out, from his feet. */
 const GIVES = { x: -172, y: -58 };
-/** At the door, on its step: further away, so smaller. */
-const DOORSTEP = { y: -58, scale: 0.78 };
 /** What he walks with the first one, before the window of the page would cover him. */
 const WALK = 56;
 /** How long the answer stays up, to be read. */

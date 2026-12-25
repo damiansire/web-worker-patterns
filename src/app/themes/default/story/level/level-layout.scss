@@ -375,6 +375,15 @@
   &[data-scene='fan'] .lv-talk[data-who='worker'] {
     --who-x: 798;
   }
+  /* And here, of the one who comes to the door. */
+  &[data-scene='counter'] {
+    .lv-talk[data-who='worker'] {
+      --who-x: 732;
+    }
+    .lv-ask {
+      left: calc(var(--x0) + var(--u) * 668);
+    }
+  }
   .lv-bubble {
     /* Room for the longest line: nothing below moves with each one. */
     min-height: 4.4em;
