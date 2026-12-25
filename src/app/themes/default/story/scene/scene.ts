@@ -390,6 +390,7 @@ export function createScene(
   // escena de una vez (ver destroy). Así una escena que vive horas no acumula nada.
   const add = <T>(make: () => T): T => make();
   let blinkCall: gsap.core.Tween | null = null;
+  let blinking: gsap.core.Timeline | null = null;
 
   /** The light is on the worker too: he is coming in, or he has a box. */
   const workerActs = (on: boolean) => svg.classList.toggle('jh-worker-acts', on);
@@ -436,7 +437,7 @@ export function createScene(
       const lids = [...(faceLocked ? [] : main.lids), ...(workerBusy ? [] : worker.lids)];
       // Not while main is busy: the page could block with the worker's eyes closed.
       if (lids.length && (!busy || busy === 'pieces')) {
-        add(() =>
+        blinking = add(() =>
           gsap
             .timeline()
             .to(lids, { scaleY: 0.08, duration: 0.05, ease: 'power1.in' })
@@ -1067,8 +1068,10 @@ export function createScene(
   };
   const pause = (on: boolean) => {
     paused = on;
-    if (on) stop();
-    else start();
+    if (on) {
+      blinking?.progress(1); // main can go on telling things: not with his eyes closed
+      stop();
+    } else start();
   };
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
