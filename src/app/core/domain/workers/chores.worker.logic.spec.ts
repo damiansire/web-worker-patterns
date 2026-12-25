@@ -2,11 +2,11 @@ import {
   colorAt,
   firstOnes,
   makeNames,
-  namesFor,
   PhotoJob,
   Picture,
-  samplesFor,
+  shrinkPhoto,
   shrinkRows,
+  sortFor,
   sortNames,
 } from './chores.worker.logic';
 
@@ -17,17 +17,17 @@ const clockOf = (ms: number) => {
 };
 
 describe('the photo', () => {
-  const job: PhotoJob = { picture: 'hills', width: 32, height: 20, samples: 3 };
+  const job: PhotoJob = { picture: 'hills', width: 32, height: 20, ms: 100 };
 
   it('is the same in one go and in strips', () => {
-    const whole = shrinkRows(job, 0, 20);
-    const strips = [0, 5, 10, 15].flatMap((row) => [...shrinkRows(job, row, row + 5)]);
+    const whole = shrinkRows(job, 3, 0, 20);
+    const strips = [0, 5, 10, 15].flatMap((row) => [...shrinkRows(job, 3, row, row + 5)]);
     expect(strips).toEqual([...whole]);
   });
 
   it('is the average of the huge one', () => {
     // With one sample, each pixel is the color of its middle.
-    const [r, g, b, a] = shrinkRows({ ...job, samples: 1 }, 0, 1);
+    const [r, g, b, a] = shrinkRows(job, 1, 0, 1);
     expect([r, g, b, a]).toEqual([...colorAt('hills', 0.025, 0.025), 255]);
   });
 
@@ -37,13 +37,15 @@ describe('the photo', () => {
     expect(new Set(skies).size).toBe(3);
   });
 
-  it('is bigger on a fast device than on a slow one, and never out of measure', () => {
-    const size = { width: 40, height: 25 };
-    const fast = samplesFor(1600, size, clockOf(0.2));
-    const slow = samplesFor(1600, size, clockOf(2));
-    expect(fast).toBeGreaterThan(slow);
-    expect(samplesFor(1e9, size, clockOf(1))).toBeLessThanOrEqual(64);
-    expect(samplesFor(0.001, size, clockOf(1))).toBeGreaterThanOrEqual(3);
+  it('comes whole, from above to below, whatever the height of the strips', () => {
+    for (const each of [1, 6, 20]) {
+      const strips = [...shrinkPhoto(job, each, clockOf(1))];
+      expect(strips.map(({ from }) => from)).toEqual(
+        Array.from({ length: Math.ceil(20 / each) }, (_, i) => i * each),
+      );
+      const bytes = strips.reduce((sum, { rows }) => sum + rows.length, 0);
+      expect(bytes).toBe(32 * 20 * 4);
+    }
   });
 });
 
@@ -59,8 +61,10 @@ describe('the list', () => {
     expect(sortNames(['Olivera', 'Ñáñez', 'Núñez'])).toEqual(['Núñez', 'Ñáñez', 'Olivera']);
   });
 
-  it('is longer on a fast device than on a slow one', () => {
-    expect(namesFor(1400, clockOf(1))).toBeGreaterThan(namesFor(1400, clockOf(8)));
-    expect(namesFor(1400, clockOf(100_000))).toBe(5000);
+  it('is as long as this device can sort in that time, and comes sorted', () => {
+    const slow = sortFor(20, clockOf(10));
+    const fast = sortFor(20, clockOf(1));
+    expect(fast.length).toBeGreaterThan(slow.length);
+    expect(firstOnes(fast, 3)).toEqual(['Acosta', 'Álvarez', 'Benítez']);
   });
 });

@@ -1,19 +1,21 @@
+import { sizeSteps } from '../slices';
+
 /**
  * The jobs of "Seis cajas". Each one is written once and runs where the player sends it: on main,
  * which can't attend the page meanwhile, or in a worker. None of them waits for a clock: what
- * takes long here is the work itself, sized to last about the same on any device.
+ * takes long here is the work itself, made to measure so that it lasts about the same anywhere.
  * Pure logic, tested without a worker or a canvas.
  */
 
 // ── A photo to make smaller ──
 export type Picture = 'hills' | 'sea' | 'night';
 
-/** The small photo. Each of its pixels is the average of `samples` x `samples` of the huge one. */
+/** The small photo, and about how long it has to take. */
 export interface PhotoJob {
   picture: Picture;
   width: number;
   height: number;
-  samples: number;
+  ms: number;
 }
 
 type Rgb = readonly [number, number, number];
@@ -64,9 +66,13 @@ export function colorAt(picture: Picture, x: number, y: number): Rgb {
   return star ? INK.moon : INK.navy;
 }
 
-/** Rows `from` to `to` of the small photo, ready for a canvas. */
+/**
+ * Rows `from` to `to` of the small photo, ready for a canvas. Each of its pixels is the average of
+ * `samples` x `samples` of the huge one.
+ */
 export function shrinkRows(
-  { picture, width, height, samples }: PhotoJob,
+  { picture, width, height }: Pick<PhotoJob, 'picture' | 'width' | 'height'>,
+  samples: number,
   from: number,
   to: number,
 ): Uint8ClampedArray<ArrayBuffer> {
@@ -100,34 +106,38 @@ export function shrinkRows(
 
 const now = () => performance.now();
 
-/** The try takes this long: nobody notices, and the browser gets to optimize the loop. */
-const TRY_MS = 16;
-const TRY_SAMPLES = 8;
+/** Rows the worker paints before letting go of his thread: only then they are seen. */
+export const STRIP_ROWS = 6;
+const FIRST_SAMPLES = 16;
 const MIN_SAMPLES = 3;
-const MAX_SAMPLES = 64;
+const MAX_SAMPLES = 160;
 
-/** How big the huge photo has to be to take about `ms` to shrink on this device. */
-export function samplesFor(
-  ms: number,
-  { width, height }: { width: number; height: number },
+export interface Strip {
+  from: number;
+  rows: Uint8ClampedArray<ArrayBuffer>;
+}
+
+/**
+ * The small photo from above to below, one strip at a time. The huge one is as big as this device
+ * can shrink in the time the job says: that is found out on the way.
+ */
+export function* shrinkPhoto(
+  photo: PhotoJob,
+  rowsEach = STRIP_ROWS,
   clock = now,
-): number {
-  const job: PhotoJob = { picture: 'hills', width, height, samples: TRY_SAMPLES };
-  const start = clock();
-  let half = 0;
-  let rows = 0;
-  let spent = 0;
-  // Only the second half counts: the first times it runs, any code is slower.
-  while (spent < TRY_MS) {
-    shrinkRows(job, rows % height, (rows % height) + 1);
-    rows++;
-    spent = clock() - start;
-    if (spent < TRY_MS / 2) half = rows;
+): Generator<Strip, void, void> {
+  const { height, ms } = photo;
+  const resize = sizeSteps(ms, Math.ceil(height / rowsEach));
+  let samples = FIRST_SAMPLES;
+  for (let from = 0; from < height; from += rowsEach) {
+    const start = clock();
+    const to = Math.min(height, from + rowsEach);
+    const rows = shrinkRows(photo, Math.round(samples), from, to);
+    // Twice the samples is four times the work.
+    samples *= Math.sqrt(resize(clock() - start));
+    samples = Math.min(MAX_SAMPLES, Math.max(MIN_SAMPLES, samples));
+    yield { from, rows };
   }
-  const perRow = TRY_MS / 2 / Math.max(1, rows - half);
-  const whole = perRow * height;
-  const samples = TRY_SAMPLES * Math.sqrt(ms / whole);
-  return Math.round(Math.min(MAX_SAMPLES, Math.max(MIN_SAMPLES, samples)));
 }
 
 // ── A list to sort ──
@@ -181,20 +191,33 @@ const { compare } = new Intl.Collator('es');
 export const sortNames = (names: string[]): string[] => names.sort(compare);
 
 const TRY_NAMES = 1500;
-const MIN_NAMES = 5000;
 const MAX_NAMES = 400_000;
 
-/** How long the list has to be to take about `ms` to sort on this device. */
-export function namesFor(ms: number, clock = now): number {
-  sortNames(makeNames(TRY_NAMES, 3)); // the first time is slower
-  const names = makeNames(TRY_NAMES, 11);
-  const start = clock();
-  sortNames(names);
-  const spent = Math.max(0.05, clock() - start);
-  const perStep = spent / (TRY_NAMES * Math.log2(TRY_NAMES));
+/** How many names take about `ms`, if each comparison takes `each`. */
+function namesIn(ms: number, each: number): number {
   let count = TRY_NAMES;
-  for (let round = 0; round < 8; round++) count = ms / (perStep * Math.log2(count));
-  return Math.round(Math.min(MAX_NAMES, Math.max(MIN_NAMES, count)) / 1000) * 1000;
+  for (let round = 0; round < 8; round++) {
+    count = Math.min(MAX_NAMES, Math.max(TRY_NAMES, ms / (each * Math.log2(count))));
+  }
+  return Math.round(count);
+}
+
+/**
+ * Sorts a list as long as this device can sort in about `ms`. To know how long that is, it starts
+ * with a short one, and then with another not so short.
+ */
+export function sortFor(ms: number, clock = now): string[] {
+  const start = clock();
+  const sorted = (count: number, seed: number) => {
+    const from = clock();
+    const names = sortNames(makeNames(count, seed));
+    const each = Math.max(1e-7, (clock() - from) / (count * Math.log2(count)));
+    return { names, each };
+  };
+  sorted(TRY_NAMES, 3); // the first time is slower
+  const short = sorted(TRY_NAMES, 11);
+  const longer = sorted(namesIn(ms / 12, short.each), 5);
+  return sorted(namesIn(ms - (clock() - start), longer.each), 7).names;
 }
 
 /** The first surnames of a sorted list, each one once. */
@@ -208,9 +231,6 @@ export function firstOnes(sorted: readonly string[], count: number): string[] {
 }
 
 // ── What the page and the worker tell each other ──
-/** Rows the worker paints before letting go of his thread: only then they are seen. */
-export const STRIP_ROWS = 6;
-
 export type ChoreOrder = { id: number } & (
   | {
       type: 'photo';
@@ -218,7 +238,7 @@ export type ChoreOrder = { id: number } & (
       /** Missing when the browser can't hand a canvas over: then the rows go back in messages. */
       canvas: OffscreenCanvas | null;
     }
-  | { type: 'sort'; count: number }
+  | { type: 'sort'; ms: number }
   | { type: 'sum'; numbers: readonly number[] }
   /** Something of the page: he will try, and tell what he ran into. */
   | { type: 'page' }

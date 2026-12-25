@@ -1,4 +1,4 @@
-import { inSlices } from './slices';
+import { inSlices, sizeSteps } from './slices';
 
 /** A thread where every step takes `ms`, and a note of everything that happened in it. */
 function thread(ms: number) {
@@ -42,5 +42,39 @@ describe('inSlices', () => {
     const { log, step, now, breathe } = thread(1);
     expect(await inSlices(0, step, { now, breathe })).toEqual({ pieces: 0, longestMs: 0 });
     expect(log).toEqual([]);
+  });
+});
+
+describe('sizeSteps', () => {
+  /** A job of `steps` steps on a device that does `speed` units of work per ms. */
+  const lastOn = (speed: (step: number) => number, ms = 1600, steps = 25) => {
+    const resize = sizeSteps(ms, steps);
+    let work = 10;
+    let total = 0;
+    for (let step = 0; step < steps; step++) {
+      const took = work / speed(step);
+      total += took;
+      work *= resize(took);
+    }
+    return total;
+  };
+
+  it('takes about the same on a fast device and on a slow one', () => {
+    for (const speed of [0.1, 1, 10, 100]) {
+      expect(lastOn(() => speed)).toBeGreaterThan(1500);
+      expect(lastOn(() => speed)).toBeLessThan(1700);
+    }
+  });
+
+  it('gets over a device that slows down halfway', () => {
+    const total = lastOn((step) => (step < 12 ? 4 : 1));
+    expect(total).toBeGreaterThan(1500);
+    expect(total).toBeLessThan(1800);
+  });
+
+  it('is not thrown off by a step that a clock could not even see', () => {
+    expect(sizeSteps(100, 10)(0)).toBe(2);
+    expect(sizeSteps(100, 10)(90)).toBe(0.5);
+    expect(sizeSteps(100, 1)(500)).toBe(1);
   });
 });

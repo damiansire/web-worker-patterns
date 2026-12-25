@@ -1,13 +1,5 @@
 /// <reference lib="webworker" />
-import {
-  ChoreOrder,
-  ChoreReport,
-  firstOnes,
-  makeNames,
-  shrinkRows,
-  sortNames,
-  STRIP_ROWS,
-} from './chores.worker.logic';
+import { ChoreOrder, ChoreReport, firstOnes, shrinkPhoto, sortFor } from './chores.worker.logic';
 
 /**
  * The worker of "Seis cajas". One job at a time: what arrives while he is busy waits its turn.
@@ -33,17 +25,15 @@ async function work(order: ChoreOrder): Promise<void> {
     case 'photo': {
       const { job, canvas } = order;
       const ctx = canvas?.getContext('2d');
-      for (let from = 0; from < job.height; from += STRIP_ROWS) {
-        const to = Math.min(job.height, from + STRIP_ROWS);
-        const rows = shrinkRows(job, from, to);
-        if (ctx) ctx.putImageData(new ImageData(rows, job.width, to - from), 0, from);
+      for (const { from, rows } of shrinkPhoto(job)) {
+        if (ctx) ctx.putImageData(new ImageData(rows, job.width), 0, from);
         else report({ id, type: 'rows', from, rows }, [rows.buffer]);
         await breathe();
       }
       return done();
     }
     case 'sort':
-      return done({ first: firstOnes(sortNames(makeNames(order.count)), 3) });
+      return done({ first: firstOnes(sortFor(order.ms), 3) });
     case 'sum':
       return done({ total: order.numbers.reduce((sum, n) => sum + n, 0) });
     case 'page':

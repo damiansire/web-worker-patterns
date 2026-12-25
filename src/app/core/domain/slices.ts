@@ -46,3 +46,22 @@ export async function inSlices(
   }
   return { pieces, longestMs };
 }
+
+/** From one step to the next, the work never changes more than this: one slow step proves nothing. */
+const MOST = 2;
+
+/**
+ * For a job of many steps to last about `ms` on any device: told what a step took, it says by how
+ * much the work of the next one has to grow or shrink. Nobody waits for a clock: the job is made
+ * to measure as it goes.
+ */
+export function sizeSteps(ms: number, steps: number): (tookMs: number) => number {
+  let left = ms;
+  let toDo = steps;
+  return (tookMs) => {
+    left -= tookMs;
+    if (--toDo < 1) return 1;
+    const next = Math.max(0, left) / toDo;
+    return Math.min(MOST, Math.max(1 / MOST, next / Math.max(0.01, tookMs)));
+  };
+}
