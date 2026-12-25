@@ -379,7 +379,7 @@ const NAMES = 3;
         <aside #side class="pp-card lv-side" tabindex="-1">
           <header class="lv-side-head">
             <h2>Lo que pasó, en código</h2>
-            @if (place() === 'below' && !play()?.told()) {
+            @if (leftAbove()) {
               <button type="button" class="pp-btn" (click)="showCode(false)">
                 Volver al nivel
               </button>
@@ -395,6 +395,9 @@ const NAMES = 3;
               </button>
             }
           </header>
+          @if (leftAbove()) {
+            <p>El nivel te espera donde lo dejaste.</p>
+          }
           <default-level-code [scene]="scene()" />
           @if (cleared()) {
             <a class="pp-btn pp-btn--pop lv-act" [routerLink]="nextLink()">{{ next().label }}</a>
@@ -466,13 +469,14 @@ export class StoryStageComponent {
 
   /** The word being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
-  /** The scene was left above, and what is being read is the code under it. */
-  private readonly above = signal(false);
+  /** The code goes under the scene, that is not over yet: there is something to go back to. */
+  protected readonly leftAbove = computed(() => this.place() === 'below' && !this.play()?.told());
+  private readonly outOfSight = signal(false);
   private readonly covered = underList();
   /** It also waits when it can't be seen. Once it is over there is nothing to miss. */
   private readonly held = waitsUnseen(
     this.play,
-    computed(() => this.covered() || (this.above() && !this.play()?.told())),
+    computed(() => this.covered() || (this.outOfSight() && !this.play()?.told())),
   );
   protected readonly stopped = computed(
     () => !!this.play()?.paused() && !this.word() && !this.asking() && !this.held(),
@@ -563,7 +567,7 @@ export class StoryStageComponent {
       resized.observe(this.rootEl().nativeElement);
       resized.observe(set);
       const inSight = new IntersectionObserver((seen) =>
-        this.above.set(!seen[seen.length - 1].isIntersecting),
+        this.outOfSight.set(!seen[seen.length - 1].isIntersecting),
       );
       inSight.observe(set);
       // The page doesn't go on by itself with nobody watching.
