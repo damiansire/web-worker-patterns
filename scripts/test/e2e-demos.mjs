@@ -395,6 +395,28 @@ await check('01 · salir a mitad de la jugada no deja nada corriendo', async (pa
 const msOf = (text) =>
   Number(text.replace(/[^\d,]/g, '').replace(',', '.')) * (text.endsWith('ms') ? 1 : 1000);
 const A_TIME = /^[\d,]+\s(s|ms)$/;
+/** Until main says something like that, in his bubble. */
+const mainSays = (page, text) =>
+  page.locator('.e-line', { hasText: text }).waitFor({ timeout: 15_000 });
+
+await check('05 · un error avisa solo; con el silencio, main mira el reloj', async (page) => {
+  await openExample(page, '05-error-handling');
+  const press = (name) => page.getByRole('button', { name, exact: true }).click();
+  await press('La pesada');
+  await mainSays(page, 'me iba avisando');
+  await press('La rota');
+  await mainSays(page, 'Él sigue ahí');
+  const raw = await page.locator('.x-raw code').innerText();
+  assert(raw.includes('JSON'), `el error no es el de leer los datos: «${raw}»`);
+  await press('La sin fin');
+  await mainSays(page, 'no me dijo nada');
+  const waited = msOf(await page.locator('default-patience-clock text').textContent());
+  assert(waited >= 2500, `main se cansó de esperar a los ${waited}ms`);
+  await press('Despedirlo');
+  await mainSays(page, 'Un error avisa');
+  await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 10_000 });
+  return raw;
+});
 
 await check('07 · darlas ocupa a main menos que copiarlas, y la que usa vuelve', async (page) => {
   await openExample(page, '07-transferable-objects');
@@ -469,17 +491,15 @@ await check('11 · guardando solo la última, tu búsqueda llega mucho antes', a
 await check('14 · con main ocupado, sin el mapa se cae y con el mapa cruza solo', async (page) => {
   await openExample(page, '14-offscreen-canvas');
   const busy = page.getByRole('button', { name: 'Ocupar a main' });
-  const mainSays = (text) =>
-    page.locator('.e-line', { hasText: text }).waitFor({ timeout: 15_000 });
   await busy.click();
-  await mainSays('Mi reloj se paró');
+  await mainSays(page, 'Mi reloj se paró');
   const clocks = await page.locator('.o-clock p span').allInnerTexts();
   assert(clocks[1] === 'No paró.', `el reloj del worker también se frenó: «${clocks[1]}»`);
   await busy.click();
-  await mainSays('no le pude avisar');
+  await mainSays(page, 'no le pude avisar');
   await page.getByRole('button', { name: 'Darle el mapa' }).click();
   await busy.click();
-  await mainSays('Cruzó sin mí');
+  await mainSays(page, 'Cruzó sin mí');
   await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 10_000 });
   return `el reloj de main: ${clocks[0]}`;
 });
@@ -558,7 +578,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 18;
+const EXPECTED_CHECKS = 19;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
