@@ -112,7 +112,7 @@ const recap: Step = async (play) => {
   play.props.seal();
   await play.say('¡Listo, ya me conocés!');
   play.scene.invite(true);
-  play.show('Para las cajas pesadas tengo ayuda. Vení, te muestro.');
+  play.show('Para las cajas pesadas tengo ayuda: los workers.');
 };
 
 export const STEPS: Readonly<Record<IntroStepId, Step>> = { hello, code, tray, busy, recap };
