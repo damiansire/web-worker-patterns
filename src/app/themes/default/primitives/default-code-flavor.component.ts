@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { CodeFlavor } from '../../../core/domain/examples/code-flavor';
 import { CodeFlavorService } from '../../../core/services/code-flavor.service';
 
@@ -7,9 +7,15 @@ const FLAVORS: readonly { id: CodeFlavor; label: string }[] = [
   { id: 'angular', label: 'Angular' },
 ];
 
+/** For whoever has never heard of Angular: what it is, and that it can be skipped. */
+const WHICH: Readonly<Record<CodeFlavor, string>> = {
+  js: 'Angular: una herramienta para armar páginas. Es opcional.',
+  angular: 'Lo mismo, con Angular. ¿No lo usás? Volvé a JavaScript.',
+};
+
 /**
- * The switch above every block of code: the same idea in plain JavaScript or in Angular.
- * It writes the site-wide choice, so every code block on screen changes together.
+ * The switch above every block of code, and what it means: the same idea in plain JavaScript or
+ * in Angular. It writes the site-wide choice, so every code block on screen changes together.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,11 +33,13 @@ const FLAVORS: readonly { id: CodeFlavor; label: string }[] = [
         </button>
       }
     </div>
+    <p>{{ which() }}</p>
   `,
   styles: [
     `
       :host {
-        display: block;
+        display: grid;
+        gap: 8px;
       }
       .cf {
         display: grid;
@@ -68,10 +76,17 @@ const FLAVORS: readonly { id: CodeFlavor; label: string }[] = [
         color: var(--ink);
         font-weight: 800;
       }
+      p {
+        color: var(--pp-ink-2);
+        font-size: var(--fs-label);
+        line-height: 1.5;
+        text-wrap: pretty;
+      }
     `,
   ],
 })
 export class DefaultCodeFlavor {
   protected readonly code = inject(CodeFlavorService);
   protected readonly flavors = FLAVORS;
+  protected readonly which = computed(() => WHICH[this.code.flavor()]);
 }
