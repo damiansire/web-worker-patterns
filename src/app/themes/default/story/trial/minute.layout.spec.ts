@@ -1,0 +1,89 @@
+import {
+  At,
+  DeskLayout,
+  HUGE_SIZE,
+  layoutFor,
+  Rect,
+  roomFor,
+  rowAt,
+  shapeFor,
+} from './minute.layout';
+
+/** The stage in a monitor, two laptops, a tablet, phones and phones on their side. */
+const STAGES: readonly (readonly [number, number])[] = [
+  [3364, 1238],
+  [1630, 760],
+  [1060, 610],
+  [1350, 640],
+  [760, 940],
+  [374, 742],
+  [344, 540],
+  [820, 306],
+  [650, 290],
+  [620, 280],
+];
+
+const around = ({ x, y }: At, w: number, h = w): Rect => ({ x: x - w / 2, y: y - h / 2, w, h });
+const apart = (a: Rect, b: Rect) =>
+  a.x + a.w <= b.x + 0.5 ||
+  b.x + b.w <= a.x + 0.5 ||
+  a.y + a.h <= b.y + 0.5 ||
+  b.y + b.h <= a.y + 0.5;
+const huge = ({ card, size }: DeskLayout) =>
+  around(card, size * HUGE_SIZE, size * HUGE_SIZE * 0.78);
+
+describe.each(STAGES)('un minuto: dónde va cada cosa en %i x %i', (w, h) => {
+  const at = layoutFor(w, h);
+  const row = Array.from({ length: 5 }, (_, n) => around(rowAt(at, n), at.rowSize));
+  const note = around(at.note, at.note.w, at.note.h);
+
+  it('todo entra', () => {
+    for (const box of [at.page, huge(at), note, ...row]) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.w).toBeLessThanOrEqual(w);
+      expect(box.y + box.h).toBeLessThanOrEqual(h);
+    }
+  });
+
+  it('la enorme no tapa la página, ni la fila, ni la nota', () => {
+    for (const box of [at.page, note, ...row]) expect(apart(huge(at), box)).toBe(true);
+  });
+
+  it('la nota no tapa la fila ni la página', () => {
+    for (const box of [at.page, ...row]) expect(apart(note, box)).toBe(true);
+  });
+
+  it('cuando llega main, él, la página y lo que dice no se tapan', () => {
+    const { page, spot, talk, box } = roomFor(w, h);
+    const main = around({ x: spot.x, y: spot.y - 90 * spot.k }, 230 * spot.k, 180 * spot.k);
+    for (const [a, b] of [
+      [page, talk],
+      [page, box],
+      [page, main],
+      [talk, box],
+      [talk, main],
+    ]) {
+      expect(apart(a, b)).toBe(true);
+    }
+    for (const at of [page, talk, box]) {
+      expect(at.x).toBeGreaterThanOrEqual(0);
+      expect(at.y).toBeGreaterThanOrEqual(0);
+      expect(at.x + at.w).toBeLessThanOrEqual(w);
+      expect(at.y + at.h).toBeLessThanOrEqual(h);
+    }
+  });
+
+  it('las tarjetas se tocan con el dedo', () => {
+    expect(at.rowSize).toBeGreaterThanOrEqual(44);
+    expect(at.size).toBeGreaterThanOrEqual(80);
+  });
+});
+
+describe('un minuto: la forma', () => {
+  it('parado, la mesa va debajo; acostado y bajito, al lado', () => {
+    expect(shapeFor(374, 742)).toBe('tall');
+    expect(shapeFor(3364, 1238)).toBe('wide');
+    expect(shapeFor(820, 306)).toBe('low');
+  });
+});

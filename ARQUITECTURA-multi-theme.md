@@ -571,7 +571,11 @@ themes/default/story/
 │   ├── six.deal.ts          # «Seis cajas»: qué cajas vienen y qué pasa con cada una en cada lugar
 │   ├── six.play.ts          # el motor: una vuelta entera, sin dibujar ni medir
 │   ├── six.works.ts         # quién hace el trabajo de verdad: main, main en pedazos o un worker
-│   └── six.stage.ts         # las dos piezas (una escena cada una) y lo que va de una a la otra
+│   ├── six.stage.ts         # las dos piezas (una escena cada una) y lo que va de una a la otra
+│   ├── minute.desk.ts       # «Un minuto»: las tarjetas de la mesa y qué muestra la página con cada una
+│   ├── minute.play.ts       # el motor: qué viene después, sin dibujar ni medir
+│   ├── minute.works.ts      # quién cuenta de verdad: un worker, y al final main
+│   └── minute.stage.ts      # las manos, las tarjetas que van y vienen, y el cuarto de main
 ├── scene/                   # el motor de la escena (SVG + GSAP + resortes): solo actúa
 └── story-*.component.ts     # portada, lista, intro, nivel, final: solo dibujan
 ```
@@ -603,8 +607,8 @@ Sumar un nivel con escena: su guion en `level/` (y en `LEVEL_SCRIPTS`), su códi
 su entrada en `LEVELS` (`story.levels.ts`), su dibujo en `story.pictures.ts` y sus metas en `GOALS`
 (`story.stars.ts`). La lista, el progreso y las estrellas lo toman solos.
 
-Una pantalla de prueba vive en `trial/` y se abre sólo con su dirección (`/t/default/prueba/seis-cajas`).
-Baja su código aparte, no guarda nada y lo que se toca ahí no cuenta para el final (`isStory` en
+Una pantalla de prueba vive en `trial/` y se abre sólo con su dirección (`/t/default/prueba/seis-cajas`,
+`/t/default/prueba/un-minuto`). Baja su código aparte, no guarda nada y lo que se toca ahí no cuenta para el final (`isStory` en
 `story.tally.ts`). Es para decidir jugándola: si se queda, pasa a ser parte del juego; si no, se borra
 la carpeta.
 

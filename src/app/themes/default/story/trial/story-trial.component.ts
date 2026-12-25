@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { ThemeService } from '../../../../theming/theme.service';
+import { MinuteComponent } from './minute.component';
 import { SixBoxesComponent } from './six-boxes.component';
 
 /**
@@ -12,12 +13,17 @@ import { SixBoxesComponent } from './six-boxes.component';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-story-trial',
-  imports: [RouterLink, SixBoxesComponent],
+  imports: [MinuteComponent, RouterLink, SixBoxesComponent],
   template: `
     @switch (id()) {
       @case ('seis-cajas') {
         @defer (on immediate) {
           <default-six-boxes />
+        }
+      }
+      @case ('un-minuto') {
+        @defer (on immediate) {
+          <default-minute />
         }
       }
       @default {

@@ -1,0 +1,477 @@
+/*
+ * "Un minuto". Not encapsulated (it shares the sheet with the scene of main), so everything hangs
+ * from `.min`. Where each thing goes comes from `minute.layout.ts`, as CSS variables: `--k` is
+ * what a unit of the drawing measures, and the cards, the note, the page and the talk have theirs.
+ */
+.min {
+  --line: max(2px, calc(var(--k, 1px) * 2.6));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  color: var(--ink);
+}
+.min-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.min-title {
+  font-size: calc(var(--fs-title) * 0.8);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+
+  // The name is finished when main shows up.
+  span {
+    display: inline-block;
+    padding: 0 0.3em;
+    border-radius: 0.25em;
+    background: var(--pp-peach);
+    animation: min-in 0.5s cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+}
+.min-sound {
+  width: 44px;
+  height: 44px;
+}
+.min-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  background: #faf3e9;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.min :is(.min-desk, .min-hands, .min-air, .min-cards, .min-room) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ─── The desk ─── */
+.min-wood {
+  fill: #f0dcb6;
+}
+.min-edge {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.min-grain {
+  fill: none;
+  stroke: #dcc190;
+  stroke-linecap: round;
+}
+.min-tray {
+  fill: #e2c998;
+  stroke: #b89a63;
+}
+
+/* ─── The page, and whoever visits it ─── */
+.min-stage .min-page {
+  position: absolute;
+  z-index: 3;
+  top: var(--page-y);
+  left: var(--page-x);
+  width: var(--page-w);
+  height: var(--page-h);
+}
+.with-main .min-page {
+  top: var(--room-page-y);
+  left: var(--room-page-x);
+  width: var(--room-page-w);
+  height: var(--room-page-h);
+  transition:
+    top 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+    left 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+    width 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+    height 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.min-cursor {
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  left: 0;
+  width: max(24px, calc(var(--k) * 30));
+  overflow: visible;
+  visibility: hidden;
+  pointer-events: none;
+
+  path {
+    fill: #fff;
+    stroke: var(--ink);
+    stroke-width: 2.4;
+    stroke-linejoin: round;
+  }
+}
+
+/* ─── The cards ─── */
+.min-cards {
+  z-index: 4;
+}
+.min-air {
+  z-index: 6;
+}
+.min-hands {
+  z-index: 5;
+}
+.min-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: var(--card);
+  height: var(--card);
+  padding: 0;
+  border: var(--line) solid var(--ink);
+  border-radius: 16%;
+  background: #fffdf8;
+  box-shadow: 0 calc(var(--k) * 5) 0 rgb(58 46 38 / 0.28);
+  color: var(--ink);
+  cursor: pointer;
+  // Until it falls from somewhere it isn't seen, but the keyboard can already be on it.
+  opacity: 0;
+  pointer-events: auto;
+  touch-action: manipulation;
+
+  &[aria-disabled] {
+    cursor: default;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+}
+.min-card[data-kind='answer'] {
+  background: var(--pp-violet-2);
+}
+.min-card[data-kind='huge'] {
+  width: var(--huge);
+  height: calc(var(--huge) * 0.782);
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.min-card:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+.is-calling {
+  animation: min-calls 1.3s ease-in-out infinite;
+}
+@keyframes min-calls {
+  50% {
+    box-shadow:
+      0 calc(var(--k) * 5) 0 rgb(58 46 38 / 0.28),
+      0 0 0 calc(var(--k) * 9) rgb(243 194 79 / 0.75);
+  }
+}
+.min-love {
+  fill: #f08d7c;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.min-letter {
+  fill: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 40px;
+  font-weight: 700;
+}
+.min-finger {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 3.4;
+  stroke-linejoin: round;
+}
+.min-number {
+  fill: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+}
+.min-unit {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+/* The strap of the box gets painted with the taps, and only with them. */
+.min-left {
+  fill: #6d6257;
+}
+.min-done {
+  fill: #f3c24f;
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  transition: scale 0.12s;
+}
+
+/* ─── The hands ─── */
+.min-hand-ink :is(rect, path) {
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+.min-arm {
+  fill: none;
+}
+.min-hand-ink .min-arm {
+  stroke-width: 51;
+}
+.min-hand-skin .min-arm {
+  stroke-width: 46;
+}
+.min-knuckles {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.min .min-asks {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--card-y) - var(--k) * 150);
+  right: calc(var(--k) * 60);
+  font-size: max(var(--fs-talk), calc(var(--k) * 22));
+  font-weight: 700;
+  animation: min-in 0.3s 0.35s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+
+[data-shape='wide'] .min-asks {
+  right: auto;
+  left: calc(50% + var(--k) * 210);
+}
+
+/* ─── What jumps out of a card ─── */
+.min-air > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.min-prime {
+  font-family: var(--font-mono);
+  font-size: calc(var(--k) * 38);
+  font-weight: 700;
+  -webkit-text-stroke: calc(var(--k) * 7) #fffdf8;
+  paint-order: stroke fill;
+}
+.min-pum {
+  font-family: var(--font-display);
+  font-size: calc(var(--k) * 46);
+  font-weight: 800;
+  -webkit-text-stroke: calc(var(--k) * 9) #fffdf8;
+  paint-order: stroke fill;
+}
+
+/* ─── The note next to the card ─── */
+.min-note {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--note-y) - var(--note-h) / 2);
+  left: calc(var(--note-x) - var(--note-w) / 2);
+  display: grid;
+  place-content: center end;
+  width: var(--note-w);
+  height: var(--note-h);
+  margin: 0;
+  font-size: max(var(--fs-talk), calc(var(--k) * 19));
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: right;
+  text-wrap: balance;
+  pointer-events: none;
+}
+[data-shape='tall'] .min-note {
+  place-content: center;
+  font-size: max(16px, calc(var(--k) * 18));
+  text-align: center;
+}
+[data-shape='low'] .min-note {
+  place-content: center start;
+  font-size: 15px;
+  text-align: left;
+  text-wrap: wrap;
+}
+
+/* ─── Main, at last ─── */
+.min :is(.jh-cord, .jh-lampshade, .jh-bulb, .jh-door-at, .jh-slab-worker) {
+  display: none;
+}
+.min-room {
+  z-index: 2;
+  visibility: hidden;
+}
+.with-main {
+  .min-room {
+    visibility: visible;
+    pointer-events: auto;
+    animation: min-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .min-cards,
+  .min-note {
+    display: none;
+  }
+}
+.min-room .jh-stage {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+}
+.min-talk {
+  position: absolute;
+  z-index: 6;
+  top: var(--talk-y);
+  left: var(--talk-x);
+  display: grid;
+  gap: 0.9em;
+  align-content: start;
+  justify-items: end;
+  width: var(--talk-w);
+  min-height: var(--talk-h);
+  font-size: max(var(--fs-talk), calc(var(--k) * 20));
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+.min-says {
+  width: fit-content;
+  max-width: 24em;
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+  animation: min-in 0.26s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.min-tail {
+  top: 50%;
+  left: calc(100% - 0.12em);
+  width: 1.5em;
+  height: 1.6em;
+  margin-top: -0.8em;
+  transform: rotate(-90deg);
+}
+.min-go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  justify-content: flex-end;
+  margin: 0;
+  font-size: 0.86em;
+  animation: min-in 0.3s 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+
+  .pp-btn {
+    min-height: max(44px, 2.5em);
+    padding-inline: 1em;
+    font-size: inherit;
+  }
+}
+[data-shape='tall'] {
+  .min-talk {
+    justify-items: center;
+    font-size: max(16px, calc(var(--k) * 18));
+  }
+  .min-tail {
+    top: auto;
+    bottom: calc(100% - 0.12em);
+    left: calc(44% - 0.75em);
+    margin: 0;
+    transform: rotate(180deg);
+  }
+  .min-go {
+    justify-content: center;
+  }
+}
+[data-shape='low'] {
+  .min-talk {
+    font-size: 15px;
+  }
+  .min-says {
+    padding-block: 0.5em;
+  }
+  // There is no room below: on the other side of main.
+  .min-go {
+    position: absolute;
+    bottom: 12px;
+    left: calc(100% + var(--s) * 270);
+    flex-flow: column;
+    width: max-content;
+    max-width: 164px;
+
+    .pp-btn {
+      line-height: 1.2;
+      white-space: normal;
+    }
+  }
+}
+.min[data-talking] .jh-main-head .jh-mouth {
+  fill: var(--jh-ink);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: min-telling 0.17s ease-in-out infinite alternate;
+}
+@keyframes min-telling {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1.3);
+  }
+}
+.min-box {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--box-y) - 8px);
+  left: calc(var(--box-x) - 8px);
+  width: calc(var(--box-w) + 16px);
+  height: calc(var(--box-h) + 16px);
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    animation: min-dare 1.3s ease-in-out infinite;
+  }
+}
+@keyframes min-dare {
+  50% {
+    box-shadow: 0 0 0 calc(var(--k) * 9) rgb(243 194 79 / 0.75);
+  }
+}
+@keyframes min-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes min-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .min *,
+  .min *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
