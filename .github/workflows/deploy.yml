@@ -14,10 +14,12 @@ on:
 permissions:
   contents: read
 
-# Un solo deploy a la vez; no cancela el que esté en curso.
+# One deploy at a time, and every run waits its turn. Without the queue, a run that has nothing to
+# publish (CI that failed, the weekly one) would take the place of a deploy that is waiting.
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
   build:
