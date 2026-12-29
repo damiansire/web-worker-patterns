@@ -1,5 +1,16 @@
 import { secs, times } from '../story.taps';
-import { Fate, Given, Job, noticedMs, Place, Score, wellPlaced, worstOf } from './six.deal';
+import {
+  endedWell,
+  Fate,
+  Given,
+  Job,
+  noticedMs,
+  Place,
+  Score,
+  TRAITS,
+  wellPlaced,
+  worstOf,
+} from './six.deal';
 
 /** What is said in "Seis cajas". Every number in it was measured. */
 
@@ -17,6 +28,7 @@ export const NEXT_ROUND = 'Otra página. Mirá bien cada dibujo.';
 /** Nobody says it: with the box in his arms, main can't talk. */
 export const BUSY_NOTE = 'Main está ocupado. La página no contesta.';
 export const WAIT_FOR_IT = 'Esperá: todavía la están haciendo.';
+export const NOT_YET = 'Todavía le faltan cajas.';
 export const READY = 'Tu página está lista. ¡Probala!';
 export const THE_RULE = 'Lo pesado, al worker.\nLo de la página, yo, de a poco.';
 export const WORKER_BROKE = 'El worker no arrancó. Dásela a otro.';
@@ -71,13 +83,26 @@ export const whileCut = (job: Job): string =>
 export const BINNED = '¡Bien visto! Esa ya estaba hecha.';
 
 /** Why a box comes back, and who says it. */
-export const COMES_BACK: Readonly<Partial<Record<Fate, { who: 'main' | 'worker'; text: string }>>> =
-  {
-    needed: { who: 'main', text: '¡No, esa hace falta!' },
-    solid: { who: 'main', text: 'Es de una sola pieza: no se corta.' },
-    tiny: { who: 'main', text: 'Esa ya es chiquita. No hay qué cortar.' },
-    'no-page': { who: 'worker', text: 'No veo la página. Eso es de main.' },
-  };
+export function comesBackFor(
+  job: Job,
+  fate: Fate,
+): { who: 'main' | 'worker'; text: string } | null {
+  switch (fate) {
+    case 'needed':
+      return { who: 'main', text: '¡No, esa hace falta!' };
+    case 'solid':
+      return { who: 'main', text: 'Es de una sola pieza: no se corta.' };
+    case 'tiny':
+      return { who: 'main', text: 'Esa ya es chiquita. No hay qué cortar.' };
+    case 'no-page': {
+      // The big one, whole, would hold the page: he says that too.
+      const how = TRAITS[job.kind].heavy ? ', y de a poco' : '';
+      return { who: 'worker', text: `No veo la página. Eso es de main${how}.` };
+    }
+    default:
+      return null;
+  }
+}
 
 /** The two things that matter, big: how many went well, and whether the page ever stopped. */
 export function results({ well, of, stuckMs }: Score): { well: string; stuck: string } {
@@ -124,7 +149,9 @@ export const TO: Readonly<Record<Place, string>> = {
 /** What main says about one box, when the round is over. If it held the page, with its time. */
 export function lesson(given: Given): string {
   const { kind, again } = given.job;
-  const ms = noticedMs(given);
+  // Where it ended was a good place: on a slow device a piece can hold the page too, and to say
+  // that it goes in pieces would be to ask for what was already done.
+  const ms = endedWell(given) ? 0 : noticedMs(given);
   if (kind === 'photo' && wellPlaced(given) && given.places[0] === 'scissors') return CUT_TOO;
   if (!ms) return again ? `${NAMES[kind]} ya estaba hecha: a la basura.` : GOES[kind];
   const held = `${NAMES[kind]} me ${kind === 'stars' ? 'trabaron' : 'trabó'} ${secs(ms)}`;

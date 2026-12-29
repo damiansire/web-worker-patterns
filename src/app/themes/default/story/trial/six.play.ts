@@ -91,6 +91,7 @@ export class SixPlay {
   private places = new Map<number, Place[]>();
   private choose: ((place: Place) => void) | null = null;
   private pressed: (() => void) | null = null;
+  private cheered = -Infinity;
   /** What goes on by itself: the worker's jobs and the pieces. */
   private pending = new Set<Promise<void>>();
   /** How many boxes the worker had in this round. */
@@ -117,10 +118,18 @@ export class SixPlay {
     void this.tell([{ text: words.lesson(given), about: given.job.id }, { text: words.THE_RULE }]);
   }
 
-  /** The button of the page was pressed. */
+  /** The button of the page was pressed. It always answers: also before its time, and after. */
   press(): void {
-    if (this.phase() === 'waiting') this.say(words.WAIT_FOR_IT);
-    if (this.phase() === 'ready') this.pressed?.();
+    switch (this.phase()) {
+      case 'ready':
+        return this.pressed?.();
+      case 'over':
+        return this.cheer();
+      case 'waiting':
+        return this.say(words.WAIT_FOR_IT);
+      default:
+        return this.say(words.NOT_YET);
+    }
   }
 
   stop(): void {
@@ -183,11 +192,18 @@ export class SixPlay {
     ]);
     if (gone()) return;
     this.line.set(null);
-    const { well, of } = this.score();
-    this.scene.cheer(well / of);
+    this.cheer();
     await this.pace.wait(PARTY_MS);
     this.phase.set('over');
     await this.tell(words.ending(this.score(), this.given()));
+  }
+
+  private cheer(): void {
+    const now = performance.now();
+    if (now - this.cheered < PARTY_MS) return; // one is still going on
+    this.cheered = now;
+    const { well, of } = this.score();
+    this.scene.cheer(well / of);
   }
 
   /** One thing after the other, instead of whatever he was saying. */
@@ -254,7 +270,7 @@ export class SixPlay {
         return this.finish(job);
       default: {
         await scene.refuse(job, place);
-        const reason = words.COMES_BACK[fate];
+        const reason = words.comesBackFor(job, fate);
         if (reason) this.say(reason.text, reason.who);
         back(job);
       }
@@ -283,7 +299,7 @@ export class SixPlay {
         if (away.noPage) {
           await scene.giveBack(job);
           if (gone()) return;
-          const reason = words.COMES_BACK['no-page'];
+          const reason = words.comesBackFor(job, 'no-page');
           if (reason) this.say(reason.text, reason.who);
           return back(job);
         }

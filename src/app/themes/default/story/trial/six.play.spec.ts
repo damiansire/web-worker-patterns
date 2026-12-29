@@ -1,6 +1,6 @@
 import { bestFor, comesBack, fateOf, Job, Place, PLACES, wellPlaced } from './six.deal';
 import { Phase, SixHands, SixPlay, SixScene } from './six.play';
-import { THE_RULE } from './six.words';
+import { NOT_YET, THE_RULE, WAIT_FOR_IT } from './six.words';
 
 const after = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -144,6 +144,35 @@ describe('a round of "Seis cajas"', () => {
     await playRound((_, tries) => (tries ? 'main' : 'worker'));
     expect(play.phase()).toBe('over');
     expect(play.given()).toHaveLength(6);
+  });
+
+  it('the button of the page always answers: before its time, and once it is over', async () => {
+    const { play, scene, playRound } = rehearse();
+    let early = '';
+    await playRound((job) => {
+      play.press();
+      early ||= play.line()?.text ?? '';
+      return bestFor(job)[0];
+    });
+    expect(early).toBe(NOT_YET);
+    expect(scene.cheer).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(5000);
+    play.press();
+    play.press(); // the plane is still flying
+    expect(scene.cheer).toHaveBeenCalledTimes(2);
+  });
+
+  it('with the last one still at work, it says to wait', async () => {
+    const { play } = rehearse({ workMs: 30_000 });
+    void play.start();
+    for (let i = 0; i < 100 && play.phase() !== 'waiting'; i++) {
+      await vi.advanceTimersByTimeAsync(200);
+      const job = play.job();
+      if (play.phase() === 'choose' && job) play.give(bestFor(job)[0]);
+    }
+    play.press();
+    expect(play.line()?.text).toBe(WAIT_FOR_IT);
+    play.stop();
   });
 
   it('nobody has to press the button to see how it went', async () => {

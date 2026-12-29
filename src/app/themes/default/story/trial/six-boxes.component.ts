@@ -108,7 +108,7 @@ const readSound = () => {
             [first]="play.first()"
             [iced]="play.stuck()"
             [ready]="play.phase() === 'ready'"
-            [flying]="flying()"
+            [flights]="flights()"
             (pressed)="play.press()"
           />
           @if (play.stuck()) {
@@ -300,8 +300,8 @@ export class SixBoxesComponent {
   protected readonly hinting = computed(
     () => this.choosing() && !this.learned() && !this.picking(),
   );
-  protected readonly flying = computed(() => this.party());
-  private readonly party = signal(false);
+  /** The party: each one is another flight. */
+  protected readonly flights = signal(0);
   protected readonly called = computed(() => {
     const phase = this.play.phase();
     return phase === 'coming' || phase === 'choose' ? (this.play.job()?.slot ?? null) : null;
@@ -402,7 +402,7 @@ export class SixBoxesComponent {
         if (cue.kind === 'catch') this.loaded.set(true);
         else if (cue.kind === 'deliver' || cue.kind === 'fumble') this.loaded.set(false);
       });
-      this.stage.onCheer = () => this.party.set(true);
+      this.stage.onCheer = () => this.flights.update((n) => n + 1);
       if (this.soundOn()) this.startAudio();
       const resize = new ResizeObserver(() => {
         this.view.set(sixViewFor(innerWidth, innerHeight));
@@ -480,7 +480,7 @@ export class SixBoxesComponent {
   }
 
   protected newRound(): void {
-    this.party.set(false);
+    this.flights.set(0);
     void this.play.start(this.play.round() + 1);
     if (this.byKeyboard) this.boxEl().nativeElement.focus();
   }

@@ -160,8 +160,12 @@ export interface Given {
   stuckMs: number;
 }
 
-export const wellPlaced = ({ job: done, places }: Given): boolean =>
-  places.length === 1 && bestFor(done).includes(places[0]);
+/** Whoever did it in the end was the right one, whatever it took to get there. */
+export const endedWell = ({ job: done, places }: Given): boolean => {
+  const last = places.at(-1);
+  return !!last && bestFor(done).includes(last);
+};
+export const wellPlaced = (given: Given): boolean => given.places.length === 1 && endedWell(given);
 
 export interface Score {
   well: number;
