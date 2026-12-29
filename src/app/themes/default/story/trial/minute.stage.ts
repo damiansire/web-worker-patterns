@@ -154,6 +154,7 @@ export class MinuteStage implements MinuteScene {
     };
     for (const [name, value] of Object.entries(vars)) stage.style.setProperty(name, value);
     stage.dataset['shape'] = at.shape;
+    stage.dataset['side'] = room.side;
     this.drawDesk();
     this.rest(0);
     if (this.scene) gsap.set([this.left, this.right], { y: h + 130 * at.k });

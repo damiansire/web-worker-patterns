@@ -18,7 +18,10 @@ const STAGES: readonly (readonly [number, number])[] = [
   [1350, 640],
   [760, 940],
   [374, 742],
+  [357, 543],
   [344, 540],
+  [357, 430],
+  [344, 516],
   [820, 306],
   [650, 290],
   [620, 280],
@@ -37,6 +40,12 @@ describe.each(STAGES)('un minuto: dónde va cada cosa en %i x %i', (w, h) => {
   const at = layoutFor(w, h);
   const row = Array.from({ length: 5 }, (_, n) => around(rowAt(at, n), at.rowSize));
   const note = around(at.note, at.note.w, at.note.h);
+
+  it('las fotos se distinguen, y su botón entra en ellas', () => {
+    // As `minute-page.component.scss` measures them.
+    const { w: pageW, h: pageH } = at.page;
+    if (at.shape !== 'low') expect(Math.min(pageW * 0.28, pageH * 1.5 - 120)).toBeGreaterThan(78);
+  });
 
   it('todo entra', () => {
     for (const box of [at.page, huge(at), note, ...row]) {
