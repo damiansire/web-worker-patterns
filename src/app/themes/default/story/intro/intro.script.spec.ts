@@ -105,6 +105,18 @@ describe('la charla de «Conocé a main»', () => {
     }
   });
 
+  it('en el primer minuto no dice nada que haya que saber de antes', async () => {
+    const { play, lines } = rehearse();
+    await pass(2 * MINUTE); // sin tocar nada, hasta la caja
+    expect(play.step()).toBe('busy');
+    for (const { text } of lines) {
+      expect(text, text).not.toMatch(/javascript|css|worker|principal|event loop/i);
+      // Un hilo y el código, sí: los explica ahí mismo.
+      if (/hilo/.test(text)) expect(text).toContain('hago una cosa por vez');
+      if (/código/.test(text)) expect(text).toContain('me dice qué hacer');
+    }
+  });
+
   it('contestarle corta lo que estaba diciendo', async () => {
     const { play, says, props } = rehearse();
     await pass(300);

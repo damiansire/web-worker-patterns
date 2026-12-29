@@ -16,6 +16,14 @@ describe('un minuto: lo que se lee', () => {
     }
   });
 
+  it('no nombra nada que haya que saber de antes', () => {
+    for (const line of LINES) {
+      expect(line, line).not.toMatch(/javascript|css|código|principal|event loop/i);
+      // Un worker, sí: es la mano violeta, que se acaba de ver, y ahí mismo dice qué hace.
+      if (/worker|hilo/.test(line)) expect(line).toMatch(/^La mano violeta .* Trabaja mientras/);
+    }
+  });
+
   it('main dice cuánto duró de verdad y cuántos toques le llegaron tarde', () => {
     expect(words.afterBlock(2134, 0)).toBe('Estuve 2,1\xa0s con eso. La página no contestó.');
     expect(words.afterBlock(1960, 1)).toContain('Tocaste una vez');

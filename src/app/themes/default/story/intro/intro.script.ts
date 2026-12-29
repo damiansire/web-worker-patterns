@@ -22,9 +22,9 @@ const hello: Step = async (play) => {
     play.props.tug();
     await play.say('¡Jiji! Ese toque también lo atendí yo.');
   };
-  await play.say('¡Hola! Soy main, el hilo principal de tu página.', greeted);
+  await play.say('¡Hola! Soy main. En una página, casi todo lo hago yo.', greeted);
   await giggle();
-  await play.say('Un hilo hace una cosa por vez, en orden.', answered ? undefined : greeted);
+  await play.say('Soy un hilo: hago una cosa por vez, en orden.', answered ? undefined : greeted);
   await giggle();
   if (!answered) await play.wait(PATIENCE_MS / 2, greeted);
   await giggle();
@@ -33,7 +33,7 @@ const hello: Step = async (play) => {
 const code: Step = async (play) => {
   play.props.put('sheet');
   const given = play.offer({ id: 'code', label: 'Tomá, leé este código' });
-  await play.say('Yo leo tu JavaScript. Pasame ese código y mirá.', given);
+  await play.say('Ese papel es código: me dice qué hacer. Pasámelo y mirá.', given);
   await play.wait(PATIENCE_MS, given);
   play.withdraw();
   play.show('Leo una línea, la termino y sigo con la otra…');
