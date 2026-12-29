@@ -33,6 +33,10 @@ const PIECES = 8;
 /** The box is grabbed after moving this much, in px: less is a tap. */
 const DRAG_PX = 7;
 const CONFETTI = ['#f3c24f', '#fcdcbd', '#c9b8ec', '#cfe3b2', '#d6e5f6', '#e5534b'];
+/** The little flags: the ones of the photo with the cake. */
+const FLAGS = ['#e5534b', '#f3c24f', '#6b9fd0', '#86c27a'];
+/** How long each piece of their string is, how far down it hangs and how many it has. */
+const STRING = { long: 262, sag: 40, flags: 6 };
 
 interface Pos {
   x: number;
@@ -72,6 +76,8 @@ export class SixStage implements SixScene {
   /** The worker sent a letter, and somebody waits for it at the wall. How high it comes. */
   private atWall: ((y: number) => void) | null = null;
   private readonly piles = new Map<number, SVGGElement[]>();
+  /** The strings of little flags, one in each room. */
+  private strings: SVGGElement[] = [];
   private lookedAt = 0;
   private cues: ((cue: SceneCue) => void) | null = null;
 
@@ -88,7 +94,7 @@ export class SixStage implements SixScene {
 
   destroy(): void {
     gsap.ticker.remove(this.tick);
-    gsap.killTweensOf(this.pos);
+    gsap.killTweensOf([this.pos, ...this.strings]);
     for (const svg of [this.parts?.back, this.parts?.front]) {
       if (svg) gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
     }
@@ -143,6 +149,7 @@ export class SixStage implements SixScene {
       svg.setAttribute('viewBox', box.map((n) => n.toFixed(2)).join(' '));
     if (mainRoom && workerRoom) this.build();
     if (this.job && this.hangs) Object.assign(this.pos, { x: at.hang.x, y: at.hang.y });
+    if (this.strings.length) this.hangFlags();
     this.put();
   }
 
@@ -718,6 +725,44 @@ export class SixStage implements SixScene {
         },
       );
     }
+  }
+
+  dress(): void {
+    this.hangFlags();
+    if (this.calm) return;
+    this.strings.forEach((string, i) => {
+      gsap.from(string, { y: -130, duration: 1.1, delay: i * 0.12, ease: 'elastic.out(0.8, 0.6)' });
+    });
+  }
+
+  /** From side to side of each room, right under the ceiling. */
+  private hangFlags(): void {
+    gsap.killTweensOf(this.strings);
+    for (const string of this.strings) string.remove();
+    this.strings = [this.parts.mainRoom, this.parts.workerRoom].map((room) => {
+      const svg = room.querySelector('svg') as SVGSVGElement;
+      const { x, y, width } = svg.viewBox.baseVal;
+      const string = svgEl(svg, 'g', { class: 'six-flags' });
+      svg.querySelector('.jh-back')?.after(string);
+      const pieces = Math.max(1, Math.round(width / STRING.long));
+      const long = width / pieces;
+      const { sag, flags } = STRING;
+      for (let piece = 0; piece < pieces; piece++) {
+        const from = x + piece * long;
+        const top = y + 12;
+        svgEl(string, 'path', { d: `M${from} ${top}q${long / 2} ${sag * 2} ${long} 0` });
+        for (let i = 0; i < flags; i++) {
+          const t = (i + 0.5) / flags;
+          const lean = (Math.atan2(sag * 4 * (1 - 2 * t), long) * 180) / Math.PI;
+          svgEl(string, 'path', {
+            d: 'M-14 0H14L0 27Z',
+            fill: FLAGS[(piece * flags + i) % FLAGS.length],
+            transform: `translate(${from + t * long} ${top + sag * 4 * t * (1 - t)}) rotate(${lean})`,
+          });
+        }
+      }
+      return string;
+    });
   }
 
   private sparks({ x, y }: Spot, n = 6): void {

@@ -1,5 +1,5 @@
 import { INTRO_ID, MINUTE_ID, PROLOGUE_ID, SIX_ID } from './story.levels';
-import { FINALE_ID } from './story.next-step';
+import { BUILD_ID, ONE_MORE_ID } from './story.next-step';
 
 /**
  * The little drawing of each level and lesson in the list, in a 32 x 32 box: what you handle
@@ -112,8 +112,18 @@ export const PICTURES: Readonly<Record<string, Picture>> = {
   ],
   [SIX_ID]: SIX,
 
-  [FINALE_ID]: [
-    ['gold', 'M8 4.5H27L22.5 10.5L27 16.5H8Z'],
-    ['line', 'M8 2.5V29.5'],
+  // His box, with more in it than what it can hold.
+  [ONE_MORE_ID]: [
+    ['mint', circle(9.5, 11, 3.6)],
+    ['worker', 'M13.5 4.5h6.5v6.5h-6.5z'],
+    ['main', circle(23.5, 11, 3.2)],
+    ['job', 'M4 14h24v14.5h-24z'],
+    ['gold', 'M4 17.5h24v3.200h-24z'],
+  ],
+  // The strips, and one of them is his.
+  [BUILD_ID]: [
+    ['paper', 'M3 4h20v6.500h-20z'],
+    ['worker', 'M8.500 12.700h20.500v6.500h-20.500z'],
+    ['paper', 'M4.500 21.400h20v6.500h-20z'],
   ],
 };

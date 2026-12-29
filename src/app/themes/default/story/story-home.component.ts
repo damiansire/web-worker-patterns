@@ -27,8 +27,7 @@ import { StoryListComponent } from './story-list.component';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
 import { afterTug, frameFor, greeting, homeSpot, tugFor } from './story.home';
-import { findLevel, levelsOf } from './story.levels';
-import { FINALE_ID } from './story.next-step';
+import { findLevel, levelsOf, SIX_ID } from './story.levels';
 import { createPace } from './story.pace';
 import { bring } from './story.screens';
 import { HOME_THINGS, tells, ThingId } from './story.signs';
@@ -191,7 +190,7 @@ export class StoryHomeComponent {
   protected readonly go = computed(() => {
     if (!this.progress.started()) return { id: this.progress.next().id, label: 'Jugar' };
     const { id, label } = this.progress.next();
-    return id ? { id, label } : { id: FINALE_ID, label: 'Ver el final' };
+    return id ? { id, label } : { id: SIX_ID, label: 'Otra vuelta: Seis cajas' };
   });
 
   private readonly talk = createPace();
@@ -280,9 +279,7 @@ export class StoryHomeComponent {
     const lines = greeting({
       started: progress.started(),
       greeted,
-      next: id
-        ? { title: findLevel(id)?.title ?? 'El final', half: progress.stateOf(id) === 'half' }
-        : null,
+      next: id ? { title: findLevel(id)!.title, half: progress.stateOf(id) === 'half' } : null,
       enough,
       lastIdea: progress.lastIdea(),
     });

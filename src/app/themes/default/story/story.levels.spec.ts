@@ -51,6 +51,12 @@ describe('story levels', () => {
     expect(new Set(LEVELS.map((l) => l.title)).size).toBe(LEVELS.length);
   });
 
+  it('el que era la entrada sigue en la lista, al costado del camino y con su porqué', () => {
+    const aside = LEVELS.filter((l) => l.aside);
+    expect(ids(aside)).toEqual([INTRO_ID]);
+    expect(aside[0].aside!.length).toBeLessThanOrEqual(23);
+  });
+
   it('la miga dice el grupo y la posición adentro', () => {
     expect(levelCrumb(findLevel(MINUTE_ID)!)).toBe('Los niveles / Nivel 1 de 7');
     expect(levelCrumb(findLevel('02-main-thread')!)).toBe('Los niveles / Nivel 5 de 7');

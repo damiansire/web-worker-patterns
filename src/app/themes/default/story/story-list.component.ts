@@ -1,13 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../../theming/theme.service';
 import { StoryProgress } from './story-progress.service';
-import { FINALE_ID } from './story.next-step';
+import { BUILD_ID, ONE_MORE_ID } from './story.next-step';
 import { PICTURES } from './story.pictures';
 
 /** The five-pointed star, in a box from -12 to 12. */
 const STAR =
   'M0 -10.5L3.1 -3.6L10.6 -2.9L4.9 2.1L6.6 9.5L0 5.6L-6.6 9.5L-4.9 2.1L-10.6 -2.9L-3.1 -3.6Z';
+
+/** What comes after the levels, for whoever wants more. */
+const EXTRAS = [
+  { id: ONE_MORE_ID, title: 'Una cosa más…' },
+  { id: BUILD_ID, title: 'Armalo vos' },
+] as const;
 
 /**
  * Everything there is to play, in its suggested order: each level and lesson with its
@@ -21,7 +27,16 @@ const STAR =
   template: `
     @for (ch of progress.chapters(); track ch.key) {
       <section class="ls-group" [attr.data-chapter]="ch.key" [attr.aria-label]="ch.title">
-        <h2 class="ls-head">{{ ch.title }}</h2>
+        <h2 class="ls-head">
+          {{ ch.title }}
+          @if (ch.key === 'play') {
+            <span
+              class="ls-time"
+              [attr.aria-label]="progress.stars() + ' de ' + progress.maxStars + ' estrellas'"
+              >★ {{ progress.stars() }}/{{ progress.maxStars }}</span
+            >
+          }
+        </h2>
         <p class="ls-note">{{ ch.note }}</p>
         <ol class="ls-items">
           @for (lv of ch.levels; track lv.id) {
@@ -55,6 +70,8 @@ const STAR =
                     <small>A medias</small>
                   } @else if (lv.isNext && lv.id !== hereId()) {
                     <small>Te toca esta</small>
+                  } @else if (lv.aside) {
+                    <small>{{ lv.aside }}</small>
                   }
                   @if (lv.state === 'done') {
                     <span class="ls-sr">, hecha</span>
@@ -90,35 +107,22 @@ const STAR =
             </li>
           }
           @if (ch.key === 'play') {
-            <li>
-              <a
-                class="ls-item"
-                [routerLink]="['/t', themeId(), 'example', finaleId]"
-                [class.is-next]="finaleNext()"
-                [attr.aria-current]="finaleId === hereId() ? 'page' : null"
-              >
-                <svg class="ls-pic" viewBox="0 0 32 32" aria-hidden="true">
-                  @for (piece of pictures[finaleId]; track $index) {
-                    <path [attr.data-fill]="piece[0]" [attr.d]="piece[1]" />
-                  }
-                </svg>
-                <span class="ls-name">
-                  El final
-                  @if (finaleNext() && finaleId !== hereId()) {
-                    <small>Te toca esta</small>
-                  }
-                </span>
-                @if (finaleNext() && finaleId !== hereId()) {
-                  <span class="ls-play" aria-hidden="true">Ver</span>
-                } @else {
-                  <span
-                    class="ls-time"
-                    [attr.aria-label]="progress.stars() + ' de ' + progress.maxStars + ' estrellas'"
-                    >★ {{ progress.stars() }}/{{ progress.maxStars }}</span
-                  >
-                }
-              </a>
-            </li>
+            @for (extra of extras; track extra.id) {
+              <li>
+                <a
+                  class="ls-item"
+                  [routerLink]="['/t', themeId(), 'example', extra.id]"
+                  [attr.aria-current]="extra.id === hereId() ? 'page' : null"
+                >
+                  <svg class="ls-pic" viewBox="0 0 32 32" aria-hidden="true">
+                    @for (piece of pictures[extra.id]; track $index) {
+                      <path [attr.data-fill]="piece[0]" [attr.d]="piece[1]" />
+                    }
+                  </svg>
+                  <span class="ls-name">{{ extra.title }}</span>
+                </a>
+              </li>
+            }
           }
         </ol>
       </section>
@@ -135,6 +139,5 @@ export class StoryListComponent {
   protected readonly pictures = PICTURES;
   protected readonly star = STAR;
   protected readonly three = [0, 1, 2] as const;
-  protected readonly finaleId = FINALE_ID;
-  protected readonly finaleNext = computed(() => this.progress.next().id === FINALE_ID);
+  protected readonly extras = EXTRAS;
 }

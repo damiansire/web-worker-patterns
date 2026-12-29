@@ -50,8 +50,8 @@ export interface Mark {
   goes: number;
 }
 
-/** Moments the game stops to tell: the four lessons that suffice, and the ending. */
-export type Milestone = 'enough' | 'finale';
+/** Moments the game stops to tell: the four lessons that suffice. */
+export type Milestone = 'enough';
 
 /** What the player did to main, counted for the ending. */
 export interface Tally {
@@ -89,7 +89,7 @@ export const EMPTY_SAVE: StorySave = {
 };
 
 const VERSION = 1;
-const MILESTONES: readonly Milestone[] = ['enough', 'finale'];
+const MILESTONES: readonly Milestone[] = ['enough'];
 
 export function withPath(save: StorySave, levelId: string, pathId: string): StorySave {
   const walked = save.paths[levelId] ?? [];

@@ -1,30 +1,28 @@
-import { howMany, mainRemembers, seconds } from './story.finale';
+import { farewell, howMany, seconds } from './story.finale';
 
 const words = (text: string) => text.split(/\s+/).length; // \s takes the hard space, too
 
 describe('what is said at the end', () => {
-  it('says the numbers of whoever played', () => {
-    expect(mainRemembers({ touches: 63, freezes: 7, frozenMs: 14_200 })).toBe(
-      'Me tocaste 63 veces y me trabaste 7. En\xa0total, 14 segundos.',
-    );
-    expect(mainRemembers({ touches: 1, freezes: 1, frozenMs: 1240 })).toBe(
-      'Me tocaste 1 vez y me trabaste 1. En\xa0total, 1,2 segundos.',
+  it('says the numbers of whoever played, and that it was the last one if it was', () => {
+    const tally = { touches: 63, freezes: 7, frozenMs: 14_200 };
+    expect(farewell(tally, true)).toBe('¡Llegaste al final! Me tocaste 63 veces y me trabaste 7.');
+    expect(farewell(tally, false)).toBe('Me tocaste 63 veces y me trabaste 7.');
+    expect(farewell({ touches: 1, freezes: 1, frozenMs: 1240 }, false)).toBe(
+      'Me tocaste 1 vez y me trabaste 1.',
     );
   });
 
   it('says only what it knows', () => {
-    expect(mainRemembers({ touches: 0, freezes: 2, frozenMs: 5000 })).toBe(
-      'Me trabaste 2 veces. En\xa0total, 5 segundos.',
-    );
-    expect(mainRemembers({ touches: 12, freezes: 0, frozenMs: 0 })).toBe('Me tocaste 12 veces.');
-    // Whoever got the stars before the game counted them.
-    expect(mainRemembers({ touches: 0, freezes: 0, frozenMs: 0 })).toBe('¡Las juntaste todas!');
+    const none = { touches: 0, freezes: 0, frozenMs: 0 };
+    expect(farewell({ ...none, freezes: 2, frozenMs: 5000 }, false)).toBe('Me trabaste 2 veces.');
+    expect(farewell({ ...none, touches: 12 }, false)).toBe('Me tocaste 12 veces.');
+    expect(farewell(none, true)).toBe('¡Llegaste al final!');
+    expect(farewell(none, false)).toBeNull();
   });
 
   it('fits in a bubble', () => {
-    expect(
-      words(mainRemembers({ touches: 1234, freezes: 100, frozenMs: 230_000 })),
-    ).toBeLessThanOrEqual(12);
+    const line = farewell({ touches: 1234, freezes: 100, frozenMs: 230_000 }, true)!;
+    expect(words(line)).toBeLessThanOrEqual(12);
   });
 
   it('writes the times with a comma, and without decimals when they are long', () => {

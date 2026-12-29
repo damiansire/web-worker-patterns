@@ -1,6 +1,6 @@
 import type { Tally } from './story.save';
 
-/** What is said at the end of the story, with the real numbers of whoever played it. */
+/** What is said once the levels are over, with the real numbers of whoever played them. */
 
 const times = (n: number) => (n === 1 ? '1 vez' : `${n.toLocaleString('es')} veces`);
 
@@ -11,14 +11,22 @@ export function seconds(ms: number): string {
   return `${text} ${text === '1' ? 'segundo' : 'segundos'}`;
 }
 
-/** What main says next to the twelve stars. */
-export function mainRemembers({ touches, freezes, frozenMs }: Tally): string {
-  if (!touches && !freezes) return '¡Las juntaste todas!';
-  if (!freezes) return `Me tocaste ${times(touches)}.`;
-  const total = `En\xa0total, ${seconds(frozenMs)}.`;
-  return touches
-    ? `Me tocaste ${times(touches)} y me trabaste ${freezes.toLocaleString('es')}. ${total}`
-    : `Me trabaste ${times(freezes)}. ${total}`;
+/**
+ * What main says when the plane takes off, about all that was done to him. `whole`: there is no
+ * level left. Null with nothing to tell.
+ */
+export function farewell({ touches, freezes }: Tally, whole: boolean): string | null {
+  const said = [
+    ...(whole ? ['¡Llegaste al final!'] : []),
+    ...(touches && freezes
+      ? [`Me tocaste ${times(touches)} y me trabaste ${freezes.toLocaleString('es')}.`]
+      : touches
+        ? [`Me tocaste ${times(touches)}.`]
+        : freezes
+          ? [`Me trabaste ${times(freezes)}.`]
+          : []),
+  ];
+  return said.join(' ') || null;
 }
 
 /** «3 millones», «850 mil»: how many things went in the pile. */

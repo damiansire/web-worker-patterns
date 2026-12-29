@@ -1,10 +1,11 @@
 import { INTRO_ID, LEVELS, MINUTE_ID, PROLOGUE_ID, SIX_ID } from './story.levels';
-import { FINALE_ID, nextStep, PlayerFacts } from './story.next-step';
+import { nextStep, ONE_MORE_ID, PlayerFacts } from './story.next-step';
 import { Milestone } from './story.save';
 
-const LEVEL_IDS = LEVELS.filter((l) => l.scene).map((l) => l.id);
+/** The ones that are on the way. */
+const LEVEL_IDS = LEVELS.filter((l) => l.scene && !l.aside).map((l) => l.id);
 const LESSON_IDS = LEVELS.filter((l) => !l.scene).map((l) => l.id);
-const SCORED = LEVEL_IDS.filter((id) => ![MINUTE_ID, INTRO_ID, SIX_ID].includes(id));
+const SCORED = LEVEL_IDS.filter((id) => ![MINUTE_ID, SIX_ID].includes(id));
 
 /** A player who did `done`; `left` says how many stars are missing in the levels already done. */
 function player(
@@ -26,8 +27,7 @@ describe('next step', () => {
   });
 
   it('desde un nivel, el que sigue; si se salteó uno, vuelve a buscarlo', () => {
-    expect(nextStep(MINUTE_ID, player([MINUTE_ID])).id).toBe(INTRO_ID);
-    expect(nextStep(INTRO_ID, player([MINUTE_ID, INTRO_ID])).id).toBe(PROLOGUE_ID);
+    expect(nextStep(MINUTE_ID, player([MINUTE_ID])).id).toBe(PROLOGUE_ID);
     const last = LEVEL_IDS.filter((id) => id !== SIX_ID);
     expect(nextStep('16-compositor-vs-main', player(last)).label).toBe('Seguir: Seis cajas');
     const skipped = LEVEL_IDS.filter((id) => id !== '01-setinterval-counter');
@@ -35,7 +35,7 @@ describe('next step', () => {
   });
 
   it('la portada manda a lo que quedó por la mitad', () => {
-    const half = player([INTRO_ID, PROLOGUE_ID], { at: '04-offloading-computation' });
+    const half = player([MINUTE_ID, PROLOGUE_ID], { at: '04-offloading-computation' });
     expect(nextStep(null, half)).toEqual({
       id: '04-offloading-computation',
       label: 'Seguir: Pasale lo pesado',
@@ -45,18 +45,28 @@ describe('next step', () => {
     expect(nextStep(null, finished).id).toBe('01-setinterval-counter');
   });
 
+  it('a lo que quedó al costado del camino no manda nunca, salvo que se lo haya dejado a medias', () => {
+    const aside = LEVELS.filter((l) => l.aside).map((l) => l.id);
+    expect(aside).toEqual([INTRO_ID]);
+    const everythingElse = player([...LEVEL_IDS, ...LESSON_IDS], { told: ['enough'] });
+    expect(nextStep(null, everythingElse).id).toBeNull();
+    expect(nextStep(null, player([MINUTE_ID], { at: INTRO_ID })).id).toBe(INTRO_ID);
+    expect(nextStep(INTRO_ID, player([MINUTE_ID, INTRO_ID])).id).toBe(PROLOGUE_ID);
+  });
+
   it('nunca manda a algo que ya está hecho mientras falte algo', () => {
-    for (const from of [null, ...LEVELS.map((l) => l.id)]) {
-      for (const missing of LEVELS.map((l) => l.id)) {
-        const done = LEVELS.map((l) => l.id).filter((id) => id !== missing);
-        const step = nextStep(from, player(done, { told: ['enough', 'finale'] }));
+    const all = [...LEVEL_IDS, ...LESSON_IDS];
+    for (const from of [null, INTRO_ID, ...all]) {
+      for (const missing of all) {
+        const done = all.filter((id) => id !== missing);
+        const step = nextStep(from, player(done, { told: ['enough'] }));
         // From the missing one itself there is nowhere else to go but home.
         expect(step.id, `${from} -> ${missing}`).toBe(from === missing ? null : missing);
       }
     }
   });
 
-  it('con los niveles hechos van las estrellas sueltas, después el final y después las lecciones', () => {
+  it('con los niveles hechos van las estrellas sueltas, y después las lecciones', () => {
     const one = player(LEVEL_IDS, { left: { '02-main-thread': 1 }, at: PROLOGUE_ID });
     expect(nextStep(PROLOGUE_ID, one)).toEqual({
       id: '02-main-thread',
@@ -66,10 +76,8 @@ describe('next step', () => {
       'Te faltan 2 estrellas: Main y su malabar',
     );
     const all = player(LEVEL_IDS);
-    expect(nextStep('02-main-thread', all)).toEqual({ id: FINALE_ID, label: 'Ver el final' });
-    expect(nextStep(FINALE_ID, all).id).toBe('03-basic-communication');
-    const seen = player(LEVEL_IDS, { told: ['finale'] });
-    expect(nextStep('02-main-thread', seen).id).toBe('03-basic-communication');
+    expect(nextStep('02-main-thread', all).id).toBe('03-basic-communication');
+    expect(nextStep(ONE_MORE_ID, all).id).toBe('03-basic-communication');
   });
 
   it('la estrella que falta en el nivel donde se está se ofrece en la portada, no en «Seguir»', () => {
@@ -98,8 +106,8 @@ describe('next step', () => {
   });
 
   it('con todo hecho se vuelve a la portada', () => {
-    const everything = player([...LEVEL_IDS, ...LESSON_IDS], { told: ['enough', 'finale'] });
-    for (const from of [null, FINALE_ID, ...LEVEL_IDS, ...LESSON_IDS]) {
+    const everything = player([...LEVEL_IDS, ...LESSON_IDS], { told: ['enough'] });
+    for (const from of [null, ONE_MORE_ID, ...LEVEL_IDS, ...LESSON_IDS]) {
       expect(nextStep(from, everything)).toEqual({ id: null, label: 'Volver al inicio' });
     }
   });
