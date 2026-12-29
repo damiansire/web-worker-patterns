@@ -271,6 +271,7 @@
 [data-place='trash'] {
   --w: 104;
   display: grid;
+  justify-content: center; // its name can be wider than the button, and the drawing stays in the middle
   justify-items: center;
   align-content: end;
   top: calc(var(--y0) + var(--u) * 520 - var(--u) * 148);
