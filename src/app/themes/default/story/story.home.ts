@@ -29,7 +29,8 @@ export function greeting(v: Visitor): readonly string[] {
       'Si parás acá, está perfecto. El resto es extra.',
     ];
   }
-  if (!v.started) return ['Soy main: atiendo tus clics, corro tu código y dibujo la página.'];
+  // The page has just said that it is because of him.
+  if (!v.started) return ['¿Yo? Mientras nadie tire de\nesa soga, todo tranquilo.'];
   const hello = v.greeted ? '' : '¡Volviste! ';
   if (!v.next) return [`${hello}Ya terminaste todo. Yo, feliz: no tengo nada que hacer.`];
   const where = v.next.half ? 'Íbamos por' : 'Ahora viene';
@@ -63,12 +64,12 @@ export function tugFor(heldMs: number, tugsBefore: number): Tug {
 /** What main says once he is done with the box. `tugs` counts this one. */
 export function afterTug(touches: number, tugs: number, { size }: Tug): readonly string[] {
   const lines = touches ? [`Tocaste ${times(touches)}. Recién ahora me entero.`] : [];
-  if (tugs === 1) return [...lines, 'Esto le pasa a tu página cuando me das algo pesado.'];
+  if (tugs === 1) return [...lines, 'Bueno, sí: con algo tan pesado\nencima, no puedo atenderte.'];
   return [
     ...lines,
     size > 1.1
-      ? 'Cuanto más pesada la caja, más tardo en contestarte.'
-      : 'Otra vez lo mismo. Si mantenés la soga, la caja crece.',
+      ? 'Cuanto más pesada la caja,\nmás tardo en contestarte.'
+      : 'Otra vez lo mismo. Si mantenés\nla soga, la caja crece.',
   ];
 }
 
