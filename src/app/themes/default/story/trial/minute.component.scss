@@ -30,6 +30,8 @@
     padding: 0 0.3em;
     border-radius: 0.25em;
     background: var(--pp-peach);
+    // Its paper is as tall as the letters, so that it doesn't touch the bar nor the stage.
+    line-height: 1.12;
     animation: min-in 0.5s cubic-bezier(0.3, 1.7, 0.5, 1);
   }
 }
