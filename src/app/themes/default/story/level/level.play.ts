@@ -234,10 +234,10 @@ export class LevelPlay {
     this.choices.set(choices);
     // Whoever asks waits for you. After the last line, nobody does.
     const his = this.line()?.who === 'main' && !this.told();
-    if (his) this.scene.listen(true);
+    if (his) this.scene.listen('ear');
     const id = await new Promise<string>((answer) => (this.answer = answer));
     this.alive();
-    if (his) this.scene.listen(false);
+    if (his) this.scene.listen(null);
     return id;
   }
 
@@ -253,7 +253,7 @@ export class LevelPlay {
   async invite(choice: Choice, ms: number): Promise<void> {
     this.inviting = true;
     await Promise.race([this.ask(choice), this.wait(ms)]);
-    this.scene.listen(false);
+    this.scene.listen(null);
     this.inviting = false;
     this.answer = null;
     this.choices.set([]);
@@ -537,14 +537,14 @@ export class LevelPlay {
     // With the two clocks, it had started with them.
     if (!ticks) this.add({ start: Math.min(from, ...early.map((tap) => tap.at)) - LEAD_MS });
     // Main has nothing to do but wait for your touches.
-    this.scene.listen(true);
+    this.scene.listen('ear');
     // The one who has a clock does it on that same thread. Anybody else is a new worker.
     const done =
       ticks && who === 'worker'
         ? await this.page.workerWorks({ picture: his[0].job as Picture, strips: STRIPS, ms })
         : await this.newWorkerDoes(his, ms);
     const to = this.clock();
-    this.scene.listen(false);
+    this.scene.listen(null);
     this.add({ jobs: [{ lane: who, from, to }] });
     await this.wait(0); // with the level paused, the answer waits too
     if (!done) return BROKEN;

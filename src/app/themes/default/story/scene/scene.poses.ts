@@ -43,6 +43,8 @@ export const LISTEN: Pose = {
   lean: 6,
   near: 1,
 };
+/** How main waits for you: with a hand at his ear, only closer, or reaching out for what you have. */
+export type Waiting = 'ear' | 'close' | 'reach';
 /** The worker hands the letter over. */
 export const GIVE: Pose = {
   arms: [
@@ -53,6 +55,12 @@ export const GIVE: Pose = {
 };
 /** Main reaches out for it. Low: over his arm there may be the window of the page. */
 export const TAKE: Pose = { arms: [mirror(MAIN_ARM), [30, 22, 52, 34, 56, 34]], lean: 4 };
+
+export const WAITING: Readonly<Record<Waiting, Pose>> = {
+  ear: LISTEN,
+  close: { ...REST.main, lean: 3, near: 1 },
+  reach: { ...TAKE, near: 1 },
+};
 
 /** The middle of what he carries on his head. */
 export const CARRY_X = 4;

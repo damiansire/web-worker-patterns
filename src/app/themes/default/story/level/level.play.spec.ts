@@ -28,7 +28,7 @@ function playWith(
     get: (_, name) =>
       name === 'tray'
         ? { pass: (n: number) => stamped.push(n) }
-        : (on: boolean | number) => {
+        : (on: string | number | null) => {
             if (name === 'listen') listening = !!on;
             if (name === 'piece') drawn.push(Number(on));
             return Promise.resolve();

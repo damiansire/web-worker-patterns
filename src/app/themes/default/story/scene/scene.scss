@@ -503,6 +503,21 @@
   fill: var(--jh-ink);
   opacity: 0;
 }
+/* What comes out of main while he waits: a tune, or a drop of sweat. */
+.jh-note,
+.jh-drop {
+  pointer-events: none;
+}
+.jh-note {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 4;
+}
+.jh-drop {
+  fill: var(--pp-sky);
+  stroke: var(--jh-ink);
+  stroke-width: var(--jh-line-thin);
+}
 .jh-spark {
   fill: var(--jh-gold);
   stroke: var(--jh-ink);
