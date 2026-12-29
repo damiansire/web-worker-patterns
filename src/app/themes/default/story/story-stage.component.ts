@@ -831,8 +831,8 @@ export class StoryStageComponent {
   private win(star: StarId): void {
     const { id } = this.level();
     this.won.update((won) => new Set(won).add(star));
-    if (star === 'knows') this.progress.completeChallenge(id);
-    else this.progress.completePath(id, GOALS[this.scene()][star][0]);
+    this.progress.winStar(id, star);
+    if (star !== 'knows') this.progress.completePath(id, GOALS[this.scene()][star][0]);
     this.audio?.cue({ kind: 'win' });
 
     const i = this.stars().findIndex((s) => s.id === star);
