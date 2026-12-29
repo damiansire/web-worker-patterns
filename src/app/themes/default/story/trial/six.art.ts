@@ -107,18 +107,20 @@ function faceOf({ kind, picture, numbers }: Pick<Job, 'kind' | 'picture' | 'numb
   }
 }
 
-/** Letters of this many units on a box, up to what fits. */
+/** Letters of this many units on a box, up to what fits. The small ones have the picture closer. */
 const LETTERS = 17;
+const SMALL_LETTERS = 15;
 const LETTER = 0.61;
 
 /** Draws the job on a box that `drawBox` has just made. */
 export function paintJob(box: Element, job: Job): void {
   const { small } = boxOf(job);
   const words = BOX_WORDS[job.kind];
-  const size = Math.min(LETTERS, ((small ? 96 : 148) - 14) / (words.length * LETTER));
+  const room = (small ? 96 : 148) - 14;
+  const size = Math.min(small ? SMALL_LETTERS : LETTERS, room / (words.length * LETTER));
   const g = svgEl(box, 'g', { class: 'six-face' });
   g.innerHTML = `${faceOf(job)}
-    <text class="six-words" y="${-23 - (small ? 3 : 7)}" text-anchor="middle" font-size="${size.toFixed(1)}">${words}</text>`;
+    <text class="six-words" y="${small ? -23 : -30}" text-anchor="middle" font-size="${size.toFixed(1)}">${words}</text>`;
   box.classList.toggle('six-solid', TRAITS[job.kind].solid);
 }
 

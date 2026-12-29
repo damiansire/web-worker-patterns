@@ -423,7 +423,8 @@ export class SixStage implements SixScene {
     this.pos.o = 0;
     this.lent = this.parts.mainRoom.querySelector('.jh-block-box');
     await down;
-    this.lent = this.parts.mainRoom.querySelector('.jh-held-box');
+    // The worker of this room is drawn too, though nobody sees him: his is not the one.
+    this.lent = this.parts.mainRoom.querySelector('.jh-main-all .jh-held-box');
   }
 
   async offMain(): Promise<void> {
@@ -639,7 +640,8 @@ export class SixStage implements SixScene {
     } else if (TRAITS[job.kind].solid) {
       await this.toScissors(0.78);
       await this.snip('is-stuck');
-      this.shout(scissors.x, scissors.y - 168, '¡clanc!');
+      // Over the box, that has letters on it.
+      this.shout(scissors.x, scissors.y - 202, '¡clanc!');
       this.cues?.({ kind: 'knock' });
       if (!this.calm) this.pos.r = 9;
       await this.to({ r: 0 }, 0.34, 'elastic.out(1.6, 0.2)');
