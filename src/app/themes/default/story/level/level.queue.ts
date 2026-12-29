@@ -137,6 +137,8 @@ async function cutIt(play: LevelPlay, cuts: readonly number[], photo: () => Pict
       pieces,
       meanwhile: 'Un pedazo, un vistazo a la bandeja. ¡Tocá!',
     });
+    // In pieces he has the box too: whoever touches the page now has seen what the first star is for.
+    if (work.waits.length) play.win('saw');
     // After one that falls short, only the finer ones are worth a try.
     cuts = cuts.filter((n) => n > pieces);
     if (holdsTheLine(work) || !cuts.length) {

@@ -479,7 +479,10 @@ describe('los guiones de los niveles', () => {
       tapsInPieces: 0,
     });
     expect(asked.slice(0, 3)).toEqual([['drop'], ['again', 'skip'], ['4', '25', '100']]);
+    // The first star is for touching: it is asked for at the end, and there is no way around it.
     expect(won).toEqual(['fixed', 'knows', 'saw']);
+    const never = await playThrough('queue', { taps: [0, 0, 2], gaveUp: true });
+    expect(never.won, 'he touched while it was in pieces').toEqual(['saw', 'fixed', 'knows']);
   });
 
   it('si los pedazos son muy largos la raya se pasa, y quedan los cortes más finos', async () => {
