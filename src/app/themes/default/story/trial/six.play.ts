@@ -39,8 +39,11 @@ export interface SixScene {
   refuse(job: Job, place: Place): Promise<void>;
   /** The answer gets to the page. */
   land(job: Job): Promise<void>;
-  /** The page is ready. How many went well, from 0 to 1: that is how big the party is. */
-  cheer(share: number): void;
+  /**
+   * The page is ready. How many went well, from 0 to 1: that is how big the party is. Main `jumps`
+   * only if he is not saying anything: his words are right over his crown.
+   */
+  cheer(share: number, jumps: boolean): void;
   /** It was the last level: the rooms are dressed for it. */
   dress(): void;
 }
@@ -236,7 +239,7 @@ export class SixPlay {
     if (now - this.cheered < PARTY_MS) return; // one is still going on
     this.cheered = now;
     const { well, of } = this.score();
-    this.scene.cheer(well / of);
+    this.scene.cheer(well / of, !this.line());
   }
 
   /** One thing after the other, instead of whatever he was saying. */

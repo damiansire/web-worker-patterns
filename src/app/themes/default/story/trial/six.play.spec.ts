@@ -165,6 +165,8 @@ describe('a round of "Seis cajas"', () => {
     play.press();
     play.press(); // the plane is still flying
     expect(scene.cheer).toHaveBeenCalledTimes(2);
+    // His words are up there now: if he jumped, they would cover his face.
+    expect(scene.cheer.mock.calls.map(([, jumps]) => jumps)).toEqual([true, false]);
   });
 
   it('with a big one on main it says nothing: he tells how many touches there were', async () => {
@@ -200,7 +202,7 @@ describe('a round of "Seis cajas"', () => {
       phases.add(play.phase());
       return bestFor(job)[0];
     });
-    expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(1);
+    expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(1, true);
     await vi.advanceTimersByTimeAsync(20_000);
     expect(play.line()?.text).toBe(THE_RULE);
   });
@@ -242,7 +244,7 @@ describe('a round of "Seis cajas"', () => {
     };
     await playRound((job, tries) => (tries ? 'main' : worst[job.kind]));
     expect(play.score().well).toBe(0);
-    expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(0);
+    expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(0, true);
     expect(play.line()?.sorry).toBe(true);
     await vi.advanceTimersByTimeAsync(4000);
     expect(play.line()?.about).toBe(0);

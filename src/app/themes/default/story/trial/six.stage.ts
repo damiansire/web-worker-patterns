@@ -722,11 +722,11 @@ export class SixStage implements SixScene {
   /** Whoever has something else to do at the party. */
   onCheer: () => void = () => undefined;
 
-  cheer(share: number): void {
+  cheer(share: number, jumps: boolean): void {
     this.onCheer();
     this.party = gsap.timeline();
     if (!share) return;
-    this.main.celebrate('main');
+    if (jumps) this.main.celebrate('main');
     if (this.calm) return;
     // One thing after the other, and each bit when it falls: all at once held the page for 50 ms.
     this.party.call(() => this.worker.celebrate('worker'), [], 0.08);
