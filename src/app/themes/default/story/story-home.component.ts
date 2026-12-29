@@ -121,7 +121,7 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
         <button
           type="button"
           class="hm-rope"
-          aria-label="Soga con un cartel: no tirar"
+          [attr.aria-label]="'Soga con un cartel: ' + sign()"
           [attr.aria-disabled]="phase() !== 'idle' || null"
           [class.is-held]="held()"
           (pointerdown)="grab($event)"
@@ -133,7 +133,7 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
           (click)="tapped($event)"
           (contextmenu)="$event.preventDefault()"
         >
-          <span class="hm-sign">{{ tugs() ? '¿más?' : 'no tirar' }}</span>
+          <span class="hm-sign">{{ sign() }}</span>
           <span class="hm-grip"></span>
         </button>
 
@@ -176,7 +176,8 @@ export class StoryHomeComponent {
   /** `stuck`: main has the box and the page doesn't answer, for real. */
   protected readonly phase = signal<'idle' | 'falls' | 'stuck' | 'after'>('idle');
   protected readonly says = signal('');
-  protected readonly tugs = signal(0);
+  private readonly tugs = signal(0);
+  protected readonly sign = computed(() => (this.tugs() ? '¿más?' : 'no tirar'));
   /** Each box brings another one. */
   private readonly picture = computed(
     () => PICTURES[(FIRST_PHOTO + this.tugs()) % PICTURES.length],
