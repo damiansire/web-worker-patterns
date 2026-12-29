@@ -66,6 +66,8 @@ const IMPATIENT_MS = 1500;
 const SEEN_MS = 1100;
 /** What the player adds to the desk at the end is waited for this long. */
 const PATIENCE_MS = 5000;
+/** A hand that takes longer than this between two taps does two strips with each one. */
+const SLOW_MS = 1000;
 
 /**
  * The story of "Un minuto": the player does what main does all day. No clock pushes anyone: the
@@ -79,8 +81,9 @@ export class MinutePlay {
   readonly page = signal<PageView>(BLANK);
   /** Whoever attends the page has something huge: it doesn't answer. */
   readonly stuck = signal(false);
-  /** How many the huge one already got. */
+  /** How many strips of the huge one are already fixed. */
   readonly taps = signal(0);
+  private lastPat = -Infinity;
   /** A few words next to the card. */
   readonly note = signal('');
   /** What main says. */
@@ -214,13 +217,17 @@ export class MinutePlay {
   }
 
   // ── The story ──
-  /** Another strip. What the notes say follows the taps: nobody has to read them in time. */
+  /** Another strip, or two. What the notes say follows them: nobody has to read them in time. */
   private pat(card: Card): void {
-    const n = this.taps() + 1;
+    const now = performance.now();
+    const before = this.taps();
+    const slow = before > 0 && now - this.lastPat > SLOW_MS;
+    const n = Math.min(TAPS, before + (slow ? 2 : 1));
+    this.lastPat = now;
     this.taps.set(n);
     this.scene.pat(card, n);
-    if (n === 4) this.note.set(words.IT_GROWS);
-    if (n === 9) this.note.set(words.NO_ANSWER);
+    if (before < 4 && n >= 4) this.note.set(words.IT_GROWS);
+    if (before < 9 && n >= 9) this.note.set(words.NO_ANSWER);
   }
 
   private async visitorTouches(): Promise<void> {

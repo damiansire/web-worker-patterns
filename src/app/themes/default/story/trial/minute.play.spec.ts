@@ -108,11 +108,26 @@ describe('un minuto: la historia', () => {
     await run(20000);
     expect(play.cards()).toHaveLength(1 + PILE);
     expect(play.page()).toMatchObject({ likes, typed });
-    for (let i = play.taps(); i < TAPS; i++) tapFirst();
+    while (play.cards()[0].kind === 'huge') tapFirst();
     await run(200);
     expect(play.stuck()).toBe(false);
     expect(play.cards()).toHaveLength(PILE);
     expect(play.phase()).toBe('pile');
+  });
+
+  it('quien toca despacio la termina con la mitad de los toques, y lee lo mismo', async () => {
+    const { play, scene, run, until, tapFirst } = rehearse();
+    void play.start();
+    await until('huge');
+    const notes = new Set<string>();
+    while (play.phase() === 'huge') {
+      await run(2200);
+      tapFirst();
+      notes.add(play.note());
+    }
+    expect(scene.pat.mock.calls.length).toBeLessThanOrEqual(TAPS / 2 + 1);
+    expect(scene.pat).toHaveBeenLastCalledWith(expect.anything(), TAPS);
+    expect([...notes]).toEqual(expect.arrayContaining([words.IT_GROWS, words.NO_ANSWER]));
   });
 
   it('de a una y en orden: la que espera no se hace', async () => {
@@ -201,6 +216,20 @@ describe('un minuto: la historia', () => {
     expect(scene.attend).toHaveBeenCalledWith(HERE);
     expect(play.page().likes).toBe(likes + 1);
     expect(play.cards()).toHaveLength(0);
+  });
+
+  it('lo que se escribe en la página también cae en la mesa, y con main se lee enseguida', async () => {
+    const { play, until } = rehearse();
+    const letter = { kind: 'key', label: 'z', letters: 'z' } as const;
+    void play.start();
+    await until('small');
+    play.touch(letter, HERE);
+    expect(play.cards().at(-1)).toMatchObject({ ...letter, mine: true });
+    expect(play.page().typed).not.toContain('z');
+    await until('dare', () => play.tap(play.cards()[0]?.id ?? 0));
+    const { typed } = play.page();
+    play.touch(letter, HERE);
+    expect(play.page().typed).toBe(`${typed}z`);
   });
 
   it('la última foto es de main: antes no se puede pedir, y su botón también se la suelta', async () => {

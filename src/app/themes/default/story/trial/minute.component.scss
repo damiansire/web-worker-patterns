@@ -273,10 +273,10 @@
   paint-order: stroke fill;
 }
 
-/* ─── The note next to the card ─── */
+/* ─── The note next to the card, over the arm that brings the photo ─── */
 .min-note {
   position: absolute;
-  z-index: 4;
+  z-index: 6;
   top: calc(var(--note-y) - var(--note-h) / 2);
   left: calc(var(--note-x) - var(--note-w) / 2);
   display: grid;

@@ -10,7 +10,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { PHOTO_NAMES, printsOf } from '../photo/photo.print';
-import { PageView, Part, PHOTOS } from './minute.desk';
+import { lastTyped, PageView, Part, PHOTOS } from './minute.desk';
 
 /** Somebody touched the page: which part, and where. */
 export interface PageTouch {
@@ -45,7 +45,7 @@ const PARTS: Readonly<Record<Part, string>> = {
           <b>{{ view().likes }}</b>
         </button>
         <p class="min-field">
-          <span class="min-typed">{{ view().typed }}</span><i></i>
+          <span class="min-typed">{{ typed() }}</span><i></i>
         </p>
       </div>
       <div class="min-photos">
@@ -76,6 +76,7 @@ export class MinutePageComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+  protected readonly typed = computed(() => lastTyped(this.view().typed));
   protected readonly photos = computed(() => {
     const { fixed } = this.view();
     return PHOTOS.map((picture, n) => {

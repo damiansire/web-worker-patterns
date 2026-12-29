@@ -111,6 +111,12 @@ default-minute-page {
     opacity: 0;
   }
 }
+/* Main asks to touch the page, and with a finger there are no keys: its cursor would ask to type. */
+@media (hover: none) {
+  .with-main .min-field i {
+    display: none;
+  }
+}
 .min-photos {
   display: flex;
   gap: 2.6cqw;

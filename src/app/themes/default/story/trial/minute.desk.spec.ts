@@ -1,6 +1,7 @@
 import {
   BLANK,
   donePage,
+  lastTyped,
   NewCard,
   partOf,
   PHOTOS,
@@ -50,6 +51,11 @@ describe('un minuto: la mesa', () => {
     expect(partOf({ kind: 'heart' })).toBe('heart');
     expect(partOf(visitAt(1))).toBe('field');
     expect(partOf({ kind: 'answer' })).toBe('photo');
+  });
+
+  it('del campo se ve el final de lo escrito, como en cualquier otro', () => {
+    expect(lastTyped('hola?? :)')).toBe('hola?? :)');
+    expect(lastTyped('hola?? :) y mucho más')).toBe('?? :) y mucho más'.slice(-16));
   });
 
   it('la fila se llena antes de que la enorme se termine', () => {
