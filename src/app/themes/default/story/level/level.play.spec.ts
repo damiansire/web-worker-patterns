@@ -8,9 +8,10 @@ import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
 import { NUDGE_MS, THINK_IT_OVER } from '../story.nudge';
 import { roundText } from '../story.taps';
-import { AGAIN, LevelPlay, PlayHost } from './level.play';
+import { AGAIN, LevelPlay, Next, PlayHost } from './level.play';
 
 const BOX = { words: ['foto'] };
+const ENCORE: Next = { label: 'Otra vez', way: 'encore' };
 /** How much main works on a photo of paper, that is all one strip. */
 const PASSES = 7;
 
@@ -322,7 +323,7 @@ describe('LevelPlay', () => {
     expect(play.optional()).toBe(true);
     void play.ask(AGAIN); // here there is no star: the level still needs this
     expect(play.optional()).toBe(false);
-    void play.goodbye('Listo.');
+    void play.goodbye('Listo.', { ...ENCORE, star: true });
     expect(play.optional()).toBe(false); // the way on is already there
   });
 
@@ -394,6 +395,18 @@ describe('LevelPlay', () => {
     expect(play.before()?.text).toBe('Golpeá la puerta.');
   });
 
+  it('lo que queda por jugar lo cuenta después de la última línea, con los botones ya puestos', async () => {
+    const { play } = playWith();
+    void play.goodbye('Listo.', { ...ENCORE, tells: '¿Vamos a la revancha?' });
+    expect(play.choices()).toHaveLength(1);
+    expect(play.line()?.text).toBe('Listo.');
+    await vi.advanceTimersByTimeAsync(400);
+    play.skip(); // whoever is done reading doesn't have to wait
+    await vi.advanceTimersByTimeAsync(0);
+    expect(play.line()?.text).toBe('¿Vamos a la revancha?');
+    expect(play.choices()).toHaveLength(1);
+  });
+
   it('empezar a tocar es la misma respuesta que el botón, y ese toque main lo contesta', async () => {
     const { play, go } = playWith((p) => p.touch(performance.now() - 300));
     let answer = '';
@@ -432,7 +445,7 @@ describe('LevelPlay', () => {
     await working;
     expect(waits()).toBe(false);
 
-    void play.goodbye('Listo.');
+    void play.goodbye('Listo.', ENCORE);
     expect(waits()).toBe(false);
   });
 

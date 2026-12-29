@@ -49,13 +49,13 @@ function run(): void {
   }, everyMs);
 }
 
-// It isn't there: a worker has no page. Declared so that the line below can be tried for real.
-declare const document: { title: string };
+// It isn't there: a worker has no page. Declared so that what touches it can be tried for real.
+declare const document: { title: string; body: { style: { background: string } } };
 
 /** Asked to change the page, it tries, and tells what it ran into. */
-function retitle(title: string): void {
+function attempt(change: () => void): void {
   try {
-    document.title = title;
+    change();
   } catch (error) {
     report({ type: 'no-page', reason: String(error) });
   }
@@ -92,7 +92,10 @@ addEventListener('message', ({ data }: MessageEvent<LampsCommand>) => {
       break;
     }
     case 'retitle':
-      retitle(data.title);
+      attempt(() => (document.title = data.title));
+      break;
+    case 'tint':
+      attempt(() => (document.body.style.background = data.color));
       break;
   }
 });

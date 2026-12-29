@@ -89,33 +89,18 @@ export function queue(): LevelScript {
     },
 
     async chooses(play) {
-      play.goal.set(LINE_MS);
-      play.scene.tray.show(true);
-      play.hang('list');
-      play.scene.scissors(true);
-      play.show('main', 'Ordenar una lista es una sola llamada: no se corta. ¿Quién?');
-      await play.wait(1100);
-      await play.scene.cut(2);
+      await itIsLocked(play, 'Ordenar una lista es una sola llamada: no se corta. ¿Quién?');
       while ((await play.ask(...WHO)) === 'main') {
-        const work = await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
-        play.scene.tray.fill(work.taps.length);
-        play.show('main', 'Uf, otra vez te dejé esperando. ¿Quién ordena la próxima?');
-        await play.scene.thaw();
-        await takeThem(play, work.taps.length);
-        await play.wait(LOOK_MS);
+        await inOneGo(play, 'Uf, otra vez te dejé esperando. ¿Quién ordena la próxima?');
         play.hang('list');
       }
-      const work = await heDoesIt(play, '¡Eso! Seguí tocando: ahora nadie espera.');
-      if ('ms' in work) {
-        const n = work.taps.length;
-        await heLeaves(
-          play,
-          n
-            ? `${n === 1 ? 'Un toque, y no' : `${n} toques, y ninguno`} esperó en la bandeja.`
-            : 'La bandeja quedó vacía: nadie tuvo que esperarme.',
-        );
-      } else await play.scene.workerLeave();
-      play.scene.tray.show(false);
+      await heSortsIt(play);
+    },
+
+    async rematch(play) {
+      await itIsLocked(play, 'Viene otra lista, y tampoco se corta. ¿Quién la ordena?');
+      if ((await play.ask(...WHO)) === 'worker') await heSortsIt(play);
+      else await inOneGo(play, 'Uf, otra vez te dejé esperando.');
     },
 
     // Each cut costs: with how few can it be done? How long the photo takes is all there is to know.
@@ -167,6 +152,43 @@ async function cutIt(play: LevelPlay, cuts: readonly number[], photo: () => Pict
     await play.scene.thaw();
     await play.wait(LOOK_MS);
   }
+}
+
+/** A list to sort: the scissors bounce off it, and you are asked who does it. */
+async function itIsLocked(play: LevelPlay, ask: string): Promise<void> {
+  play.goal.set(LINE_MS);
+  play.scene.tray.show(true);
+  play.hang('list');
+  play.scene.scissors(true);
+  play.show('main', ask);
+  await play.wait(1100);
+  await play.scene.cut(2);
+}
+
+/** Main does, and what you touched meanwhile waited for him. */
+async function inOneGo(play: LevelPlay, text: string): Promise<void> {
+  const { taps } = await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
+  play.miss();
+  play.scene.tray.fill(taps.length);
+  play.show('main', text);
+  await play.scene.thaw();
+  await takeThem(play, taps.length);
+  await play.wait(LOOK_MS);
+}
+
+/** The worker does, and nobody waits. */
+async function heSortsIt(play: LevelPlay): Promise<void> {
+  const work = await heDoesIt(play, 'Seguí tocando: ahora nadie espera.');
+  if ('ms' in work) {
+    const n = work.taps.length;
+    await heLeaves(
+      play,
+      n
+        ? `${n === 1 ? 'Un toque, y no' : `${n} toques, y ninguno`} esperó en la bandeja.`
+        : 'La bandeja quedó vacía: nadie tuvo que esperarme.',
+    );
+  } else await play.scene.workerLeave();
+  play.scene.tray.show(false);
 }
 
 /** Main gets to the cards of his tray, one by one. */

@@ -32,9 +32,9 @@ import { whoActs } from './level/level.light';
 import { LevelPage } from './level/level-page.component';
 import { LevelStar } from './level/level-star.component';
 import { INSETS, placeOver, SidePlace, sidePlaceFor, View, viewFor } from './level/level.layout';
-import { Choice, LevelPlay, Line, Speaker } from './level/level.play';
+import { Choice, LevelPlay, Line, Speaker, Way } from './level/level.play';
 import { MARKS } from './level/level.marks';
-import { LEVEL_SCRIPTS, playLevel, Way } from './level/level.scripts';
+import { LEVEL_SCRIPTS, playLevel } from './level/level.scripts';
 import { Piece, pieces } from './level/level.words';
 import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
@@ -65,8 +65,9 @@ const CROWDED: Partial<Record<ScriptedScene, SetName>> = { fan: 'trio', counter:
 /** Where main looks when the compositor talks: about there, in both views. */
 const COMPOSITOR_AT = { x: 720, y: 480 };
 
+const LIST_BOX: Box = { words: ['ordenar', 'la lista'] };
 /** Sorting is one single call: there is nowhere to stop in the middle of it. */
-const LIST_BOX: Box = { words: ['ordenar', 'la lista'], locked: true };
+const LOCKED_BOX: Box = { ...LIST_BOX, locked: true };
 /** How many names are shown of it, once it is sorted. */
 const NAMES = 3;
 
@@ -560,6 +561,8 @@ export class StoryStageComponent {
   protected readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private stage?: Scene;
   private audio: LevelAudio | null = null;
+  /** How many rematches there were in this visit: each one brings another box. */
+  private rematches = 0;
   /** The last button was pressed with the keyboard: the focus follows the talk. */
   private byKeyboard = false;
 
@@ -660,7 +663,10 @@ export class StoryStageComponent {
     const play = new LevelPlay({
       scene,
       page,
-      box: (job) => (job === 'list' ? LIST_BOX : photoBox(job)),
+      box: (job) => {
+        if (job !== 'list') return photoBox(job);
+        return this.scene() === 'queue' ? LOCKED_BOX : LIST_BOX; // the scissors are only there
+      },
       fix: (job) => fixPhoto(job),
       sort: (ms) => firstOnes(sortFor(ms), NAMES),
       newWorker: (job) => (job === 'list' ? createChoresWorker() : createPhotoWorker()),
@@ -673,10 +679,11 @@ export class StoryStageComponent {
       showCode: () => this.codeComes(),
       last,
       leaveMark: (mark) => this.progress.leaveMark(id, mark, way === 'encore'),
-      restart: () => this.start('encore'),
+      restart: (next) => this.start(next),
     });
     this.play.set(play);
-    void play.run((p) => playLevel(p, LEVEL_SCRIPTS[this.scene()](), way));
+    const go = way === 'rematch' ? this.rematches++ : 0;
+    void play.run((p) => playLevel(p, LEVEL_SCRIPTS[this.scene()](), way, go));
   }
 
   // ── What the player does ──
@@ -713,7 +720,8 @@ export class StoryStageComponent {
       return;
     }
     this.word.set(piece);
-    if (!this.play()?.idle) this.play()?.pause();
+    const play = this.play();
+    if (play && (!play.idle || play.reading())) play.pause();
   }
 
   protected closeWord(): void {
