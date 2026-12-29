@@ -1,7 +1,7 @@
 import { SCENE_SVG } from './scene.art';
 import { boxSize } from './scene.box';
 import { HAND_X } from './scene.physics';
-import { Actor, armPath, BUILD, CARRY_X, carrying, carryY, Pose, REST } from './scene.poses';
+import { Actor, armPath, BUILD, CARRY_X, carrying, carryY, POINT, Pose, REST } from './scene.poses';
 
 const ACTORS: readonly Actor[] = ['main', 'worker'];
 
@@ -47,6 +47,16 @@ describe('las poses', () => {
         expect(left.y).toBeGreaterThan(foot - 12);
         expect(left.y).toBeLessThan(foot + 12);
       }
+  });
+
+  it('señala con el brazo arriba, al lado de la cara y sin estirarse de más', () => {
+    const [, hand] = handsOf('main', POINT);
+    const { shoulders, shoulderY, reach } = BUILD.main;
+    expect(Math.hypot(hand.x - shoulders[1], hand.y - shoulderY)).toBeLessThan(reach);
+    expect(hand.y).toBeLessThan(shoulderY - 60);
+    // Past his body, that is where it could be told apart, and short of the window of the page.
+    expect(hand.x).toBeGreaterThan(100);
+    expect(hand.x).toBeLessThan(135);
   });
 
   it('con el peso baja', () => {

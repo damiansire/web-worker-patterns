@@ -14,7 +14,7 @@ import {
   Spring,
   stepSprings,
 } from './scene.physics';
-import { CARRY_X, carrying, carryY, GIVE, LISTEN, Pose, REST, TAKE } from './scene.poses';
+import { CARRY_X, carrying, carryY, GIVE, LISTEN, POINT, Pose, REST, TAKE } from './scene.poses';
 import { labelScale, SetName, SETS } from './scene.sets';
 import { svgEl as el } from './scene.svg';
 import { createTray, Tray } from './scene.tray';
@@ -104,8 +104,8 @@ export interface Scene {
   knock(): void;
   /** Where main keeps what came while he was busy. */
   tray: Tray;
-  /** Whoever did the job jumps for joy. */
-  celebrate(who?: Who): void;
+  /** Whoever did the job jumps for joy; when a level is over, all the ones in the room. */
+  celebrate(who?: Who | 'all'): void;
   /** Stops the scene where it is, or lets it go on. */
   pause(on: boolean): void;
   /** Back to the start: nobody has a box, the worker is out and the tray is put away. */
@@ -124,6 +124,11 @@ export interface Scene {
   attend(from: Point): void;
   /** Somebody who isn't in the drawing is talking from there: main looks at them. */
   look(at: Point | null): void;
+  /**
+   * Main shows something that isn't in the drawing: he looks there, with his arm up for as long as
+   * he has nothing in his hands. With null he is done.
+   */
+  point(at: Point | null): void;
   /** Something was touched. It also comes for the touches main can't answer yet. */
   onTouch(listener: (touch: SceneTouch) => void): void;
   /** The touches that waited for main, as balls. */
@@ -188,6 +193,11 @@ const WALK = 56;
 const SHOWN_S = 0.65;
 /** Slower than this (units or degrees per second), a spring looks still. */
 const STILL = 1.5;
+/** How fast main leaves the floor when he is happy, and how much of it is left for one more jump. */
+const JUMP = 760;
+const REBOUND = 0.6;
+/** After this long showing something he looks at you again. His arm goes on saying where it is. */
+const POINTS_S = 1.8;
 
 const POKE_HEAD = ['¡ey!', '¡mi corona!', '¡boing!'];
 const POKE_BODY = ['¡jiji!', '¡boing!', '¡cosquillas!'];
@@ -354,6 +364,8 @@ export function createScene(
   let heat = 0;
   let alto = 0;
   let vy = 0;
+  /** When he lands, he jumps once more. */
+  let bounces = false;
   /** Where the worker and the door are: it depends on the set (see `frame`). */
   let set = SETS.home;
   let workerIn = startsIn;
@@ -364,6 +376,8 @@ export function createScene(
   let listening = false;
   /** There is a letter on its way to him. */
   let taking = false;
+  /** He is showing where something is. */
+  let pointing = false;
   /** With something on his head, how he holds it. */
   let carries: Pose | null = null;
   let posed: Pose = REST.main;
@@ -632,11 +646,19 @@ export function createScene(
   const landsOn = (who: Who | Helper): Point => overHead(who, 0);
   /** And where it is now that he has it. */
   const carriedBy = (who: Who | Helper): Point => overHead(who, bodies[who]?.now.squat ?? 0);
-  /** Main's hands do one thing at a time: a box, your touches, a letter and, with none, his ear. */
+  /**
+   * Main's hands do one thing at a time: a box, your touches, a letter, what he shows you and, with
+   * none of that, his ear.
+   */
+  const handsOfMain = (): Pose => {
+    if (carries) return carries;
+    if (drag?.active || alto || !balls.quiet()) return REST.main;
+    if (taking) return TAKE;
+    if (pointing) return POINT;
+    return listening && !busy ? LISTEN : REST.main;
+  };
   const poseMain = () => {
-    const free = !drag?.active && !alto && balls.quiet();
-    const next =
-      carries ?? (free && taking ? TAKE : free && listening && !busy ? LISTEN : REST.main);
+    const next = handsOfMain();
     if (next === posed) return;
     posed = next;
     bodies.main.pose(next);
@@ -979,6 +1001,10 @@ export function createScene(
           if (hit > 260) {
             impacto(mainX(), FLOOR_Y, 0.8);
             dust(mainX(), FLOOR_Y, 9, 90);
+          }
+          if (bounces) {
+            bounces = false;
+            jump(JUMP * REBOUND);
           }
         }
       }
@@ -1661,24 +1687,39 @@ export function createScene(
       enterDoor(tl);
     });
 
-  const celebrate = (who: Who = 'main') => {
+  const jump = (speed: number) => {
+    vy = speed;
+    alto = Math.max(alto, 1);
+    r.crown.v += 500;
+  };
+  const celebrate = (who: Who | 'all' = 'main') => {
     cue({ kind: 'cheer' });
     if (calm) return;
-    if (who === 'worker') {
+    if (who === 'worker' || (who === 'all' && workerIn)) {
       r.wsq.v += 7;
       r.hat.v += 460;
       sparks(set.worker, FLOOR_Y - 200, fx, 10);
-      return;
     }
-    vy = 760;
-    alto = Math.max(alto, 1);
-    r.crown.v += 500;
+    if (who === 'worker') return;
+    jump(JUMP);
+    bounces = who === 'all';
     sparks(mainX(), FLOOR_Y - 260, fx, 10);
+  };
+
+  /** For as long as he looks at what he is showing. */
+  let showing: gsap.core.Tween | null = null;
+  const point = (at: Point | null) => {
+    pointing = !!at;
+    if (showing || at) lookAt = at;
+    showing?.kill();
+    showing = at && gsap.delayedCall(POINTS_S, () => (lookAt = showing = null));
   };
 
   const invite = (on: boolean) => doorWrap.classList.toggle('is-inviting', on);
 
   const reset = () => {
+    point(null);
+    bounces = false;
     stopWork();
     scissors.away();
     for (const t of [workerTl, entering]) t?.kill();
@@ -1812,6 +1853,7 @@ export function createScene(
     look(at) {
       listensTo = at;
     },
+    point,
     onTouch: (listener) => touchListeners.push(listener),
     balls,
     tray,
@@ -1851,7 +1893,7 @@ export function createScene(
       svg.removeEventListener('pointerleave', onLeave);
       mainPose.removeEventListener('touchstart', noScroll);
       stopWork();
-      for (const t of [blinkCall, reaction, workerTl, entering]) t?.kill();
+      for (const t of [blinkCall, reaction, workerTl, entering, showing]) t?.kill();
       gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
       host.innerHTML = '';
     },
