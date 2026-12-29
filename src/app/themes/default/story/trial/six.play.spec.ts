@@ -167,6 +167,19 @@ describe('a round of "Seis cajas"', () => {
     expect(scene.cheer).toHaveBeenCalledTimes(2);
   });
 
+  it('with a big one on main it says nothing: he tells how many touches there were', async () => {
+    const { play } = rehearse();
+    void play.start();
+    await vi.advanceTimersByTimeAsync(500);
+    play.give('main');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(play.stuck()).toBe(true);
+    play.press();
+    expect(play.line()).toBeNull();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(play.line()?.sorry).toBe(true);
+  });
+
   it('with the last one still at work, it says to wait', async () => {
     const { play } = rehearse({ workMs: 30_000 });
     void play.start();

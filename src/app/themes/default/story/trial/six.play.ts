@@ -136,6 +136,8 @@ export class SixPlay {
 
   /** The button of the page was pressed. It always answers: also before its time, and after. */
   press(): void {
+    // Main had a big one: how many touches came meanwhile is the first thing he is about to say.
+    if (this.stuck()) return;
     switch (this.phase()) {
       case 'ready':
         return this.pressed?.();
