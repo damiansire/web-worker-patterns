@@ -395,6 +395,13 @@ describe('los guiones de los niveles', () => {
       await question(1);
     });
 
+    it.each(SCENES)('%s: a quien había terminado y vuelve por ella, también', async (id) => {
+      const last = { last: 1, goes: 1 };
+      const { won, texts } = await playThrough(id, { stars: ['saw', 'fixed'], last });
+      expect(texts[0]).toBe((await rematch(id)).texts[0]);
+      expect(won).toEqual(['knows']);
+    });
+
     it.each(SCENES)('%s: si no sale se ve qué pasó, y la estrella sigue guardada', async (id) => {
       const { won, texts, asked, again, restarted } = await rematch(id, { mistakes: 1 });
       expect(won).toEqual([]);

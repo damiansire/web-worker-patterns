@@ -91,6 +91,8 @@ export async function playLevel(
   if (way === 'rematch') return playRematch(play, level, go);
   const known = way === 'missing' && play.has('fixed');
   let chose = known && play.has('knows');
+  // Whoever had got to the end knows what that box was: the last star is for another one.
+  if (known && !chose && play.last) return playRematch(play, level, go);
   if (known && play.has('saw')) level.known?.(play);
   if (!known) {
     await level.opening?.(play);
