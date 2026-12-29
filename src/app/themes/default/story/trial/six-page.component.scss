@@ -265,13 +265,32 @@
   transform: translate(0.08em, 0.14em);
   box-shadow: none;
 }
+/* It calls for as long as it takes: in its place, and without growing. What comes and goes is the same
+   button with a halo, already painted: painting it in every frame costs some of them on a big screen. */
 .go.is-ready {
-  animation: ready 0.75s ease-in-out infinite alternate;
+  isolation: isolate;
+}
+.go.is-ready::before {
+  --line: max(2px, 0.13em);
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 0.47em;
+  background: #ffd768;
+  box-shadow:
+    0 0 0 var(--line) var(--ink),
+    0.1em 0.18em 0 var(--line) var(--ink),
+    0 0 0 calc(var(--line) + 0.42em) rgb(243 194 79 / 0.6);
+  opacity: 0;
+  animation: ready 1.3s ease-in-out infinite;
+}
+.go.is-ready:active::before {
+  animation: none;
 }
 @keyframes ready {
-  to {
-    scale: 1.07;
-    background: #ffd768;
+  50% {
+    opacity: 1;
   }
 }
 
@@ -401,8 +420,11 @@
 @media (prefers-reduced-motion: reduce) {
   .hole.is-called,
   .hole.is-filled,
-  .go.is-ready {
+  .go.is-ready::before {
     animation: none;
+  }
+  .go.is-ready:not(:active)::before {
+    opacity: 1;
   }
   // In the sky, next to the title.
   .plane {

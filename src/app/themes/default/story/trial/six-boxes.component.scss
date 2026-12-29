@@ -502,19 +502,18 @@
   }
 }
 .six-hand {
-  position: absolute;
   z-index: 7;
-  top: calc(var(--y0) + var(--u) * (var(--hang-y) - 44));
-  left: calc(var(--x0) + var(--u) * (var(--hang-x) + 34));
-  width: max(40px, calc(var(--u) * 62));
-  pointer-events: none;
-  animation: six-hand 3.4s ease-in-out 0.7s infinite both;
+  font-size: max(40px, calc(var(--u) * 62));
 
-  path {
-    fill: #fffdf8;
-    stroke: var(--ink);
-    stroke-width: 4;
-    stroke-linejoin: round;
+  // Over the box that hangs: here it is the hand itself that goes from one place to the other.
+  &:not(.is-pressing) {
+    top: calc(var(--y0) + var(--u) * (var(--hang-y) - 34));
+    left: calc(var(--x0) + var(--u) * (var(--hang-x) + 48));
+    animation: six-hand 3.4s ease-in-out 0.7s infinite both;
+  }
+  // Over the button of the page. On a phone it is by the edge: the hand has to be seen whole.
+  &.is-pressing {
+    left: min(var(--at), 100% - 0.9em);
   }
 }
 .six-stage {
@@ -524,7 +523,7 @@
 @keyframes six-hand {
   0% {
     opacity: 0;
-    transform: translate(40%, 60%);
+    transform: translate(0.4em, 0.75em);
   }
   14% {
     opacity: 1;
@@ -534,10 +533,10 @@
     transform: scale(0.86);
   }
   44% {
-    transform: translate(-60%, 70%) scale(0.86);
+    transform: translate(-0.6em, 0.87em) scale(0.86);
   }
   68% {
-    transform: translate(90%, 60%) scale(0.86);
+    transform: translate(0.9em, 0.75em) scale(0.86);
   }
   84% {
     opacity: 1;
@@ -545,7 +544,7 @@
   }
   100% {
     opacity: 0;
-    transform: translate(20%, 40%);
+    transform: translate(0.2em, 0.5em);
   }
 }
 
@@ -794,7 +793,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .six-hand,
+  .six-hand:not(.is-pressing),
   .six-says {
     animation: none;
   }

@@ -16,9 +16,9 @@ import {
 import { RouterLink } from '@angular/router';
 import { afterNextPaint } from '../../../../core/domain/thread-demo';
 import { ThemeService } from '../../../../theming/theme.service';
-import { HAND } from '../../primitives/hand.art';
 import type { View } from '../level/level.layout';
 import { LevelFace } from '../level/level-face.component';
+import { StoryHand } from '../story-hand.component';
 import { StoryProgress } from '../story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
 import { farewell } from '../story.finale';
@@ -52,7 +52,7 @@ const readSound = () => {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-six-boxes',
-  imports: [LevelFace, NgTemplateOutlet, RouterLink, SixArtComponent, SixPageComponent],
+  imports: [LevelFace, NgTemplateOutlet, RouterLink, SixArtComponent, SixPageComponent, StoryHand],
   host: {
     '(document:keydown.escape)': 'unpick()',
     '(document:visibilitychange)': 'hush()',
@@ -193,11 +193,7 @@ const readSound = () => {
 
           <svg #front class="jh six-front" aria-hidden="true"></svg>
           @if (hinting()) {
-            <span class="six-hand" aria-hidden="true">
-              <svg viewBox="-16 -12 74 92">
-                <path [attr.d]="hand" />
-              </svg>
-            </span>
+            <default-story-hand class="six-hand" />
           }
 
           @if (play.phase() === 'over') {
@@ -266,6 +262,14 @@ const readSound = () => {
             </section>
           }
         </div>
+        @if (toPress(); as at) {
+          <default-story-hand
+            class="six-hand is-pressing"
+            gesture="tap"
+            [style.--at]="at.x + 'px'"
+            [style.top.px]="at.y"
+          />
+        }
       </div>
     </article>
 
@@ -304,7 +308,6 @@ export class SixBoxesComponent {
   protected readonly words = BOX_WORDS;
   protected readonly busyNote = BUSY_NOTE;
   protected readonly places = PLACES;
-  protected readonly hand = HAND;
   protected readonly placeWords: Readonly<Record<Place, string>> = {
     main: 'Dársela a main',
     worker: 'Mandársela al worker',
@@ -343,6 +346,8 @@ export class SixBoxesComponent {
   );
   /** The party: each one is another flight. */
   protected readonly flights = signal(0);
+  /** Where the button of the page is, in px, once it waits to be pressed: a hand shows it. */
+  protected readonly toPress = signal<{ x: number; y: number } | null>(null);
   protected readonly called = computed(() => {
     const phase = this.play.phase();
     return phase === 'coming' || phase === 'choose' ? (this.play.job()?.slot ?? null) : null;
@@ -395,7 +400,7 @@ export class SixBoxesComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // The party comes by itself if nobody presses the button: not with nobody watching.
+    // With nobody watching, what main says waits, and so do the numbers after the party.
     const covered = underList();
     waitsUnseen(
       signal(this.play),
@@ -407,6 +412,16 @@ export class SixBoxesComponent {
       }
     });
     effect(() => this.audio?.mood(this.mood()));
+    effect(() => {
+      const ready = this.play.phase() === 'ready';
+      afterNextRender(
+        () => {
+          this.findButton(ready);
+          if (ready && this.byKeyboard) this.page().focusButton();
+        },
+        { injector: this.injector },
+      );
+    });
     // His eyes go to the box he is talking about.
     effect(() => {
       const told = this.told() !== null;
@@ -460,7 +475,13 @@ export class SixBoxesComponent {
       if (this.soundOn()) this.startAudio();
       const resize = new ResizeObserver(() => {
         this.view.set(sixViewFor(innerWidth, innerHeight));
-        afterNextRender(() => this.stage.arrange(this.view()), { injector: this.injector });
+        afterNextRender(
+          () => {
+            this.stage.arrange(this.view());
+            this.findButton(!!this.toPress());
+          },
+          { injector: this.injector },
+        );
       });
       resize.observe(stage);
       this.works.start();
@@ -529,6 +550,17 @@ export class SixBoxesComponent {
     this.audio?.cue({ kind: 'choose' });
     this.play.give(place);
     if (this.byKeyboard) this.boxEl().nativeElement.focus();
+  }
+
+  /** Its corner, so that what it says can be read. */
+  private findButton(ready: boolean): void {
+    if (!ready) {
+      this.toPress.set(null);
+      return;
+    }
+    const { left, top } = this.body().nativeElement.getBoundingClientRect();
+    const { right, bottom, width, height } = this.page().rectOf('button');
+    this.toPress.set({ x: right - width * 0.07 - left, y: bottom - height * 0.14 - top });
   }
 
   protected touchPage(event: PointerEvent): void {
