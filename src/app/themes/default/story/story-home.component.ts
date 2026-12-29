@@ -30,6 +30,7 @@ import { afterTug, frameFor, greeting, homeSpot, tugFor } from './story.home';
 import { findLevel, levelsOf } from './story.levels';
 import { FINALE_ID } from './story.next-step';
 import { createPace } from './story.pace';
+import { bring } from './story.screens';
 import { HOME_THINGS, tells, ThingId } from './story.signs';
 
 /** From here on, the screen has a bar at the top (`.pp-bar`), and the "?" goes there. */
@@ -235,7 +236,11 @@ export class StoryHomeComponent {
       page.addEventListener('click', (event) => this.touchedPage(event));
       frame();
       // His photo takes a moment to make: main is seen first.
-      void painted().then(() => this.hangBox());
+      void painted().then(() => {
+        this.hangBox();
+        // And what the button opens comes while this is looked at.
+        bring(this.go().id);
+      });
       scene.onTouch(({ who }) => {
         if (who === 'box' && this.phase() === 'idle') this.touchedBox();
       });
