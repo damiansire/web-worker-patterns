@@ -22,6 +22,8 @@
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
 //   --  en un teléfono bajo, "tu página" tapaba los botones de tres niveles y se quedaba con el toque
 //   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
+//   --  «Un minuto» y «Seis cajas» no se podían jugar enteras con el teclado: el foco se iba con cada
+//       tarjeta, y con la caja que se cortaba
 //   --  con la conexión lenta, la primera visita pasaba segundos en blanco
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
@@ -66,11 +68,6 @@ async function withAllStars(page) {
     const challenges = Object.keys(paths).slice(1);
     localStorage.setItem('wwp-story', JSON.stringify({ version: 1, paths, challenges }));
   });
-}
-
-async function openFinale(page) {
-  await withAllStars(page);
-  await openExample(page, 'final');
 }
 
 /** The longest time the page was blocked since this was called, in ms. */
@@ -314,9 +311,62 @@ await check('portada · la página se traba de verdad, y sólo si tirás de la s
   const pulled = await longest();
   assert(pulled < 2_500, `la traba duró ${pulled}ms: más de lo que se puede esperar`);
   await page.locator('.hm-play').click();
-  await page.waitForURL(/conoce-a-main/, { timeout: 10_000 });
+  await page.waitForURL(/un-minuto/, { timeout: 10_000 });
   return `traba de ${pulled}ms`;
 });
+
+/** Plays "Un minuto": does the card in the hands, again and again, until something happens. */
+async function doCardsUntil(page, what, happened) {
+  const card = page.locator('.min-card').first();
+  const end = Date.now() + 90_000;
+  while (!(await happened())) {
+    assert(Date.now() < end, `nunca llegó: ${what}`);
+    // The one that was just done is on its way to the page: the next turn finds the next one.
+    if (await card.count()) await card.click({ force: true, timeout: 500 }).catch(() => undefined);
+    await page.waitForTimeout(100);
+  }
+}
+
+await check(
+  'un minuto · con la foto en las manos la página espera, y la traba de main es de verdad',
+  async (page) => {
+    await openExample(page, 'un-minuto');
+    const heart = page.locator('.min-heart');
+    const likes = () => heart.locator('b').innerText();
+    await page.locator('.min-card').first().waitFor({ timeout: 20_000 });
+    assert((await likes()) === '0', 'la página cambió antes de que hicieras la tarjeta');
+    await doCardsUntil(page, 'el corazón', async () => (await likes()) !== '0');
+
+    // What is touched with the photo in the hands goes to the end of the row.
+    await doCardsUntil(page, 'la foto', () => page.locator('.min-page.pp-iced').isVisible());
+    const before = await likes();
+    await heart.click();
+    await page.waitForTimeout(600);
+    assert((await likes()) === before, 'la página contestó con la foto en las manos');
+
+    const box = page.getByRole('button', { name: 'Soltarle la caja a main' });
+    await doCardsUntil(page, 'main', () => box.isVisible());
+    // Asked now: with main busy, the page wouldn't answer where it is.
+    const { x, y } = await heart.boundingBox();
+    const longest = await watchFreezes(page);
+    await box.click();
+    const cdp = await page.context().newCDPSession(page);
+    for (let i = 0; i < 10; i++) {
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        const at = { x: x + 20, y: y + 20, button: 'left', clickCount: 1 };
+        void cdp.send('Input.dispatchMouseEvent', { type, ...at });
+      }
+      await page.waitForTimeout(300);
+    }
+    const says = page.locator('.min-says', { hasText: 'Estuve' });
+    const told = (await says.innerText({ timeout: 20_000 })).trim();
+    const ms = await longest();
+    assert(ms > 1_500 && ms < 3_000, `la traba duró ${ms}ms`);
+    assert(/Tocaste \d+ veces/.test(told), `con la página trabada la toqué, y main dijo «${told}»`);
+    await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 30_000 });
+    return `traba de ${ms}ms · ${told}`;
+  },
+);
 
 await check(
   'intro · la charla sigue sola y espera una sola vez, con main ocupado',
@@ -351,10 +401,54 @@ await check(
   },
 );
 
+/** Who should do each box of "Seis cajas", by what a screen reader says of it. */
+const WHO_DOES_IT = [
+  [/ya la tiene hecha/, 'Tirarla a la basura'],
+  [/achicar foto|ordenar lista/, 'Mandársela al worker'],
+  [/poner estrellas/, 'Cortarla en pedazos, para que main la haga de a poco'],
+  [/sumar|pintar/, 'Dársela a main'],
+];
+
+await check(
+  'seis cajas · con el teclado, y cada una a quien corresponde, la página no se traba nunca',
+  async (page) => {
+    await withAllStars(page);
+    await openExample(page, 'seis-cajas');
+    const screen = page.locator('.six');
+    const press = (name) => page.getByRole('button', { name }).press('Enter');
+    const end = Date.now() + 120_000;
+    for (;;) {
+      const phase = await screen.getAttribute('data-phase');
+      if (phase === 'over') break;
+      assert(Date.now() < end, `la vuelta no terminó: quedó en «${phase}»`);
+      if (phase === 'ready') await press('¡Viajar!');
+      if (phase === 'choose') {
+        const box = page.getByRole('button', { name: /^Caja:/ });
+        const label = await box.getAttribute('aria-label');
+        await box.press('Enter');
+        await press(WHO_DOES_IT.find(([what]) => what.test(label))[1]);
+      }
+      await page.waitForTimeout(150);
+    }
+    const board = await page.getByRole('region', { name: 'Cómo te fue' }).innerText();
+    assert(/6 de 6/.test(board), `el tablero dice «${board.replace(/\s+/g, ' ')}»`);
+    assert(/no se trabó nunca/.test(board), 'bien repartidas, la página se trabó igual');
+    const { best } = await page.evaluate(() => JSON.parse(localStorage.getItem('wwp-story')));
+    assert(best?.well === 6, 'la mejor vuelta no quedó guardada');
+    await page.waitForSelector('text=/Me tocaste|Me trabaste|¡Llegaste al final!/', {
+      timeout: 20_000,
+    });
+    await page.getByRole('link', { name: 'Una cosa más…' }).press('Enter');
+    await page.waitForURL(/final/, { timeout: 10_000 });
+  },
+);
+
 await check('final · «Una cosa más» traba la página copiando, y pregunta por qué', async (page) => {
-  await openFinale(page);
+  await withAllStars(page);
+  await openExample(page, 'armalo-vos');
   const longest = await watchFreezes(page);
-  await page.getByRole('button', { name: 'Una cosa más…' }).click();
+  await page.getByRole('button', { name: 'Niveles y lecciones' }).click();
+  await page.locator('#sh-side a', { hasText: 'Una cosa más…' }).click();
   await page.getByRole('link', { name: 'Averiguar' }).click({ timeout: 40_000 });
   const copy = await longest();
   assert(copy > 100 && copy < 2_500, `copiar trabó ${copy}ms: o no se nota, o es demasiado`);
@@ -364,8 +458,8 @@ await check('final · «Una cosa más» traba la página copiando, y pregunta po
 
 await check('final · «Armalo vos» se abre desde arriba, aunque hubiera que bajar', async (page) => {
   await page.setViewportSize({ width: 375, height: 553 });
-  await openFinale(page);
-  await page.getByRole('button', { name: 'Armalo vos' }).click();
+  await openExample(page, 'final');
+  await page.getByRole('button', { name: /^Armalo vos/ }).click({ timeout: 40_000 });
   await page.locator('default-story-build').waitFor({ timeout: 10_000 });
   await page.waitForFunction(
     () => {
@@ -377,26 +471,10 @@ await check('final · «Armalo vos» se abre desde arriba, aunque hubiera que ba
   );
 });
 
-await check('final · el worker que te llevás anda al abrirlo con doble clic', async (page) => {
-  await openFinale(page);
-  const file = path.join(tmpdir(), `mi-primer-worker-${process.pid}.html`);
-  try {
-    const download = page.waitForEvent('download', { timeout: 20_000 });
-    await page.getByRole('link', { name: /^Por hoy, listo/ }).click();
-    await (await download).saveAs(file);
-    await page.goto(pathToFileURL(file).href);
-    await page.getByRole('button', { name: 'Que tire el worker' }).click();
-    await page.waitForSelector('text=/El worker sacó \\d+ seises seguidos/', { timeout: 30_000 });
-  } finally {
-    await rm(file, { force: true });
-  }
-});
-
 await check(
-  'final · las cinco tiras arman un worker que tira dados, y los dos archivos andan',
+  'final · las cinco tiras arman un worker que tira dados, y los archivos que te llevás andan',
   async (page) => {
-    await openFinale(page);
-    await page.getByRole('button', { name: /^Armalo vos/ }).click();
+    await openExample(page, 'armalo-vos');
     const strip = (does) => page.locator('.bu-strip', { hasText: does });
     // Too soon: main says why, and nothing is lost.
     await strip('Mostrá la respuesta').click();
@@ -413,21 +491,37 @@ await check(
       await page.waitForSelector(`text=${says}`, { timeout: 30_000 });
     }
 
-    // What it says to copy, copied as it is into two files with a server.
     const download = page.waitForEvent('download', { timeout: 20_000 });
     await page.getByRole('link', { name: /^Llevármelo/ }).click({ timeout: 20_000 });
-    const html = await readFile(await (await download).path(), 'utf8');
-    const [index, worker] = await page.evaluate((text) => {
-      const file = new DOMParser().parseFromString(text, 'text/html');
-      return ['index-html', 'worker-js'].map((id) => file.getElementById(id).textContent);
-    }, html);
-    const files = { 'index.html': ['text/html', index], 'worker.js': ['text/javascript', worker] };
-    await page.route('http://mi-worker.test/*', (route) => {
-      const [contentType, body] = files[new URL(route.request().url()).pathname.slice(1)];
-      return route.fulfill({ contentType, body });
-    });
-    await page.goto('http://mi-worker.test/index.html');
-    await page.waitForSelector('text=/^\\d+ seises seguidos$/', { timeout: 30_000 });
+    const file = path.join(tmpdir(), `mi-primer-worker-${process.pid}.html`);
+    try {
+      await (await download).saveAs(file);
+      const html = await readFile(file, 'utf8');
+      // What it says to copy, taken out of there before going to the file itself.
+      const [index, worker] = await page.evaluate((text) => {
+        const taken = new DOMParser().parseFromString(text, 'text/html');
+        return ['index-html', 'worker-js'].map((id) => taken.getElementById(id).textContent);
+      }, html);
+
+      // With a double click: from the disk, and with no server.
+      await page.goto(pathToFileURL(file).href);
+      await page.getByRole('button', { name: 'Que tire el worker' }).click();
+      await page.waitForSelector('text=/El worker sacó \\d+ seises seguidos/', { timeout: 30_000 });
+
+      // Copied as it is into two files, with a server.
+      const files = {
+        'index.html': ['text/html', index],
+        'worker.js': ['text/javascript', worker],
+      };
+      await page.route('http://mi-worker.test/*', (route) => {
+        const [contentType, body] = files[new URL(route.request().url()).pathname.slice(1)];
+        return route.fulfill({ contentType, body });
+      });
+      await page.goto('http://mi-worker.test/index.html');
+      await page.waitForSelector('text=/^\\d+ seises seguidos$/', { timeout: 30_000 });
+    } finally {
+      await rm(file, { force: true });
+    }
   },
 );
 
@@ -833,7 +927,7 @@ await check('lista · un doble clic en «Empezar de cero» no borra nada', async
   // The last one is a phone with the letters at 200 %: there, the buttons go one below the other.
   for (const width of [1440, 320, 195]) {
     await page.setViewportSize({ width, height: 700 });
-    await openExample(page, 'final');
+    await openExample(page, 'armalo-vos');
     await page.getByRole('button', { name: 'Niveles y lecciones' }).click();
     const button = page.getByRole('button', { name: 'Empezar de cero' });
     await page.waitForTimeout(400); // the list slides in
@@ -1157,7 +1251,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 37;
+const EXPECTED_CHECKS = 38;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
