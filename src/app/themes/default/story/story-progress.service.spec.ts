@@ -72,6 +72,19 @@ describe('StoryProgress', () => {
     expect(progress.nextStep(INTRO_ID).id).toBe(PROLOGUE_ID);
   });
 
+  it('los pasos que ya no están no le hacen falta a nadie, y los otros siguen hechos', () => {
+    const saved = (...steps: string[]) =>
+      localStorage.setItem(
+        'wwp-story',
+        JSON.stringify({ version: 1, paths: { [INTRO_ID]: steps }, challenges: [] }),
+      );
+    saved('hello', 'code', 'tray', 'busy', 'recap');
+    expect(load().isDone(INTRO_ID)).toBe(true);
+    saved('hello', 'code', 'tray', 'busy');
+    expect(load().stateOf(INTRO_ID)).toBe('half');
+    expect(load().isPathDone(INTRO_ID, 'code')).toBe(true);
+  });
+
   it('quien ya lo había visto con el guardado de antes lo sigue teniendo hecho', () => {
     localStorage.setItem(
       'wwp-story',

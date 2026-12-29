@@ -114,8 +114,6 @@ export const HOME_THINGS: readonly ThingId[] = ['main', 'box', 'rope', 'page'];
 export const INTRO_THINGS: Readonly<Record<IntroStepId, readonly ThingId[]>> = {
   hello: ['main', 'thread', 'door'],
   code: ['main', 'code', 'door'],
-  tray: ['main', 'tray', 'page', 'door'],
-  busy: ['main', 'box', 'tray', 'page', 'door'],
   recap: ['main', 'turn', 'tray', 'door'],
 };
 
@@ -142,8 +140,6 @@ export function toSign(inSight: readonly ThingId[]): readonly ThingId[] {
 /** What wasn't there in the step before, as the "?" announces it. */
 const NEW_IN: Readonly<Partial<Record<IntroStepId, { id: ThingId; name: string }>>> = {
   code: { id: 'code', name: 'tu código' },
-  tray: { id: 'tray', name: 'la bandeja' },
-  busy: { id: 'box', name: 'la caja' },
   recap: { id: 'turn', name: 'la vuelta' },
 };
 

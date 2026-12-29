@@ -1,5 +1,5 @@
 /*
- * The entry level: its title with the step you are in, and what is only in it (the thread, the
+ * "Conocé a main": its title with the step you are in, and what is only in it (the thread, the
  * sheet of code, the cards, the stamp). Where everything goes is in `level/level-layout.scss`.
  */
 .in {
@@ -187,41 +187,15 @@
     white-space: nowrap;
   }
 }
-/* Over "tu página", or over where it was. */
+/* On the wall, at his right. */
 .in[data-view='wide'] .in-slow {
-  left: 50%;
-  bottom: 100%;
-  transform: translateX(-50%);
-  font-size: clamp(13px, var(--u) * 13, 32px);
-}
-.in[data-view='wide'] .lv-stage > .in-slow {
   left: calc(var(--x0) + var(--u) * 808);
   bottom: calc(100% - var(--y0) - var(--u) * 138);
+  font-size: clamp(13px, var(--u) * 13, 32px);
+  transform: translateX(-50%);
 }
-/* Upright there is no wall for it: on the title bar, where there is nothing. */
-.in[data-view='tall'] .lv-page {
-  position: relative;
-
-  > .in-slow {
-    top: 0;
-    right: 0.5em;
-    min-height: 2.35em;
-    font-size: 1em;
-
-    span {
-      padding: 0.3em 0.7em;
-      font-size: 0.85em;
-    }
-    /* For the finger. */
-    &::after {
-      content: '';
-      position: absolute;
-      inset: -5px;
-    }
-  }
-}
-/* With no title bar, on the wall: the stamp takes its place once it is told. */
-.in[data-view='tall'] .lv-stage > .in-slow {
+/* The stamp takes its place once it is told. */
+.in[data-view='tall'] .in-slow {
   top: calc(var(--y0) + var(--u) * 276);
   left: calc(var(--x0) + var(--u) * 656);
   font-size: clamp(13px, 2.9vw, 22px);
@@ -258,16 +232,6 @@
 }
 .in-armed :is(.jh-main-arm-l, .jh-main-arm-r) {
   visibility: hidden;
-}
-.in .jh-hanging .jh-block {
-  cursor: pointer;
-}
-.in .jh-block-layer {
-  transition: opacity 0.4s;
-}
-/* The box is over: the turn of main and his tray need the floor. */
-.in[data-step='recap'] .jh-block-layer {
-  opacity: 0;
 }
 .in-back,
 .in-front,
@@ -314,10 +278,6 @@
 .in-loop,
 .in-armed .jh-tray {
   cursor: pointer;
-}
-/* With the page stuck nothing else answers. */
-.in:has(.pp-iced) .jh-door-wrap {
-  pointer-events: none;
 }
 .in-hit {
   fill: transparent;
@@ -441,25 +401,6 @@
   stroke: var(--ink);
   stroke-width: 3;
 }
-.in-card-finger {
-  fill: #fffdf8;
-  stroke: var(--ink);
-  stroke-width: 3;
-}
-.in-card-text {
-  fill: var(--ink);
-  font-size: 26px;
-  font-weight: 800;
-  dominant-baseline: central;
-}
-.in-card-text.is-small {
-  font-size: 14px;
-}
-.in-more {
-  fill: var(--ink);
-  font-size: 22px;
-  font-weight: 800;
-}
 .in-stamp-wood {
   fill: var(--pp-sand);
   stroke: var(--ink);
@@ -539,19 +480,12 @@
   .in-list {
     font-size: clamp(14px, 3.8vw, 24px);
   }
-  /* The room changes its size from one step to the next; the letters don't. */
   .lv-set {
     --talk: clamp(17px, 2.7vw, 32px);
   }
-  /* Without "tu página" under it, the room takes its place. */
+  /* There is no "tu página" under it: the room takes its place. */
   .lv-stage {
-    transition: height 0.35s ease-in-out;
-  }
-  .lv-stage:not(:has(~ .lv-page)) {
     height: clamp(220px, min(150cqw, 100dvh - 300px), 1000px);
-  }
-  .lv-page {
-    height: auto;
   }
 }
 
@@ -597,11 +531,8 @@
       left: auto;
     }
     .in-slow {
-      left: 0;
-      transform: none;
-    }
-    .lv-stage > .in-slow {
       left: calc(var(--x0) + var(--u) * 622);
+      transform: none;
     }
     /* It would end up over the title. */
     .lv-before {
@@ -664,8 +595,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .in-code-line,
-  .in[data-view='tall'] .lv-stage {
+  .in-code-line {
     transition: none;
   }
 }

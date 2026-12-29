@@ -81,8 +81,8 @@ describe('newIn', () => {
 
   it('has nothing to announce at first, nor what was already seen', () => {
     expect(newIn('hello', new Set())).toBeNull();
-    expect(newIn('tray', new Set<ThingId>(['main']))?.name).toBe('la bandeja');
-    expect(newIn('tray', new Set<ThingId>(['tray']))).toBeNull();
+    expect(newIn('recap', new Set<ThingId>(['main']))?.name).toBe('la vuelta');
+    expect(newIn('recap', new Set<ThingId>(['turn']))).toBeNull();
   });
 });
 

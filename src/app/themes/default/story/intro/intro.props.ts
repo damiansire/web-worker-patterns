@@ -4,7 +4,6 @@ import type { Scene } from '../scene/scene';
 import { clamp, seeded } from '../scene/scene.physics';
 import { SETS } from '../scene/scene.sets';
 import { svgEl } from '../scene/scene.svg';
-import type { Card } from './intro.desk';
 
 export interface Point {
   x: number;
@@ -12,36 +11,24 @@ export interface Point {
 }
 
 /**
- * What the entry level adds to the scene, drawn inside its same SVG: the thread, the sheet of
+ * What "Conocé a main" adds to the scene, drawn inside its same SVG: the thread, the sheet of
  * code, and main working at his tray. Main himself, the room and the box are the scene's; here
  * he only gets longer arms and somewhere to look at.
  */
 export interface IntroProps {
   /** What there is on the set. What was there before goes away. */
-  put(what: 'yarn' | 'sheet' | 'desk' | 'turn'): void;
+  put(what: 'yarn' | 'sheet' | 'turn'): void;
   /** Main moved: the ball of thread, tied to him, jumps. */
   tug(): void;
   /**
    * Something on the set was touched, and it says the same as a button: the ball of thread, or
    * the sheet (tapped, or dragged up to main).
    */
-  onAnswer(listener: (answer: 'greet' | 'code') => void): void;
+  onAnswer(listener: (answer: 'thread' | 'code') => void): void;
   /** Main reads the sheet, line by line. Resolves when he is done. */
   read(): Promise<void>;
-  /** A card flies from `from` (on the screen) to the tray. Resolves right above its place. */
-  fall(card: Omit<Card, 'id'>, from: Point | null): Promise<void>;
-  /** The cards that wait, in order. */
-  wait(tray: readonly Card[]): void;
-  /** Main takes a card out of the tray, looks at it and does it. `pace` stretches it. */
-  take(card: Card, left: readonly Card[], pace: number): Promise<void>;
-  /** He stamps it. Resolves with the hit. */
-  stamp(pace: number): Promise<void>;
-  /** It goes to the pile of the ones that are done. */
-  putAway(pace: number): Promise<void>;
-  /** Nothing to do: hands down, and he looks at you. */
-  rest(): void;
-  /** Whether his hands are free for all this: with the box in his arms, they are not. */
-  hands(free: boolean): void;
+  /** A heart flies from `from` (on the screen) to the tray. Resolves right above its place. */
+  fall(from: Point | null): Promise<void>;
   /** His thread goes around him with each card: to his hands, back to the tray, and its name. */
   turn(part: 'take' | 'back' | 'name'): Promise<void>;
   /** The big stamp of the end. */
@@ -131,8 +118,8 @@ export const SPOTS: Readonly<Record<View, Spots>> = {
 /** The card main is working on: in front of his chest, beside his name. */
 const WORK: Point = { x: 526, y: 436 };
 const CARD = { w: 36, h: 48 };
-/** In the tray, in its units: where the first card goes, how far the next one, and how many fit. */
-const SLOT = { x: -92, step: 37, y: -50, fit: 6 };
+/** In the tray, in its units: where the card goes. */
+const SLOT = { x: -92, y: -50 };
 /** A card enters the tray from this much above. */
 const DROP = 62;
 const PILE_STEP = 5;
@@ -140,9 +127,6 @@ const PILE_MAX = 9;
 
 const HEART =
   'M0 12C-17 -1 -20 -10 -15 -17C-11 -22 -3 -21 0 -14C3 -21 11 -22 15 -17C20 -10 17 -1 0 12Z';
-/** A hand with its finger up: main was touched. */
-const FINGER =
-  'M-3 -15a3.4 3.4 0 0 1 6.8 0V-3l8 2q4 1.4 3.4 5.6L13 13Q12 16 8.600 16H-2Q-5 16 -7 13L-12.500 4.500Q-14 1.500 -11 0.500Q-9 0 -7 2L-3 6Z';
 const CHECK = 'M-7 0.500L-2 6L8 -6';
 const YARN_LINES = 'M-26 -10C-8 -22 14 -22 26 -8M-28 6C-6 -8 18 -6 28 8M-18 22C0 10 16 12 22 20';
 
@@ -200,7 +184,7 @@ export function createProps(
   const pupils = Array.from(svg.querySelectorAll<SVGGElement>('.jh-main-head .jh-pupil'));
 
   const answers: Parameters<IntroProps['onAnswer']>[0][] = [];
-  const answer = (id: 'greet' | 'code') => {
+  const answer = (id: 'thread' | 'code') => {
     for (const listener of answers) listener(id);
   };
 
@@ -356,7 +340,7 @@ export function createProps(
     yarn.addEventListener('pointerdown', (event) => {
       event.stopPropagation();
       tug();
-      answer('greet');
+      answer('thread');
     });
     const sign_ = plate(yarn, sign, sign.w, 'el hilo principal');
     if (enter) {
@@ -546,50 +530,27 @@ export function createProps(
 
   // ── The cards ──
   /** Drawn around its centre. */
-  const drawCard = (parent: Element, { kind, label = '' }: Omit<Card, 'id'>) => {
+  const drawCard = (parent: Element) => {
     const g = svgEl(parent, 'g');
     const { w, h } = CARD;
     svgEl(g, 'rect', { class: 'jh-card', x: -w / 2, y: -h / 2, width: w, height: h, rx: 6 });
-    if (kind === 'key') {
-      const text = svgEl(g, 'text', { class: 'in-card-text', y: 2, 'text-anchor': 'middle' });
-      text.textContent = label;
-      if (label.length > 1) text.classList.add('is-small');
-    } else {
-      svgEl(g, 'path', {
-        class: kind === 'heart' ? 'in-card-heart' : 'in-card-finger',
-        d: kind === 'heart' ? HEART : FINGER,
-        transform: `translate(0 ${kind === 'heart' ? -2 : -5}) scale(0.72)`,
-      });
-    }
+    svgEl(g, 'path', {
+      class: 'in-card-heart',
+      d: HEART,
+      transform: 'translate(0 -2) scale(0.72)',
+    });
     return g;
   };
-  const cards = new Map<number, SVGGElement>();
-  const more = svgEl(waiting, 'text', {
-    class: 'in-more',
-    x: 104,
-    y: -82,
-    'text-anchor': 'middle',
-  });
-  let flying = 0;
-  const slotX = (i: number) => SLOT.x + Math.min(i, SLOT.fit - 1) * SLOT.step;
+  /** The one that waits. */
+  let waits: SVGGElement | null = null;
   const fromTray = (x: number, y: number): Point => ({
     x: tray.x + x * tray.scale,
     y: tray.y + y * tray.scale,
   });
-  const layCards = (list: readonly Card[]) => {
-    list.forEach((card, i) => {
-      const old = cards.get(card.id);
-      const g = old ?? drawCard(waiting, card);
-      g.setAttribute('visibility', i < SLOT.fit ? 'visible' : 'hidden');
-      if (old) {
-        void go(old, { x: slotX(i) }, 0.2);
-        return;
-      }
-      cards.set(card.id, g);
-      gsap.set(g, { x: slotX(i), y: calm ? SLOT.y : SLOT.y - DROP });
-      if (!calm) gsap.to(g, { y: SLOT.y, duration: 0.34, ease: 'bounce.out' });
-    });
-    more.textContent = list.length > SLOT.fit ? `+${list.length - SLOT.fit}` : '';
+  const layCard = () => {
+    waits = drawCard(waiting);
+    gsap.set(waits, { x: SLOT.x, y: calm ? SLOT.y : SLOT.y - DROP });
+    if (!calm) gsap.to(waits, { y: SLOT.y, duration: 0.34, ease: 'bounce.out' });
   };
 
   const flatCard = (i: number) => {
@@ -602,7 +563,7 @@ export function createProps(
     return g;
   };
   let done = 0;
-  // How many wait, and how many are done. With the box in his arms he doesn't answer.
+  // What waits, and what is done.
   const trayEl = $('.jh-tray');
   trayEl.addEventListener('pointerdown', ({ target }) => {
     if (!armed) return;
@@ -615,9 +576,8 @@ export function createProps(
       return;
     }
     bounce(Array.from(trayEl.children).filter((piece) => piece !== bench));
-    const n = cards.size;
-    const wait = n === 1 ? '1 espera' : `${n} esperan`;
-    pop({ x: tray.x + 60 * tray.scale, y: tray.y - 100 * tray.scale }, n ? wait : 'está vacía');
+    const at = { x: tray.x + 60 * tray.scale, y: tray.y - 100 * tray.scale };
+    pop(at, waits ? '1 espera' : 'está vacía');
   });
 
   // ── The turn: his thread, around him ──
@@ -681,23 +641,17 @@ export function createProps(
   };
 
   // ── Taking, stamping, putting away ──
-  const take: IntroProps['take'] = async (card, rest, pace) => {
-    const waitingCard = cards.get(card.id);
-    cards.delete(card.id);
-    const from = fromTray(
-      Number(waitingCard ? gsap.getProperty(waitingCard, 'x') : SLOT.x),
-      SLOT.y,
-    );
+  /** He takes the card out of the tray, looks at it and does it. `pace` stretches it. */
+  const take = async (pace: number): Promise<void> => {
+    const from = fromTray(SLOT.x, SLOT.y);
     look(from);
     const corner = { x: from.x + 15 * tray.scale, y: from.y - 8 * tray.scale };
     await move(right, corner, 0.2 * pace);
-    if (waitingCard) {
-      gsap.killTweensOf(waitingCard);
-      waitingCard.remove();
-    }
-    held.card = drawCard(right.grip, card);
+    gsap.killTweensOf(waits);
+    waits?.remove();
+    waits = null;
+    held.card = drawCard(right.grip);
     Object.assign(held, { x: from.x - corner.x, y: from.y - corner.y, scale: tray.scale, turn: 0 });
-    layCards(rest);
     look(WORK);
     void go(held, { x: -24, y: -4, scale: 1.35, ease: 'power2.inOut' }, 0.26 * pace);
     await move(right, { x: WORK.x + 24, y: WORK.y + 4 }, 0.26 * pace);
@@ -710,7 +664,7 @@ export function createProps(
       await go(held, { turn: 0, ease: 'sine.inOut' }, 0.07 * pace);
     }
   };
-  const stamp: IntroProps['stamp'] = async (pace) => {
+  const stamp = async (pace: number): Promise<void> => {
     await move(left, { x: WORK.x - 4, y: WORK.y - 68 }, 0.16 * pace, 'power2.out');
     await move(left, { x: WORK.x - 4, y: WORK.y - 30 }, 0.07 * pace, 'power2.in');
     if (!held.card) return;
@@ -719,7 +673,8 @@ export function createProps(
     svgEl(tick, 'path', { d: CHECK });
     hop(6);
   };
-  const putAway: IntroProps['putAway'] = async (pace) => {
+  /** It goes to the pile of the ones that are done. */
+  const putAway = async (pace: number): Promise<void> => {
     void move(left, { x: WORK.x - 26, y: WORK.y - 72 }, 0.1 * pace, 'power2.out').then(() =>
       lower(left, 0.22 * pace),
     );
@@ -775,11 +730,9 @@ export function createProps(
     scene.tray.show(on);
     hands(on);
     if (on) return;
-    for (const card of cards.values()) card.remove();
-    cards.clear();
-    more.textContent = '';
+    waits?.remove();
     held.card?.remove();
-    held.card = null;
+    waits = held.card = null;
     pile.replaceChildren();
     done = 0;
   };
@@ -813,7 +766,6 @@ export function createProps(
     for (const piece of [yarn, sheet, ...ringPieces(), ...front.children]) piece?.remove();
     yarn = yarnBall = sheet = ring = null;
     air.replaceChildren();
-    flying = 0;
     showTray(false);
     look(null);
     what = null;
@@ -825,7 +777,7 @@ export function createProps(
   return {
     put(next) {
       if (next === what) return;
-      const working = what === 'desk' || what === 'turn';
+      const working = what === 'turn';
       what = next;
       if (next === 'yarn' || next === 'sheet') {
         strip();
@@ -835,12 +787,10 @@ export function createProps(
         else laySheet();
         return;
       }
-      if (!working) {
-        strip();
-        look(null);
-        showTray(true);
-      }
-      if (next === 'turn') layRing();
+      strip();
+      look(null);
+      showTray(true);
+      layRing();
     },
     tug,
     onAnswer: (listener) => answers.push(listener),
@@ -870,15 +820,13 @@ export function createProps(
       popIn(check);
       look(null);
     },
-    async fall(card, from) {
+    async fall(from) {
       if (calm || !from) return;
-      const i = cards.size + flying;
-      flying += 1;
       const sky = air.getBoundingClientRect();
       const scale = Math.abs(screen({ x: 100, y: 0 }).x - screen({ x: 0, y: 0 }).x) / 100;
-      const at = fromTray(slotX(i), SLOT.y - DROP);
+      const at = fromTray(SLOT.x, SLOT.y - DROP);
       const to = screen(at);
-      const ghost = drawCard(air, card);
+      const ghost = drawCard(air);
       const start = { x: from.x - sky.left, y: from.y - sky.top };
       const end = { x: to.x - sky.left, y: to.y - sky.top };
       gsap.set(ghost, { ...start, scale: scale * 0.5, opacity: 0.4 });
@@ -890,24 +838,13 @@ export function createProps(
       });
       await go(ghost, { x: end.x, ease: 'sine.inOut' }, 0.32);
       ghost.remove();
-      flying -= 1;
     },
-    wait: layCards,
-    take,
-    stamp,
-    putAway,
-    rest() {
-      lower(right, 0.25);
-      look(null);
-    },
-    hands,
     async turn(part) {
       if (part === 'take') {
-        const card: Card = { id: -1, kind: 'heart' };
-        layCards([card]);
-        look(fromTray(slotX(0), SLOT.y));
+        layCard();
+        look(fromTray(SLOT.x, SLOT.y));
         await pause(0.9);
-        const taking = take(card, [], 2.4);
+        const taking = take(2.4);
         await pause(0.48);
         await Promise.all([taking, roll(0.25, 0.9)]);
         return;

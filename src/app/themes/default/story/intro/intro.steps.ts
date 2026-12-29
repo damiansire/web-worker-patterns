@@ -2,10 +2,8 @@ import { INTRO_STEP_IDS, IntroStepId } from '../story.levels';
 
 /** The name of each step, for the list of steps. */
 export const STEP_TITLES: Readonly<Record<IntroStepId, string>> = {
-  hello: 'Quién es main',
+  hello: 'Qué es un hilo',
   code: 'Lee tu código',
-  tray: 'Su bandeja',
-  busy: 'Con algo pesado',
   recap: 'Su vuelta',
 };
 

@@ -14,35 +14,28 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ThemeService } from '../../../theming/theme.service';
 import { AskButton } from './ask-button.component';
-import { IntroPage } from './intro/intro-page.component';
-import { EMPTY_DESK, keyCard } from './intro/intro.desk';
-import { IntroPlay, Line } from './intro/intro.play';
+import { IntroPlay } from './intro/intro.play';
 import { createProps, IntroProps } from './intro/intro.props';
 import { tellIntro } from './intro/intro.script';
 import { firstMissing, STEP_TITLES } from './intro/intro.steps';
 import { INSETS, placeOver, View, viewFor } from './level/level.layout';
 import { Piece, pieces } from './level/level.words';
-import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
-import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId } from './story.levels';
+import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId, MINUTE_ID } from './story.levels';
 import { INTRO_THINGS, newIn, tells, ThingId } from './story.signs';
 import { underList, waitsUnseen } from './story.wait';
 
 /** What is told in slow motion, for whoever asks. */
-const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
-  tray: 'De verdad, cada toque me lleva milésimas. Así lo podés ver.',
-  busy: 'Esto lo actúo: con la página trabada no verías caer nada.',
-  recap: 'De verdad doy muchas vueltas por segundo. Así la podés ver.',
-};
+const SLOW = 'De verdad doy muchas vueltas por segundo. Así la podés ver.';
 
 /**
- * The entry level, "Conocé a main": what the main thread is, told by himself in five short steps
- * inside the scene. There is nothing to beat. What is said and done is written in
+ * "Conocé a main": what is left to tell after "Un minuto", by himself, in three short steps inside
+ * the scene. There is nothing to beat. What is said and done is written in
  * `intro/intro.script.ts` and played by `IntroPlay`; this component puts it on the screen, laid
  * out like the rest of the levels (`level/level-layout.scss`).
  *
@@ -53,7 +46,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-intro',
-  imports: [AskButton, NgTemplateOutlet, RouterLink, IntroPage, StorySigns],
+  imports: [AskButton, NgTemplateOutlet, RouterLink, StorySigns],
   host: { '(document:keydown)': 'onKey($event)' },
   template: `
     <article
@@ -101,6 +94,10 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
             </ol>
           }
         </div>
+        <!-- It gets wider when it has something new to say: the pause, at the end, doesn't move. -->
+        @if (view() === 'wide') {
+          <ng-container [ngTemplateOutlet]="ask" />
+        }
         <button
           type="button"
           class="pp-btn pp-btn--icon in-pause"
@@ -111,32 +108,23 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg>
         </button>
-        @if (view() === 'wide') {
-          <ng-container [ngTemplateOutlet]="ask" />
-        }
       </header>
       <ng-template #ask>
         <default-ask-button
           class="lv-ask"
           [open]="asking()"
-          [news]="fresh()?.name ?? null"
-          [off]="play()?.iced() ?? false"
+          [news]="play()?.told() ? null : (fresh()?.name ?? null)"
           (pressed)="toggleAsk($event)"
         />
       </ng-template>
 
       <div #set class="lv-set">
-        <section
-          class="lv-talk"
-          aria-label="La charla"
-          [attr.data-who]="line()?.who"
-          [attr.inert]="behind()"
-        >
+        <section class="lv-talk" aria-label="La charla" [attr.inert]="behind()">
           <p class="lv-sr" aria-live="polite">{{ spoken() }}</p>
           @if (!asking() && play()?.before(); as said) {
-            <p class="lv-before" aria-hidden="true">{{ said.text }}</p>
+            <p class="lv-before" aria-hidden="true">{{ said }}</p>
           }
-          <div class="pp-bubble lv-bubble" [class.pp-bubble--ice]="line()?.who === 'note'">
+          <div class="pp-bubble lv-bubble">
             <svg class="pp-bubble-tail lv-tail" viewBox="0 0 80 40" aria-hidden="true">
               <path d="M0 4L76 24L0 34" />
             </svg>
@@ -174,40 +162,19 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
               <div #scene class="jh-scene" aria-hidden="true"></div>
             </div>
           </div>
-          @if (!play()?.page()) {
-            <ng-container [ngTemplateOutlet]="slowly" />
+          @if (play()?.slow()) {
+            <button
+              type="button"
+              class="in-slow"
+              (click)="explain({ text: 'En cámara lenta.', meaning: slowly })"
+            >
+              <span>en&nbsp;cámara lenta</span>
+            </button>
           }
           @if (view() === 'tall') {
             <ng-container [ngTemplateOutlet]="ask" />
           }
         </section>
-
-        @if (play()?.page()) {
-          <default-intro-page
-            class="lv-page"
-            [likes]="desk().likes"
-            [typed]="desk().typed"
-            [iced]="play()?.iced() ?? false"
-            [pointing]="play()?.pointing() ?? false"
-            [attr.inert]="behind()"
-            (loved)="play()?.drop({ kind: 'heart' })"
-            (poked)="play()?.drop({ kind: 'poke' }, $event)"
-            (typing)="play()?.drop(cardOf($event))"
-          >
-            <ng-container [ngTemplateOutlet]="slowly" />
-          </default-intro-page>
-        }
-        <ng-template #slowly>
-          @if (slow(); as meaning) {
-            <button
-              type="button"
-              class="in-slow"
-              (click)="explain({ text: 'En cámara lenta.', meaning })"
-            >
-              <span>en&nbsp;cámara lenta</span>
-            </button>
-          }
-        </ng-template>
 
         <!-- What you can answer: always in the same place. -->
         <div
@@ -252,12 +219,8 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
             <button
               type="button"
               class="pp-btn pp-btn--pop lv-act"
-              [class.pp-btn--main]="reply.id === 'box'"
               (click)="answer(reply.id, $event)"
             >
-              @if (reply.id === 'box') {
-                <i class="lv-box" aria-hidden="true"></i>
-              }
               {{ reply.label }}
             </button>
           }
@@ -270,7 +233,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
             class="lv-signs"
             clear=".lv-bubble, .lv-actions, .lv-ask, .in-count, .in-pause"
             rather="
-              .lv-page, .in-paper, .jh-block-box, .jh-tray-front, .jh-card,
+              .in-paper, .jh-tray-front, .jh-card,
               .jh-crown, .jh-main-head, .jh-badge, .jh-plaque
             "
             [things]="things()"
@@ -299,18 +262,16 @@ export class StoryIntroComponent {
   private readonly progress = inject(StoryProgress);
   private readonly injector = inject(Injector);
   private readonly themeId = inject(ThemeService).activeId;
+  private readonly router = inject(Router);
   private readonly setEl = viewChild.required<ElementRef<HTMLElement>>('set');
   private readonly sceneEl = viewChild.required<ElementRef<HTMLElement>>('scene');
   private readonly airEl = viewChild.required<ElementRef<SVGSVGElement>>('air');
   private readonly actionsEl = viewChild.required<ElementRef<HTMLElement>>('actions');
-  private readonly page = viewChild(IntroPage);
   private readonly askButton = viewChild(AskButton);
 
   protected readonly title = findLevel(INTRO_ID)!.title;
   /** This go at the talk. Going to another step is a new one. */
   protected readonly play = signal<IntroPlay | null>(null);
-  /** What the player did to the page stays from one step to the next. */
-  protected readonly desk = signal(EMPTY_DESK);
   protected readonly step = computed(() => this.play()?.step() ?? INTRO_STEP_IDS[0]);
   protected readonly index = computed(() => INTRO_STEP_IDS.indexOf(this.step()));
   protected readonly steps = computed(() =>
@@ -333,22 +294,19 @@ export class StoryIntroComponent {
   });
 
   // ── The talk ──
-  protected readonly line = computed<Line | null>(() =>
-    this.asking() ? { who: 'main', text: tells(this.asked()) } : (this.play()?.line() ?? null),
+  protected readonly line = computed(() =>
+    this.asking() ? tells(this.asked()) : (this.play()?.line() ?? ''),
   );
   /** The line cut in pieces. In an array, so that each new line comes in as a new paragraph. */
   protected readonly shown = computed(() => {
     const line = this.line();
     if (!line) return [];
-    return [{ line, pieces: this.asking() ? [{ text: line.text } as Piece] : pieces(line.text) }];
+    return [{ line, pieces: this.asking() ? [{ text: line } as Piece] : pieces(line) }];
   });
   /** For a screen reader: who says it, and what. */
-  protected readonly spoken = computed(() => {
-    const line = this.line();
-    return line ? (line.who === 'note' ? line.text : `main: ${line.text}`) : '';
-  });
+  protected readonly spoken = computed(() => (this.line() ? `main: ${this.line()}` : ''));
   protected readonly talking = signal<'main' | null>(null);
-  protected readonly slow = computed(() => (this.play()?.slow() ? SLOW[this.step()] : null));
+  protected readonly slowly = SLOW;
   /** What is being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
   protected readonly listing = signal(false);
@@ -389,8 +347,12 @@ export class StoryIntroComponent {
       this.scene = scene;
       this.props = props;
       scene.onView(() => placeOver(scene, set));
-      scene.onCue((cue) => this.play()?.onCue(cue));
-      scene.onTouch((touch) => this.play()?.onTouch(touch, props.onScreen(touch)));
+      scene.onTouch((touch) => {
+        // Once it is told, his door is the way to the next one: it is lit for that.
+        if (touch.who === 'door' && this.play()?.told() && !this.missing()) {
+          void this.router.navigate(this.nextLink());
+        } else this.play()?.onTouch(touch);
+      });
       props.onAnswer((id) => this.play()?.choose(id));
 
       this.arrange(true);
@@ -417,12 +379,12 @@ export class StoryIntroComponent {
     // Main moves his mouth for as long as the line takes to say.
     effect((onCleanup) => {
       const line = this.line();
-      const quiet = !line || line.who === 'note' || this.calm;
+      const quiet = !line || this.calm;
       this.talking.set(quiet ? null : 'main');
       if (quiet) return;
       const timer = setTimeout(
         () => this.talking.set(null),
-        Math.min(2400, 400 + line.text.length * 26),
+        Math.min(2400, 400 + line.length * 26),
       );
       onCleanup(() => clearTimeout(timer));
     });
@@ -432,7 +394,7 @@ export class StoryIntroComponent {
     // With the keyboard, the focus goes to what comes next: the button it was on is gone.
     effect(() => {
       const play = this.play();
-      if (play?.pointing() || play?.reply() || play?.told()) untracked(() => this.followFocus());
+      if (play?.reply() || play?.told()) untracked(() => this.followFocus());
     });
   }
 
@@ -452,18 +414,18 @@ export class StoryIntroComponent {
     const play = new IntroPlay({
       scene,
       props,
-      box: () => photoBox('snow'),
-      desk: this.desk,
-      page: () => this.page(),
+      didCards: this.progress.isDone(MINUTE_ID),
       finished: (id) => this.progress.completePath(INTRO_ID, id),
       missing: () => {
         const step = this.missing();
         return step && step.i < INTRO_STEP_IDS.length - 1 ? step.title : null;
       },
+      hand: () => {
+        const { x, y, width } = this.actionsEl().nativeElement.getBoundingClientRect();
+        return { x: x + width / 2, y };
+      },
     });
     this.play.set(play);
-    // What was still waiting in the tray is gone: the field goes back to what main did.
-    this.page()?.write(this.desk().typed);
     void play.run((p) => tellIntro(p, from));
   }
 
@@ -477,25 +439,12 @@ export class StoryIntroComponent {
     this.play()?.choose(id);
   }
 
-  protected cardOf({ before, after }: { before: string; after: string }) {
-    return keyCard(before, after);
-  }
-
-  /** Typing goes to the field of the page, wherever the focus is. */
   protected onKey(event: KeyboardEvent): void {
     // With the list of levels over the screen, no key is for what is under it.
-    if (this.setEl().nativeElement.closest('[inert]')) return;
-    if (event.key === 'Escape') {
-      if (this.asking()) this.closeAsk();
-      else if (this.word()) this.closeWord();
-      else if (this.listing()) this.toggleList();
-      return;
-    }
-    const { key, ctrlKey, metaKey, altKey, target } = event;
-    if (this.asking()) return;
-    if (key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey) return;
-    if ((target as Element).closest?.('input, textarea, [contenteditable]')) return;
-    this.page()?.focus('field');
+    if (event.key !== 'Escape' || this.setEl().nativeElement.closest('[inert]')) return;
+    if (this.asking()) this.closeAsk();
+    else if (this.word()) this.closeWord();
+    else if (this.listing()) this.toggleList();
   }
 
   protected skip(): void {
@@ -577,12 +526,9 @@ export class StoryIntroComponent {
         // On something else, it stays there. On the whole screen, it is as good as nowhere.
         const here = document.activeElement;
         if (here && !here.contains(this.setEl().nativeElement)) return;
-        if (this.play()?.pointing()) this.page()?.focus('heart');
-        else {
-          this.actionsEl()
-            .nativeElement.querySelector<HTMLElement>('.lv-act')
-            ?.focus({ preventScroll: true });
-        }
+        this.actionsEl()
+          .nativeElement.querySelector<HTMLElement>('.lv-act')
+          ?.focus({ preventScroll: true });
       },
       { injector: this.injector },
     );

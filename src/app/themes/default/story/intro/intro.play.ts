@@ -1,31 +1,12 @@
-import { signal, WritableSignal } from '@angular/core';
-import type { Scene, SceneCue, SceneTouch } from '../scene/scene';
-import type { Box } from '../scene/scene.box';
+import { signal } from '@angular/core';
+import type { Scene, SceneTouch } from '../scene/scene';
 import { IntroStepId } from '../story.levels';
 import { createPace } from '../story.pace';
-import { arrive, clear, Desk, finish, NewCard, paceFor, take, waitingLine } from './intro.desk';
 import type { IntroProps, Point } from './intro.props';
-
-/** "Tu página", as the talk sees it. */
-export interface PageParts {
-  /** On the screen: where the heart is, or where a letter goes in the field. */
-  spot(what: 'heart' | 'field', letter?: number): Point;
-  /** What is written in the field, whether main got to it or not. */
-  value(): string;
-  /** Writes in the field for the player. */
-  write(text: string): void;
-}
-
-/** Whoever says a line. With main busy nobody talks for him: it is told as a note. */
-export type Speaker = 'main' | 'note';
-export interface Line {
-  who: Speaker;
-  text: string;
-}
 
 /** Something you can answer main. */
 export interface Reply {
-  id: 'greet' | 'code' | 'five' | 'box';
+  id: 'thread' | 'code' | 'heart';
   label: string;
 }
 
@@ -39,74 +20,46 @@ export interface Chance {
 export interface IntroHost {
   scene: Scene;
   props: IntroProps;
-  /** The heavy one. */
-  box: () => Box;
-  /** It outlives each go at the talk: your hearts and your letters stay. */
-  desk: WritableSignal<Desk>;
-  page: () => PageParts | undefined;
+  /** The player did the cards of "Un minuto": main can talk about them. */
+  didCards: boolean;
   /** A step was told until its end. */
   finished: (step: IntroStepId) => void;
   /** The name of the first step that was jumped over. */
   missing: () => string | null;
+  /** Where the answers are given, on the screen: what the player hands over comes out of there. */
+  hand: () => Point;
 }
 
 /** The step was left: whatever its script was about to do doesn't happen. */
 class Over extends Error {}
 
-const NEVER = new Promise<void>(() => undefined);
-
 /**
- * The talk with main: what is on the screen (as signals), what its script can do, and main at
- * his tray, who takes whatever falls in it by himself. The script reads as a play. The talk goes
- * on without the player: what they can answer is a `Chance`, never a wait.
+ * The talk with main: what is on the screen (as signals) and what its script can do. The script reads
+ * as a play. The talk goes on without the player: what they can answer is a `Chance`, never a wait.
  */
 export class IntroPlay {
   readonly step = signal<IntroStepId>('hello');
-  readonly line = signal<Line | null>(null);
-  readonly before = signal<Line | null>(null);
+  readonly line = signal('');
+  readonly before = signal('');
   /** The line is up just for the time it takes to read it: a tap moves on. */
   readonly reading = signal(false);
   readonly reply = signal<Reply | null>(null);
-  /** "Tu página" is on the screen, it doesn't answer, and a hand shows where to touch. */
-  readonly page = signal(false);
-  readonly iced = signal(false);
-  readonly pointing = signal(false);
-  /** What is on the screen goes slower than it is, or is just acted. */
+  /** What is on the screen goes slower than it is. */
   readonly slow = signal(false);
   readonly paused = signal(false);
   /** Everything was said. */
   readonly told = signal(false);
 
   private readonly pace = createPace();
-  private readonly desk: WritableSignal<Desk>;
   private over = false;
   private answer: (() => void) | null = null;
-  private touched: (() => void) | null = null;
-  private held: (() => void) | null = null;
-  /** Everything that ever fell in the tray, and what is still in the air. */
-  private arrivals = 0;
-  private flying = 0;
-  /** Main has a card in his hands, or the box. */
-  private working = false;
-  private loaded = false;
-  /** What waits has been waiting since the box. */
-  private late = false;
-  private wakers: (() => void)[] = [];
 
-  constructor(private readonly host: IntroHost) {
-    this.desk = host.desk;
-    this.desk.update(clear);
-  }
+  constructor(private readonly host: IntroHost) {}
 
-  /** Plays a script until it ends, or until the step is left. Main works at his tray meanwhile. */
+  /** Plays a script until it ends, or until the step is left. */
   async run(script: (play: IntroPlay) => Promise<void>): Promise<void> {
-    void this.quietly(() => this.attend());
-    await this.quietly(() => script(this));
-  }
-
-  private async quietly(what: () => Promise<void>): Promise<void> {
     try {
-      await what();
+      await script(this);
     } catch (error) {
       if (!(error instanceof Over)) throw error;
     }
@@ -125,6 +78,10 @@ export class IntroPlay {
   get props(): IntroProps {
     this.alive();
     return this.host.props;
+  }
+
+  get didCards(): boolean {
+    return this.host.didCards;
   }
 
   enter(step: IntroStepId): void {
@@ -147,25 +104,24 @@ export class IntroPlay {
   async say(text: string, until?: Chance): Promise<void> {
     this.show(text);
     this.reading.set(true);
-    await Promise.race([this.pace.read(text), until?.when ?? NEVER]);
+    await sooner(this.pace.read(text), until);
     this.alive();
     this.reading.set(false);
   }
 
   /** A line that is there while something else goes on. */
-  show(text: string, who: Speaker = 'main'): void {
+  show(text: string): void {
     this.alive();
     this.reading.set(false);
     const last = this.line();
-    if (last?.text === text) return;
-    // The count of what waits goes up in its place: only the last one is worth reading.
-    if (last?.who !== 'note' || who !== 'note') this.before.set(last);
-    this.line.set({ who, text });
+    if (last === text) return;
+    this.before.set(last);
+    this.line.set(text);
   }
 
   async wait(ms: number, until?: Chance): Promise<void> {
     this.alive();
-    await Promise.race([this.pace.wait(ms), until?.when ?? NEVER]);
+    await sooner(this.pace.wait(ms), until);
     this.alive();
   }
 
@@ -173,7 +129,19 @@ export class IntroPlay {
   offer(reply: Reply): Chance {
     this.alive();
     this.reply.set(reply);
-    return this.chance((done) => (this.answer = done));
+    let taken = false;
+    const when = new Promise<void>((resolve) => {
+      this.answer = () => {
+        taken = true;
+        resolve();
+      };
+    });
+    return {
+      get taken() {
+        return taken;
+      },
+      when,
+    };
   }
 
   withdraw(): void {
@@ -190,166 +158,21 @@ export class IntroPlay {
     answer?.();
   }
 
+  /** The heart that the player gave goes to his tray. */
+  async handOver(): Promise<void> {
+    await this.props.fall(this.host.hand());
+    this.alive();
+  }
+
   /** The line was read already. */
   skip(): void {
     this.resume();
     this.pace.skip();
   }
 
-  private chance(arm: (done: () => void) => void): Chance {
-    let taken = false;
-    const when = new Promise<void>((resolve) =>
-      arm(() => {
-        taken = true;
-        resolve();
-      }),
-    );
-    return {
-      get taken() {
-        return taken;
-      },
-      when,
-    };
-  }
-
-  // ── The tray ──
-  /** What the field of the page says, whether main got to it or not. */
-  typed(): string {
-    return this.host.page()?.value() ?? this.desk().typed;
-  }
-
-  /** The next thing that the player touches or types. */
-  touch(): Chance {
-    this.alive();
-    return this.chance((done) => (this.touched = done));
-  }
-
-  /** Something for main: it falls in his tray from wherever it was touched. */
-  async drop(card: NewCard, from: Point | null = null): Promise<void> {
-    if (this.over || !this.page()) return;
-    this.arrivals += 1;
-    this.flying += 1;
-    this.touched?.();
-    this.touched = null;
-    // With main busy, every touch is told as soon as it is done.
-    if (this.iced()) this.show(waitingLine(this.desk().tray.length + this.flying), 'note');
-    const page = this.host.page();
-    const at = card.kind === 'key' ? page?.spot('field', card.text?.length) : page?.spot('heart');
-    await this.host.props.fall(card, from ?? at ?? null);
-    if (this.over) return;
-    this.flying -= 1;
-    this.desk.update((desk) => arrive(desk, card));
-    this.host.props.wait(this.desk().tray);
-    this.wake();
-  }
-
-  /** The five of them, one right after the other. */
-  async pour(cards: readonly NewCard[]): Promise<void> {
-    this.alive();
-    const text = cards
-      .map((card) => card.text)
-      .filter((t) => t !== undefined)
-      .at(-1);
-    if (text !== undefined) this.host.page()?.write(text);
-    for (const card of cards) {
-      void this.drop(card);
-      await this.wait(130);
-    }
-  }
-
-  /** Until main has done everything that was waiting. */
-  async empty(): Promise<void> {
-    this.alive();
-    while (this.working || this.flying || this.desk().tray.length) await this.news();
-  }
-
-  /** Until nobody has touched anything for a while: the toy isn't taken away from their hands. */
-  async quiet(ms: number): Promise<void> {
-    for (;;) {
-      await this.empty();
-      const seen = this.arrivals;
-      await this.wait(ms);
-      if (seen === this.arrivals) return;
-    }
-  }
-
-  /** Main at his tray: he takes the first card, does it, stamps it, and looks again. */
-  private async attend(): Promise<void> {
-    for (;;) {
-      while (this.loaded || !this.desk().tray.length) await this.news();
-      const pace = paceFor(this.desk(), this.late);
-      this.working = true;
-      this.desk.update(take);
-      const { doing, tray } = this.desk();
-      await this.props.take(doing!, tray, pace);
-      await this.props.stamp(pace);
-      this.alive();
-      this.desk.update(finish);
-      await this.props.putAway(pace);
-      this.alive();
-      this.working = false;
-      if (!this.desk().tray.length) {
-        this.late = false;
-        this.props.rest();
-      }
-      this.wake();
-    }
-  }
-
-  private async news(): Promise<void> {
-    await new Promise<void>((resolve) => this.wakers.push(resolve));
-    this.alive();
-  }
-
-  private wake(): void {
-    for (const wake of this.wakers.splice(0)) wake();
-  }
-
-  // ── Something heavy ──
-  hang(): void {
-    this.scene.hang(this.host.box());
-  }
-
-  /**
-   * Main ends what he is doing and takes the box. Resolves with it in his arms: from then on,
-   * whatever falls waits.
-   */
-  async load(note: string): Promise<void> {
-    this.loaded = this.late = true;
-    while (this.working) await this.news();
-    const held = new Promise<void>((resolve) => (this.held = resolve));
-    void this.scene.dropOnMain();
-    await held;
-    this.props.hands(false);
-    this.iced.set(true);
-    this.show(note, 'note');
-  }
-
-  /** He is done with it, and goes back to his tray. */
-  async unload(): Promise<void> {
-    this.iced.set(false);
-    const put = this.scene.thaw();
-    this.props.hands(true);
-    await put;
-    this.alive();
-    this.loaded = false;
-    this.wake();
-  }
-
-  onCue({ kind }: SceneCue): void {
-    if (kind === 'hold') this.held?.();
-  }
-
-  /**
-   * The box over him is as good as its button, and somebody is behind the door. Main laughs; busy,
-   * that touch waits in the tray.
-   */
-  onTouch({ who }: SceneTouch, at: Point): void {
-    if (who === 'box') this.choose('box');
-    if (who === 'door' && !this.over && !this.iced()) this.props.peek(true);
-    if (this.over || who !== 'main') return;
-    if (this.reply()?.id === 'greet') this.choose('greet');
-    if (this.iced()) void this.drop({ kind: 'poke' }, at);
+  /** Somebody lives behind the door. */
+  onTouch({ who }: SceneTouch): void {
+    if (who === 'door' && !this.over) this.props.peek(true);
   }
 
   // ── Stopping ──
@@ -372,3 +195,7 @@ export class IntroPlay {
     if (this.over) throw new Over();
   }
 }
+
+/** Until that is over, or before if the player does it. */
+const sooner = (what: Promise<void>, until?: Chance): Promise<void> =>
+  until ? Promise.race([what, until.when]) : what;

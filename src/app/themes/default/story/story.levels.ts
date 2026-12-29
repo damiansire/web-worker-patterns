@@ -216,7 +216,7 @@ export const LEVELS: readonly Level[] = [
 ];
 
 /** The steps of "Conocé a main", in order. What happens in them: `intro/intro.script.ts`. */
-export const INTRO_STEP_IDS = ['hello', 'code', 'tray', 'busy', 'recap'] as const;
+export const INTRO_STEP_IDS = ['hello', 'code', 'recap'] as const;
 export type IntroStepId = (typeof INTRO_STEP_IDS)[number];
 
 export function findLevel(id: string): Level | undefined {
