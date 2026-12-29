@@ -186,6 +186,25 @@ describe('LevelPlay', () => {
     expect(play.sheets()[1].id).not.toBe(his.id);
   });
 
+  it('la foto de otro día ya está arreglada, y un worker la trae nítida', async () => {
+    const { play, orders } = playWith();
+    play.keeps('beach', 'worker');
+    expect(play.sheets()).toMatchObject([{ job: 'beach', by: 'worker', fixed: true }]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((orders as PhotoOrder[]).map(({ job }) => job.picture)).toEqual(['beach']);
+    // It is just to be seen: nobody is at anything, and the bars don't tell about it.
+    expect(play.rounds()).toEqual([]);
+  });
+
+  it('si enseguida viene otra foto, a la de otro día no la trae nadie', async () => {
+    const { play, orders } = playWith();
+    play.keeps('beach', 'worker');
+    play.hang('snow');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(orders).toEqual([]);
+    expect(play.sheets()).toMatchObject([{ job: 'snow', by: null }]);
+  });
+
   it('al jugar otra vez las fotos son otras: la que se prestó no se puede prestar de nuevo', () => {
     const [first, again] = [playWith().play, playWith().play];
     for (const play of [first, again]) play.hang('beach', { second: 'snow' });

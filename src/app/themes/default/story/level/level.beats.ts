@@ -36,7 +36,7 @@ export interface LevelScript {
   goodbye: string;
   /** Then, what there is to see in its code, that nobody opens for you. */
   code: string;
-  /** How everything is for whoever comes back once it was all found out. */
+  /** How everything is for whoever comes back once it was all found out: as it was left. */
   known?(play: LevelPlay): void;
   /** How this first time went (`level.marks.ts`): the next one is compared with it. */
   mark(): number | null;
