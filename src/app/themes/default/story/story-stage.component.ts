@@ -74,6 +74,12 @@ const CROWDED: Partial<Record<ScriptedScene, SetName>> = { fan: 'trio', counter:
 /** Where main looks when the compositor talks: about there, in both views. */
 const COMPOSITOR_AT = { x: 720, y: 480 };
 
+/** The middle of something, on the screen. */
+function middleOf(el: Element): [clientX: number, clientY: number] {
+  const { left, top, width, height } = el.getBoundingClientRect();
+  return [left + width / 2, top + height / 2];
+}
+
 const LIST_BOX: Box = { words: ['ordenar', 'la lista'] };
 /** Sorting is one single call: there is nowhere to stop in the middle of it. */
 const LOCKED_BOX: Box = { ...LIST_BOX, locked: true };
@@ -87,7 +93,8 @@ const NAMES = 3;
  *  - the stage, as wide as there is room: the scene, what is said next to whoever says it, "tu
  *    página" and the button for what you can do now;
  *  - under it, what each thread did in that round, as two bars;
- *  - the code, whole and still, when the play is over (or whenever you ask for it).
+ *  - the code, whole and still, whenever you ask for it. When the play is over main says where it is:
+ *    nothing opens by itself, and what was won is seen as big as it was played.
  *
  * Without encapsulation: the scene creates its SVG by code. Its styles hang from `.jh`, and the
  * ones of this screen from `.lv`.
@@ -178,6 +185,7 @@ const NAMES = 3;
             <ng-container [ngTemplateOutlet]="ask" />
           }
           <button
+            #codeButton
             type="button"
             class="pp-btn lv-code-btn"
             [class.is-new]="codeIsNew()"
@@ -187,12 +195,15 @@ const NAMES = 3;
           >
             <span>Código</span>
             <!-- On a phone, where the word doesn't fit. -->
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M8 6l-6 6 6 6M16 6l6 6-6 6" />
-            </svg>
+            <ng-container [ngTemplateOutlet]="brackets" />
           </button>
         </div>
       </header>
+      <ng-template #brackets>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 6l-6 6 6 6M16 6l6 6-6 6" />
+        </svg>
+      </ng-template>
       <ng-template #ask>
         <default-ask-button
           class="lv-ask"
@@ -238,6 +249,17 @@ const NAMES = 3;
                         (click)="explain(piece)"
                       >
                         {{ piece.text }}</button
+                      >{{ piece.after }}</span
+                    >
+                  } @else if (piece.opens) {
+                    <span class="lv-keep"
+                      ><button
+                        type="button"
+                        class="lv-opens"
+                        aria-label="Ver el código"
+                        (click)="openCode()"
+                      >
+                        <ng-container [ngTemplateOutlet]="brackets" />{{ piece.text }}</button
                       >{{ piece.after }}</span
                     >
                   } @else {
@@ -450,7 +472,8 @@ const NAMES = 3;
             <p>El nivel te espera donde lo dejaste.</p>
           }
           <default-level-code [scene]="scene()" />
-          @if (cleared()) {
+          <!-- At its side, the one of the scene is in sight. -->
+          @if (cleared() && place() === 'below') {
             <a class="pp-btn pp-btn--pop lv-act" [routerLink]="nextLink()">{{ next().label }}</a>
           }
         </aside>
@@ -469,6 +492,7 @@ export class StoryStageComponent {
   private readonly setEl = viewChild.required<ElementRef<HTMLElement>>('set');
   private readonly sceneEl = viewChild.required<ElementRef<HTMLElement>>('drawing');
   private readonly mainKeyEl = viewChild.required<ElementRef<HTMLElement>>('mainKey');
+  private readonly codeEl = viewChild.required<ElementRef<HTMLElement>>('codeButton');
   private readonly sideEl = viewChild<ElementRef<HTMLElement>>('side');
   private readonly page = viewChild.required(LevelPage);
   private readonly pageEl = viewChild.required(LevelPage, { read: ElementRef<HTMLElement> });
@@ -605,7 +629,7 @@ export class StoryStageComponent {
   );
   protected readonly place = signal<SidePlace>(sidePlaceFor(innerWidth, innerHeight));
   protected readonly code = signal(false);
-  /** It is there to be read, and nobody has asked for it yet. */
+  /** Main said where it is, and nobody has asked for it yet. */
   protected readonly codeIsNew = signal(false);
 
   /** The cut of a box, on its button. */
@@ -684,6 +708,12 @@ export class StoryStageComponent {
       const play = this.play();
       if (play) play.elsewhere = this.code();
     });
+    // Main shows where the code is until somebody opens it. Asked about something else, he tells that.
+    effect(() => {
+      const shows = this.codeIsNew() && !this.asking();
+      const button = this.codeEl().nativeElement;
+      this.stage?.point(shows ? this.stage.toScene(...middleOf(button)) : null);
+    });
     // Main looks at whoever is under the page: he is at his feet.
     effect(() => {
       const at = this.line()?.who === 'compositor' ? COMPOSITOR_AT : null;
@@ -724,6 +754,7 @@ export class StoryStageComponent {
     this.play()?.end();
     this.word.set(null);
     this.asking.set(false);
+    this.codeIsNew.set(false);
     this.showCode(false); // nothing at the side while it is played
     scene.pause(false);
     scene.reset();
@@ -750,7 +781,8 @@ export class StoryStageComponent {
       musicCuts: () => this.audio?.cuts() ?? null,
       iceBreaks: () => this.audio?.cue({ kind: 'ice' }),
       hatchOpens: () => this.audio?.cue({ kind: 'hatch' }),
-      showCode: () => this.codeComes(),
+      codeIsOpen: () => this.code(),
+      pointAtCode: () => this.codeIsNew.set(true),
       last,
       leaveMark: (mark) => this.progress.leaveMark(id, mark, way === 'hard'),
       restart: (next) => this.start(next),
@@ -778,8 +810,7 @@ export class StoryStageComponent {
 
   protected touchPage(event: MouseEvent): void {
     this.play()?.touch(event.timeStamp);
-    const { left, top, width, height } = (event.target as Element).getBoundingClientRect();
-    this.stage?.attend(this.stage.toScene(left + width / 2, top + height / 2));
+    this.stage?.attend(this.stage.toScene(...middleOf(event.target as Element)));
   }
 
   protected skip(): void {
@@ -792,6 +823,7 @@ export class StoryStageComponent {
       return;
     }
     this.word.set(piece);
+    // After the last line nothing runs, but there may be one more thing to say.
     const play = this.play();
     if (play && (!play.idle || play.reading())) play.pause();
   }
@@ -856,24 +888,24 @@ export class StoryStageComponent {
     if (!on && this.code() && this.place() === 'below')
       this.rootEl().nativeElement.scrollIntoView();
     this.code.set(on);
-    if (!on) this.codeIsNew.set(false);
+    if (on) this.codeIsNew.set(false);
   }
 
   protected toggleCode(): void {
     this.closeAsk();
-    this.codeIsNew.set(false);
-    const below = this.place() === 'below';
     // Below the scene, the button takes you to it; at its side, it also puts it away.
-    if (this.code() && !below) {
-      this.showCode(false);
-      return;
-    }
+    if (this.code() && this.place() !== 'below') this.showCode(false);
+    else this.openCode();
+  }
+
+  /** Whoever asked for it goes to it. */
+  protected openCode(): void {
     this.showCode(true);
     afterNextRender(
       () => {
         const side = this.sideEl()?.nativeElement;
         side?.focus({ preventScroll: true });
-        if (below) side?.scrollIntoView({ block: 'start' });
+        if (this.place() === 'below') side?.scrollIntoView({ block: 'start' });
       },
       { injector: this.injector },
     );
@@ -898,13 +930,6 @@ export class StoryStageComponent {
     // Read first: the effect has to depend on them although there is no audio yet.
     const quiet = !!this.play()?.paused() || this.hidden();
     this.audio?.hold(quiet);
-  }
-
-  /** It comes by itself, but not over the end of the level: there, its button calls for it. */
-  private codeComes(): void {
-    if (this.code()) return;
-    this.codeIsNew.set(true);
-    if (this.place() !== 'over') this.showCode(true);
   }
 
   /** Saves the star. It is born where it was won, and flies to its place in the title. */

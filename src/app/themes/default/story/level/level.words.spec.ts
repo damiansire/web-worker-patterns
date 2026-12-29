@@ -20,6 +20,13 @@ describe('level words', () => {
     expect(pieces('sin nada raro')).toEqual([{ text: 'sin nada raro' }]);
   });
 
+  it('el panel del código se nombra con su botón: sin comillas y con su punto', () => {
+    const cut = pieces('¿Cómo es un worker por dentro? Tocá «Código».');
+    expect(cut.at(-1)).toEqual({ text: 'Código', opens: true, after: '.' });
+    expect(cut.filter((p) => p.opens)).toHaveLength(1);
+    expect(pieces('El código de tu página').some((p) => p.opens)).toBe(false);
+  });
+
   it('se explican en un renglón, sin otra palabra rara más difícil adentro', () => {
     for (const meaning of MEANINGS) {
       expect(meaning.split(' ').length, meaning).toBeLessThanOrEqual(12);

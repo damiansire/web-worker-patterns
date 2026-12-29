@@ -9,6 +9,7 @@ import { MARKS } from './level.marks';
 import type { PageParts } from './level.page';
 import { LevelPlay, Line, Way } from './level.play';
 import { LEVEL_SCRIPTS, playLevel } from './level.scripts';
+import { pieces } from './level.words';
 
 /** How much main works on a photo in the tests, whatever the time he is given. */
 const PASSES = 7;
@@ -72,6 +73,8 @@ interface Player {
   pick: string;
   /** Who gets the box when there are three to choose from. */
   who: string;
+  /** Hears all that is said at the end, instead of going on at once. */
+  stays: boolean;
   /** Whole, one more box, or the short one for whoever has it all; and how it went the last time. */
   way: Way;
   last: Mark | null;
@@ -259,7 +262,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     musicCuts: () => (player.sound ? musicCuts : null),
     iceBreaks: () => events.push('ice breaks'),
     hatchOpens: () => events.push('hatch'),
-    showCode: () => events.push('code'),
+    codeIsOpen: () => false,
+    pointAtCode: () => events.push('code'),
     last: player.last ?? null,
     leaveMark: (mark) => marks.push(mark),
     restart: (way) => (restarted = way),
@@ -275,7 +279,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     if (play.compositor() === 'out') cameOut ??= line?.text ?? '';
     const ids = play.choices().map((c) => c.id);
     if (play.told()) again = play.choices()[0]?.label ?? again;
-    if (ids.length && !play.unread()) {
+    const listens = player.stays && play.told() && play.reading();
+    if (ids.length && !play.unread() && !listens) {
       asked.push(ids);
       stakes.push(play.stakes());
       events.push(`ask ${ids.join('/')}`);
@@ -315,6 +320,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     stuck,
     cameOut,
     sheets: play.sheets(),
+    code: level.code,
     goodbye: level.goodbye,
   };
 }
@@ -371,10 +377,12 @@ describe('los guiones de los niveles', () => {
     },
   );
 
-  it.each(SCENES)('%s: el código llega entero, cuando ya pasó todo', async (id) => {
-    const { events } = await playThrough(id);
+  it.each(SCENES)('%s: el código no se abre solo: al final main dice dónde está', async (id) => {
+    const { events, texts, goodbye, code } = await playThrough(id, { stays: true });
+    expect(texts.slice(-2)).toEqual([goodbye, code]);
     expect(events.filter((e) => e === 'code')).toHaveLength(1);
-    expect(events.slice(events.indexOf('code') + 1)).toEqual(['ask again']);
+    expect(events.slice(-2)).toEqual(['code', 'ask again']);
+    expect(pieces(code).filter(({ opens }) => opens)).toHaveLength(1);
   });
 
   it.each(SCENES)('%s: una idea por globo, en doce palabras', async (id) => {
@@ -388,6 +396,7 @@ describe('los guiones de los niveles', () => {
       await playThrough(id, { bet: 'drop' }),
       await playThrough(id, { sound: true }),
       await playThrough(id, { sound: true, slides: true }),
+      await playThrough(id, { stays: true }),
     ];
     for (const line of new Set(goes.flatMap((go) => go.texts))) {
       expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
@@ -464,10 +473,11 @@ describe('los guiones de los niveles', () => {
   });
 
   it.each(SCENES)(
-    '%s: al volver con todo ganado, el código ya está y se puede jugar otra vez',
+    '%s: al volver con todo ganado, main dice lo del final y se puede jugar otra vez',
     async (id) => {
-      const back = await playThrough(id, { stars: ALL });
-      expect(back.texts).toEqual([back.goodbye]);
+      const back = await playThrough(id, { stars: ALL, stays: true });
+      expect(back.texts).toContain(back.goodbye);
+      expect(back.texts.at(-1)).toBe(back.code);
       expect(back.again).toMatch(/^Otra vez, ./);
       expect(back.events.slice(-2)).toEqual(['code', 'ask again']);
       // Nothing happens again: at most, who moves each thing is already there.
@@ -775,7 +785,7 @@ describe('los guiones de los niveles', () => {
       expect(asked.at(-1)).toEqual(['again']);
       expect(again).toBe('Otra vez');
       expect(restarted).toBe('hard');
-      // There is nothing to win any more, and the code was already there.
+      // There is nothing to win any more, and where the code is was told already.
       expect(won).toEqual([]);
       expect(events).not.toContain('code');
     });

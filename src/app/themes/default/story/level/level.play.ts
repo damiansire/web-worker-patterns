@@ -122,8 +122,10 @@ export interface PlayHost {
   iceBreaks: () => void;
   /** The lid under the page: the compositor comes out. */
   hatchOpens: () => void;
-  /** The code of the level comes in, whole and still. */
-  showCode: () => void;
+  /** Whoever wanted the code of the level has it on the screen already. */
+  codeIsOpen: () => boolean;
+  /** Main says where the code is: its button calls for it, and he points at it. */
+  pointAtCode: () => void;
   /** How the level went the last time it was played to the end, or null if it isn't known. */
   last: Mark | null;
   /** And how it went now. */
@@ -322,19 +324,32 @@ export class LevelPlay {
 
   /**
    * The last line. From here you go on, or play again: what main has to say about that comes after
-   * it, with the buttons already there. Nobody has to wait for him.
+   * it, with the buttons already there. Nobody has to wait for him. With `code`, once there was time
+   * to read it, main says where the code is unless somebody opened it before.
    */
-  async goodbye(text: string, { label, way, star, tells }: Next): Promise<void> {
+  async goodbye(text: string, { label, way, star, tells }: Next, code?: string): Promise<void> {
     this.told.set(true);
-    this.show('main', text);
-    if (tells) {
-      this.reading.set(true);
-      void this.pace.read(text).then(() => this.show('main', tells));
-    }
+    if (tells || code) void this.run(() => this.tellsAfter(text, tells, code));
+    else this.show('main', text);
     // Something new isn't "again".
     const icon = way === 'hard' && tells ? undefined : AGAIN.icon;
     await this.ask({ ...AGAIN, label, icon, star });
     this.host.restart(way);
+  }
+
+  private async tellsAfter(last: string, tells?: string, code?: string): Promise<void> {
+    await this.say('main', last);
+    if (tells) {
+      if (code && !this.host.codeIsOpen()) {
+        await this.say('main', tells);
+      } else {
+        this.show('main', tells);
+        return;
+      }
+    }
+    if (!code || this.host.codeIsOpen()) return;
+    this.show('main', code);
+    this.host.pointAtCode();
   }
 
   /** The player did something, even if it wasn't what he waits for: he doesn't call them yet. */
@@ -884,11 +899,6 @@ export class LevelPlay {
   mood(mood: Mood): void {
     this.alive();
     this.host.mood(mood);
-  }
-
-  showCode(): void {
-    this.alive();
-    this.host.showCode();
   }
 
   pause(): void {
