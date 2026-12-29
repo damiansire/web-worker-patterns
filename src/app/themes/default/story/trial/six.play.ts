@@ -39,8 +39,8 @@ export interface SixScene {
   refuse(job: Job, place: Place): Promise<void>;
   /** The answer gets to the page. */
   land(job: Job): Promise<void>;
-  /** The page is ready: main waits for the player to try it. */
-  yourTurn(on: boolean): void;
+  /** Main waits for the player: to give that box to somebody, or to try the page. */
+  yourTurn(what: 'box' | 'button' | null): void;
   /**
    * Somebody did. How many boxes went well, from 0 to 1: that is how big the party is. Main `jumps`
    * only if he is not saying anything: his words are right over his crown.
@@ -213,8 +213,10 @@ export class SixPlay {
       await this.scene.hang(job);
       if (gone()) return;
       this.phase.set('choose');
+      this.scene.yourTurn('box');
       const place = await new Promise<Place>((chosen) => (this.choose = chosen));
       if (gone()) return;
+      this.scene.yourTurn(null);
       this.phase.set('moving');
       this.line.set(null);
       this.places.set(job.id, [...(this.places.get(job.id) ?? []), place]);
@@ -225,12 +227,12 @@ export class SixPlay {
     this.job.set(null);
     this.phase.set('ready');
     this.say(words.READY);
-    this.scene.yourTurn(true);
+    this.scene.yourTurn('button');
     // It is the prize, and it is the player's: nobody presses it for them.
     await new Promise<void>((done) => (this.pressed = done));
     if (gone()) return;
     this.phase.set('party');
-    this.scene.yourTurn(false);
+    this.scene.yourTurn(null);
     this.line.set(null);
     this.cheer();
     this.best.set(this.book.leaveRound(this.score()));
