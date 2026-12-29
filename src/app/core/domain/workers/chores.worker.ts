@@ -1,5 +1,12 @@
 /// <reference lib="webworker" />
-import { ChoreOrder, ChoreReport, firstOnes, shrinkPhoto, sortFor } from './chores.worker.logic';
+import {
+  ChoreOrder,
+  ChoreReport,
+  firstOnes,
+  shrinkPhoto,
+  sortFor,
+  Strip,
+} from './chores.worker.logic';
 
 /**
  * The worker of "Seis cajas", and of the list to sort in "La fila de main". One job at a time: what
@@ -18,19 +25,25 @@ declare const document: { querySelector(selector: string): unknown };
 async function work(order: ChoreOrder): Promise<void> {
   const { id } = order;
   const start = performance.now();
-  const done = (extra: { total?: number; first?: string[] } = {}) =>
-    report({ id, type: 'done', ms: performance.now() - start, ...extra });
+  const done = (extra: { total?: number; first?: string[]; painted?: Strip[] } = {}) =>
+    report(
+      { id, type: 'done', ms: performance.now() - start, ...extra },
+      extra.painted?.map(({ rows }) => rows.buffer),
+    );
 
   switch (order.type) {
     case 'photo': {
       const { job, canvas } = order;
       const ctx = canvas?.getContext('2d');
+      const painted: Strip[] = [];
       for (const { from, rows } of shrinkPhoto(job)) {
-        if (ctx) ctx.putImageData(new ImageData(rows, job.width), 0, from);
-        else report({ id, type: 'rows', from, rows }, [rows.buffer]);
+        if (ctx) {
+          ctx.putImageData(new ImageData(rows, job.width), 0, from);
+          painted.push({ from, rows });
+        } else report({ id, type: 'rows', from, rows }, [rows.buffer]);
         await breathe();
       }
-      return done();
+      return done({ painted });
     }
     case 'sort':
       return done({ first: firstOnes(sortFor(order.ms), 3) });

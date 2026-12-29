@@ -247,6 +247,9 @@ export type ChoreOrder = { id: number } & (
 export type ChoreReport = { id: number } & (
   | { type: 'rows'; from: number; rows: Uint8ClampedArray<ArrayBuffer> }
   | { type: 'no-page'; reason: string }
-  /** `ms` is what he worked, without the trip. */
-  | { type: 'done'; ms: number; total?: number; first?: string[] }
+  /**
+   * `ms` is what he worked, without the trip. `painted`, what he painted himself: in Firefox, what
+   * is on a lent canvas can go away with whoever painted it.
+   */
+  | { type: 'done'; ms: number; total?: number; first?: string[]; painted?: Strip[] }
 );

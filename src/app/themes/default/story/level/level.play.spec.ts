@@ -65,6 +65,7 @@ function playWith(
       pause: () => undefined,
       paint: () => undefined,
       lend: () => null,
+      keep: () => undefined,
     } as unknown as PlayHost['page'],
     box: () => BOX,
     fix,

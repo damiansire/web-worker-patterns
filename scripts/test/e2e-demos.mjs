@@ -476,6 +476,13 @@ await check(
       // At the same time, and not one after the other: his canvas didn't need main.
       const [main, worker] = [await wide('main'), await wide('worker')];
       assert(worker < main * 1.7, `el worker tardó ${(worker / main).toFixed(1)} veces main`);
+      // His photo is on a canvas of the page too: in Firefox, what is on the lent one goes with him.
+      const kept = await page.evaluate(() =>
+        [...document.querySelectorAll('default-photo canvas:last-of-type')].some(
+          (own) => own.getContext('2d').getImageData(0, own.height - 1, 1, 1).data[3] > 0,
+        ),
+      );
+      assert(kept, 'la foto del worker no quedó en la página');
     }
     return told.join(' · ');
   },

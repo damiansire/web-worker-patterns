@@ -636,8 +636,10 @@ export class LevelPlay {
         resolve(null);
       };
       worker.onmessage = ({ data }: MessageEvent<PhotoReport>) => {
-        if (data.type === 'done') resolve(data.ms);
-        else if (sheet) this.host.page.paint(data.strip, sheet.id);
+        if (data.type === 'done') {
+          if (sheet && data.painted) this.host.page.keep(data.painted, sheet.id);
+          resolve(data.ms);
+        } else if (sheet) this.host.page.paint(data.strip, sheet.id);
       };
       const { canvas } = order;
       worker.postMessage(order, canvas && canvas !== 'same' ? [canvas] : []);

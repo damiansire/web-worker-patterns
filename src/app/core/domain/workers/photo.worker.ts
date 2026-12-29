@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { fixPhoto, paintStrip, PhotoOrder, PhotoReport } from './photo.worker.logic';
+import { fixPhoto, paintStrip, PhotoOrder, PhotoReport, Strip } from './photo.worker.logic';
 
 /**
  * Fixes a photo on its own thread. It paints each strip itself, on the canvas the page lent it, so
@@ -19,11 +19,20 @@ addEventListener('message', ({ data: { job, canvas } }: MessageEvent<PhotoOrder>
   // The first stroke on a canvas waits for main, and only then is it on the page. With this one,
   // that is nothing yet, the ones that matter don't need him: a canvas can come ahead of its job.
   ctx?.clearRect(0, 0, 1, 1);
+  const painted: Strip[] = [];
   const next = () => {
     const { value: strip } = strips.next();
-    if (!strip) return report({ type: 'done', ms: performance.now() - start });
-    if (ctx) paintStrip(ctx, strip);
-    else report({ type: 'strip', strip }, [strip.rows.buffer]);
+    if (!strip) {
+      const ms = performance.now() - start;
+      return report(
+        { type: 'done', ms, painted },
+        painted.map(({ rows }) => rows.buffer),
+      );
+    }
+    if (ctx) {
+      paintStrip(ctx, strip);
+      painted.push(strip);
+    } else report({ type: 'strip', strip }, [strip.rows.buffer]);
     // What was painted is only seen when the thread is let go.
     setTimeout(next);
   };

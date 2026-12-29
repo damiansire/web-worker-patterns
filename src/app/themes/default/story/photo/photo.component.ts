@@ -13,7 +13,8 @@ import { PHOTO_NAMES, printsOf } from './photo.print';
 /**
  * A photo on the page: the old one and, over it, as much of it as is fixed. Main puts the strips
  * himself (`paint`); a worker gets the canvas (`lend`) and they appear with nobody's help. Once lent
- * it can't be taken back: each go needs a photo of its own.
+ * it can't be taken back: each go needs a photo of its own. What he painted can be lost with him, so
+ * it is painted again on a canvas that is only of the page (`keep`).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +23,7 @@ import { PHOTO_NAMES, printsOf } from './photo.print';
   template: `
     <img [src]="old()" alt="" />
     <canvas #fixed [width]="size.width" [height]="size.height"></canvas>
+    <canvas #kept [width]="size.width" [height]="size.height"></canvas>
   `,
   styles: `
     :host {
@@ -46,6 +48,7 @@ export class Photo {
   protected readonly names = PHOTO_NAMES;
   protected readonly old = computed(() => printsOf(this.picture()).old);
   private readonly fixed = viewChild.required<ElementRef<HTMLCanvasElement>>('fixed');
+  private readonly kept = viewChild.required<ElementRef<HTMLCanvasElement>>('kept');
 
   /** Main fixed a strip: it is seen as soon as he lets go of the page. */
   paint(strip: Strip): void {
@@ -56,5 +59,11 @@ export class Photo {
   /** For a worker to paint on it. Null if the browser can't: then he sends the strips. */
   lend(): OffscreenCanvas | null {
     return this.fixed().nativeElement.transferControlToOffscreen?.() ?? null;
+  }
+
+  /** What a worker painted, once more over his: in Firefox, that one can go away with him. */
+  keep(painted: readonly Strip[]): void {
+    const ctx = this.kept().nativeElement.getContext('2d');
+    if (ctx) for (const strip of painted) paintStrip(ctx, strip);
   }
 }
