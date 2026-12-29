@@ -141,6 +141,17 @@
 .lv-talk[data-who='compositor'] .lv-bubble {
   --bubble: #d5efec;
 }
+
+/* ─── Your turn: the hand that shows what to do, over what it is done to ─── */
+.lv-hand {
+  /* The tip of its finger, in units of the drawing, and how far it takes what it drags. */
+  --far-x: calc(var(--u) * var(--dx, 0));
+  --far-y: calc(var(--u) * var(--dy, 0));
+  z-index: 3;
+  left: calc(var(--x0) + var(--u) * var(--x));
+  top: calc(var(--y0) + var(--u) * var(--y));
+  font-size: max(46px, var(--u) * 68);
+}
 /* Only where the bubble can't be next to him. */
 .lv-bubble .lv-who {
   display: none;

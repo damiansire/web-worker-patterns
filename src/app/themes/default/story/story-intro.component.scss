@@ -390,6 +390,31 @@
 .in-code-line.is-read {
   opacity: 0.5;
 }
+/* What the hand shows: the outline of the sheet goes with it to main, and the sheet stays. Its corner,
+   from the tip of the finger (`intro/intro.hand.ts`). */
+.in-ghost {
+  position: absolute;
+  left: calc(var(--u) * -246);
+  top: calc(var(--u) * -20);
+  width: calc(var(--u) * 300);
+  height: calc(var(--u) * 184);
+  border: max(2px, var(--u) * 3) dashed var(--ink);
+  border-radius: calc(var(--u) * 14);
+  background: rgba(251, 247, 241, 0.5);
+  animation: in-ghost var(--beat) linear calc(var(--after) + 0.35s) infinite both;
+}
+@keyframes in-ghost {
+  0%,
+  20%,
+  80%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  68% {
+    opacity: 1;
+  }
+}
 /* The line main is on, in his color. */
 .in-code-mark {
   fill: var(--pp-peach);
@@ -664,6 +689,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .in-ghost {
+    display: none;
+  }
   .in-code-line,
   .in[data-view='tall'] .lv-stage {
     transition: none;

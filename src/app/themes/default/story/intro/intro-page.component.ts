@@ -7,6 +7,8 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { StoryHand } from '../story-hand.component';
+import type { Gesture } from '../story.hand';
 import { MAX_LETTERS } from './intro.desk';
 import type { PageParts } from './intro.play';
 import type { Point } from './intro.props';
@@ -18,6 +20,7 @@ import type { Point } from './intro.props';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-intro-page',
+  imports: [StoryHand],
   host: { '(click)': 'touched($event)' },
   template: `
     <section class="pg" aria-label="Tu página">
@@ -40,14 +43,8 @@ import type { Point } from './intro.props';
             }
             <b>{{ likes() }}</b>
           </button>
-          @if (pointing()) {
-            <svg class="hand" viewBox="0 0 60 78" aria-hidden="true">
-              <path class="cuff" d="M20 60L46 56L50 74L24 78Z" />
-              <path
-                class="skin"
-                d="M17 8a6.500 6.500 0 0 1 13 0V29L45 33Q54 36 53 45L51 55Q49 63 41 63H28Q21 63 17 57L6 42Q3 37 8 34Q12 32 16 37L17 38Z"
-              />
-            </svg>
+          @if (hand(); as gesture) {
+            <default-story-hand class="hand" [gesture]="gesture" />
           }
         </div>
         <label class="field">
@@ -78,8 +75,8 @@ export class IntroPage implements PageParts {
   readonly typed = input('');
   /** The page doesn't answer: main is busy. */
   readonly iced = input(false);
-  /** A hand shows where to touch. */
-  readonly pointing = input(false);
+  /** A hand shows how to touch the heart: once, or several times. */
+  readonly hand = input<Gesture | null>(null);
   readonly loved = output<void>();
   /** It was touched where there is nothing: on the screen, there. Main sees to that too. */
   readonly poked = output<Point>();

@@ -1,6 +1,8 @@
 /* A little browser window. Everything in it is in `em`: whoever places it decides its size. */
 :host {
   display: block;
+  /* On a low phone the button of the talk goes over its hand, too. */
+  isolation: isolate;
 }
 .pg {
   display: flex;
@@ -169,41 +171,24 @@
   caret-color: transparent;
 }
 
-/* ─── The hand that shows where to touch: over the ice, and without covering the number ─── */
+/* ─── The hand that shows where to touch: over the ice, and from the side where there is no number ─── */
 .hand {
-  position: absolute;
+  --flip: -1;
+  --turn: 40deg;
   z-index: 7;
-  right: calc(100% - 0.7em);
-  top: 0.7em;
-  width: 3.1em;
-  overflow: visible;
-  stroke: var(--ink);
-  stroke-width: 4;
-  stroke-linejoin: round;
-  pointer-events: none;
-  animation: tap 1.15s ease-in-out infinite;
-
-  .skin {
-    fill: #fffdf8;
-  }
-  .cuff {
-    fill: var(--pp-green-2);
-  }
-}
-@keyframes tap {
-  0%,
-  100% {
-    transform: translate(-0.6em, 0.3em) scaleX(-1) rotate(-52deg);
-  }
-  45%,
-  55% {
-    transform: scale(-0.94, 0.94) rotate(-56deg);
-  }
+  top: calc(50% + 0.12em);
+  left: 0.42em;
+  font-size: 3.2em;
 }
 
-/* A short phone: side by side, so that the button of the talk doesn't cover them. */
+/* A short phone: side by side, so that the button of the talk doesn't cover them. It does get over their
+   lower half: the hand comes from above, to the half that is seen. */
 @media (max-height: 700px) {
   :host-context([data-view='tall']) {
+    .hand[data-gesture='taps'] {
+      --turn: 125deg;
+      top: 0.3em;
+    }
     .body {
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
@@ -232,9 +217,5 @@
 @media (prefers-reduced-motion: reduce) {
   .heart svg {
     animation: none;
-  }
-  .hand {
-    animation: none;
-    transform: scaleX(-1) rotate(-54deg);
   }
 }
