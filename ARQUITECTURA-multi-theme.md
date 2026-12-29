@@ -5,16 +5,21 @@
 > sacaron `midnight` (su contracara nocturna) y `rpg` (el recorrido como juego) para concentrar el
 > trabajo en una sola experiencia: una historia por niveles con main y los workers. Lo que el juego
 > probó y es neutral (misiones con un camino que duele, progreso guardado) sigue en
-> `core/domain/learning`. Este documento describe el **motor** multi-theme, que sigue vigente: es
-> data-driven (el registry es la fuente de verdad de qué themes existen) y soporta N themes/idiomas
-> sin tocar el dominio. Sumar un theme es agregar su `ThemePack` al registry (con sus propios
-> loaders) / su idioma a `availableLangs`. Los themes concretos que se nombran más abajo
-> (`editorial`, `dev-tool`, `narrative`, `brutalist`, `midnight`, `rpg`) se retiraron; se conservan
-> como referencia histórica del abanico de pieles que el motor sostiene.
+> `core/domain/learning`. De ahí la app usa las misiones y el progreso; el vocabulario, los maestros
+> y sus textos (`learning` en `es.json`) no los dibuja ninguna pantalla. Este documento describe el
+> **motor** multi-theme, que sigue vigente: es data-driven (el registry es la fuente de verdad de qué
+> themes existen) y soporta N themes sin tocar el dominio. Sumar un theme es su `ThemePack` en
+> `theming/theme.registry.ts` y sus tokens y estilos (`_tokens.scss` y `_theme.scss`) en
+> `src/styles.scss`; antes del segundo hay que arreglar las rutas (§9) y un gráfico compartido (§6).
+> Sumar un idioma es su JSON en `public/i18n/`, su entrada en `LanguageService`, su código en
+> `availableLangs` (`app.config.ts`) y volver a montar el selector de `ui-primitives/`; eso traduce la
+> explicación de las lecciones y nada más: el resto está en español en el código. Los themes concretos
+> que se nombran más abajo (`editorial`, `dev-tool`, `narrative`, `brutalist`, `midnight`, `rpg`) se
+> retiraron; se conservan como referencia histórica del abanico de pieles que el motor sostiene.
 
 Documento de diseño del **motor** que permite mantener diseños radicalmente distintos en paralelo sobre una misma base Angular 22.
 
-El principio: no comparten layout, tipografía, interacción ni librería UI. Lo único que comparten es el **dominio**: los ejemplos, la lógica real de los Web Workers, el estado de los hilos y la traducción.
+El principio: no comparten layout, tipografía, interacción ni librería UI. Lo único que comparten es el **dominio**: los ejemplos, la lógica real de los Web Workers, el estado de cada demo y la traducción.
 
 ---
 
@@ -22,15 +27,15 @@ El principio: no comparten layout, tipografía, interacción ni librería UI. Lo
 
 > El dominio se escribe una vez. La presentación se escribe cuatro veces.
 
-Todo lo que es _verdad sobre Web Workers_ (el código del worker, cuándo se bloquea el main thread, qué tick emitió el timer) vive en una capa neutral, sin saber que existen los themes. Cada theme es una "piel" que consume ese estado y lo dibuja a su manera.
+Todo lo que es _verdad sobre Web Workers_ (el código del worker, cuándo se bloquea el main thread, qué tick emitió el timer) vive en una capa neutral, sin saber que existen los themes. Cada theme es una "piel" que consume ese estado y lo dibuja a su manera. Así es en las lecciones. En los niveles el worker también es neutral, pero lo que hizo cada hilo lo mide el motor del nivel, en el theme (`story/level/level.play.ts`, §12).
 
-La consecuencia práctica más linda: como el estado vive en signals a nivel root, podés **cambiar de theme con el contador corriendo** y no se reinicia nada. Eso convierte el switch de theme en una demo en sí misma.
+La idea de origen: como el estado vive en signals a nivel root, cambiar de theme con un worker corriendo no reinicia nada. Vale entre themes que comparten las pantallas y solo cambian los colores (así era `midnight`). Con uno que traiga su propio shell no: la pantalla se desmonta y cada demo limpia su servicio al irse.
 
 ```
 ┌─────────────────────────────────────────────┐
 │  DOMINIO (neutral, se escribe una vez)        │
 │  workers reales · un servicio por demo        │
-│  registry de 10 ejemplos · i18n · estado      │
+│  registry de ejemplos · i18n · estado         │
 └───────────────────┬─────────────────────────┘
                     │ contratos (interfaces)
     ┌───────────────┼───────────────┬───────────────┐
@@ -49,8 +54,8 @@ La consecuencia práctica más linda: como el estado vive en signals a nivel roo
 ## 2. Estructura de carpetas
 
 > **Este árbol es el diseño original**, con cuatro themes de ejemplo. Varios nombres cambiaron al
-> implementarlo: el estado de los hilos vive en `core/domain/thread-lane.ts` y en un servicio por
-> demo (`core/services/*-demo.service.ts`), no en un `thread-monitor.service.ts`; los contratos
+> implementarlo: lo que hace cada worker vive en un servicio por demo
+> (`core/services/*-demo.service.ts`), no en un `thread-monitor.service.ts`; los contratos
 > que existen son los de `ui-contracts/` (botón, card, code-block, thread-visualizer); y los
 > tokens son SCSS (`theming/styles/_tokens-contract.scss`), no un `design-tokens.ts`. El árbol
 > real de hoy está en el README y, para el juego, en la §12.
@@ -61,7 +66,7 @@ src/app/
 │   ├── domain/
 │   │   ├── examples/
 │   │   │   ├── example.model.ts        # metadata de un ejemplo
-│   │   │   └── examples.registry.ts     # los 10, sin componentes de UI
+│   │   │   └── examples.registry.ts     # la metadata de todos, sin componentes de UI
 │   │   └── workers/                     # .worker.ts compartidos por TODOS
 │   │       ├── counter.worker.ts
 │   │       ├── heavy-compute.worker.ts
@@ -102,11 +107,11 @@ src/app/
 │   └── brutalist/     (misma forma)
 │
 ├── app.ts                          # host: monta el shell activo
-├── app.routes.ts                   # rutas theme-aware: /:theme/...
+├── app.routes.ts                   # rutas theme-aware: /t/:theme/...
 └── app.config.ts                   # providers root (servicios + theming)
 ```
 
-Regla de oro: **nada dentro de `core/` puede importar nada de `themes/`**. La dependencia va en un solo sentido. Un lint rule (`eslint-plugin-boundaries` o `dependency-cruiser`) lo hace cumplir automáticamente.
+Regla de oro: **nada dentro de `core/` puede importar nada de `themes/`**. La dependencia va en un solo sentido. Lo hace cumplir `npm run lint:boundaries` (dependency-cruiser, `.dependency-cruiser.cjs`), que tampoco deja que `core/` importe de `ui-primitives/` ni que `ui-contracts/` importe de `themes/` o de `ui-primitives/`.
 
 ---
 
@@ -123,10 +128,12 @@ export type Category =
 
 export interface WorkerExample {
   id: string; // '01-setinterval-counter'
-  order: number; // 1..10
+  order: number; // 1..N, sin huecos
   category: Category;
   i18nKey: string; // clave de traducción del título/desc
-  workerFactory?: () => Worker; // el worker real, si aplica
+  demo?: DemoKind; // qué demo dibuja la lección: sin esto sale vacía
+  workerFactory?: () => Worker; // el worker real, si aplica; los niveles traen los suyos
+  sharedWorkerFactory?: () => SharedWorker; // en lugar de workerFactory, si es un SharedWorker
   snippets: Record<string, string>; // el código por archivo, en JavaScript sin framework
 }
 ```
@@ -138,54 +145,29 @@ export const EXAMPLES: WorkerExample[] = [
     id: '01-setinterval-counter',
     order: 1,
     category: 'understanding',
-    i18nKey: 'examples.setinterval',
-    workerFactory: () => new Worker(new URL('../workers/counter.worker', import.meta.url)),
+    i18nKey: 'examples.01-setinterval-counter', // siempre examples.<id>: lo cuida un test
+    demo: 'thread-block',
+    workerFactory: () =>
+      new Worker(new URL('../workers/counter.worker', import.meta.url), { type: 'module' }),
     snippets: {/* ... */},
   },
-  // ... los 10
+  // ... uno por ejemplo
 ];
 ```
 
-### 3.2 El monitor de hilos
+### 3.2 Un servicio por demo
 
-Esta es la pieza más importante para que los 4 themes funcionen sin reescribir lógica. El servicio **emite datos**, no pinta nada. Cada theme dibuja esos datos a su manera (barras diagonales en editorial, celdas duras en brutalist, etc).
+Cada ejemplo enseña algo distinto, así que cada demo lee de su servicio en `core/services/` (`*-demo.service.ts` y `message-exchange.service.ts`), `providedIn: 'root'` y con el estado en signals. El servicio **emite datos**, no pinta nada: el theme los lee y los dibuja.
 
-```ts
-// core/services/thread-monitor.service.ts
-export type ThreadState = 'main' | 'worker' | 'blocked' | 'idle';
-
-export interface ThreadSegment {
-  startMs: number;
-  endMs: number;
-  state: ThreadState;
-}
-
-export interface ThreadLane {
-  id: string; // 'main' | 'timer' | 'worker'
-  label: string;
-  segments: ThreadSegment[];
-}
-
-@Injectable({ providedIn: 'root' })
-export class ThreadMonitorService {
-  private readonly _lanes = signal<ThreadLane[]>([]);
-  readonly lanes = this._lanes.asReadonly();
-  readonly elapsedMs = signal(0);
-
-  push(laneId: string, state: ThreadState) {
-    /* agrega segmento */
-  }
-  reset() {
-    /* ... */
-  }
-}
-```
-
-El contrato `ThreadActivity` (las `lanes`) es la **frontera**. Si mañana sumás un theme nuevo, recibís estos mismos datos.
+El plan original tenía un monitor único para todos, `ThreadMonitorService`; se borró el 2026-07-17 (`5cf52a7`). Los niveles de la historia miden lo suyo en el theme (§12).
 
 ### 3.3 i18n
 
-La app actual usa traducciones caseras. Para 4 themes conviene algo escalable: **Transloco** (signals-friendly, lazy-load de scopes por theme si hiciera falta). El contenido educativo es neutral; solo el _chrome_ de cada theme tiene strings propios.
+Transloco (`@jsverse/transloco`), hoy con un solo idioma. En `public/i18n/es.json` está el contenido de cada ejemplo (`examples`), que leen la página de la lección y las herramientas para agentes de IA (`agent-tools/`). Casi todo lo demás que se lee en pantalla (los guiones de los niveles, la portada, el final, lo que dicen los personajes) es del theme y está en su código.
+
+### 3.4 El paquete `@worker-patterns/core`
+
+Tres piezas son un paquete aparte y sin Angular, `packages/worker-patterns-core/`, con sus propios tests: un pool de workers, un contador en memoria compartida y un RPC tipado. Todavía no está publicado en npm. La app lo usa como un paquete más (el pool en los ejemplos 09 y 10, `isSharedMemorySupported` en el 12 y el tipo `WorkerLike`), así que `npm start`, `npm run build` y `npm test` lo compilan antes.
 
 ---
 
@@ -193,11 +175,11 @@ La app actual usa traducciones caseras. Para 4 themes conviene algo escalable: *
 
 ### 4.1 El contrato `ThemePack`
 
-Un theme es un objeto que dice "acá están mis componentes y mi CSS". Todo lazy.
+Un theme es un objeto que dice "acá están mis componentes", y cada uno baja recién cuando se usa. Sus tokens y sus estilos no van acá: se suman en `src/styles.scss` y bajan siempre.
 
 ```ts
 // theming/theme.types.ts
-export type ThemeId = 'editorial' | 'dev-tool' | 'narrative' | 'brutalist';
+export type ThemeId = string; // la clave del registry: sumar un theme no toca los tipos
 
 export interface ThemePack {
   id: ThemeId;
@@ -211,79 +193,33 @@ export interface ThemePack {
 
   // CSS de librería UI a inyectar SOLO cuando este theme está activo
   stylesheets?: string[]; // urls o paths a hojas de estilo globales
-
-  // providers propios del theme (config de su librería UI)
-  providers?: Provider[];
 }
 ```
 
-Cada theme implementa también los **primitivos** (botón, card, thread-visualizer, code-block). No van en el ThemePack porque se consumen vía contratos + DI, no vía outlet. Ver §5.
+Cada theme trae también sus **primitivos**: en `default`, el botón, el bloque de código y el botón de JavaScript o Angular (`primitives/`). No van en el ThemePack: las pantallas del theme los importan por su clase. Ver §5.
 
 ### 4.2 El `ThemeService`
 
-Responsable de tres cosas: cuál es el theme activo (signal), cargar su shell lazy, e inyectar/quitar el CSS global de su librería UI sin que se pisen entre themes.
+Responsable de dos cosas: cuál es el theme activo (una signal que arranca con lo guardado en `localStorage`) e inyectar/quitar el CSS global de su librería UI sin que se pisen entre themes. El shell lo carga `App` (§4.3).
 
-```ts
-// theming/theme.service.ts
-@Injectable({ providedIn: 'root' })
-export class ThemeService {
-  private readonly registry = inject(THEME_REGISTRY); // Map<ThemeId, ThemePack>
-  readonly activeId = signal<ThemeId>('editorial');
-  readonly active = computed(() => this.registry.get(this.activeId())!);
-
-  private loadedLinks = new Map<ThemeId, HTMLLinkElement[]>();
-
-  async setTheme(id: ThemeId) {
-    const next = this.registry.get(id)!;
-    this.injectStylesheets(next); // carga CSS de la lib del theme
-    this.activeId.set(id);
-    this.purgeOtherStylesheets(id); // saca el CSS de los demás
-    document.documentElement.dataset['theme'] = id; // para tokens
-  }
-
-  private injectStylesheets(pack: ThemePack) {
-    /* crea <link> y los trackea */
-  }
-  private purgeOtherStylesheets(keep: ThemeId) {
-    /* remueve <link> ajenos */
-  }
-}
-```
+Está en `theming/theme.service.ts`. `setTheme(id)` ignora un id que no está en el registry, inyecta las hojas de estilo de ese theme y saca las de los demás, cambia la signal, pone `data-theme` en `<html>` y guarda la elección.
 
 El `data-theme="brutalist"` en `<html>` activa el bloque de tokens correspondiente (ver §6).
 
 ### 4.3 El host que monta el shell
 
-```ts
-// app.ts
-@Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [NgComponentOutlet],
-  template: `
-    @if (shell(); as shellCmp) {
-      <ng-container *ngComponentOutlet="shellCmp" />
-    }
-  `,
-})
-export class App {
-  private theme = inject(ThemeService);
-  shell = signal<Type<unknown> | null>(null);
-
-  constructor() {
-    effect(async () => {
-      const pack = this.theme.active();
-      this.shell.set(await pack.shell()); // re-monta el shell al cambiar theme
-    });
-  }
-}
-```
+`App` (`app.ts`) espera a que baje el shell del theme activo y lo monta con `ngComponentOutlet`. Lo hace adentro de `PendingTasks`, para que Angular no se crea estable antes de tiempo, y antes de montarlo mira que ese theme siga siendo el activo: si no, un shell que tarda pisaría al que vino después.
 
 ---
 
 ## 5. Primitivos: un contrato, cuatro caras
 
-El `ThreadVisualizer` es estructuralmente distinto en cada theme (mirá los mockups: poster con barras diagonales vs. grilla de celdas dura). No alcanza con CSS. Solución: **contrato + DI por theme**.
+> **Hoy esto no se usa.** Con un solo theme, las pantallas importan sus primitivos por su clase y
+> ninguna dibuja un `ThreadVisualizer`: la última demo que lo montaba se fue el 2026-12-25 (`e1fd2d2`).
+> Quedaron sin uso el contrato, el token y `DefaultThreadVisualizer`; los tokens `BUTTON` y
+> `CODE_BLOCK` no existen. Si dos themes vuelven a compartir una pantalla, la forma es esta.
+
+El `ThreadVisualizer` es estructuralmente distinto en cada theme (un póster con barras diagonales, una grilla de celdas duras). No alcanza con CSS. Solución: **contrato + DI por theme**.
 
 ```ts
 // ui-contracts/thread-visualizer.contract.ts
@@ -314,16 +250,18 @@ Un componente de layout que quiere mostrar el visualizador lo resuelve por token
 
 ## 6. Tokens semánticos: el puente entre dominio y theme
 
-Los primitivos compartidos (los que sí son iguales en estructura) y los visualizadores leen **tokens semánticos**, nunca colores literales. Cada theme rellena los mismos nombres con sus valores.
+Los primitivos compartidos (los que sí son iguales en estructura) y los visualizadores leen **tokens semánticos**, nunca colores literales. Cada theme rellena los mismos nombres con sus valores. Excepción de hoy: `ui-primitives/clone-cost-chart` usa nombres propios de `default` (`--pp-*` y `--fs-label`); antes de sumar otro theme hay que pasarlos al contrato.
 
 ```scss
-// contrato de tokens (mismos nombres en los 4 themes)
+// theming/styles/_tokens-contract.scss: los mismos nombres en todos los themes, con un gris por defecto
 :root {
   --surface:        ;
   --surface-raised: ;
   --ink:            ;
   --ink-muted:      ;
   --accent:         ;
+  --accent-ink:     ;
+  --worker:         ;
   --thread-main:    ;
   --thread-worker:  ;
   --thread-blocked: ;
@@ -383,28 +321,21 @@ Esto es lo que evita reescribir cuatro veces lo que sí se puede compartir.
 
 ## 7. Aislar 4 librerías UI sin que se pisen
 
-Este es el punto delicado de tu pedido. Tres mecanismos combinados:
+Este es el punto delicado. Cuatro mecanismos:
 
-**a) Cascade layers.** El CSS de cada theme va en su propia capa. Garantiza orden de cascada predecible y que un theme inactivo no gane especificidad.
+**a) Cascade layers.** Hoy no se usan: el reset de `src/styles.scss` va sin capa y le gana a cualquier regla que esté en una, así que los estilos de `default` también van sin capa. Si un theme nuevo las necesita, primero hay que meter el reset en una.
 
-```scss
-// themes/dev-tool/styles/_theme.scss
-@layer theme-dev-tool {
-  /* estilos del shell, primitivos, etc. */
-}
-```
-
-**b) CSS global lazy.** El CSS pesado de una librería (Material, PrimeNG, Taiga) se inyecta como `<link>` solo cuando ese theme se activa, y se remueve al salir (lo hace el `ThemeService`, §4.2). Así nunca hay dos full theme stylesheets vivos a la vez.
+**b) CSS global lazy.** El CSS pesado de una librería (Material, PrimeNG, Taiga) se inyecta como `<link>` solo cuando ese theme se activa, y se remueve al salir (lo hace el `ThemeService`, §4.2). Así nunca hay dos full theme stylesheets vivos a la vez. Hoy ningún theme declara `stylesheets`: queda para cuando uno traiga su librería.
 
 **c) Scoping bajo `[data-theme]`.** Cuando la librería trae CSS global inevitable, se la namespacea bajo el atributo del theme (con la API de theming de la librería, o `@scope`, o prefijado en build). El theme activo es el único cuyo `[data-theme]` matchea `<html>`.
 
-**d) Encapsulación de componentes.** Los componentes Angular usan `ViewEncapsulation.Emulated` (default), así sus estilos no se escapan. El riesgo es solo el CSS _global_ de librerías, que ya cubren a/b/c.
+**d) Encapsulación de componentes.** Los componentes usan `ViewEncapsulation.Emulated` (default), menos las pantallas que dibujan su SVG por código: la portada, el intro, los niveles, la lección y las de prueba van con `None`. Sus estilos son globales y se separan por el prefijo de la clase (`.hm`, `.in`, `.lv`, `.e-` y los demás), que no se puede repetir.
 
 ---
 
 ## 8. Stack sugerido por theme
 
-Compartido por todos: Angular 22 (signals, zoneless, standalone), Transloco (i18n), highlight.js (código), `@fontsource/*` para fuentes self-hosted, Vitest.
+Compartido por todos: Angular 22 (signals, zoneless, standalone), Transloco (i18n), highlight.js (código), fuentes servidas desde el sitio (hoy, `@fontsource-variable/jetbrains-mono`), Vitest. Los cuatro de la tabla se retiraron; `default` usa SCSS puro, GSAP y JetBrains Mono.
 
 | Theme       | Librería UI                                | Animación / extra                                                  | Fuentes                    |
 | ----------- | ------------------------------------------ | ------------------------------------------------------------------ | -------------------------- |
@@ -415,30 +346,7 @@ Compartido por todos: Angular 22 (signals, zoneless, standalone), Transloco (i18
 
 La tabla es deliberadamente heterogénea para probar que la arquitectura aguanta librerías distintas. Si querés bajar complejidad, podés unificar dev-tool y narrative bajo una sola librería; la arquitectura no cambia.
 
-### package.json (mapa de dependencias)
-
-```jsonc
-{
-  "dependencies": {
-    "@angular/core": "^21",
-    "@angular/cdk": "^21",
-    "@ngneat/transloco": "^6",
-    "highlight.js": "^11",
-    "@fontsource/archivo": "^5",
-    "@fontsource/jetbrains-mono": "^5",
-    "@fontsource/fraunces": "^5",
-    "@fontsource/inter": "^5",
-    "@fontsource/space-grotesk": "^5",
-    "@fontsource/space-mono": "^5",
-    "gsap": "^3", // theme editorial
-    "tailwindcss": "^4", // theme editorial
-    "@spartan-ng/ui-core": "latest", // theme dev-tool
-    "@taiga-ui/core": "^4", // theme narrative (o primeng)
-  },
-}
-```
-
-Las dependencias específicas de un theme se importan **solo** dentro de `themes/<id>/`, así el tree-shaking las deja fuera de los chunks de los otros themes.
+La lista de dependencias está en `package.json`. Las específicas de un theme se importan **solo** dentro de `themes/<id>/` (menos la tipografía de `default`, que se importa en `src/styles.scss`), así el tree-shaking las deja fuera de los chunks de los otros themes.
 
 ---
 
@@ -449,9 +357,10 @@ El theme vive en la URL: deep-linkear a un diseño concreto y refrescar mantiene
 ```ts
 // app.routes.ts
 export const routes: Routes = [
-  { path: '', redirectTo: 'editorial', pathMatch: 'full' },
+  // la raíz va al theme guardado; sin uno, a 'default' o, si no está, al primero del registry
+  { path: '', pathMatch: 'full', canActivate: [rootThemeRedirect], children: [] },
   {
-    path: ':theme',
+    path: 't/:theme',
     canActivate: [themeGuard], // valida y setea el ThemeService
     children: [
       { path: '', loadComponent: homeFromActiveTheme },
@@ -459,14 +368,19 @@ export const routes: Routes = [
       { path: 'prueba/:id', loadComponent: trialFromActiveTheme }, // sin `trial`, la portada
     ],
   },
+  { path: '**', redirectTo: '' }, // un link viejo vuelve a entrar por la raíz
 ];
 ```
 
-`/dev-tool/example/01-setinterval-counter` abre el ejemplo 1 con la piel de IDE. Cambiar el selector de theme reescribe el segmento `:theme` y reusa el mismo estado.
+`/t/default/example/01-setinterval-counter` abre el ejemplo 1; una dirección sin `/t/` termina en la portada. Hoy no hay selector de theme: se borró el 2026-11-08, al quedar uno solo (`74836b4`).
+
+Ojo con dos themes de pantallas distintas: el router carga la portada y las lecciones una sola vez por visita, así que al cambiar de theme sin recargar entra el shell nuevo con las pantallas del anterior. Antes de sumar un segundo theme hay que resolverlo en `app.routes.ts` (que cada ruta monte la pantalla de `ThemeService.active()` con `ngComponentOutlet`, como hace `App` con el shell), con su test.
 
 ---
 
-## 10. Plan de implementación (orden sugerido para Claude Desktop)
+## 10. El plan original (hecho el 2026-06-13)
+
+Queda como historia: el código cita sus pasos por número (§10.8 en `theme.guard.ts`, §10.9 en `live-theme-switch.spec.ts`). Los cuatro themes, el `ThreadMonitorService` y el selector se retiraron después.
 
 1. **Andamiaje.** Angular 22 zoneless, Transloco, estructura de carpetas, lint de boundaries (`core` no importa `themes`).
 2. **Dominio primero.** Migrar los 10 workers reales + `examples.registry` + `ThreadMonitorService`. Sin UI todavía: testear con Vitest que un worker emite ticks y el monitor los registra.
@@ -482,10 +396,10 @@ export const routes: Routes = [
 
 ## 11. Riesgos y cómo mitigarlos
 
-- **CSS de librerías que se filtra entre themes** → cascade layers + lazy `<link>` + scoping bajo `[data-theme]` (§7). Si una librería es muy invasiva, aislarla detrás de su propio Custom Element / iframe es el último recurso.
-- **Peso del bundle** → cada theme es un chunk lazy; sus dependencias no entran en los demás. Medir con `source-map-explorer`.
+- **CSS de librerías que se filtra entre themes** → lazy `<link>` + scoping bajo `[data-theme]` (§7). Si una librería es muy invasiva, aislarla detrás de su propio Custom Element / iframe es el último recurso.
+- **Peso del bundle** → cada theme es un chunk lazy; sus dependencias no entran en los demás. El presupuesto de `angular.json` vigila la carga inicial: avisa y, si crece más, el build falla.
 - **Duplicar lógica sin querer** → si te encontrás copiando algo de un theme a otro que no es CSS, probablemente pertenece a `core/` o a un primitivo compartido por tokens.
-- **FOUC al cambiar theme** → precargar las fuentes self-hosted y aplicar `data-theme` antes de montar el shell.
+- **FOUC al cambiar theme** → `App` aplica `data-theme` antes de montar el shell. La fuente no se precarga: viene del CSS global (`src/styles.scss`).
 - **Escala a futuro (4→N themes o builds separados)** → migrar a Nx con `libs/core` compartido y `apps/<theme>`. La frontera dominio/presentación que ya tenés hace que ese salto sea mecánico.
 
 ---
@@ -493,36 +407,53 @@ export const routes: Routes = [
 ## 12. La historia (el juego)
 
 El theme `default` presenta los ejemplos como un curso que se juega, por niveles. Es
-**presentación**: vive entero en `themes/default/story/` y consume el dominio neutral (workers
-reales, `ExampleLayoutController`, progreso de `core/domain/learning`). Adentro repite, en chico,
+**presentación**: vive en `themes/default/` (el juego en `story/`, las lecciones en `example-layout/`
+y el marco en `shell/`) y consume el dominio neutral: los workers reales, el progreso de
+`core/domain/learning` y, en las lecciones, `ExampleLayoutController`. Adentro repite, en chico,
 la misma regla del repo: **la regla se escribe como lógica pura y la pantalla solo la dibuja**.
 
 Cómo se ve ("papel y tinta"): la pantalla es para lo que se juega, y la lista de todo lo que hay
-(`story-list`) vive en un cajón que se abre encima. Desde 1080 px de ancho todas las pantallas tienen la misma
+(`story-list`) vive en un cajón que se abre encima (en angosto, también al pie de la portada). Desde 1080 px de ancho todas las pantallas, menos el final, tienen la misma
 barra (`.pp-bar`): el botón de la lista, el título (o el nombre del sitio, donde no hay) y, a la derecha,
 lo que está a mano; más angosto, el botón va en una barra propia, arriba. La lista tiene cuatro grupos,
 sin candados: los niveles, las cuatro lecciones que alcanzan para usar un worker, las que van más lejos
-y las de consulta. De cada cosa dice cuánto dura y en qué está, de una
-sola manera: hecha, a medias o «te toca esta». Cada nivel es una charla en una escena que
-sigue sola: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
+y las de consulta. De cada cosa dice en qué está, de una sola manera: hecha, a medias o «te toca
+esta». Lo que falta dice cuánto dura (la que toca, «Jugar») y un nivel jugado, sus estrellas.
+
+Cada nivel es una charla en una escena que sigue sola, en tres partes (`level.beats.ts`). Primero te
+pasa: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
 se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede
-hablar el que avisa es un cartel. Al volver, cada toque dice cuánto esperó. Después entra un worker, hace
-la misma caja y main contesta al toque; y al final viene otra y hay que elegir a quién dársela. Debajo,
+hablar el que avisa es un cartel. Después se ve una salida, según el nivel: un worker hace la misma caja
+y main contesta al toque («Main y su malabar», «Lo que no se congela»), un reloj que ya iba en otro hilo
+(«Tic, tac») o la misma caja cortada en pedazos («La fila de main», donde cada toque dice cuánto
+esperó). Y al final viene otra cosa y hay que elegir quién la hace: no siempre es el worker. Debajo,
 dos barras con lo que hizo cada hilo, medido. Las tres estrellas van junto al título, y el código llega al
 terminar, entero y quieto. Los colores nombran cosas: durazno es main, violeta el worker, verde seguir y
-rojo lo que salió mal. Las piezas (tarjeta,
-botón, etiqueta, aviso, casilla) son clases globales `pp-*` de `themes/default/styles/_theme.scss`;
-los dibujos son relleno plano con borde de tinta, sin degradados.
+rojo lo que salió mal. Las piezas (tarjeta, botón, barra, globo, hielo, aviso, casilla) son clases
+globales `pp-*` de `themes/default/styles/_theme.scss`; los dibujos son relleno plano con borde de
+tinta, sin degradados.
+
+En «Lo que no se congela» sale un tercer personaje, el compositor (verde agua), que mueve lo que ya
+está pintado: con CSS, lo que cambia `transform` u `opacity`. No está en la escena sino encima, hecho con HTML (`level-compositor.component.ts`): su manivela
+tiene que girar con main trabado.
+
+El botón «?» les cuelga un cartel de dos o tres palabras a las cosas que se ven, y main cuenta la que
+se toca. Está en la portada, en «Conocé a main» y en los niveles (`story.signs.ts`).
+
+Un nivel terminado se vuelve a jugar con «Otra vez…», y es otra versión, más corta (`encore`, en cada
+guion), que al final se compara con la vez pasada (`level.marks.ts`). Para rever la primera con todo
+ganado: pausa y «Empezar de nuevo».
 
 La portada (`story-home`) también se juega: main hace malabares debajo de una caja que cuelga de una soga
 con un cartel, «no tirar». Quien tira traba la página de verdad: poco más de un segundo la primera vez, y
 hasta dos y medio si después la tiene agarrada. Nada más la traba.
-«Seguir» lleva a lo que falta, al paso donde quedó.
+«Seguir» lleva a lo último que se abrió, si quedó a medias; si no, a lo que falta.
 
 El nivel de entrada («Conocé a main», `story-intro`) no tiene código ni estrellas: es una charla de cinco
 pasos. Cada respuesta hace algo en la escena y, si nadie contesta, la charla sigue sola; espera un solo
-toque, el que se hace con main ocupado. «Tu página» muestra solo lo que main ya hizo: lo demás está en su
-bandeja, una tarjeta por toque. La traba de esta charla es actuada, y un cartel lo dice.
+toque, el que se hace con main ocupado. Si se corta, vuelve al paso donde quedó. «Tu página» muestra solo
+lo que main ya hizo: lo demás está en su bandeja, una tarjeta por toque. La traba de esta charla es
+actuada, y un cartel lo dice.
 
 El final (`story-finale`) llega con las doce estrellas: lo que hizo quien jugó, en números; una cosa más,
 donde main se traba de verdad copiando miles de cositas para el worker (se mide en el aparato, con tope de
@@ -555,23 +486,34 @@ themes/default/story/
 ├── story.tally.ts           # los toques y las trabas de verdad de toda la partida
 ├── story.home.ts            # la portada: cómo saluda main, la soga y el encuadre
 ├── story.finale.ts          # el final: cómo se cuenta lo que hiciste
+├── story.build.ts           # «Armá tu primer worker»: las cinco tiras y su orden
+├── story.signs.ts           # los carteles del «?»: qué cuenta main de cada cosa y dónde entra cada uno
 ├── story.taps.ts            # tus toques, lo que esperó cada uno y las dos barras de hilos
 ├── story.pace.ts            # el ritmo de la charla, con una pausa que le para el reloj
 ├── story.music.logic.ts     # la música como partitura
 │      └─ todo lo de arriba: sin Angular ni DOM, con su `*.spec.ts` sin TestBed
+├── story.pictures.ts        # el dibujito de cada nivel y lección en la lista
+├── story.audio.ts           # toca la partitura con Web Audio, y los efectos
+├── story.wait.ts            # lo que se juega espera mientras nadie lo ve
+├── photo/                   # la foto que trae la caja: como vino y como queda
 ├── intro/                   # «Conocé a main»
 │   ├── intro.script.ts      # qué se dice y qué pasa; se lee como una obra
+│   ├── intro.steps.ts       # el nombre de cada paso y por cuál se sigue
 │   ├── intro.desk.ts        # la bandeja: qué espera, qué está haciendo y qué muestra la página
 │   ├── intro.play.ts        # el motor: espera, repite, pausa y retoma
 │   ├── intro.props.ts       # lo que se agrega al dibujo: el ovillo, la hoja, las tarjetas, el sello
 │   └── intro-page.component.ts # «tu página»: el corazón y el campo
 ├── level/                   # un nivel con guion
 │   ├── level.play.ts        # el motor: la charla, las rondas y el trabajo de verdad
-│   ├── level.beats.ts       # lo que tienen en común: te pasa, se arregla, elegís
+│   ├── level.beats.ts       # lo que tienen en común: te pasa, se arregla, elegís, y otra vuelta
 │   ├── level.<nivel>.ts     # el guion de cada uno; se lee como una obra
-│   ├── level.words|code|parts.ts # las palabras que se explican, el código y la ayuda
-│   └── level-*.component.ts # «tu página», las barras, el código, la ayuda: solo dibujan
+│   ├── level.words.ts       # las palabras que se explican al tocarlas
+│   ├── level.code.ts        # el código de cada nivel, contado por quien lo hace
+│   ├── level.slices.ts      # la caja en pedazos: qué corte alcanza
+│   ├── level.marks.ts       # cómo salió, al lado de la vez pasada
+│   └── level-*.component.ts # «tu página», las barras, el código, el compositor: solo dibujan
 ├── story-progress.service.ts# signals + localStorage sobre todo eso; arma la lista
+├── story-tally.service.ts   # cuenta los toques y las trabas mientras se juega
 ├── trial/                   # las pantallas de prueba (`/prueba/:id`)
 │   ├── six.deal.ts          # «Seis cajas»: qué cajas vienen y qué pasa con cada una en cada lugar
 │   ├── six.play.ts          # el motor: una vuelta entera, sin dibujar ni medir
@@ -579,7 +521,7 @@ themes/default/story/
 │   ├── six.stage.ts         # las dos piezas (una escena cada una) y lo que va de una a la otra
 │   ├── minute.desk.ts       # «Un minuto»: las tarjetas de la mesa y qué muestra la página con cada una
 │   ├── minute.play.ts       # el motor: qué viene después, sin dibujar ni medir
-│   ├── minute.works.ts      # quién cuenta de verdad: un worker, y al final main
+│   ├── minute.works.ts      # quién arregla las fotos de verdad: un worker, y al final main
 │   └── minute.stage.ts      # las manos, las tarjetas que van y vienen, y el cuarto de main
 ├── scene/                   # el motor de la escena (SVG + GSAP + resortes): solo actúa
 └── story-*.component.ts     # portada, lista, intro, nivel, final: solo dibujan
@@ -597,8 +539,10 @@ Cómo se reparten las responsabilidades en un nivel:
 
 Reglas del juego que son tests, no prosa:
 
-- Nada está bloqueado. «Seguir» va siempre a algo que falta: primero lo nuevo, después las estrellas
-  sueltas y, sin ninguna suelta, el final (`story.next-step.spec.ts`).
+- Nada está bloqueado. «Seguir» va siempre a algo que falta. Desde la portada, primero a lo último que se
+  abrió, si quedó a medias. Desde un nivel: los niveles que faltan, después las estrellas sueltas, después
+  el final y recién ahí las lecciones. Desde una lección, otra lección, y primero las cuatro que alcanzan
+  (`story.next-step.spec.ts`).
 - Algo queda hecho por hacerlo, no por abrirlo: abrirlo lo deja a medias
   (`story-progress.service.spec.ts`).
 - Todos los niveles con guion dan las mismas tres estrellas: lo viste, lo arreglaste y sabés cuándo
@@ -608,17 +552,17 @@ Reglas del juego que son tests, no prosa:
 - El guardado se lee sin confiar: uno roto, viejo o editado a mano arranca de cero y lo que no se
   reconoce se descarta (`story.save.spec.ts`), igual que el progreso neutral.
 
-Sumar un nivel con escena: su guion en `level/` (y en `LEVEL_SCRIPTS`), su código en `level.code.ts`,
-su entrada en `LEVELS` (`story.levels.ts`), su dibujo en `story.pictures.ts` y sus metas en `GOALS`
-(`story.stars.ts`). La lista, el progreso y las estrellas lo toman solos.
+Sumar un nivel con escena es su entrada en `LEVELS`, con su nombre en `SceneId` (`story.levels.ts`).
+Con eso, TypeScript reclama lo demás: su guion, con sus dos vueltas, en `level/` y en `LEVEL_SCRIPTS`; su
+código en `LEVEL_CODE` (`level.code.ts`); sus metas en `GOALS` (`story.stars.ts`); su marca en `MARKS`
+(`level.marks.ts`), y sus carteles en `LEVEL_THINGS` (`story.signs.ts`). Lo que no reclama nadie: su dibujo
+en `story.pictures.ts`, y qué lo da por hecho; sin eso queda «a medias» aunque tenga las tres estrellas.
+Si es propio, como el prólogo, es su entrada en `OWN` (`story-progress.service.ts`); si es un ejemplo del
+registry, que uno de los caminos de sus metas se llame como su camino `pattern` de
+`core/domain/learning/missions.ts`. La lista y las estrellas lo toman solos, y los tests de niveles,
+guiones, marcas y estrellas piden su caso.
 
 Una pantalla de prueba vive en `trial/` y se abre sólo con su dirección (`/t/default/prueba/seis-cajas`,
-`/t/default/prueba/un-minuto`). Baja su código aparte, no guarda nada y lo que se toca ahí no cuenta para el final (`isStory` en
-`story.tally.ts`). Es para decidir jugándola: si se queda, pasa a ser parte del juego; si no, se borra
-la carpeta.
-
----
-
-## TL;DR para pasarle a Claude Desktop
-
-Construí una app Angular 22 única donde: (1) un núcleo neutral contiene los workers, el registry de ejemplos y el `ThreadMonitorService` con estado en signals root; (2) un motor de theming carga themes lazy y swapea el CSS de su librería UI sin pisarse, usando cascade layers + `[data-theme]`; (3) cuatro themes implementan shell, layouts y primitivos vía contratos + DI, leyendo tokens semánticos; (4) el theme vive en la ruta y se puede cambiar en runtime sin reiniciar el estado. Empezá por el dominio, después el theme brutalist (sin librería), después uno con librería para validar el aislamiento, y replicá.
+`/t/default/prueba/un-minuto`). Baja su código aparte, no guarda más que la preferencia de sonido, y lo que se toca ahí no cuenta para el final (`isStory` en
+`story.tally.ts`). Es para decidir jugándola: si se queda, pasa a ser parte del juego; si no, se borran
+la carpeta y la línea `trial` de `default.theme.ts`.
