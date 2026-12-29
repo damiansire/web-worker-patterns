@@ -19,6 +19,7 @@ import { ThemeService } from '../../../theming/theme.service';
 import { AskButton } from './ask-button.component';
 import { IntroPage } from './intro/intro-page.component';
 import { EMPTY_DESK, keyCard } from './intro/intro.desk';
+import { handFor } from './intro/intro.hand';
 import { IntroPlay, Line } from './intro/intro.play';
 import { createProps, IntroProps } from './intro/intro.props';
 import { tellIntro } from './intro/intro.script';
@@ -27,8 +28,10 @@ import { INSETS, placeOver, View, viewFor } from './level/level.layout';
 import { Piece, pieces } from './level/level.words';
 import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
+import { StoryHand } from './story-hand.component';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
+import type { Gesture } from './story.hand';
 import { findLevel, INTRO_ID, INTRO_STEP_IDS, IntroStepId } from './story.levels';
 import { INTRO_THINGS, newIn, tells, ThingId } from './story.signs';
 import { underList, waitsUnseen } from './story.wait';
@@ -53,7 +56,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-intro',
-  imports: [AskButton, NgTemplateOutlet, RouterLink, IntroPage, StorySigns],
+  imports: [AskButton, NgTemplateOutlet, RouterLink, IntroPage, StoryHand, StorySigns],
   host: { '(document:keydown)': 'onKey($event)' },
   template: `
     <article
@@ -174,6 +177,21 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
               <div #scene class="jh-scene" aria-hidden="true"></div>
             </div>
           </div>
+          @if (hand(); as at) {
+            <default-story-hand
+              class="lv-hand"
+              [gesture]="at.gesture"
+              [style.--x]="at.x"
+              [style.--y]="at.y"
+              [style.--turn]="(at.turn ?? 0) + 'deg'"
+              [style.--dx]="at.far?.x"
+              [style.--dy]="at.far?.y"
+            >
+              @if (at.far) {
+                <i class="in-ghost"></i>
+              }
+            </default-story-hand>
+          }
           @if (!play()?.page()) {
             <ng-container [ngTemplateOutlet]="slowly" />
           }
@@ -188,7 +206,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
             [likes]="desk().likes"
             [typed]="desk().typed"
             [iced]="play()?.iced() ?? false"
-            [pointing]="play()?.pointing() ?? false"
+            [hand]="handOnPage()"
             [attr.inert]="behind()"
             (loved)="play()?.drop({ kind: 'heart' })"
             (poked)="play()?.drop({ kind: 'poke' }, $event)"
@@ -348,6 +366,16 @@ export class StoryIntroComponent {
     return line ? (line.who === 'note' ? line.text : `main: ${line.text}`) : '';
   });
   protected readonly talking = signal<'main' | null>(null);
+  /** It is the player's turn: a hand does it in the room, or on the page if it is done there. */
+  protected readonly hand = computed(() => {
+    const reply = this.asking() ? null : this.play()?.reply();
+    return reply ? handFor(reply.id, this.view()) : null;
+  });
+  protected readonly handOnPage = computed<Gesture | null>(() => {
+    const play = this.asking() ? null : this.play();
+    if (play?.pointing()) return 'tap';
+    return play?.reply()?.id === 'five' ? 'taps' : null;
+  });
   protected readonly slow = computed(() => (this.play()?.slow() ? SLOW[this.step()] : null));
   /** What is being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);

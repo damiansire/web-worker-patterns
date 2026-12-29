@@ -42,10 +42,12 @@ import { MAIN_AT } from './scene/scene.art';
 import { Box } from './scene/scene.box';
 import { cutLines, cutWidth } from './scene/scene.cut';
 import { SetName, SETS } from './scene/scene.sets';
+import { StoryHand } from './story-hand.component';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
 import type { Mark } from './story.save';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
+import { handFor } from './story.hand';
 import { Level, ScriptedScene } from './story.levels';
 import { LEVEL_THINGS, tells, ThingId } from './story.signs';
 import { GOALS, countStars, StarId, starsTell } from './story.stars';
@@ -94,6 +96,7 @@ const NAMES = 3;
     LevelFace,
     LevelPage,
     LevelStar,
+    StoryHand,
     StorySigns,
   ],
   host: { '(document:keydown.escape)': 'escape()' },
@@ -245,6 +248,14 @@ const NAMES = 3;
               [cranks]="play()?.cranks() ?? false"
               [talking]="talking() === 'compositor'"
               [class.is-paused]="play()?.paused()"
+            />
+          }
+          @if (hand(); as at) {
+            <default-story-hand
+              class="lv-hand"
+              [gesture]="at.gesture"
+              [style.--x]="at.x"
+              [style.--y]="at.y"
             />
           }
           <!-- With a finger or a mouse, main himself is touched. This is for the keyboard. -->
@@ -466,6 +477,11 @@ export class StoryStageComponent {
   private readonly choices = computed(() => this.play()?.choices() ?? []);
   protected readonly buttons = computed(() => this.choices().filter((c) => !c.thing));
   protected readonly picks = computed(() => this.choices().filter((c) => c.thing));
+  /** With one single thing to do, and that one in the room, a hand shows it. */
+  protected readonly hand = computed(() => {
+    const [only, another] = this.asking() ? [] : this.choices();
+    return only && !another ? handFor(only.id, this.sceneSet()) : null;
+  });
 
   /** The word being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);

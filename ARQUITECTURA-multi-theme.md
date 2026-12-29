@@ -510,6 +510,7 @@ themes/default/story/
 ├── story.finale.ts          # lo que dice main al terminar, con los números de quien jugó
 ├── story.build.ts           # «Armá tu primer worker»: las cinco tiras y su orden
 ├── story.signs.ts           # los carteles del «?»: qué cuenta main de cada cosa y dónde entra cada uno
+├── story.hand.ts            # la mano que muestra el gesto cuando te toca: sobre qué, y qué hace
 ├── story.taps.ts            # tus toques, lo que esperó cada uno y las dos barras de hilos
 ├── story.pace.ts            # el ritmo de la charla, con una pausa que le para el reloj
 ├── story.music.logic.ts     # la música como partitura
