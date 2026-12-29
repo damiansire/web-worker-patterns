@@ -1,4 +1,12 @@
 import { computed, signal } from '@angular/core';
+import type { Call } from '../scene/scene';
+import {
+  createCalls,
+  THINK_OF_THE_BOX,
+  THINKING_MS,
+  TRAVEL_NUDGES,
+  wayToCall,
+} from '../story.nudge';
 import { createPace } from '../story.pace';
 import type { Round } from '../story.save';
 import { comesBack, dealFor, fateOf, Given, Job, Place, scoreOf, Slot } from './six.deal';
@@ -41,6 +49,8 @@ export interface SixScene {
   land(job: Job): Promise<void>;
   /** Main waits for the player: to give that box to somebody, or to try the page. */
   yourTurn(what: 'box' | 'button' | null): void;
+  /** They take long: main calls them. */
+  callThem(how: Call): void;
   /**
    * Somebody did. How many boxes went well, from 0 to 1: that is how big the party is. Main `jumps`
    * only if he is not saying anything: his words are right over his crown.
@@ -106,6 +116,15 @@ export class SixPlay {
   readonly paused = signal(false);
 
   private pace = createPace();
+  private readonly calls = createCalls<Line>({
+    line: this.line,
+    call: (text, n) => {
+      this.say(text);
+      this.scene.callThem(wayToCall(text, n));
+    },
+    // With somebody still at the box before, there is something to look at.
+    can: () => !this.pending.size,
+  });
   /** Each round is a life: what was left of the previous one doesn't go on. */
   private life = 0;
   private places = new Map<number, Place[]>();
@@ -161,17 +180,25 @@ export class SixPlay {
   pause(): void {
     this.paused.set(true);
     this.pace.pause();
+    this.calls.pause();
   }
 
   /** With `again`, the line that was being read gets all its time back. */
   resume(again = false): void {
     this.paused.set(false);
     this.pace.resume(again);
+    this.calls.resume();
   }
 
   stop(): void {
     this.life++;
     this.pace.stop();
+    this.calls.stop();
+  }
+
+  /** The player did something, even if it wasn't what he waits for: he doesn't call them yet. */
+  stir(): void {
+    this.calls.stir();
   }
 
   /** `dared`: whoever plays said that they already know. */
@@ -214,8 +241,10 @@ export class SixPlay {
       if (gone()) return;
       this.phase.set('choose');
       this.scene.yourTurn('box');
+      this.calls.start([THINK_OF_THE_BOX], THINKING_MS);
       const place = await new Promise<Place>((chosen) => (this.choose = chosen));
       if (gone()) return;
+      this.calls.stop();
       this.scene.yourTurn(null);
       this.phase.set('moving');
       this.line.set(null);
@@ -229,8 +258,10 @@ export class SixPlay {
     this.say(words.READY);
     this.scene.yourTurn('button');
     // It is the prize, and it is the player's: nobody presses it for them.
+    this.calls.start(TRAVEL_NUDGES);
     await new Promise<void>((done) => (this.pressed = done));
     if (gone()) return;
+    this.calls.stop();
     this.phase.set('party');
     this.scene.yourTurn(null);
     this.line.set(null);

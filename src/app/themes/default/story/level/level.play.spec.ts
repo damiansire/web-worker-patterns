@@ -6,6 +6,7 @@ import {
 } from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
+import { NUDGE_MS, THINK_IT_OVER } from '../story.nudge';
 import { roundText } from '../story.taps';
 import { AGAIN, LevelPlay, PlayHost } from './level.play';
 
@@ -338,6 +339,59 @@ describe('LevelPlay', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(answer).toBe('knock');
     expect(play.idle).toBe(false);
+  });
+
+  it('si tardás con lo único que hay para hacer, main te llama; con una pregunta te deja pensar', async () => {
+    const { play } = playWith();
+    const nudges = ['Toc, toc.', 'Sin apuro.'] as const;
+    const said: string[] = [];
+    /** Everything he says in five minutes. */
+    const listen = async () => {
+      said.length = 0;
+      for (let s = 0; s < 300; s++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        const text = play.line()!.text;
+        if (said.at(-1) !== text) said.push(text);
+      }
+    };
+    play.show('main', 'Golpeá la puerta.');
+    void play.ask({ id: 'knock', label: 'Golpear', nudges });
+    await listen();
+    const asked = 'Golpeá la puerta.';
+    expect(said).toEqual([asked, 'Toc, toc.', asked, 'Sin apuro.', asked]);
+    play.choose('knock');
+
+    const question = '¿Quién la hace?';
+    play.show('main', question);
+    void play.ask({ id: 'main', label: 'Main' }, { id: 'worker', label: 'Un worker' });
+    await listen();
+    expect(said).toEqual([question, THINK_IT_OVER, question]);
+    play.choose('main');
+
+    // There is nothing to think about here.
+    play.show('main', '¿Probamos otra vez?');
+    void play.ask(AGAIN, { id: 'skip', label: 'Seguir' });
+    await listen();
+    expect(said).toEqual(['¿Probamos otra vez?']);
+    play.choose('skip');
+
+    // Reading the code at the side is not being away.
+    play.show('main', asked);
+    void play.ask({ id: 'knock', label: 'Golpear', nudges });
+    play.elsewhere = true;
+    await listen();
+    expect(said).toEqual([asked]);
+  });
+
+  it('contestar mientras te llama no deja su llamada en el globo', async () => {
+    const { play } = playWith();
+    play.show('main', 'Golpeá la puerta.');
+    void play.ask({ id: 'knock', label: 'Golpear', nudges: ['Toc, toc.', 'Sin apuro.'] });
+    await vi.advanceTimersByTimeAsync(NUDGE_MS[0]);
+    expect(play.line()?.text).toBe('Toc, toc.');
+    play.choose('knock');
+    play.show('worker', '¡Voy!');
+    expect(play.before()?.text).toBe('Golpeá la puerta.');
   });
 
   it('main te espera cuando pregunta y mientras el worker trabaja; después de la última línea, no', async () => {

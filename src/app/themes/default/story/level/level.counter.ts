@@ -1,4 +1,5 @@
 import type { Picture } from '../../../../core/domain/workers/photo.pictures';
+import { BOX_NUDGES } from '../story.nudge';
 import { album, LevelScript, LONG_MS, theBoxFalls, tryAnother } from './level.beats';
 import { MARKS } from './level.marks';
 import type { Choice, LevelPlay } from './level.play';
@@ -32,6 +33,7 @@ export function counter(): LevelScript {
       const work = await theBoxFalls(play, {
         job: photo(0),
         ask: 'Soltame la caja y mirá mis luces.',
+        nudges: BOX_NUDGES.counter,
         ready: 'Arrancamos los dos… ¡y ahí va!',
         note: 'Main está ocupado. ¿Qué luces siguen?',
         before: async () => {

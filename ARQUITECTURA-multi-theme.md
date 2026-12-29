@@ -424,7 +424,9 @@ Los cuatro niveles con guion son una charla en una escena, en tres partes (`leve
 hasta que te toca: ahí el nivel te espera sin límite, y nadie aprieta por vos. Si hay una sola cosa para
 hacer, una mano muestra el gesto sobre la cosa misma (`story.hand.ts`); si hay que elegir no está, porque
 estaría contestando. Mientras tanto main sigue vivo: mira lo que falta, silba, revolea la corona
-(`scene/scene.idle.ts`).
+(`scene/scene.idle.ts`). Y si pasa un buen rato sin que hagas nada te llama, golpeando el vidrio de la
+pantalla, y bastante después te dice que no hay apuro (`story.nudge.ts`): dos veces como mucho. Si hay que
+elegir te deja pensar, y recién después te dice que lo pienses con calma.
 
 Primero te pasa: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
 se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede
@@ -516,6 +518,7 @@ themes/default/story/
 ├── story.build.ts           # «Armá tu primer worker»: las cinco tiras y su orden
 ├── story.signs.ts           # los carteles del «?»: qué cuenta main de cada cosa y dónde entra cada uno
 ├── story.hand.ts            # la mano que muestra el gesto cuando te toca: sobre qué, y qué hace
+├── story.nudge.ts           # lo que dice main si tardás, y cuándo; nunca aprieta por vos
 ├── story.taps.ts            # tus toques, lo que esperó cada uno y las dos barras de hilos
 ├── story.pace.ts            # el ritmo de la charla, con una pausa que le para el reloj
 ├── story.music.logic.ts     # la música como partitura

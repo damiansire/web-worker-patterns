@@ -99,7 +99,7 @@ const NAMES = 3;
     StoryHand,
     StorySigns,
   ],
-  host: { '(document:keydown.escape)': 'escape()' },
+  host: { '(document:keydown.escape)': 'escape()', '(document:keydown)': 'play()?.stir()' },
   template: `
     <article
       #root
@@ -183,7 +183,7 @@ const NAMES = 3;
         />
       </ng-template>
 
-      <div #set class="lv-set">
+      <div #set class="lv-set" (pointerdown)="play()?.stir()">
         <!-- The talk: what is said, next to whoever says it. -->
         <section
           class="lv-talk"
@@ -619,6 +619,10 @@ export class StoryStageComponent {
       if (!this.play()?.paused()) untracked(() => this.away.set(false));
     });
     effect(() => this.hush());
+    effect(() => {
+      const play = this.play();
+      if (play) play.elsewhere = this.code();
+    });
     // Main looks at whoever is under the page: he is at his feet.
     effect(() => {
       const at = this.line()?.who === 'compositor' ? COMPOSITOR_AT : null;

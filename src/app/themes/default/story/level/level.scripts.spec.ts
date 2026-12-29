@@ -84,6 +84,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   let musicCuts = 0;
   const lines: Line[] = [];
   const asked: string[][] = [];
+  /** What was the only thing to do, and main had nothing to say if you took long. */
+  const speechless: string[] = [];
   const won: StarId[] = [];
   const events: string[] = [];
   /** What the workers were asked to do. */
@@ -259,6 +261,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     if (ids.length) {
       asked.push(ids);
       events.push(`ask ${ids.join('/')}`);
+      if (ids.length === 1 && !play.told() && !play.choices()[0].nudges) speechless.push(ids[0]);
       if (ids.length === 1) play.choose(ids[0]);
       else if (ids.includes('skip')) play.choose(player.gaveUp ? 'skip' : 'again');
       else if (ids.every(Number)) play.choose(cuts.length > 1 ? cuts.shift()! : cuts[0]);
@@ -281,6 +284,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     lines,
     texts: lines.map((l) => l.text),
     asked,
+    speechless,
     won,
     events,
     orders,
@@ -320,7 +324,8 @@ describe('los guiones de los niveles', () => {
   it.each(SCENES)(
     '%s: te espera para soltar la caja, para llamar al worker y para elegir, y nada más',
     async (id) => {
-      const { asked } = await playThrough(id);
+      const { asked, speechless } = await playThrough(id);
+      expect(speechless).toEqual([]);
       const waits = asked.map((ids) => ids.length > 1 || ids[0]);
       const YOURS: Record<ScriptedScene, (string | true)[]> = {
         prologue: ['drop', 'knock', true, 'again'],

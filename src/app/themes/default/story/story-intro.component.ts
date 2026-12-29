@@ -128,7 +128,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
         />
       </ng-template>
 
-      <div #set class="lv-set">
+      <div #set class="lv-set" (pointerdown)="play()?.stir()">
         <section
           class="lv-talk"
           aria-label="La charla"
@@ -511,6 +511,7 @@ export class StoryIntroComponent {
 
   /** Typing goes to the field of the page, wherever the focus is. */
   protected onKey(event: KeyboardEvent): void {
+    this.play()?.stir();
     // With the list of levels over the screen, no key is for what is under it.
     if (this.setEl().nativeElement.closest('[inert]')) return;
     if (event.key === 'Escape') {

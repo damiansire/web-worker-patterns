@@ -35,6 +35,7 @@ function rehearse({ workMs = 1600, breaks = false } = {}) {
     refuse: seen('refuse', 700),
     land: seen('land', 400),
     yourTurn: vi.fn(),
+    callThem: vi.fn(),
     cheer: vi.fn(),
     dress: vi.fn(),
   } satisfies SixScene;
@@ -267,9 +268,24 @@ describe('a round of "Seis cajas"', () => {
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(play.phase()).toBe('choose');
     expect(scene.yourTurn).toHaveBeenCalledExactlyOnceWith('box');
+    // He only said once that there is no hurry, and the question is back.
+    expect(scene.callThem.mock.calls).toEqual([['jump']]);
+    expect(play.line()?.text).toBe(FIRST_LINE);
     play.give('main');
     await vi.advanceTimersByTimeAsync(0);
     expect(scene.yourTurn).toHaveBeenLastCalledWith(null);
+  });
+
+  it('under the list of levels he doesn’t call anybody', async () => {
+    const { play, scene } = rehearse();
+    void play.start();
+    await vi.advanceTimersByTimeAsync(5000);
+    play.pause();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(scene.callThem).not.toHaveBeenCalled();
+    play.resume(true);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(scene.callThem).toHaveBeenCalledExactlyOnceWith('jump');
   });
 
   it('the prize waits for whoever won it: nobody presses the button for them', async () => {
@@ -280,6 +296,8 @@ describe('a round of "Seis cajas"', () => {
     expect(play.phase()).toBe('ready');
     expect(play.line()?.text).toBe(READY);
     expect(scene.cheer).not.toHaveBeenCalled();
+    // Main called twice meanwhile, and that was all.
+    expect(scene.callThem.mock.calls).toEqual([['knock'], ['play']]);
 
     play.press();
     await vi.advanceTimersByTimeAsync(0);

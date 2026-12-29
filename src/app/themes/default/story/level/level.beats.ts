@@ -1,5 +1,6 @@
 import { Picture, PICTURES } from '../../../../core/domain/workers/photo.pictures';
 import type { Helper } from '../scene/scene';
+import { DOOR_NUDGES, Nudges } from '../story.nudge';
 import type { Mark } from '../story.save';
 import type { Marks } from './level.marks';
 import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.play';
@@ -115,7 +116,8 @@ export async function theBoxFalls(
   {
     job,
     ask,
-    choices = [DROP],
+    nudges,
+    choices = [{ ...DROP, nudges }],
     ready = '¡Ahí va! Prepará el dedo.',
     note,
     before,
@@ -124,6 +126,8 @@ export async function theBoxFalls(
   }: {
     job: Job;
     ask: string;
+    /** What he says if you take long to let it go. */
+    nudges?: Nudges;
     /** Any of them lets the box go. */
     choices?: readonly Choice[];
     ready?: string;
@@ -150,7 +154,13 @@ export async function theBoxFalls(
 export async function callTheWorker(play: LevelPlay, ask: string): Promise<void> {
   play.show('main', ask);
   play.scene.invite(true);
-  await play.ask({ id: 'knock', label: 'Golpear la puerta', icon: 'door', who: 'worker' });
+  await play.ask({
+    id: 'knock',
+    label: 'Golpear la puerta',
+    icon: 'door',
+    who: 'worker',
+    nudges: DOOR_NUDGES,
+  });
   play.scene.knock();
   play.scene.invite(false);
   await play.wait(450);

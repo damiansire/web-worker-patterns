@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import type { View } from '../level/level.layout';
-import { createScene, Scene, SceneCue } from '../scene/scene';
+import { Call, createScene, Scene, SceneCue } from '../scene/scene';
 import { svgEl } from '../scene/scene.svg';
 import { boxOf, drawJob, mouthSvg, paintJob, pipeSvg, sizeOf } from './six.art';
 import { Job, Place, Slot, TRAITS } from './six.deal';
@@ -722,6 +722,10 @@ export class SixStage implements SixScene {
     // At the box he already looks, wherever it goes (`look`).
     if (what === 'button') this.main.listen('ear', this.holeOf('button'));
     else this.main.listen(what && 'close');
+  }
+
+  callThem(how: Call): void {
+    this.main.callYou(how);
   }
 
   /** Whoever has something else to do at the party. */

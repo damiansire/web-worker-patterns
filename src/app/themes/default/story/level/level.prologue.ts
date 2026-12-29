@@ -1,4 +1,5 @@
 import type { Picture } from '../../../../core/domain/workers/photo.pictures';
+import { BOX_NUDGES } from '../story.nudge';
 import { comparedToMain, secs, times } from '../story.taps';
 import {
   album,
@@ -45,6 +46,7 @@ export function prologue(): LevelScript {
       const work = await theBoxFalls(play, {
         job: photo(0),
         ask: 'Arreglar esta foto es pesado. Soltame la caja y tocame.',
+        nudges: BOX_NUDGES.prologue,
         note: 'Main está ocupado y la página no contesta. ¡Tocalo!',
         silent: !again,
         again,
