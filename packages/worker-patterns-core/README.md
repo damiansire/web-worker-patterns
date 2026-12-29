@@ -204,7 +204,7 @@ siempre consume una version fresca.
 ## Alcance real (honesto)
 
 - Extraccion de codigo REAL y funcionando, agnostica de framework, con tests
-  propios (42 tests, `vitest`, sin `TestBed`, sin DOM), mas un type-check
+  propios (`vitest`, sin `TestBed`, sin DOM), mas un type-check
   de los tests y de los ejemplos de este README.
 - La app Angular consume este paquete (workspace `packages/*`, resuelto via
   `node_modules/@worker-patterns/core`) desde `WorkerPoolDemoService` y
