@@ -447,13 +447,15 @@ tiene que girar con main trabado.
 El botón «?» les cuelga un cartel de dos o tres palabras a las cosas que se ven, y main cuenta la que
 se toca. Está en la portada, en «Conocé a main» y en los niveles (`story.signs.ts`).
 
-La última estrella de cada nivel es para quien acierta a la primera. Errar no cierra nada: se ve qué
-pasa, se vuelve a preguntar y el nivel termina igual, y main guarda la estrella para **la revancha**
-(`rematch`, en cada guion): otra caja, una sola respuesta, a un toque del final y las veces que haga falta.
+Las estrellas se ganan resolviendo, no mirando: la última pregunta del nivel, a la primera, y la difícil
+(`story.stars.ts`). Soltar la caja, los cortes y la apuesta no valen ninguna. Errar no cierra nada: se ve
+qué pasa, se vuelve a preguntar y se sigue igual, y main guarda la estrella para **la revancha**
+(`rematch`), otra caja a un toque.
 
-Un nivel terminado se vuelve a jugar con «Otra vez…», y es otra versión, más corta (`encore`, en cada
-guion), que al final se compara con la vez pasada (`level.marks.ts`). Para rever la primera con todo
-ganado: pausa y «Empezar de nuevo».
+**La difícil** (`hard`, en cada guion) es otra vuelta, más corta: la misma idea donde hay que pensarla.
+Se elige una sola vez, y da la estrella si no había nada mejor, por lo que se eligió y no por el reloj.
+Ya ganada, se vuelve a jugar con «Otra vez…» y se compara con la vez pasada (`level.marks.ts`). Para
+rever la primera vuelta con todo ganado: pausa y «Empezar de nuevo».
 
 La portada (`story-home`) le habla a cualquiera: pregunta si viste trabarse una página y dice que es por
 main, que está al lado y contesta. Ni ella, ni «Un minuto», ni el primer minuto de «Conocé a main» nombran
@@ -540,7 +542,7 @@ themes/default/story/
 │   └── intro-page.component.ts # «tu página»: el corazón y el campo
 ├── level/                   # un nivel con guion
 │   ├── level.play.ts        # el motor: la charla, las rondas y el trabajo de verdad
-│   ├── level.beats.ts       # lo que tienen en común: te pasa, se arregla, elegís, la revancha y otra vuelta
+│   ├── level.beats.ts       # lo que tienen en común: te pasa, se arregla, elegís, la revancha y la difícil
 │   ├── level.<nivel>.ts     # el guion de cada uno; se lee como una obra
 │   ├── level.words.ts       # las palabras que se explican al tocarlas
 │   ├── level.code.ts        # el código de cada nivel, contado por quien lo hace
@@ -567,7 +569,7 @@ Cómo se reparten las responsabilidades en un nivel:
 | Pieza                       | Sabe                                                                                    | No sabe                                                     |
 | --------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `scene/scene.ts`            | actuar: caer, abrazar la caja, atajar, festejar; avisa lo que pasa (`onCue`, `onTouch`) | qué nivel es, qué se calcula, si se ganó                    |
-| `level/level.<nivel>.ts`    | qué se dice y en qué orden, y qué estrella se gana dónde                                | cómo se mide, cómo se dibuja ni dónde se guarda             |
+| `level/level.<nivel>.ts`    | qué se dice y en qué orden, y qué respuesta es la buena                                 | cómo se mide, cómo se dibuja ni dónde se guarda             |
 | `level/level.play.ts`       | correr el trabajo de verdad, medirlo y llevar la cuenta de los toques                   | qué dice cada nivel, cómo se dibuja                         |
 | `story-stage.component.ts`  | cablear guion ↔ escena ↔ «tu página» ↔ barras ↔ código ↔ progreso                       | reglas (las pide a la lógica pura)                          |
 | `story-progress.service.ts` | guardar y exponer como signals, también lo que se juega en otra pestaña                 | las reglas (son de `story.stars.ts` y `story.next-step.ts`) |
@@ -581,10 +583,12 @@ Reglas del juego que son tests, no prosa:
   después (`story-progress.service.spec.ts`).
 - Algo queda hecho por hacerlo, no por abrirlo: abrirlo lo deja a medias
   (`story-progress.service.spec.ts`).
-- Todos los niveles con guion dan las mismas tres estrellas: lo viste, lo arreglaste y sabés cuándo
-  usarlo, a la primera o en la revancha. Ninguna premia ser rápido: donde hay que tocar, la segunda vez la
-  caja cae cuando se empieza a tocar. Se guardan por su nombre, y un guardado de antes no pierde ninguna
-  (`story.stars.spec.ts`).
+- Todos los niveles con guion dan las mismas tres estrellas: acertaste la última pregunta, la acertaste a
+  la primera (ahí o en la revancha) y ganaste la difícil. Ninguna se gana por mirar ni premia ser rápido:
+  sin tocar a main se juntan igual. Se guardan por su nombre, y quien tenía estrellas de antes de esta
+  regla conserva la misma cantidad (`story.stars.spec.ts`).
+- Errar queda guardado: irse y volver no hace que la respuesta siguiente sea la primera
+  (`level.scripts.spec.ts`).
 - Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): esperan a quien juega para
   soltar la caja, para llamar al worker y para elegir, ningún globo pasa de doce palabras y equivocarse no
   cierra nada. Lo que te toca no lo hace nadie más, tardes lo que tardes (`level.play.spec.ts`,
@@ -593,7 +597,7 @@ Reglas del juego que son tests, no prosa:
   reconoce se descarta (`story.save.spec.ts`), igual que el progreso neutral.
 
 Sumar un nivel con escena es su entrada en `LEVELS`, con su nombre en `SceneId` (`story.levels.ts`).
-Con eso, TypeScript reclama lo demás: su guion, con su revancha y su otra vuelta, en `level/` y en `LEVEL_SCRIPTS`; su
+Con eso, TypeScript reclama lo demás: su guion, con su revancha y su difícil, en `level/` y en `LEVEL_SCRIPTS`; su
 código en `LEVEL_CODE` (`level.code.ts`); sus metas en `GOALS` (`story.stars.ts`); su marca en `MARKS`
 (`level.marks.ts`), y sus carteles en `LEVEL_THINGS` (`story.signs.ts`). Lo que no reclama nadie: su dibujo
 en `story.pictures.ts`, y qué lo da por hecho; sin eso queda «a medias» aunque tenga las tres estrellas.

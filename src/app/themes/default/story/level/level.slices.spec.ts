@@ -1,4 +1,12 @@
-import { CUTS, cutsAfter, fewestFor, holdsTheLine, LINE_MS, Sliced, verdict } from './level.slices';
+import {
+  CLOSE_CUTS,
+  CUTS,
+  fewestFor,
+  holdsTheLine,
+  LINE_MS,
+  Sliced,
+  verdict,
+} from './level.slices';
 
 const cut = (sliced: Partial<Sliced>): Sliced => ({
   pieces: 25,
@@ -13,22 +21,15 @@ describe('la caja en pedazos', () => {
     const fewest = fewestFor(2200);
     expect(2200 / fewest).toBeLessThan(LINE_MS);
     expect(2200 / (fewest - 1)).toBeGreaterThanOrEqual(LINE_MS);
-    for (const cuts of [CUTS, cutsAfter(null), cutsAfter(25), cutsAfter(14)]) {
+    for (const cuts of [CUTS, CLOSE_CUTS]) {
       expect([...cuts].sort((a, b) => a - b)).toEqual(cuts);
       expect(cuts[0]).toBeLessThan(fewest);
       expect(cuts.at(-1)).toBeGreaterThan(fewest);
     }
   });
 
-  it('la próxima vez hay uno que alcanza con menos, hasta llegar al mínimo', () => {
-    const fewest = fewestFor(2200);
-    let last: number | null = null;
-    const found: number[] = [];
-    for (let go = 0; go < 4; go++) {
-      last = cutsAfter(last).find((n) => n >= fewest)!;
-      found.push(last);
-    }
-    expect(found).toEqual([14, 12, 12, 12]);
+  it('en la difícil está justo el mínimo, entre uno que no alcanza y otro que sobra', () => {
+    expect(CLOSE_CUTS[1]).toBe(fewestFor(2200));
   });
 
   it('sostiene la raya el corte, no la suerte: manda el pedazo más largo', () => {
@@ -54,6 +55,14 @@ describe('la caja en pedazos', () => {
     expect(verdict(cut({ pieces: 4, longest: 552, waits: [228] }))).toBe(
       'Uno esperó 0,23\xa0s y pasó la raya.',
     );
+  });
+
+  it('por unos milisegundos no se pasó: diría que esperó lo mismo que la raya', () => {
+    const waits = [203];
+    expect(verdict(cut({ pieces: 10, longest: 220, waits }))).toBe(
+      'Tuviste suerte: cada uno dura 0,22\xa0s.',
+    );
+    expect(verdict(cut({ waits }))).toMatch(/^Ninguno pasó la raya/);
   });
 
   it('si uno se pasó con pedazos cortos, no le echa la culpa a la caja', () => {

@@ -1,14 +1,16 @@
 import {
   countStars,
   GOALS,
-  LevelGoals,
+  MISSED,
   nextStar,
   STAR_IDS,
+  STAR_NAMES,
   StarFacts,
   StarId,
   starsBefore,
   starsOf,
   starsTell,
+  WAY_OUT,
 } from './story.stars';
 
 /** A save from before the stars had a name. */
@@ -42,7 +44,8 @@ describe('story stars', () => {
         const stars = starsOf(goals, STAR_IDS.slice(0, i));
         expect(stars.map((star) => star.id)).toEqual(STAR_IDS);
         const said = starsTell(stars);
-        expect(said).toContain(goals.asks[id]);
+        // It calls them by the name they have next to their empty place.
+        expect(said).toContain(STAR_NAMES[id]);
         expect(said.split(/\s+/).length, said).toBeLessThanOrEqual(12);
       });
     }
@@ -52,9 +55,10 @@ describe('story stars', () => {
     expect(starsTell(starsOf(GOALS.fan, STAR_IDS))).toContain('otra vez');
   });
 
-  it('las dos primeras van con caminos que el nivel guarda', () => {
-    for (const goals of Object.values<LevelGoals>(GOALS)) {
-      expect(goals.paths).toEqual(expect.arrayContaining([...goals.saw, ...goals.fixed]));
+  it('el nivel guarda dónde quedaste, con qué se da por hecho y lo que guardaba antes', () => {
+    for (const { paths, goal, before } of Object.values(GOALS)) {
+      const used = [WAY_OUT, MISSED, goal, ...before.saw, ...before.fixed];
+      expect(paths).toEqual(expect.arrayContaining(used));
     }
   });
 
@@ -63,18 +67,21 @@ describe('story stars', () => {
       const stars = starsOf(GOALS.prologue, won);
       return [countStars(stars), nextStar(stars)?.id ?? null];
     };
-    expect(next()).toEqual([0, 'saw']);
-    expect(next('saw')).toEqual([1, 'fixed']);
-    expect(next('fixed', 'saw')).toEqual([2, 'knows']);
-    expect(next('knows', 'fixed')).toEqual([2, 'saw']);
+    expect(next()).toEqual([0, 'solved']);
+    expect(next('solved')).toEqual([1, 'first']);
+    expect(next('first', 'solved')).toEqual([2, 'hard']);
+    expect(next('hard', 'solved')).toEqual([2, 'first']);
     expect(next(...STAR_IDS)).toEqual([3, null]);
   });
 
-  it('las de un guardado de antes salen de los caminos y de la última pregunta', () => {
-    expect(starsBefore(GOALS.fan, facts(['worker']))).toEqual(['fixed']);
+  it('un guardado de antes tiene las mismas, y le falta lo mismo que le faltaba', () => {
     expect(starsBefore(GOALS.fan, facts(['main', 'worker'], true))).toEqual(STAR_IDS);
-    expect(starsBefore(GOALS.queue, facts(['block']))).toEqual(['saw', 'fixed']);
-    expect(starsBefore(GOALS.queue, facts(['seen']))).toEqual(['saw']);
+    // The question was all there was left to do, and it still is.
+    expect(starsBefore(GOALS.fan, facts(['main', 'worker']))).toEqual(['first', 'hard']);
+    expect(starsBefore(GOALS.queue, facts(['block']))).toEqual(['first', 'hard']);
+    expect(starsBefore(GOALS.queue, facts(['seen']))).toEqual(['hard']);
+    expect(starsBefore(GOALS.fan, facts(['worker'], true))).toEqual(['solved', 'hard']);
+    expect(starsBefore(GOALS.fan, facts([]))).toEqual([]);
   });
 
   it('ningún guardado de antes pierde una estrella ya ganada', () => {

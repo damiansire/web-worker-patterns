@@ -41,7 +41,7 @@ import { createScene, Scene } from './scene/scene';
 import { MAIN_AT } from './scene/scene.art';
 import { Box } from './scene/scene.box';
 import { cutLines, cutWidth } from './scene/scene.cut';
-import { SetName, SETS } from './scene/scene.sets';
+import type { SetName } from './scene/scene.sets';
 import { StoryHand } from './story-hand.component';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
@@ -50,7 +50,7 @@ import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { handFor } from './story.hand';
 import { Level, ScriptedScene } from './story.levels';
 import { LEVEL_THINGS, tells, ThingId } from './story.signs';
-import { GOALS, countStars, StarId, starsTell } from './story.stars';
+import { countStars, GOALS, MISSED, StarId, starsTell, WAY_OUT } from './story.stars';
 import { underList, waitsUnseen } from './story.wait';
 
 /** What no sign should cover, if there is room for it somewhere else. */
@@ -670,6 +670,11 @@ export class StoryStageComponent {
       fix: (job) => fixPhoto(job),
       sort: (ms) => firstOnes(sortFor(ms), NAMES),
       newWorker: (job) => (job === 'list' ? createChoresWorker() : createPhotoWorker()),
+      reached: () =>
+        [WAY_OUT, GOALS[this.scene()].goal].some((path) => this.progress.isPathDone(id, path)),
+      reach: () => this.progress.completePath(id, WAY_OUT),
+      erred: () => this.progress.isPathDone(id, MISSED),
+      err: () => this.progress.completePath(id, MISSED),
       has: (star) => this.stars().some((s) => s.id === star && s.earned),
       win: (star) => this.win(star),
       mood: (mood) => this.audio?.mood(mood),
@@ -678,7 +683,7 @@ export class StoryStageComponent {
       hatchOpens: () => this.audio?.cue({ kind: 'hatch' }),
       showCode: () => this.codeComes(),
       last,
-      leaveMark: (mark) => this.progress.leaveMark(id, mark, way === 'encore'),
+      leaveMark: (mark) => this.progress.leaveMark(id, mark, way === 'hard'),
       restart: (next) => this.start(next),
     });
     this.play.set(play);
@@ -840,8 +845,11 @@ export class StoryStageComponent {
     const { id } = this.level();
     this.won.update((won) => new Set(won).add(star));
     this.progress.winStar(id, star);
-    if (star !== 'knows') this.progress.completePath(id, GOALS[this.scene()][star][0]);
-    this.audio?.cue({ kind: 'win' });
+    // The level is done once its question is.
+    if (star === 'solved') this.progress.completePath(id, GOALS[this.scene()].goal);
+    /** Two at once go one after the other, side by side. */
+    const second = this.flying().size > 0;
+    this.audio?.cue({ kind: second ? 'twinkle' : 'win' });
 
     const i = this.stars().findIndex((s) => s.id === star);
     const target = this.starEls()[i]?.nativeElement as HTMLElement | undefined;
@@ -850,15 +858,8 @@ export class StoryStageComponent {
       return;
     }
     this.flying.update((stars) => new Set(stars).add(star));
-    // Over main's crown, or at its side if he jumps for it; the worker's, in his hands: over his
-    // head is what he is saying.
-    const his = star === 'fixed' && this.scene() !== 'queue';
-    const [x0, over] = his
-      ? [SETS[this.sceneSet()].worker, 70]
-      : star === 'knows'
-        ? [MAIN_AT.x + 118, 285]
-        : [MAIN_AT.x, 260];
-    const from = this.stage.toScreen(x0, MAIN_AT.y - over);
+    // At the side of main's crown: he may jump for it.
+    const from = this.stage.toScreen(MAIN_AT.x + (second ? 184 : 118), MAIN_AT.y - 285);
     const stage = this.sceneEl().nativeElement.getBoundingClientRect();
     const to = target.getBoundingClientRect();
     const ghost = target.cloneNode(true) as HTMLElement;
@@ -880,7 +881,7 @@ export class StoryStageComponent {
           { transform: `translate(${x}px, ${y - 30}px) scale(3)`, offset: 0.5 },
           { transform: 'none' },
         ],
-        { duration: 1300, easing: 'ease-in-out' },
+        { duration: 1300, delay: second ? 180 : 0, easing: 'ease-in-out', fill: 'backwards' },
       )
       .finished.catch(() => undefined)
       .then(() => {

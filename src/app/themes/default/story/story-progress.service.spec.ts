@@ -101,7 +101,7 @@ describe('StoryProgress', () => {
 
     // From here on, a path by itself doesn't give any.
     before.completePath('16-compositor-vs-main', 'main');
-    before.winStar('01-setinterval-counter', 'fixed');
+    before.winStar('01-setinterval-counter', 'solved');
     const today = load();
     expect(row(today, PROLOGUE_ID)).toBe(3);
     expect(row(today, '02-main-thread')).toBe(2);

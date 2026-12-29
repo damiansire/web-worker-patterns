@@ -25,6 +25,9 @@ export interface Sliced {
   waits: readonly number[];
 }
 
+/** Past the line, and enough to tell: some milliseconds over it read the same as the line. */
+export const passesTheLine = (ms: number): boolean => ms > LINE_MS + 5;
+
 /** It is up to the cut and not to luck: a touch can always come when a piece has just started. */
 export const holdsTheLine = ({ longest }: Sliced): boolean => longest <= LINE_MS;
 
@@ -32,11 +35,10 @@ export const holdsTheLine = ({ longest }: Sliced): boolean => longest <= LINE_MS
 export const fewestFor = (ms: number): number => Math.floor(ms / LINE_MS) + 1;
 
 /**
- * Whoever plays it again looks for the fewest pieces that hold the line. Among these there is
- * always one that does it with less than the last time, as long as there is one.
+ * In the hard round you look for the fewest pieces that hold the line: they are here, between one that
+ * falls short and another that is more than enough.
  */
-export const cutsAfter = (last: number | null): readonly number[] =>
-  last !== null && last <= 14 ? [10, 12, 14] : [8, 14, 50];
+export const CLOSE_CUTS: readonly number[] = [10, 12, 14];
 
 /** Next to the line, with one more digit: "it waited 0,2 s and passed 0,2 s" makes no sense. */
 const exact = (ms: number): string =>
@@ -48,7 +50,7 @@ const exact = (ms: number): string =>
 export function verdict(work: Sliced): string {
   const { pieces, longest, stops, waits } = work;
   const worst = Math.max(0, ...waits);
-  if (worst > LINE_MS) {
+  if (passesTheLine(worst)) {
     return holdsTheLine(work)
       ? `Uno esperó ${exact(worst)}, y no fue por un pedazo.`
       : `Uno esperó ${exact(worst)} y pasó la raya.`;
