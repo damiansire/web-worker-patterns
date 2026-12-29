@@ -529,11 +529,10 @@ export class SixStage implements SixScene {
     await sent;
   }
 
-  async giveBack(job: Job): Promise<void> {
+  async giveBack(job: Job, later: boolean): Promise<void> {
     const over = this.worker.fumble();
     this.parts.body.classList.remove('is-loaded');
-    // The player already has another one: this one will come down later.
-    if (this.job) return over;
+    if (later) return over;
     await this.wait(0.24);
     // The page pulls from its cable: it leaves his hands before it gets to the floor.
     const { classList } = this.parts.workerRoom;

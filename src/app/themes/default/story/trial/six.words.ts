@@ -83,10 +83,11 @@ export const whileCut = (job: Job): string =>
 
 export const BINNED = '¡Bien visto! Esa ya estaba hecha.';
 
-/** Why a box comes back, and who says it. */
+/** Why a box comes back, and who says it. With `another` one out, it is said which one it was. */
 export function comesBackFor(
   job: Job,
   fate: Fate,
+  another = false,
 ): { who: 'main' | 'worker'; text: string } | null {
   switch (fate) {
     case 'needed':
@@ -96,6 +97,8 @@ export function comesBackFor(
     case 'tiny':
       return { who: 'main', text: 'Esa ya es chiquita. No hay qué cortar.' };
     case 'no-page': {
+      const which = NAMES[job.kind].toLowerCase();
+      if (another) return { who: 'worker', text: `Con ${which} no puedo: no veo la página.` };
       // The big one, whole, would hold the page: he says that too.
       const how = TRAITS[job.kind].heavy ? ', y de a poco' : '';
       return { who: 'worker', text: `No veo la página. Eso es de main${how}.` };

@@ -32,7 +32,11 @@ const everything = [
   words.afterTrip(sum, 5, { ...trip, queued: true, totalMs: 1430 }),
   words.afterTrip(again, 0, trip),
   ...round.flatMap((job) =>
-    PLACES.flatMap((place) => words.comesBackFor(job, fateOf(job, place))?.text ?? []),
+    PLACES.flatMap((place) =>
+      [false, true].flatMap(
+        (more) => words.comesBackFor(job, fateOf(job, place), more)?.text ?? [],
+      ),
+    ),
   ),
   words.closing({ well: 6, of: 6, stuckMs: 0 }),
   words.closing({ well: 4, of: 6, stuckMs: 1700 }),
@@ -83,6 +87,14 @@ describe('what is said in "Seis cajas"', () => {
   it('what the worker says when he can not does not send the big one whole to main', () => {
     expect(words.comesBackFor(stars, 'no-page')?.text).toContain('de a poco');
     expect(words.comesBackFor(button, 'no-page')?.text).toBe('No veo la página. Eso es de main.');
+  });
+
+  it('with another box out, the worker says which one he can not do', () => {
+    const said = [stars, button].map((job) => words.comesBackFor(job, 'no-page', true)?.text);
+    expect(said).toEqual([
+      'Con las estrellas no puedo: no veo la página.',
+      'Con el botón no puedo: no veo la página.',
+    ]);
   });
 
   it('whoever cut the photo is not told to give it to the worker', () => {
