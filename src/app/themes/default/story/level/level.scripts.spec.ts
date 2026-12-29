@@ -67,7 +67,7 @@ interface Player {
   pick: string;
   /** Who gets the box when there are three to choose from. */
   who: string;
-  /** Hears all that is said at the end, instead of going on at once. */
+  /** Stays for a while at the end and hears all that is said, instead of going on at once. */
   stays: boolean;
   /** Whole, or the short one for whoever has it all; and how it went the last time. */
   way: Way;
@@ -87,6 +87,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   let rests = player.rests ?? false;
   let inPieces = 0;
   let musicCuts = 0;
+  let stayed = 0;
   const lines: Line[] = [];
   const asked: string[][] = [];
   const won: StarId[] = [];
@@ -263,7 +264,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     if (play.compositor() === 'out') cameOut ??= line?.text ?? '';
     const ids = play.choices().map((c) => c.id);
     if (play.told()) again = play.choices()[0]?.label ?? again;
-    const listens = player.stays && play.told() && play.reading();
+    const listens = player.stays && play.told() && (play.reading() || stayed++ < 10);
     if (ids.length && !listens && (knocks || ids[0] !== 'knock')) {
       asked.push(ids);
       events.push(`ask ${ids.join('/')}`);
@@ -390,9 +391,10 @@ describe('los guiones de los niveles', () => {
     async (id) => {
       const back = await playThrough(id, { stars: ['saw', 'fixed', 'knows'], stays: true });
       expect(back.texts).toEqual([back.goodbye]);
-      // Nothing happens again, and nobody celebrates it nor says where the code is: at most, who moves
-      // each thing is already there.
-      expect(back.events).toEqual([...(id === 'fan' ? WHOSE : []), 'ask again']);
+      // Nothing happens again, and nobody celebrates it nor says where the code is. It is all as it was
+      // left: the photo that was fixed, or who moves each thing.
+      const left = { prologue: ['keep', 'terminate'], counter: [], fan: WHOSE };
+      expect(back.events).toEqual([...{ ...left, queue: left.prologue }[id], 'ask again']);
       expect(back.won).toEqual([]);
     },
   );
@@ -626,10 +628,20 @@ describe('los guiones de los niveles', () => {
     expect(knocks((await playThrough('prologue')).events)).toHaveLength(1);
   });
 
-  // On a page with nothing on it, the level looks broken.
-  it.each(['prologue', 'queue'] as const)('%s: quien vuelve encuentra una foto', async (id) => {
+  // On a page with nothing on it, or with the photo as it came, the level looks broken.
+  it.each([
+    ['prologue', 'worker'],
+    ['queue', 'main'],
+  ] as const)('%s: quien vuelve encuentra la foto arreglada', async (id, by) => {
     const { sheets } = await playThrough(id, { stars: ['saw', 'fixed', 'knows'] });
-    expect(sheets).toMatchObject([{ job: LEVEL_SCRIPTS[id]().page, by: null }]);
+    expect(sheets).toMatchObject([{ job: LEVEL_SCRIPTS[id]().page, by, fixed: true }]);
+  });
+
+  it('a quien vuelve por la última estrella le traen otra foto, sin arreglar', async () => {
+    const { sheets } = await playThrough('prologue', { stars: ['saw', 'fixed'] });
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].job).not.toBe(LEVEL_SCRIPTS['prologue']().page);
+    expect(sheets[0].fixed).toBeUndefined();
   });
 
   describe('la segunda vez', () => {

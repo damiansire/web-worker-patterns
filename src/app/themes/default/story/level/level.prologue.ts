@@ -36,6 +36,8 @@ export function prologue(): LevelScript {
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
     code: '¿Querés ver cómo le di la foto? Tocá «Código».',
 
+    known: (play) => play.keeps(photo(0), 'worker'),
+
     // Every touch on him is a ball he catches: that says more than any explanation.
     opening(play) {
       play.scene.listen(true);

@@ -39,6 +39,8 @@ export function queue(): LevelScript {
     goodbye: 'Listo. Si se puede cortar, puedo yo. Si no, un worker.',
     code: '¿Querés ver cómo se corta? Tocá «Código».',
 
+    known: (play) => play.keeps(photo(0), 'main'),
+
     async happens(play, again) {
       let retry = again;
       for (;;) {

@@ -3,6 +3,7 @@ import { afterNextPaint } from '../../../../core/domain/thread-demo';
 import { ChoreOrder, ChoreReport } from '../../../../core/domain/workers/chores.worker.logic';
 import { Picture } from '../../../../core/domain/workers/photo.pictures';
 import {
+  MIN_PASSES,
   PhotoJob,
   PhotoOrder,
   PhotoReport,
@@ -59,6 +60,8 @@ export interface Sheet {
   job: Job;
   /** Who has it, once somebody does. */
   by: Lane | null;
+  /** It was fixed another day: nobody has to do it again. */
+  fixed?: boolean;
   /** How the list starts, once it is sorted. */
   list?: readonly string[];
 }
@@ -308,6 +311,24 @@ export class LevelPlay {
   }
 
   // ── The rounds ──
+  /**
+   * This photo is on the page as it was left another day: fixed, and with who did it. It is there at
+   * once, in small, and a worker brings it as sharp as it was. Nobody waits for him.
+   */
+  keeps(photo: Picture, by: Lane): void {
+    const sheet = { ...this.sheetOf(photo, by), fixed: true };
+    this.sheets.set([sheet]);
+    void this.run(async () => {
+      await painted();
+      this.alive();
+      if (!this.sheets().includes(sheet)) return; // another one came in its place
+      const worker = this.hires(photo);
+      const job = { picture: photo, passes: Array<number>(STRIPS).fill(MIN_PASSES) };
+      await this.asks(worker, { job, canvas: this.host.page.lend(sheet.id) }, sheet);
+      this.fires(worker);
+    });
+  }
+
   /** This is on the page, as it came. */
   lay(...jobs: Job[]): void {
     const last = this.sheets().slice(-jobs.length);
