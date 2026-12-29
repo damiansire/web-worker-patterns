@@ -8,6 +8,20 @@
  *
  * Tall: one thing below the other, and the buttons at the bottom, always in the same place.
  */
+@mixin side-by-side {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+
+  .lv-act {
+    flex-direction: column;
+    gap: 0.3em;
+    padding-inline: 0.2em;
+    font-size: calc(var(--talk) * 0.8);
+  }
+  .lv-act:has(.lv-cut) {
+    white-space: nowrap;
+  }
+}
 .lv-set {
   --talk: clamp(17px, calc(var(--u, 1px) * 17.5), 40px);
   position: relative;
@@ -273,17 +287,12 @@
   /* Three go side by side: one below the other, the last one would be over the bars. The cuts too:
      the finer, the more to the right. */
   .lv-actions:has(.lv-act:nth-child(3)) {
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-
-    .lv-act {
-      flex-direction: column;
-      gap: 0.3em;
-      padding-inline: 0.2em;
-      font-size: calc(var(--talk) * 0.8);
-    }
-    .lv-act:has(.lv-cut) {
-      white-space: nowrap;
+    @include side-by-side;
+  }
+  /* In a low window, two already are too many: and it is lower with the bar of the site on top. */
+  @media (max-height: 580px), (max-width: 1079px) and (max-height: 640px) {
+    .lv-actions:has(.lv-act:nth-child(2)) {
+      @include side-by-side;
     }
   }
   .lv-page {
