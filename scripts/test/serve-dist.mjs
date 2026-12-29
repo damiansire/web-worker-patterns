@@ -25,8 +25,14 @@ const MIME = {
 /**
  * Levanta el server en un puerto libre. Sale con exit 1 si el build no existe o no
  * fue hecho con el sub-path: sin eso el e2e no reproduce producción y pasaría en falso.
+ * With `change`, a case can have one of the files served in another way; it is one more server, so
+ * it goes in a `port` of its own.
  */
-export async function serveDist(gate, distArg) {
+export async function serveDist(
+  gate,
+  distArg,
+  { change = (_file, body) => body, port = Number(process.env.WWP_PORT) || 0 } = {},
+) {
   const distDir = path.resolve(distArg || 'dist/web-worker-patterns/browser');
   const indexPath = path.join(distDir, 'index.html');
 
@@ -54,14 +60,13 @@ export async function serveDist(gate, distArg) {
       res.writeHead(200, {
         'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
       });
-      res.end(await readFile(file));
+      res.end(change(relative, await readFile(file)));
       return;
     }
     res.writeHead(404, { 'content-type': MIME['.html'] }).end(await readFile(indexPath));
   });
 
   // Puerto libre por defecto; fijo con WWP_PORT para mirar el build a mano.
-  const port = Number(process.env.WWP_PORT) || 0;
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   return { origin, url: (route = '') => `${origin}${BASE}${route}`, close: () => server.close() };

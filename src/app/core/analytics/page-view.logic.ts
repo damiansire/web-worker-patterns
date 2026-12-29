@@ -45,6 +45,27 @@ export function countedPath(path: string, automated: boolean): string {
 }
 
 /**
+ * What public/coi-serviceworker.js leaves on <html> when it reloads (the same literal there): this
+ * page goes on for a moment, with the service worker already in control.
+ */
+export const RELOADING_MARK = 'data-reloading';
+
+export interface Isolation {
+  isolated: boolean;
+  /** With a service worker it could be. */
+  canBe: boolean;
+  /** A service worker controls the page. */
+  controlled: boolean;
+  /** `RELOADING_MARK` is there. */
+  reloading: boolean;
+}
+
+/** On a first visit the page is about to reload, to be isolated: the next load is the one that counts. */
+export function reloadPending({ isolated, canBe, controlled, reloading }: Isolation): boolean {
+  return !isolated && canBe && (!controlled || reloading);
+}
+
+/**
  * Clave de sessionStorage donde public/coi-serviceworker.js deja el referrer
  * original (mismo literal allá). En la primera visita ese script recarga la
  * página para aislarla y la recarga trae como referrer al propio sitio: sin esto

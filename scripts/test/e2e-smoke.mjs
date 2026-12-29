@@ -48,7 +48,10 @@ try {
       if (msg.type() !== 'error') return;
       // El 404 del documento en un deep-link es el fallback de SPA esperado (Pages
       // sirve 404.html); Chrome lo loguea como error de recurso. No es un defecto.
-      if (route.name !== 'home' && msg.location().url === route.url) return;
+      // The home goes to its own address (/t/default) before the reload of the service worker, if
+      // that one takes a while.
+      const fallback = route.name === 'home' ? `${route.url}t/default` : route.url;
+      if (msg.location().url === fallback) return;
       problems.push(`consola: ${msg.text().slice(0, 200)}`);
     });
     page.on('pageerror', (err) => problems.push(`excepción: ${err.message.slice(0, 200)}`));
