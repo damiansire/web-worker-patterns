@@ -129,7 +129,7 @@ export function fan(): LevelScript {
     },
 
     async solved(play) {
-      await callTheWorker(play, 'Ahora la misma caja, con un worker.');
+      await callTheWorker(play, 'Ahora la misma caja, con un worker. Golpeá su puerta.');
       await theWorkerDoesIt(play, 'Mirá tu página: no se frena nada.');
       play.win('fixed');
       await heLeaves(play, 'Listo, y mi reloj no se frenó: yo estuve libre.');

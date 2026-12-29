@@ -7,7 +7,8 @@ import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.pla
 /**
  * What the levels have in common: it happens to you, you see the way out, and then another box
  * comes and you decide. When it is over, the code of what happened stays beside it. The talk goes
- * on by itself: on the way it only waits for you to let the box go.
+ * on by itself until it is your turn: letting the box go, knocking at the door and choosing are
+ * yours, and the level waits for as long as it takes.
  */
 export interface LevelScript {
   /** The photo that is on the page before anything happens, also for whoever comes back. */
@@ -58,8 +59,6 @@ export const album =
 export const LONG_MS = 2200;
 /** The second time it is only a reminder. */
 export const SHORT_MS = 1200;
-/** If nobody knocks on the door by then, main does. */
-const KNOCK_MS = 7000;
 /** Lets the box go. Touching the box itself does the same. */
 const DROP: Choice = { id: 'drop', label: 'Soltar la caja', icon: 'box', who: 'main' };
 
@@ -108,9 +107,8 @@ async function playAgain(play: LevelPlay, encore: Encore, goodbye: string): Prom
 }
 
 /**
- * The box hangs over main until you let it go, and then it is his. This is the only wait of the
- * level: `again` skips it, because the button that brought you here was already it. Resolves with
- * what was answered, too.
+ * The box hangs over main until you let it go, and then it is his. `again` doesn't wait: the button
+ * that brought you here was already it. Resolves with what was answered, too.
  */
 export async function theBoxFalls(
   play: LevelPlay,
@@ -148,14 +146,11 @@ export async function theBoxFalls(
   return { ...(await play.mainWorks({ ms: LONG_MS, note, silent })), answer };
 }
 
-/** The worker is called. You can knock on the door; if you don't, main does. */
+/** The door calls, and nobody comes out until you knock: with the button, or on the door itself. */
 export async function callTheWorker(play: LevelPlay, ask: string): Promise<void> {
   play.show('main', ask);
   play.scene.invite(true);
-  await play.invite(
-    { id: 'knock', label: 'Golpear la puerta', icon: 'door', who: 'worker' },
-    KNOCK_MS,
-  );
+  await play.ask({ id: 'knock', label: 'Golpear la puerta', icon: 'door', who: 'worker' });
   play.scene.knock();
   play.scene.invite(false);
   await play.wait(450);

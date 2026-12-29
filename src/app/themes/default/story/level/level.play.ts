@@ -166,8 +166,6 @@ export class LevelPlay {
   /** The last photo main fixed whole, and how much he worked on each strip. */
   private did: { picture: Picture; passes: readonly number[] } | null = null;
   private answer: ((id: string) => void) | null = null;
-  /** The question on the screen goes away by itself. */
-  private inviting = false;
   private over = false;
   /** Main has the box: touches wait. */
   private taken = false;
@@ -249,19 +247,9 @@ export class LevelPlay {
     this.host.restart();
   }
 
-  /** Something the player can do. After `ms` the level goes on without it. */
-  async invite(choice: Choice, ms: number): Promise<void> {
-    this.inviting = true;
-    await Promise.race([this.ask(choice), this.wait(ms)]);
-    this.scene.listen(null);
-    this.inviting = false;
-    this.answer = null;
-    this.choices.set([]);
-  }
-
   /** Nothing is running: the level waits for the player, for as long as it takes. */
   get idle(): boolean {
-    return this.answer !== null && !this.inviting;
+    return this.answer !== null;
   }
 
   /** The player pressed a button of the talk, or did the same thing in the scene. */

@@ -46,8 +46,6 @@ interface Player {
   tapsInPieces: number;
   /** What to do when there was nothing to see: `again` or `skip`. */
   gaveUp: boolean;
-  /** Whether to knock on the door, or to let main do it. */
-  knocks: boolean;
   /** Stars from other days. */
   stars: StarId[];
   /** The first worker breaks: from the start, or with the order of this number. */
@@ -76,7 +74,7 @@ const MUSIC_AHEAD_MS = 160;
 
 /** Plays a level until its goodbye, with everything around it made of paper. */
 async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
-  const { knocks = false, stars = [], workerBreaks = false, late = false } = player;
+  const { stars = [], workerBreaks = false, late = false } = player;
   const taps = [...(player.taps ?? [3])];
   const cuts = [...(player.cuts ?? ['25'])];
   const marks: number[] = [];
@@ -258,7 +256,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     if (play.compositor() === 'out') cameOut ??= line?.text ?? '';
     const ids = play.choices().map((c) => c.id);
     if (play.told()) again = play.choices()[0]?.label ?? again;
-    if (ids.length && (knocks || ids[0] !== 'knock')) {
+    if (ids.length) {
       asked.push(ids);
       events.push(`ask ${ids.join('/')}`);
       if (ids.length === 1) play.choose(ids[0]);
@@ -320,14 +318,19 @@ describe('los guiones de los niveles', () => {
   });
 
   it.each(SCENES)(
-    '%s: sólo espera a que sueltes la caja, y a tu respuesta del final',
+    '%s: te espera para soltar la caja, para llamar al worker y para elegir, y nada más',
     async (id) => {
       const { asked } = await playThrough(id);
       const waits = asked.map((ids) => ids.length > 1 || ids[0]);
-      // In the queue the scissors are yours, too; and with the fan, a bet lets the box go.
-      if (id === 'queue') expect(waits).toEqual(['drop', true, true, 'again']);
-      else if (id === 'fan') expect(waits).toEqual([true, true, 'again']);
-      else expect(waits).toEqual(['drop', true, 'again']);
+      const YOURS: Record<ScriptedScene, (string | true)[]> = {
+        prologue: ['drop', 'knock', true, 'again'],
+        counter: ['drop', true, 'again'],
+        // The scissors are yours, too.
+        queue: ['drop', true, true, 'again'],
+        // Here a bet lets the box go.
+        fan: [true, 'knock', true, 'again'],
+      };
+      expect(waits).toEqual(YOURS[id]);
     },
   );
 
@@ -341,7 +344,7 @@ describe('los guiones de los niveles', () => {
     const goes = [
       await playThrough(id),
       await playThrough(id, { taps: [1], mistakes: 1 }),
-      await playThrough(id, { taps: [0, 4], knocks: true, tapsInPieces: 0, cuts: ['4', '100'] }),
+      await playThrough(id, { taps: [0, 4], tapsInPieces: 0, cuts: ['4', '100'] }),
       await playThrough(id, { taps: [4], cuts: ['4', '25'] }),
       await playThrough(id, { bet: 'fan', slides: true }),
       await playThrough(id, { bet: 'strip' }),
@@ -599,13 +602,19 @@ describe('los guiones de los niveles', () => {
     );
   });
 
-  it('si golpeás la puerta entra enseguida; si no, golpea main', async () => {
-    const knocked = await playThrough('prologue', { knocks: true });
-    expect(knocked.asked).toContainEqual(['knock']);
-    const knocks = (events: readonly string[]) => events.filter((event) => event === 'knock');
-    expect(knocks(knocked.events)).toHaveLength(1);
-    expect(knocks((await playThrough('prologue')).events)).toHaveLength(1);
-  });
+  it.each(['prologue', 'fan'] as const)(
+    '%s: el worker entra cuando golpeás la puerta, y la golpeás vos',
+    async (id) => {
+      const { events } = await playThrough(id);
+      const [asked, knocked, enters] = ['ask knock', 'knock', 'workerEnter'].map((event) =>
+        events.indexOf(event),
+      );
+      expect(asked).toBeGreaterThan(-1);
+      expect(knocked).toBeGreaterThan(asked);
+      expect(enters).toBeGreaterThan(knocked);
+      expect(events.filter((event) => event === 'knock')).toHaveLength(1);
+    },
+  );
 
   // On a page with nothing on it, the level looks broken.
   it.each(['prologue', 'queue'] as const)('%s: quien vuelve encuentra una foto', async (id) => {

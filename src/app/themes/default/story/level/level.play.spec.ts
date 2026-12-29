@@ -325,6 +325,21 @@ describe('LevelPlay', () => {
     expect(play.optional()).toBe(false); // the way on is already there
   });
 
+  it('lo que te toca a vos no lo hace nadie más, tardes lo que tardes', async () => {
+    const { play } = playWith();
+    let answer: string | null = null;
+    play.show('main', 'Golpeá la puerta.');
+    void play.ask({ id: 'knock', label: 'Golpear la puerta' }).then((id) => (answer = id));
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(answer).toBeNull();
+    expect(play.choices()).toHaveLength(1);
+    expect(play.idle).toBe(true);
+    play.choose('knock');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(answer).toBe('knock');
+    expect(play.idle).toBe(false);
+  });
+
   it('main te espera cuando pregunta y mientras el worker trabaja; después de la última línea, no', async () => {
     const { play, waits } = playWith();
     play.show('main', '¿Quién la hace?');
