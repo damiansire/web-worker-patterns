@@ -29,8 +29,8 @@ export interface SixScene {
   caught(job: Job): Promise<void>;
   /** The worker sends the answer back. */
   answer(job: Job, label: string): Promise<void>;
-  /** The worker can't, and it comes back through the tube. */
-  giveBack(job: Job): Promise<void>;
+  /** The worker can't, and it comes back through the tube. With `later`, there is another one out. */
+  giveBack(job: Job, later: boolean): Promise<void>;
   cut(job: Job): Promise<void>;
   /** What is left of a job that was cut, from 1 to 0. */
   pieces(job: Job, left: number): void;
@@ -114,6 +114,8 @@ export class SixPlay {
   private pending = new Set<Promise<void>>();
   /** How many boxes the worker had in this round. */
   private toWorker = 0;
+  /** The ones that he still has, or that wait for him in the tube. */
+  private withWorker = new Set<Job>();
   /** The worker can only hold one box, and main cuts one at a time. */
   private atWorker = Promise.resolve();
   private atScissors = Promise.resolve();
@@ -178,6 +180,7 @@ export class SixPlay {
     this.pending = new Set();
     this.atWorker = this.atScissors = Promise.resolve();
     this.toWorker = 0;
+    this.withWorker = new Set();
     const deal = dealFor(round, this.random);
     this.round.set(round);
     this.jobs.set(deal);
@@ -313,12 +316,17 @@ export class SixPlay {
     }
   }
 
-  /** To the worker. The next box comes once he has this one, or right away if he was busy. */
+  /** To the worker. The next box comes once he has this one, or right away if he has another. */
   private async sendAway(job: Job, back: (job: Job) => void, gone: () => boolean): Promise<void> {
-    const { scene, hands } = this;
+    const { scene, hands, withWorker } = this;
     const comeBack = comesBack(fateOf(job, 'worker'));
     await scene.post(job);
     if (gone()) return;
+    // The real jobs are over long before what is seen: he can be free, and still with a box.
+    const waits = withWorker.size > 0;
+    withWorker.add(job);
+    /** The player has another one already: this one comes down after it. */
+    const another = () => !!this.job() && this.job() !== job;
     // If he is really busy, it goes to wait where messages do. If not, he gets it when it falls.
     const early = hands.busy ? hands.away(job) : null;
     early?.catch(() => undefined); // whoever waits for it will see to it
@@ -333,9 +341,10 @@ export class SixPlay {
         const away = await (early ?? hands.away(job));
         if (gone()) return;
         if (away.noPage) {
-          await scene.giveBack(job);
+          const later = another();
+          await scene.giveBack(job, later);
           if (gone()) return;
-          const reason = words.comesBackFor(job, 'no-page');
+          const reason = words.comesBackFor(job, 'no-page', later);
           if (reason) this.say(reason.text, reason.who);
           return back(job);
         }
@@ -346,14 +355,15 @@ export class SixPlay {
         if (text) this.say(text, 'worker');
       } catch {
         if (gone()) return;
-        await scene.giveBack(job);
+        await scene.giveBack(job, another());
         this.say(words.WORKER_BROKE, 'main', true);
         back(job);
       }
     });
     this.atWorker = trip;
     this.goOn(trip);
-    if (early) return;
+    void trip.finally(() => withWorker.delete(job));
+    if (waits) return;
     await (comeBack ? trip : caught);
     if (!gone() && !comeBack) this.say(words.whileAway(job, this.toWorker++));
   }

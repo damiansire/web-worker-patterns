@@ -144,6 +144,31 @@ describe('a round of "Seis cajas"', () => {
     expect(play.line()?.text).toContain('Esperó');
   });
 
+  it('nobody waits either for his arms, that are slower than the real job', async () => {
+    const { play, hands, scene } = rehearse({ workMs: 300 });
+    void play.start();
+    const give = async (kind: Job['kind'], ms = 1600) => {
+      expect([play.phase(), play.job()?.kind]).toEqual(['choose', kind]);
+      play.give('worker');
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    await vi.advanceTimersByTimeAsync(500);
+    await give('photo');
+    // The photo is done: he is still handing it over.
+    expect(hands.busy).toBe(false);
+    await give('sum', 1000);
+    await give('stars', 1000);
+    expect([play.phase(), play.job()?.id]).toEqual(['choose', 3]);
+    // The stars come back by themselves, and wait for the one that is out.
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(scene.giveBack).toHaveBeenCalledExactlyOnceWith(play.jobs()[2], true);
+    expect(play.line()?.text).toContain('las estrellas');
+    expect(play.job()?.id).toBe(3);
+    play.give('trash');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([play.phase(), play.job()?.kind]).toEqual(['choose', 'stars']);
+  });
+
   it('if the worker breaks, the box comes back and somebody else can do it', async () => {
     const { play, playRound } = rehearse({ breaks: true });
     await playRound((_, tries) => (tries ? 'main' : 'worker'));
