@@ -90,6 +90,7 @@ function playWith(
     musicCuts,
     iceBreaks: () => undefined,
     hatchOpens: () => undefined,
+    cheer: () => undefined,
     codeIsOpen: () => false,
     pointAtCode: () => undefined,
     last: null,

@@ -262,6 +262,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     musicCuts: () => (player.sound ? musicCuts : null),
     iceBreaks: () => events.push('ice breaks'),
     hatchOpens: () => events.push('hatch'),
+    cheer: () => events.push('cheer'),
     codeIsOpen: () => false,
     pointAtCode: () => events.push('code'),
     last: player.last ?? null,
@@ -377,6 +378,13 @@ describe('los guiones de los niveles', () => {
     },
   );
 
+  it.each(SCENES)('%s: al ganar se festeja una vez, y ya se puede seguir', async (id) => {
+    const { events, texts, goodbye } = await playThrough(id);
+    expect(events.filter((e) => e === 'cheer')).toHaveLength(1);
+    expect(events.slice(events.indexOf('cheer') + 1)).toEqual(['ask again']);
+    expect(texts.at(-1)).toBe(goodbye);
+  });
+
   it.each(SCENES)('%s: el código no se abre solo: al final main dice dónde está', async (id) => {
     const { events, texts, goodbye, code } = await playThrough(id, { stays: true });
     expect(texts.slice(-2)).toEqual([goodbye, code]);
@@ -480,7 +488,7 @@ describe('los guiones de los niveles', () => {
       expect(back.texts.at(-1)).toBe(back.code);
       expect(back.again).toMatch(/^Otra vez, ./);
       expect(back.events.slice(-2)).toEqual(['code', 'ask again']);
-      // Nothing happens again: at most, who moves each thing is already there.
+      // Nothing happens again, and nobody celebrates it: at most, who moves each thing is already there.
       expect(back.events.slice(0, -2)).toEqual(id === 'fan' ? WHOSE : []);
       expect(back.won).toEqual([]);
     },
@@ -787,6 +795,7 @@ describe('los guiones de los niveles', () => {
       expect(restarted).toBe('hard');
       // There is nothing to win any more, and where the code is was told already.
       expect(won).toEqual([]);
+      expect(events).not.toContain('cheer');
       expect(events).not.toContain('code');
     });
 
