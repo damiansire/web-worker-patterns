@@ -65,7 +65,7 @@ describe.each(STAGES)('un minuto: dónde va cada cosa en %i x %i', (w, h) => {
   });
 
   it('cuando llega main, él, la página y lo que dice no se tapan', () => {
-    const { page, spot, talk, box } = roomFor(w, h);
+    const { page, spot, talk, box, yarn } = roomFor(w, h);
     const main = around({ x: spot.x, y: spot.y - 90 * spot.k }, 230 * spot.k, 180 * spot.k);
     for (const [a, b] of [
       [page, talk],
@@ -73,6 +73,10 @@ describe.each(STAGES)('un minuto: dónde va cada cosa en %i x %i', (w, h) => {
       [page, main],
       [talk, box],
       [talk, main],
+      // What the violet hand brings, at the end.
+      [around(yarn, 60 * at.k), page],
+      [around(yarn, 60 * at.k), talk],
+      [around(yarn, 60 * at.k), main],
     ]) {
       expect(apart(a, b)).toBe(true);
     }

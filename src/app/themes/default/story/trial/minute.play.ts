@@ -50,6 +50,8 @@ export interface MinuteScene {
   onMain(): Promise<void>;
   /** He is done with it. */
   offMain(): Promise<void>;
+  /** His thread is seen, and the one of the violet hand, that comes back to show it. */
+  showThreads(): void;
 }
 
 /** Who really works. */
@@ -369,6 +371,7 @@ export class MinutePlay {
     if (gone()) return;
     this.line.set(words.THE_HAND);
     this.phase.set('over');
+    this.scene.showThreads();
   }
 
   /** The one that is still to be fixed. */

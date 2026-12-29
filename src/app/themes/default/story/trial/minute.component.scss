@@ -234,6 +234,43 @@
   stroke-width: 2;
   stroke-linecap: round;
 }
+
+/* ─── The two threads: his, and the one that the violet hand brings at the end ─── */
+.min-yarn {
+  --thread: var(--pp-peach-2);
+}
+.min-yarn--worker {
+  --thread: #9b86dc; // stronger than his hand, that is over it
+  visibility: hidden;
+}
+.has-threads .min-yarn--worker {
+  visibility: visible;
+}
+.min-yarn path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.min-yarn .min-thread-ink {
+  stroke-width: 10;
+}
+.min-yarn .min-thread {
+  stroke: var(--thread);
+  stroke-width: 5;
+}
+.min-ball {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  cursor: pointer;
+  pointer-events: auto;
+
+  circle {
+    fill: var(--thread);
+    stroke: var(--ink);
+    stroke-width: 3.2;
+  }
+}
 .min .min-asks {
   position: absolute;
   z-index: 6;
@@ -391,8 +428,19 @@
     margin: 0;
     transform: rotate(180deg);
   }
+  // Side by side, whatever the next one is called: under them there is nothing left.
   .min-go {
+    flex-wrap: nowrap;
     justify-content: center;
+    font-size: 0.82em;
+
+    .pp-btn {
+      padding-inline: 0.8em;
+      line-height: 1.15;
+    }
+    button {
+      flex: none;
+    }
   }
 }
 /* A low phone: he is on the left, his words at his side and the buttons under both. */
