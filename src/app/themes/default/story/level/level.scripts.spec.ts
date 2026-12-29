@@ -5,6 +5,7 @@ import { ScriptedScene } from '../story.levels';
 import type { Mark } from '../story.save';
 import { STAR_IDS, StarId } from '../story.stars';
 import { LAMPS, secs } from '../story.taps';
+import { BACK } from './level.beats';
 import { MARKS } from './level.marks';
 import type { PageParts } from './level.page';
 import { LevelPlay, Line, Way } from './level.play';
@@ -322,8 +323,11 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     stuck,
     cameOut,
     sheets: play.sheets(),
+    seal: play.seal(),
+    bravo: level.bravo,
     code: level.code,
     goodbye: level.goodbye,
+    missing: level.missing,
   };
 }
 
@@ -380,17 +384,27 @@ describe('los guiones de los niveles', () => {
   );
 
   it.each(SCENES)('%s: al ganar se festeja una vez, y ya se puede seguir', async (id) => {
-    const { events } = await playThrough(id, { stays: true });
+    const { events, seal } = await playThrough(id, { stays: true });
     expect(events.filter((e) => e === 'cheer')).toHaveLength(1);
     expect(events.slice(events.indexOf('cheer') + 1)).toEqual(['code', 'ask again']);
+    expect(seal).toEqual({ words: LEVEL_SCRIPTS[id]().seal, fresh: true });
     // Whoever is in a hurry doesn't have to see it.
-    const { texts, goodbye } = await playThrough(id);
-    expect(texts.at(-1)).toBe(goodbye);
+    const { texts, bravo } = await playThrough(id);
+    expect(texts.at(-1)).toBe(bravo);
+  });
+
+  it('en cada sello entra la idea del nivel: dos mitades cortas, y ninguno repite la de otro', () => {
+    const seals = SCENES.map((id) => LEVEL_SCRIPTS[id]().seal);
+    for (const half of seals.flat()) {
+      expect(half.length, half).toBeLessThanOrEqual(15);
+      expect(half, 'it is a stamp, not a sentence').not.toMatch(/[.!]$/);
+    }
+    expect(new Set(seals.map(([first]) => first)).size).toBe(SCENES.length);
   });
 
   it.each(SCENES)('%s: el código no se abre solo: al final main dice dónde está', async (id) => {
-    const { events, texts, goodbye, code } = await playThrough(id, { stays: true });
-    expect(texts.slice(-2)).toEqual([goodbye, code]);
+    const { events, texts, bravo, code } = await playThrough(id, { stays: true });
+    expect(texts.slice(-2)).toEqual([bravo, code]);
     expect(events.filter((e) => e === 'code')).toHaveLength(1);
     expect(events.slice(-2)).toEqual(['code', 'ask again']);
     expect(pieces(code).filter(({ opens }) => opens)).toHaveLength(1);
@@ -484,11 +498,12 @@ describe('los guiones de los niveles', () => {
   });
 
   it.each(SCENES)(
-    '%s: al volver con todo ganado, main dice lo del final y se puede jugar otra vez',
+    '%s: al volver con todo ganado, el sello sigue ahí y se puede jugar otra vez',
     async (id) => {
       const back = await playThrough(id, { stars: ALL, stays: true });
       expect(back.texts).toEqual([back.goodbye]);
       expect(back.again).toMatch(/^Otra vez, ./);
+      expect(back.seal).toMatchObject({ fresh: false });
       // Nothing happens again, and nobody celebrates it nor says where the code is. It is all as it was
       // left: the photo that was fixed, or who moves each thing.
       const left = { prologue: ['keep', 'terminate'], counter: [], fan: WHOSE };
@@ -632,12 +647,14 @@ describe('los guiones de los niveles', () => {
     async (id, order) => {
       const go = (gaveUp: boolean) => playThrough(id, { workerBreaks: order, gaveUp });
       const [again, skip] = [await go(false), await go(true)];
-      for (const { texts, won, asked, goodbye } of [again, skip]) {
+      for (const { texts, won, asked, bravo } of [again, skip]) {
         expect(texts).toContain('Uy, no pude arrancar. ¿Probamos de nuevo?');
         expect(won).toEqual(['solved', 'first']);
         expect(asked.filter((ids) => ids.includes('skip'))).toEqual([['again', 'skip']]);
-        expect(texts.at(-1)).toBe(goodbye);
+        expect(texts.at(-1)).toBe(bravo);
       }
+      // Main doesn't say that a photo is like new if nobody fixed it.
+      if (id === 'prologue') expect(skip.bravo).not.toBe(again.bravo);
       const dones = [again, skip].map(({ events }) => events.filter((e) => e === 'deliver').length);
       expect(dones[0]).toBe(dones[1] + 1);
     },
@@ -799,7 +816,7 @@ describe('los guiones de los niveles', () => {
     it.each(SCENES)('%s: es corta, y después se compara con la vez pasada', async (id) => {
       const first = await playThrough(id);
       const last = { last: first.marks[0], goes: 1 };
-      const { texts, marks, asked, events, won, again, restarted } = await encore(id, last);
+      const { texts, marks, asked, events, won, again, restarted, seal } = await encore(id, last);
       expect(marks).toHaveLength(1);
       expect(texts.at(-1)).toBe(MARKS[id].compare(marks[0], last.last));
       expect(texts.length).toBeLessThan(first.texts.length);
@@ -809,6 +826,7 @@ describe('los guiones de los niveles', () => {
       // There is nothing to win any more, and where the code is was told already.
       expect(won).toEqual([]);
       expect(events).not.toContain('cheer');
+      expect(seal).toBeNull();
       expect(events).not.toContain('code');
     });
 

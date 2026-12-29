@@ -31,6 +31,7 @@ import { LevelConfetti } from './level/level-confetti.component';
 import { LevelFace } from './level/level-face.component';
 import { whoActs } from './level/level.light';
 import { LevelPage } from './level/level-page.component';
+import { LevelSeal } from './level/level-seal.component';
 import { LevelStar } from './level/level-star.component';
 import { INSETS, placeOver, SidePlace, sidePlaceFor, View, viewFor } from './level/level.layout';
 import { Choice, LevelPlay, Line, Speaker, Way } from './level/level.play';
@@ -69,7 +70,7 @@ const BETTER_SEEN =
   '.jh-crown, .jh-main-head, .jh-hat, .jh-worker-head, .jh-badge, .jh-plaque, ' +
   '.jh-print, .jh-lock, .jh-block-words, .jh-tray-front, .jh-card, .lv-compositor .him, ' +
   '.lv-page .top b, .lv-page .sheet, .lv-page .lamps, .lv-page .shows, ' +
-  '.lv-page .taps :is(li:not(.goal), b), .lv-bars :is(.took b, .sum)';
+  '.lv-page .taps :is(li:not(.goal), b), .lv-bars :is(.took b, .sum), .lv-seal .stamp';
 
 /** On a phone, who else comes to these levels needs a place too. */
 const CROWDED: Partial<Record<ScriptedScene, SetName>> = { fan: 'trio', counter: 'pair' };
@@ -96,7 +97,8 @@ const NAMES = 3;
  *    página" and the button for what you can do now;
  *  - under it, what each thread did in that round, as two bars;
  *  - the code, whole and still, whenever you ask for it. When the play is over main says where it is:
- *    nothing opens by itself, and what was won is seen as big as it was played.
+ *    nothing opens by itself. What was won stays in sight, as big as it was played: what was fixed,
+ *    and a stamp with what is left of the level.
  *
  * Without encapsulation: the scene creates its SVG by code. Its styles hang from `.jh`, and the
  * ones of this screen from `.lv`.
@@ -115,6 +117,7 @@ const NAMES = 3;
     LevelConfetti,
     LevelFace,
     LevelPage,
+    LevelSeal,
     LevelStar,
     StoryHand,
     StorySigns,
@@ -131,6 +134,8 @@ const NAMES = 3;
       [attr.data-lit]="lit()"
       [class.is-asking]="asking()"
       [class.is-paused]="play()?.paused()"
+      [class.is-sealed]="seal()"
+      [class.is-won]="seal()?.fresh"
     >
       <header class="lv-head pp-bar">
         <h1 class="lv-title">{{ level().title }}</h1>
@@ -333,6 +338,15 @@ const NAMES = 3;
           }
         </section>
 
+        @if (seal(); as seal) {
+          <default-level-seal
+            class="lv-seal"
+            [words]="seal.words"
+            [falls]="seal.fresh && !calm"
+            (landed)="sealLands()"
+          />
+        }
+
         <default-level-page
           class="lv-page"
           [scene]="scene()"
@@ -510,6 +524,7 @@ export class StoryStageComponent {
   private readonly page = viewChild.required(LevelPage);
   private readonly pageEl = viewChild.required(LevelPage, { read: ElementRef<HTMLElement> });
   private readonly compositor = viewChild(LevelCompositor);
+  private readonly sealEl = viewChild(LevelSeal, { read: ElementRef<HTMLElement> });
   private readonly askButton = viewChild(AskButton);
   private readonly starEls = viewChildren(LevelStar, { read: ElementRef<HTMLElement> });
 
@@ -535,10 +550,12 @@ export class StoryStageComponent {
     if (!line) return [];
     return [{ line, pieces: this.asking() ? [{ text: line.text } as Piece] : pieces(line.text) }];
   });
-  /** The talk for a screen reader: who says it, and what. */
+  /** The talk for a screen reader: who says it, and what. And what the stamp says, as it falls. */
   protected readonly spoken = computed(() => {
     const line = this.line();
-    return line ? (line.who === 'note' ? line.text : `${line.who}: ${line.text}`) : '';
+    if (!line) return '';
+    const said = line.who === 'note' ? line.text : `${line.who}: ${line.text}`;
+    return line.besides ? `${said} ${line.besides}.` : said;
   });
   /** Who says it, if it isn't main. */
   protected readonly aside = computed(() => {
@@ -608,6 +625,7 @@ export class StoryStageComponent {
   protected readonly landed = signal<ReadonlySet<StarId>>(new Set());
   /** The level has just been won. */
   protected readonly cheering = signal(false);
+  protected readonly seal = computed(() => this.play()?.seal() ?? null);
   protected readonly stars = computed(() =>
     (this.progress.starsOf(this.level()) ?? []).map((star) => ({
       ...star,
@@ -967,6 +985,11 @@ export class StoryStageComponent {
     if (this.calm) return;
     this.compositor()?.hop();
     this.cheering.set(true);
+  }
+
+  protected sealLands(): void {
+    const stamp = this.sealEl()?.nativeElement.firstElementChild;
+    if (stamp) this.stage?.thud(this.stage.toScene(...middleOf(stamp)));
   }
 
   /** Saves the star. It is born where it was won, and flies to its place in the title. */

@@ -550,11 +550,12 @@ describe('LevelPlay', () => {
   describe('la última línea', () => {
     const LAST = 'Listo. Lo pesado, a un worker, y yo te atiendo.';
     const CODE = '¿Querés ver cómo se corta? Tocá «Código».';
-    const endWith = (screen: Partial<PlayHost> = {}) => {
+    const endWith = (screen: Partial<PlayHost> = {}, before?: (play: LevelPlay) => void) => {
       const pointAtCode = vi.fn();
       // To play again is another go: this one is over.
       const restart = vi.fn((): void => play.end());
       const { play } = playWith(undefined, undefined, { pointAtCode, restart, ...screen });
+      before?.(play);
       void play.goodbye(LAST, 'Otra vez', CODE);
       return { play, pointAtCode, restart };
     };
@@ -595,18 +596,27 @@ describe('LevelPlay', () => {
 
     it('la fiesta empieza con los botones ya puestos, y no alcanza a quien ya se fue', async () => {
       const cheer = vi.fn();
-      const { play } = endWith({ cheer });
-      play.cheer();
+      const win = (level: LevelPlay) => level.stamp(['Lo pesado,', 'a un worker'], true);
+      const { play } = endWith({ cheer }, win);
       expect(play.choices()).toHaveLength(1);
       expect(cheer).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(100);
       expect(cheer).toHaveBeenCalledOnce();
 
-      const left = endWith({ cheer });
-      left.play.cheer();
-      left.play.choose(AGAIN.id);
+      endWith({ cheer }, win).play.choose(AGAIN.id);
       await vi.advanceTimersByTimeAsync(100);
       expect(cheer).toHaveBeenCalledOnce();
+    });
+
+    it('con un sello cayendo al lado, hay tiempo de leer los dos', async () => {
+      const { play, pointAtCode } = endWith({}, (level) =>
+        level.stamp(['Lo pesado,', 'a un worker'], true),
+      );
+      await vi.advanceTimersByTimeAsync(readingMs(LAST) + 100);
+      expect(play.line()?.text).toBe(LAST);
+      expect(pointAtCode).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(5 * 330);
+      expect(play.line()?.text).toBe(CODE);
     });
 
     it('quien ya leyó la adelanta con un toque, como a las demás', async () => {

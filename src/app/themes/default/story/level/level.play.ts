@@ -40,6 +40,8 @@ export type Speaker = Cast | 'note';
 export interface Line {
   who: Speaker;
   text: string;
+  /** What else there is to read meanwhile, somewhere else on the screen. */
+  besides?: string;
 }
 
 /** A button of the talk: something the player can do now. */
@@ -82,6 +84,13 @@ export interface Next {
 
 /** What is in a heavy box: a photo to fix, or a list to sort, that is one single call. */
 export type Job = Picture | 'list';
+
+/** What is left of a level, in a few words: two halves, for its stamp. */
+export interface Seal {
+  words: readonly [string, string];
+  /** It has just been won. If not, it is from another day. */
+  fresh: boolean;
+}
 
 /** Where a job is seen in the page. */
 export interface Sheet {
@@ -216,6 +225,8 @@ export class LevelPlay {
   misses = 0;
   /** The script said all it had to say: what is left is going on, or playing again. */
   readonly told = signal(false);
+  /** And this is what is left of it. */
+  readonly seal = signal<Seal | null>(null);
   /** What is asked is only for a star that was left behind: you can also go on without it. */
   readonly optional = computed(() => !this.told() && this.choices().some((c) => c.star));
 
@@ -276,21 +287,21 @@ export class LevelPlay {
   }
 
   // ── The talk ──
-  /** Someone says a line, and there is time to read it. */
-  async say(who: Speaker, text: string): Promise<void> {
-    this.show(who, text);
+  /** Someone says a line, and there is time to read it, and what there is `besides`. */
+  async say(who: Speaker, text: string, besides?: string): Promise<void> {
+    this.show(who, text, besides);
     this.reading.set(true);
-    await this.pace.read(text);
+    await this.pace.read(besides ? `${text} ${besides}` : text);
     this.alive();
     this.reading.set(false);
   }
 
   /** Someone says a line while something else goes on. */
-  show(who: Speaker, text: string): void {
+  show(who: Speaker, text: string, besides?: string): void {
     this.alive();
     this.reading.set(false);
     this.before.set(this.line());
-    this.line.set({ who, text });
+    this.line.set({ who, text, besides });
   }
 
   async wait(ms: number): Promise<void> {
@@ -350,7 +361,7 @@ export class LevelPlay {
    * points at the other one.
    */
   private async tellsAfter(last: string, tells?: string, code?: string): Promise<void> {
-    await this.say('main', last);
+    await this.say('main', last, this.seal()?.words.join(' '));
     if (tells) {
       if (code && !this.host.sawCode()) {
         await this.say('main', tells);
@@ -935,8 +946,15 @@ export class LevelPlay {
     this.host.mood(mood);
   }
 
+  /** The level is over, and its stamp says what is left of it. If it was won now, there is a party. */
+  stamp(words: Seal['words'], fresh: boolean): void {
+    this.alive();
+    this.seal.set({ words, fresh });
+    if (fresh) this.cheer();
+  }
+
   /** Once the way on is drawn: on a slow phone, all of it in the same frame is a long one. */
-  cheer(): void {
+  private cheer(): void {
     void this.run(async () => {
       await painted();
       this.alive();
