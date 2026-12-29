@@ -510,6 +510,35 @@ await check(
   },
 );
 
+await check('niveles · lo que muestra la mano, hecho ahí mismo, es la respuesta', async (page) => {
+  /** Does what the hand does, where it does it. */
+  const imitate = async (gesture) => {
+    const hand = page.locator(`default-story-hand[data-gesture="${gesture}"]`);
+    await hand.waitFor({ state: 'attached', timeout: 40_000 });
+    await page.waitForTimeout(1_600); // it comes in a moment later
+    const [x, y, dx, dy] = await hand.evaluate((el) => {
+      const { x, y } = el.getBoundingClientRect(); // the tip of its finger
+      const css = getComputedStyle(el);
+      const [unit, ...far] = ['--u', '--dx', '--dy'].map((name) =>
+        parseFloat(css.getPropertyValue(name) || '0'),
+      );
+      return [x, y, ...far.map((units) => units * unit)];
+    });
+    await page.mouse.move(x, y);
+    if (gesture === 'drag') {
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 6 });
+      await page.mouse.up();
+    } else for (let i = 0; i < (gesture === 'taps' ? 6 : 1); i++) await page.mouse.click(x, y);
+    await hand.waitFor({ state: 'detached', timeout: 5_000 });
+  };
+  await openExample(page, 'conoce-a-main');
+  for (const gesture of ['tap', 'drag', 'tap', 'taps', 'tap', 'tap']) await imitate(gesture);
+  await openExample(page, 'prologo');
+  for (const gesture of ['tap', 'knock']) await imitate(gesture);
+  await page.waitForSelector('text=Soy otro hilo', { timeout: 10_000 });
+});
+
 /** Who should do each box of "Seis cajas", by what a screen reader says of it. */
 const WHO_DOES_IT = [
   [/ya la tiene hecha/, 'Tirarla a la basura'],
@@ -1366,7 +1395,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 41;
+const EXPECTED_CHECKS = 42;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
