@@ -12,6 +12,7 @@ const lessons = [...round, { ...sort, again: true }].flatMap((job) =>
 
 const everything = [
   words.FIRST_LINE,
+  words.SHOW_ME,
   words.NEXT_ROUND,
   words.BUSY_NOTE,
   words.WAIT_FOR_IT,

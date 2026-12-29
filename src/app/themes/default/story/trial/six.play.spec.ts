@@ -1,6 +1,6 @@
 import { bestFor, comesBack, fateOf, Job, Place, PLACES, wellPlaced } from './six.deal';
 import { Phase, SixBook, SixHands, SixPlay, SixScene } from './six.play';
-import { NOT_YET, THE_RULE, WAIT_FOR_IT } from './six.words';
+import { FIRST_LINE, NEXT_ROUND, NOT_YET, SHOW_ME, THE_RULE, WAIT_FOR_IT } from './six.words';
 
 const after = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -96,6 +96,17 @@ describe('a round of "Seis cajas"', () => {
       expect(play.score()).toEqual({ well: 6, of: 6, stuckMs: 0 });
       expect(hands.block).not.toHaveBeenCalled();
     }
+  });
+
+  it('whoever said that they already know has to show it, once', () => {
+    const { play } = rehearse();
+    const opens = (...how: [number?, boolean?]) => {
+      void play.start(...how);
+      return play.line()?.text;
+    };
+    expect(opens()).toBe(FIRST_LINE);
+    expect(opens(1, true)).toBe(SHOW_ME);
+    expect(opens(2)).toBe(NEXT_ROUND);
   });
 
   it('nobody gets stuck, wherever they send the boxes', async () => {

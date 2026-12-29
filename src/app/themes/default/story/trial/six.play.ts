@@ -171,7 +171,8 @@ export class SixPlay {
     this.pace.stop();
   }
 
-  async start(round = 1): Promise<void> {
+  /** `dared`: whoever plays said that they already know. */
+  async start(round = 1, dared = false): Promise<void> {
     this.stop();
     const { life } = this;
     const gone = () => life !== this.life;
@@ -190,7 +191,7 @@ export class SixPlay {
     this.first.set([]);
     // What nobody asks for in this round is already there.
     this.filled.set(new Set(deal.some((j) => j.slot === 'button') ? [] : ['button']));
-    this.say(round === 1 ? words.FIRST_LINE : words.NEXT_ROUND);
+    this.say(round > 1 ? words.NEXT_ROUND : dared ? words.SHOW_ME : words.FIRST_LINE);
 
     const waiting = [...deal];
     const back = (job: Job) => waiting.unshift(job);
