@@ -260,10 +260,22 @@ describe('a round of "Seis cajas"', () => {
     expect(play.line()?.text).toBe(THE_RULE);
   });
 
+  it('with a box in the air main waits for the player, and once it is given he doesn’t', async () => {
+    const { play, scene } = rehearse();
+    void play.start();
+    expect(scene.yourTurn).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(play.phase()).toBe('choose');
+    expect(scene.yourTurn).toHaveBeenCalledExactlyOnceWith('box');
+    play.give('main');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(scene.yourTurn).toHaveBeenLastCalledWith(null);
+  });
+
   it('the prize waits for whoever won it: nobody presses the button for them', async () => {
     const { play, scene, playRound } = rehearse();
     await playRound((job) => bestFor(job)[0], 1, 'ready');
-    expect(scene.yourTurn).toHaveBeenLastCalledWith(true);
+    expect(scene.yourTurn).toHaveBeenLastCalledWith('button');
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(play.phase()).toBe('ready');
     expect(play.line()?.text).toBe(READY);
@@ -271,7 +283,7 @@ describe('a round of "Seis cajas"', () => {
 
     play.press();
     await vi.advanceTimersByTimeAsync(0);
-    expect(scene.yourTurn).toHaveBeenLastCalledWith(false);
+    expect(scene.yourTurn).toHaveBeenLastCalledWith(null);
     expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(1, true);
     await vi.advanceTimersByTimeAsync(20_000);
     expect(play.phase()).toBe('over');

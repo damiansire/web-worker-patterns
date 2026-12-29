@@ -718,9 +718,10 @@ export class SixStage implements SixScene {
     });
   }
 
-  yourTurn(on: boolean): void {
-    if (on) this.main.listen('ear', this.holeOf('button'));
-    else this.main.listen(null);
+  yourTurn(what: 'box' | 'button' | null): void {
+    // At the box he already looks, wherever it goes (`look`).
+    if (what === 'button') this.main.listen('ear', this.holeOf('button'));
+    else this.main.listen(what && 'close');
   }
 
   /** Whoever has something else to do at the party. */
