@@ -22,6 +22,7 @@
 //       la pantalla o debajo de otra cosa no se puede tocar
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
 //   --  en un teléfono bajo, "tu página" tapaba los botones de tres niveles y se quedaba con el toque
+//   --  al ganar se abría solo el código: la escena se achicaba y «Seguir» se corría de abajo del dedo
 //   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
 //   --  «Un minuto» y «Seis cajas» no se podían jugar enteras con el teclado: el foco se iba con cada
 //       tarjeta, y con la caja que se cortaba
@@ -58,9 +59,9 @@ async function openExample(page, id) {
   await page.waitForSelector('article h1, main h1', { timeout: 10_000 });
 }
 
-/** Whoever has the twelve stars. */
-async function withAllStars(page) {
-  await page.addInitScript(() => {
+/** Whoever has the twelve stars, or two in each level: then only its last question is left. */
+async function withAllStars(page, { butTheLast = false } = {}) {
+  await page.addInitScript((butTheLast) => {
     const paths = {
       'conoce-a-main': ['seen'],
       prologo: ['main', 'worker'],
@@ -68,9 +69,9 @@ async function withAllStars(page) {
       '02-main-thread': ['block'],
       '16-compositor-vs-main': ['main', 'worker'],
     };
-    const challenges = Object.keys(paths).slice(1);
+    const challenges = butTheLast ? [] : Object.keys(paths).slice(1);
     localStorage.setItem('wwp-story', JSON.stringify({ version: 1, paths, challenges }));
-  });
+  }, butTheLast);
 }
 
 /** The longest time the page was blocked since this was called, in ms. */
@@ -854,6 +855,29 @@ await check(
   },
 );
 
+await check('niveles · al ganar nada cambia de lugar, y el código lo abre quien quiere', async (page) => {
+  await withAllStars(page, { butTheLast: true });
+  await openExample(page, 'prologo');
+  const level = await playerOf(page);
+  const room = page.locator('.lv-stage');
+  const played = await room.boundingBox();
+  await level.press('Un worker');
+  const goOn = page.getByRole('link', { name: /^Seguir:/ });
+  await goOn.waitFor({ timeout: 30_000 });
+  const first = await goOn.boundingBox();
+  await page.waitForTimeout(2_500); // everybody celebrates meanwhile
+  await level.says('Tocá');
+  await page.waitForTimeout(700);
+  const [won, last] = [await room.boundingBox(), await goOn.boundingBox()];
+  assert(won.width === played.width, `la escena pasó de ${played.width} a ${won.width} px`);
+  const moved = Math.round(Math.hypot(last.x - first.x, last.y - first.y));
+  assert(moved < 2, `«Seguir» se corrió ${moved} px`);
+  const code = page.getByRole('heading', { name: 'Lo que pasó, en código' });
+  assert(!(await code.count()), 'el código se abrió solo');
+  await page.getByRole('button', { name: 'Ver el código' }).click({ timeout: 2_000 });
+  await code.waitFor({ timeout: 2_000 });
+});
+
 await check('niveles · tocar el globo adelanta la charla', async (page) => {
   await openExample(page, '01-setinterval-counter');
   await page
@@ -1476,7 +1500,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 45;
+const EXPECTED_CHECKS = 46;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
