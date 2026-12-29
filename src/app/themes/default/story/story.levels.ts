@@ -6,7 +6,7 @@
  * a demo to use, with its code. Nothing is locked: the order is a suggestion.
  */
 export type SceneId = 'intro' | 'prologue' | 'counter' | 'queue' | 'fan';
-/** Las escenas que se juegan con un guion (`SCRIPTS`); el intro tiene su propia pantalla. */
+/** The scenes played with a script (`LEVEL_SCRIPTS`); the intro has its own screen. */
 export type ScriptedScene = Exclude<SceneId, 'intro'>;
 
 export type ChapterKey = 'play' | 'enough' | 'more' | 'lookup';

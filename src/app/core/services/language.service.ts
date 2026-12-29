@@ -3,7 +3,7 @@ import { readStored, writeStored } from '../utils/safe-storage';
 
 /**
  * Idiomas soportados. Un solo idioma por ahora (es). Para sumar otro: agregar
- * su código acá, su JSON en `public/i18n/<code>.json` y el par en `LANGUAGES`,
+ * su código acá, su JSON en `public/i18n/<code>.json` y el par en `languages`,
  * más el `availableLangs` de Transloco (ver `app.config.ts`).
  */
 export type LanguageCode = 'es';

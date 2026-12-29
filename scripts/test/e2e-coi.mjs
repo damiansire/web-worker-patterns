@@ -1,9 +1,10 @@
-// E2E de humo: verifica que el demo desplegado quede cross-origin-isolated,
-// que es la condición dura para que el ejemplo 12 (SharedArrayBuffer + Atomics)
-// corra de verdad en vez de caer al backend simulado.
+// Smoke test of the published site: it has to be cross-origin isolated, which is what example 12
+// (SharedArrayBuffer + Atomics) needs to run for real instead of falling back to the simulated
+// backend, and then it plays that lesson.
 //
-// Falla (exit 1) si `crossOriginIsolated !== true`. Es el gate que convierte el
-// claim del README ("el shim habilita el ejemplo 12 en Pages") en algo medido.
+// Fails (exit 1) if `crossOriginIsolated !== true`, or if two workers do not paint the whole wall on
+// the same memory. It turns what the README says ("the shim makes example 12 work on Pages") into
+// something measured.
 //
 // Uso: node scripts/test/e2e-coi.mjs [url]
 //   url por defecto: el demo público en GitHub Pages.

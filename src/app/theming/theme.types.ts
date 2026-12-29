@@ -1,12 +1,11 @@
 import { Type } from '@angular/core';
 
 /**
- * Motor de theming (ARQUITECTURA §4).
+ * The theming engine (ARQUITECTURA §4).
  *
- * Los themes son data-driven: el registry (`theme.registry.ts`) es la fuente de
- * verdad de qué themes existen, y el `id` es simplemente su clave. Hoy hay un
- * único theme (`default`); sumar más es agregar su `ThemePack` al registry, sin
- * tocar tipos ni el motor.
+ * Themes are data: the registry (`theme.registry.ts`) is the source of truth of which ones there
+ * are, and `id` is just its key. Today there is only one, `default`; another one doesn't touch
+ * these types, and what it does ask for is told in the registry.
  */
 export type ThemeId = string;
 

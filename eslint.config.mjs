@@ -3,16 +3,16 @@ import tseslint from 'typescript-eslint';
 import angular from 'angular-eslint';
 
 /**
- * Config de ESLint (flat) que defiende los invariantes que el repo predica.
+ * ESLint config (flat) that defends what the repo preaches.
  *
- * Tres ejes, enganchados al gate (`scripts/test/guard-tests.mjs` corre build + tests;
- * el lint corre por `npm run lint`):
- *   1. no-console en el código de la "lib" (src/, fuera de scripts y specs): un repo
- *      didáctico no debería dejar console.* colado en producción.
- *   2. prefer OnPush: el repo es zoneless y predica OnPush; lo hacemos cumplir por lint
- *      (prefer-on-push-component-change-detection) para que no se vuelva a degradar.
- *   3. a11y de teclado en plantillas: todo lo clickeable tiene que ser operable por
- *      teclado y enfocable (click/mouse-events-have-key-events, interactive-supports-focus).
+ * Three axes, all in the gate: `scripts/test/guard-tests.mjs` runs ESLint before the
+ * build and the tests, and `npm run lint` runs it alone.
+ *   1. no-console in the code of the app (src/, not in scripts nor specs): a repo that
+ *      teaches should not leave a console.* in production.
+ *   2. prefer OnPush: the repo is zoneless and preaches OnPush, so the lint asks for it
+ *      (prefer-on-push-component-change-detection) and it does not slip back.
+ *   3. keyboard a11y in templates: whatever can be clicked has to work with the keyboard
+ *      and take the focus (click/mouse-events-have-key-events, interactive-supports-focus).
  */
 export default tseslint.config(
   {
@@ -26,9 +26,8 @@ export default tseslint.config(
       'no-console': 'error',
       // (2) OnPush obligatorio: el repo es zoneless y lo predica.
       '@angular-eslint/prefer-on-push-component-change-detection': 'error',
-      // Los selectores de cada theme usan su propio prefijo (narrative-, brutalist-,
-      // editorial-, devtool-, fb-) a propósito: son familias de componentes por theme.
-      // No imponemos un prefijo único: eso es decisión de diseño del repo, no un invariante.
+      // Each theme uses its own selector prefix on purpose (today, `default-`): they are
+      // families of components. That is a design choice, so no prefix is imposed here.
       '@angular-eslint/component-selector': 'off',
       '@angular-eslint/directive-selector': 'off',
     },

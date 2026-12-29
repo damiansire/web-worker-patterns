@@ -23,9 +23,10 @@ function pack(id: ThemeId): ThemePack {
 }
 
 /**
- * The key requirement of the architecture (§1 / §10.9): changing the theme with a worker running
- * does NOT start anything again. The service of each demo is a root singleton that knows nothing
- * about themes, so a switch doesn't touch it.
+ * What the architecture started from (§1 / §10.9): the service of each demo is a root singleton that
+ * knows nothing about themes, so a switch by itself doesn't touch a worker that is running. This is
+ * the service alone: a theme with its own shell unmounts the screen, and a demo resets its service
+ * when it goes away.
  */
 describe('live theme switching preserves domain state', () => {
   it('the worker goes on, and so does what it had done', () => {

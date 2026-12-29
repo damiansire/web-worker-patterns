@@ -14,8 +14,8 @@
 // deja fuentes de 'self'). Variable: un archivo por alfabeto, todos los pesos.
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 
-// Microinteracción: cada segmento nuevo del ThreadVisualizer entra con un
-// fade/scale rápido: feedback de que pasó algo en otro hilo (backlog #5).
+// Each new segment of the ThreadVisualizer comes in with a quick fade and scale: something
+// happened on another thread. No screen draws that visualizer today.
 @keyframes wwp-seg-in {
   from {
     opacity: 0;

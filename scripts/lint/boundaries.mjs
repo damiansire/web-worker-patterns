@@ -15,7 +15,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-// Tenemos ~128 módulos. Si el cruiser de golpe ve un puñado, algo se rompió.
+// A fixed floor, far below what there is: it catches a cruiser that sees next to nothing, not one
+// that misses a part.
 // Override por env (WWP_MIN_MODULES) para que CI pueda apretar el umbral o para testear.
 const MIN_MODULES = Number(process.env.WWP_MIN_MODULES) || 50;
 

@@ -1,6 +1,6 @@
 /**
  * Contenido educativo neutral de un ejemplo (ARQUITECTURA §3.3). Vive en i18n
- * (Transloco, ES/EN/PT) y cada theme lo renderiza a su manera. No conoce themes.
+ * (Transloco) y cada theme lo renderiza a su manera. No conoce themes.
  */
 export interface ExampleTakeaways {
   title: string;

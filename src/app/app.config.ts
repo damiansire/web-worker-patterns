@@ -23,8 +23,9 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withFetch()),
     provideTransloco({
       config: {
-        // Un solo idioma por ahora (es). El motor de i18n queda intacto: sumar
-        // idiomas es agregarlos acá + su JSON en public/i18n/ + al LanguageService.
+        // Only one language for now (es). Another one is its code here, its JSON in public/i18n/
+        // and its entry in LanguageService. That is only the text of the lessons: the rest is
+        // Spanish written in the code.
         availableLangs: ['es'],
         defaultLang: 'es',
         fallbackLang: 'es',

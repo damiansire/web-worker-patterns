@@ -2,9 +2,9 @@
 import { ChoreOrder, ChoreReport, firstOnes, shrinkPhoto, sortFor } from './chores.worker.logic';
 
 /**
- * The worker of "Seis cajas". One job at a time: what arrives while he is busy waits its turn.
- * The photo he paints himself, on a canvas the page handed over, so it goes on appearing even
- * while main is busy with something else.
+ * The worker of "Seis cajas", and of the list to sort in "La fila de main". One job at a time: what
+ * arrives while he is busy waits its turn. The photo he paints himself, on a canvas the page handed
+ * over, so it goes on appearing even while main is busy with something else.
  */
 const report = (message: ChoreReport, transfer: Transferable[] = []) =>
   postMessage(message, transfer);

@@ -77,9 +77,7 @@ describe('DefaultExampleLayout: @boundary alrededor de la demo', () => {
 
     const crash = el.querySelector('.e-crash');
     expect(crash).not.toBeNull();
-    // El error original es lo PRIMERO que recibe el ErrorHandler (en 22.2 le
-    // sigue un NG0600 por los viewChild; no lo fijamos para que el test no se
-    // rompa cuando Angular lo arregle).
+    // The original error reaches the ErrorHandler.
     expect((handler.seen[0] as Error).message).toBe('demo rota a propósito');
     // Lo de afuera del boundary sigue en pie.
     expect(el.querySelector('h1')).not.toBeNull();

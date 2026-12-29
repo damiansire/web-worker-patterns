@@ -1,6 +1,7 @@
 /**
- * Snippets neutrales del ejemplo 01 (contador). Son los tabs de código que cada
- * theme muestra en su code-block. Strings planos para no acoplar el dominio a la UI.
+ * Example 01 (the counter), for whoever asks through `agent-tools/`. The code on the screen of
+ * its level is in `story/level/level.code.ts`. Plain strings, so that the domain does not depend
+ * on the UI.
  */
 export const COUNTER_SNIPPETS: Record<string, string> = {
   'counter.worker.ts': `// Corre en un hilo separado. Emite un tick por intervalo.

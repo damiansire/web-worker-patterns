@@ -14,13 +14,13 @@ exclude = [
 # clave entera preserva la intencion original (no verificar fragmentos) sin
 # inventar un valor no documentado.
 
-# Algunos hosts responden 403/429 a bots pero el recurso existe (p. ej. web.dev).
+# Some hosts answer 429 to bots although the page is there.
 accept = [200, 206, 429]
 
 # Reintentos para tolerar hipos de red, no marcar vivo como muerto.
 max_retries = 3
 retry_wait_time = 2
 
-# Cachea resultados entre corridas para no golpear los mismos hosts.
+# Keeps results between runs on the same machine. CI starts from zero each time.
 cache = true
 max_cache_age = "1d"

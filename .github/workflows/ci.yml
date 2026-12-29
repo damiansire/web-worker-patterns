@@ -1,7 +1,8 @@
 name: CI
 
-# Backstop vendor-neutral: los gates corren en cada push/PR sin importar qué IDE/IA usó
-# quien escribió el código. Es la última red si alguien no tiene el pre-commit local.
+# The gates run on every pull request and on main, whatever editor or AI the code was written with.
+# Two names are used from outside: the ruleset of main asks for the `gates` job to merge, and
+# deploy.yml waits for the workflow called `CI`.
 on:
   push:
     branches: [main]
@@ -31,7 +32,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Cachea la build incremental de Angular: cambiar un spec no recompila todo.
+      # It keeps nothing today: in CI Angular turns its disk cache off, unless angular.json asks for it,
+      # so `.angular/cache` is never there.
       - name: Cache Angular build
         uses: actions/cache@v6
         with:
@@ -55,9 +57,10 @@ jobs:
           git diff --exit-code README.md
       - name: Build
         run: npm run build
-      # Los gates de arriba sirven la app desde `/`. Pages la sirve bajo un sub-path y
-      # sin cabeceras: este humo es el único que ve un 404 de assets o una violación
-      # de CSP antes de que llegue a producción.
+      # The gates above build the app for `/` and test it without a browser. Pages serves it under a
+      # sub-path and without headers: the smoke is the only one that sees a 404 of an asset or a CSP
+      # violation before the deploy, which waits for this. The demos play it for real, and take most
+      # of the time of this job.
       - name: Instala Playwright (chromium)
         run: npx playwright install --with-deps chromium
       - name: E2E en navegador real (humo y demos)

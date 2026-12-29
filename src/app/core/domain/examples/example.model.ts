@@ -10,27 +10,23 @@ export type Category =
   'understanding' | 'communication' | 'management' | 'optimization' | 'advanced';
 
 /**
- * Tipo de demo interactiva del ejemplo: define qué visualización educativa
- * renderiza cada theme. Cada ejemplo enseña un concepto distinto, así que no
- * comparten una sola demo.
- *   - thread-block:     worker vs main bloqueado (ej. 01)
- *   - message-exchange: ida y vuelta de mensajes main <-> worker (ej. 03)
- *   - offload:          cómputo pesado en el worker (UI fluida) vs en el main (UI congelada) (ej. 04)
- *   - error-handling:   un error dentro del worker se captura con onerror y la app sigue viva (ej. 05)
- *   - lifecycle:        ciclo de vida del worker: arrancar una tarea larga y terminarla a mitad (ej. 06)
- *   - transferable:     transferir un ArrayBuffer (zero-copy, deja el buffer detached) vs clonarlo (ej. 07)
- *   - shared-worker:    un SharedWorker compartido por varias conexiones: un solo estado, N clientes (ej. 08)
- *   - worker-limits:    correr K workers a la vez: el paralelismo se aplana al pasar los núcleos del CPU (ej. 09)
- *   - worker-pool:      un pool fijo de N workers que se reusan para drenar una cola de M tareas (ej. 10)
- *   - search:           un buscador que pide una búsqueda por letra: todas (la cola se infla y llega lo viejo) o solo la última (ej. 11)
- *   - shared-memory:    SharedArrayBuffer + Atomics: main y worker comparten la MISMA memoria, sin postMessage (ej. 12)
- *   - degradation:      feature-detect de Worker: corre off-thread si hay, o en el main si no (mismo resultado) (ej. 13)
- *   - offscreen-canvas: transferControlToOffscreen: el worker dibuja/anima un canvas con su propio
- *                       rendering loop; sigue fluido aunque el main esté bloqueado (ej. 14)
- *   - clone-cost:       mide el round-trip REAL (structured clone ida y vuelta) de payloads que el
- *                       usuario dimensiona por tamaño y complejidad; grafica ms vs bytes (ej. 15)
- *   - compositor-jank:  el compositor es OTRO hilo: una animación CSS (transform) sigue fluida aunque
- *                       el main esté bloqueado, mientras una animación por JS y los FPS se congelan (ej. 16)
+ * The interactive demo of an example: it says what each theme draws. Every example teaches
+ * something different, so they do not share one.
+ *   - thread-block:     example 01, played as a level: no layout draws it
+ *   - message-exchange: a message goes to the worker and its answer comes back (03)
+ *   - offload:          the same heavy job on main, that freezes the page, or on a worker (04)
+ *   - error-handling:   a worker that fails, or that says nothing: what main gets to know (05)
+ *   - lifecycle:        a worker starts a long job and it is ended in the middle (06)
+ *   - transferable:     an ArrayBuffer that is copied, or handed over with no copy (07)
+ *   - shared-worker:    one SharedWorker for several tabs: a single number for all (08)
+ *   - worker-limits:    more and more workers at once: past the cores, they do not end sooner (09)
+ *   - worker-pool:      a fixed team that takes the jobs from a line, or gets them beforehand (10)
+ *   - search:           a search for each letter: all of them wait in line, or only the last one (11)
+ *   - shared-memory:    two workers paint the same wall, with turns or without (12)
+ *   - degradation:      the same photo on a worker, or on main if there is none (13)
+ *   - offscreen-canvas: a worker draws on a canvas on its own, even with main blocked (14)
+ *   - clone-cost:       how long copying a box keeps main busy, by weight and by pieces (15)
+ *   - compositor-jank:  example 16, played as a level: no layout draws it
  */
 export type DemoKind =
   | 'thread-block'
@@ -61,7 +57,7 @@ export interface WorkerExample {
   demo?: DemoKind;
   /** El worker real, si el ejemplo usa uno. Lo levanta el servicio de su demo. */
   workerFactory?: () => Worker;
-  /** Fábrica de SharedWorker (ej. 08): se llama una vez por cada conexión/panel. */
+  /** The SharedWorker, if it uses one (example 08): called each time the tab connects to it. */
   sharedWorkerFactory?: () => SharedWorker;
   /** The code by file name, in JavaScript with no framework. */
   snippets: Record<string, string>;

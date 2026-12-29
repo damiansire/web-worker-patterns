@@ -1,8 +1,8 @@
 name: E2E cross-origin isolation
 
-# Gate del ejemplo 12: verifica en un navegador real que el demo desplegado
-# quede cross-origin-isolated (crossOriginIsolated === true). Si el shim
-# coi-serviceworker deja de funcionar o Pages cambia, esto falla ruidoso.
+# Gate of example 12: opens the published site in a real browser and checks that it is cross-origin
+# isolated and that two workers paint the whole wall on the same memory. If the coi-serviceworker shim
+# stops working, or Pages changes, this fails loudly.
 #
 # NO corre en push/PR (no queremos gatear el merge con una dependencia del
 # deploy vivo): corre después de cada Deploy, semanalmente, y a mano.

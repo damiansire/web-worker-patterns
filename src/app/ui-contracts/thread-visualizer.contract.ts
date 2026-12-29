@@ -2,13 +2,11 @@ import { InjectionToken, InputSignal, Type } from '@angular/core';
 import { ThreadLane } from '../core/domain/thread-lane';
 
 /**
- * Contrato del ThreadVisualizer (ARQUITECTURA §5).
+ * Contract of the ThreadVisualizer (ARQUITECTURA §5). Nothing mounts it today.
  *
- * El visualizador es estructuralmente distinto en cada theme (barras diagonales,
- * celdas duras, etc.): no alcanza con CSS. Cada theme provee su implementación
- * vía el token `THREAD_VISUALIZER`, y un layout la monta con `ngComponentOutlet`
- * pasándole los inputs neutrales que produce el dominio. El dato es uno, el
- * render son cuatro.
+ * It is built in another way in each theme (diagonal bars, hard cells), so CSS is not enough: each
+ * one brings its own with the `THREAD_VISUALIZER` token, and a layout mounts it with
+ * `ngComponentOutlet` and the neutral data of the domain. The data is one; the drawings, many.
  */
 export abstract class ThreadVisualizerContract {
   abstract lanes: InputSignal<ThreadLane[]>;

@@ -3,14 +3,8 @@ import { UpperCasePipe } from '@angular/common';
 import { LanguageCode, LanguageService } from '../core/services/language.service';
 
 /**
- * Selector de idioma neutral y compartido (ES · EN · PT). Es un primitivo por
- * tokens, igual criterio que el chart: su estructura (tres botones) es la misma
- * en todos los themes y solo cambia el estilo, así que vive fuera de `themes/` y
- * se pinta con tokens semánticos. Lee/escribe el idioma vía LanguageService (la
- * fuente de verdad: geo + persistencia), que es neutral.
- *
- * Cubre el hueco de que la app elige idioma por geolocalización pero no daba al
- * usuario forma manual de cambiarlo.
+ * Language picker, neutral and drawn with tokens: a button for each entry of
+ * `LanguageService.languages`. Not mounted while there is a single language.
  */
 @Component({
   selector: 'wwp-language-switcher',

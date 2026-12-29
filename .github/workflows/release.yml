@@ -1,14 +1,17 @@
 name: Release
 
-# Publica @worker-patterns/core a npm via Changesets. En cada push a main: si hay
-# changesets pendientes, changesets/action abre/actualiza el PR "Version Packages";
-# al mergear ese PR (que consume los changesets) publica la version nueva + git tag
-# + GitHub Release. Sin changesets pendientes es un no-op success (no republica).
+# Publishes @worker-patterns/core to npm with Changesets. It runs on every push to main. With pending
+# changesets, changesets/action opens or updates the "Version Packages" pull request. Without them, and
+# with NPM_TOKEN loaded, it publishes whatever version npm does not have yet, with its git tag: the
+# first push after loading the token publishes the one in package.json straight away, with no pull
+# request in between.
 on:
   push:
     branches: [main]
 
-# changesets/action necesita escribir: abrir el PR de version y crear el Release.
+# changesets/action has to write: the version branch, its pull request and the release. For the pull
+# request the repo has to allow it too: Settings > Actions > General > "Allow GitHub Actions to create
+# and approve pull requests".
 permissions:
   contents: write
   pull-requests: write
@@ -36,7 +39,8 @@ jobs:
           cache: npm
           registry-url: https://registry.npmjs.org
       - run: npm ci
-      # Mismo gate que CI: no se publica nada que no pase lint/boundaries/tests/build.
+      # Fewer gates than CI (no `lint:style`, no check of the test count, no e2e in a real browser), and it
+      # does not wait for it.
       - run: npm run format:check
       - run: npm run lint:boundaries
       - run: npm run lint

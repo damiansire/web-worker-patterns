@@ -7,8 +7,7 @@ import { ThemeId } from './theme.types';
 /**
  * Guard de rutas theme-aware (ARQUITECTURA §4.3 / §9). Lee el segmento `:theme`,
  * valida que exista en el registry y lo activa en el ThemeService. Si no es
- * válido, redirige al theme activo. La persistencia (URL + localStorage) y el
- * selector se completan en la fase 8.
+ * válido, redirige al theme activo.
  */
 export const themeGuard: CanActivateFn = (route) => {
   const registry = inject(THEME_REGISTRY);

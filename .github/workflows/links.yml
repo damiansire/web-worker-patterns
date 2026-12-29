@@ -1,8 +1,8 @@
 name: Links
 
-# Prevención de drift en la documentación: valida que los badges y enlaces del
-# README sigan resolviendo. Un badge roto o un link muerto grita "abandonado":
-# esto lo caza en cada push/PR antes de que se publique.
+# Checks that the badges and links of the README still resolve. It runs when a Markdown file,
+# .lychee.toml or this workflow changes, and by hand: a link that dies on its own is not seen until
+# then. It does not hold back a merge.
 on:
   push:
     branches: [main]

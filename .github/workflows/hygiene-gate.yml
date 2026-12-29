@@ -1,8 +1,8 @@
 name: Hygiene Gate
 
-# Gate preventivo global (roastme 2026-07-17, items 1.3d + 3.3e): falla si queda
-# trackeado un .env, o un descartable de sesion tipo claude-scratch-*/temp_*/
-# rewrite<N>.py. Higiene dependiente del gate, no del habito (Netflix/Instagram).
+# Fails if a `.env` is tracked, or a throwaway file of a session: claude-scratch-*, temp_*,
+# rewrite<N>.py. It looks at the name of the file, not at its folder, and `.env.local` is left to
+# .gitignore. The ruleset of main asks for the `hygiene` job to merge.
 on:
   push:
     branches: ["**"]

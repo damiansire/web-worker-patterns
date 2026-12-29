@@ -1,7 +1,6 @@
-/* Solo para la captura de la tarjeta social (ver capturar.mjs). En una miniatura
-   de 500 px la lista, la frase de main y para quién es son ruido: quedan el título,
-   el botón, main y la caja que cuelga con su cartel, y el título va más grande que
-   en pantalla para que se lea. */
+/* Only to capture the social card (see capturar.mjs). In a thumbnail 500 px wide, the bar at the
+   top, what main says and who it is for are noise: what stays is the title, the button, main and the
+   box that hangs, with its sign. The title goes bigger than on screen so that it can be read. */
 .sh {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr) !important;
 }
