@@ -184,6 +184,13 @@ const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done
             >
               Averiguar
             </a>
+            <button
+              type="button"
+              class="pp-btn pp-btn--pop fi-btn fi-btn--plain"
+              (click)="show('end')"
+            >
+              Volver al final
+            </button>
           }
         </footer>
       }
