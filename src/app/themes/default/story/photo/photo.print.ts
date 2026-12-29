@@ -27,7 +27,9 @@ function newPhoto(picture: Picture): Uint8ClampedArray<ArrayBuffer> {
 
 function print(points: Uint8ClampedArray<ArrayBuffer>): string {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
-  canvas.getContext('2d')?.putImageData(new ImageData(points, width), 0, 0);
+  // Read back right away: on the graphics card, main would stop and wait for it.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx?.putImageData(new ImageData(points, width), 0, 0);
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
