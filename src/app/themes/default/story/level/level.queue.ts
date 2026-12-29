@@ -37,6 +37,7 @@ export function queue(): LevelScript {
 
     missing: 'Te falta la primera estrella: tocá mientras tengo la caja.',
     goodbye: 'Listo. Si se puede cortar, puedo yo. Si no, un worker.',
+    code: '¿Querés ver cómo se corta? Tocá «Código».',
 
     async happens(play, again) {
       let retry = again;

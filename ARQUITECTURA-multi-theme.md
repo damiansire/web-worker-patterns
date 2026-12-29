@@ -428,8 +428,9 @@ hablar el que avisa es un cartel. Después se ve una salida, según el nivel: un
 y main contesta al toque («Main y su malabar», «Lo que no se congela»), un reloj que ya iba en otro hilo
 («Tic, tac») o la misma caja cortada en pedazos («La fila de main», donde cada toque dice cuánto
 esperó). Y al final viene otra cosa y hay que elegir quién la hace: no siempre es el worker. Debajo,
-dos barras con lo que hizo cada hilo, medido. Las tres estrellas van junto al título, y el código llega al
-terminar, entero y quieto. Los colores nombran cosas: durazno es main, violeta el worker, verde seguir y
+dos barras con lo que hizo cada hilo, medido. Las tres estrellas van junto al título. Al ganar no se abre
+nada solo: la escena queda del tamaño en que se jugó, los botones para seguir ya están en su lugar, y main
+dice dónde está el código, que espera entero y quieto en su botón. Los colores nombran cosas: durazno es main, violeta el worker, verde seguir y
 rojo lo que salió mal. Las piezas (tarjeta, botón, barra, globo, hielo, aviso, casilla) son clases
 globales `pp-*` de `themes/default/styles/_theme.scss`; los dibujos son relleno plano con borde de
 tinta, sin degradados.

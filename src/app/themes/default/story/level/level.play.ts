@@ -85,8 +85,10 @@ export interface PlayHost {
   iceBreaks: () => void;
   /** The lid under the page: the compositor comes out. */
   hatchOpens: () => void;
-  /** The code of the level comes in, whole and still. */
-  showCode: () => void;
+  /** Whoever wanted the code of the level has it on the screen already. */
+  codeIsOpen: () => boolean;
+  /** Main says where the code is: its button calls for it, and he points at it. */
+  pointAtCode: () => void;
   /** How the level went the last time it was played to the end, or null if it isn't known. */
   last: Mark | null;
   /** And how it went now. */
@@ -241,12 +243,24 @@ export class LevelPlay {
     return id;
   }
 
-  /** The last line. From here you go on, or play it again: the button can say what it would be. */
-  async goodbye(text: string, label = AGAIN.label): Promise<void> {
+  /**
+   * The last line. From here you go on, or play it again: the button can say what it would be. Both
+   * are there from its first word, and what comes after it holds nobody: with `code`, once there was
+   * time to read the line, main says where the code is, unless somebody opened it before.
+   */
+  async goodbye(text: string, label = AGAIN.label, code?: string): Promise<void> {
     this.told.set(true);
-    this.show('main', text);
+    if (code) void this.run(() => this.tellsOfCode(text, code));
+    else this.show('main', text);
     await this.ask({ ...AGAIN, label });
     this.host.restart();
+  }
+
+  private async tellsOfCode(last: string, code: string): Promise<void> {
+    await this.say('main', last);
+    if (this.host.codeIsOpen()) return;
+    this.show('main', code);
+    this.host.pointAtCode();
   }
 
   /** Something the player can do. After `ms` the level goes on without it. */
@@ -751,11 +765,6 @@ export class LevelPlay {
   mood(mood: Mood): void {
     this.alive();
     this.host.mood(mood);
-  }
-
-  showCode(): void {
-    this.alive();
-    this.host.showCode();
   }
 
   pause(): void {

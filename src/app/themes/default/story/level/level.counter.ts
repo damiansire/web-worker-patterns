@@ -23,6 +23,7 @@ export function counter(): LevelScript {
 
     missing: 'Te falta la primera estrella: mirá qué luces se frenan.',
     goodbye: 'Listo. Un reloj parejo, en un worker.',
+    code: '¿Vemos los relojes por dentro? Tocá «Código».',
 
     opening: (play) => play.say('main', 'Cada uno prende una luz cada medio segundo.'),
 

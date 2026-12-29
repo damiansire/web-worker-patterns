@@ -34,6 +34,7 @@ export function prologue(): LevelScript {
 
     missing: 'Te falta la primera estrella: tocame con la caja puesta.',
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
+    code: '¿Querés ver cómo le di la foto? Tocá «Código».',
 
     // Every touch on him is a ball he catches: that says more than any explanation.
     opening(play) {
@@ -98,7 +99,7 @@ export function prologue(): LevelScript {
         play.hang(photo(++box));
       }
       await heDoesIt(play, '¡Bien! Él la arregla y yo sigo libre.');
-      await play.scene.workerLeave();
+      void play.scene.workerLeave(); // nobody waits for him: it is over
     },
 
     encore: {

@@ -112,6 +112,40 @@
   text-underline-offset: 0.2em;
   cursor: help;
 }
+/* The code, by its name: it opens from here as well, like the button of the bar that he points at. */
+.lv-opens {
+  position: relative;
+  margin: -0.12em 0.08em;
+  padding: 0.02em 0.4em;
+  border: max(1.5px, 0.08em) solid var(--ink);
+  border-radius: 0.35em;
+  background: var(--pp-sand);
+  box-shadow: 0 0.08em 0 var(--ink);
+  color: inherit;
+  font: inherit;
+  line-height: 1.24;
+  cursor: pointer;
+
+  &:hover {
+    background: #fff;
+  }
+  &:active {
+    box-shadow: none;
+    transform: translateY(0.06em);
+  }
+  /* For the finger. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.55em -0.4em;
+  }
+  svg {
+    width: 0.95em;
+    height: 0.95em;
+    margin-right: 0.25em;
+    vertical-align: -0.14em;
+  }
+}
 /* The line stays the time it takes to read it; whoever is done can go on by touching the bubble,
    anywhere. The arrow says so. */
 .lv-read {
@@ -546,6 +580,11 @@
   }
   .lv-word {
     text-decoration: none;
+  }
+  .lv-opens {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
   }
 }
 /* The room goes quiet: what is read now are the signs, and what he tells. */

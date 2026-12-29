@@ -107,6 +107,8 @@
 /* On a phone, the drawing of the code says it: there is no room for the word. */
 .lv-code-btn svg {
   display: none;
+}
+:is(.lv-code-btn, .lv-opens) svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 2.4;
@@ -130,26 +132,57 @@
     }
   }
 }
+/* Main says where it is: it beats once, like a heart, and the beat goes a little further than the
+   button. The dot stays until it is opened: there is something in there. */
 .lv-code-btn.is-new {
   position: relative;
-  animation: lv-code-in 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 2;
+  animation: lv-code-beats 0.9s ease-in-out;
 
-  /* Where it doesn't open by itself: there is something in there. */
-  &:not([aria-expanded='true'])::after {
+  &::before,
+  &::after {
     content: '';
     position: absolute;
-    top: -6px;
-    right: -6px;
-    width: 14px;
-    height: 14px;
+  }
+  &::before {
+    inset: -2px;
+    border: 3px solid var(--ink);
+    border-radius: 10px;
+    opacity: 0;
+    pointer-events: none;
+    animation: lv-code-rings 0.9s 0.1s ease-out;
+  }
+  &::after {
+    top: -4px;
+    right: -5px;
+    width: max(14px, 0.8em);
+    height: max(14px, 0.8em);
     border: 2px solid var(--ink);
     border-radius: 50%;
     background: #f3c24f;
   }
 }
-@keyframes lv-code-in {
-  40% {
+@keyframes lv-code-beats {
+  18% {
+    transform: scale(1.2);
+  }
+  36% {
+    transform: scale(0.98);
+  }
+  54% {
     transform: scale(1.12);
+  }
+  80% {
+    transform: none;
+  }
+}
+@keyframes lv-code-rings {
+  from {
+    opacity: 0.75;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7, 2.1);
   }
 }
 
@@ -530,6 +563,7 @@
 @media (prefers-reduced-motion: reduce) {
   .lv-stars .is-new,
   .lv-code-btn.is-new,
+  .lv-code-btn.is-new::before,
   .lv[data-panel] .lv-side {
     animation: none;
   }

@@ -89,6 +89,7 @@ export function fan(): LevelScript {
 
     missing: 'Te falta la primera estrella: mirá qué se frena.',
     goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
+    code: '¿Vemos cómo se mueve cada cosa? Tocá «Código».',
 
     known: everythingIsKnown,
 
