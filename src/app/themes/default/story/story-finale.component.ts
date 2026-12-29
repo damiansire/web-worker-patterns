@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -6,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   untracked,
   viewChild,
@@ -192,6 +194,7 @@ const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done
 export class StoryFinaleComponent {
   protected readonly themeId = inject(ThemeService).activeId;
   private readonly progress = inject(StoryProgress);
+  private readonly injector = inject(Injector);
   protected readonly answerId = ANSWER_ID;
   protected readonly takeHome = TAKE_HOME;
   private readonly isPhone = !matchMedia('(pointer: fine)').matches;
@@ -264,7 +267,10 @@ export class StoryFinaleComponent {
   protected show(act: Act): void {
     this.act.set(act);
     // The button that had the focus is gone: from here, the next one is on the new screen.
-    this.stage().nativeElement.focus({ preventScroll: true });
+    const stage = this.stage().nativeElement;
+    stage.focus({ preventScroll: true });
+    // On a low phone the button was further down: what comes now is seen from its start.
+    afterNextRender(() => stage.closest('main')?.scrollTo(0, 0), { injector: this.injector });
   }
 
   protected async oneMoreThing(): Promise<void> {
@@ -289,6 +295,14 @@ export class StoryFinaleComponent {
       this.arrived.set(true);
       await frame();
       this.act.set('why');
+      // The way to find out comes under it all: on a low phone, out of sight.
+      afterNextRender(
+        () =>
+          this.stage()
+            .nativeElement.querySelector('.fi-go a')
+            ?.scrollIntoView({ block: 'nearest' }),
+        { injector: this.injector },
+      );
     } finally {
       worker.terminate();
     }
