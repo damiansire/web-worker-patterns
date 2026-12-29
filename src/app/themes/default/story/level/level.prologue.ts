@@ -37,7 +37,7 @@ export function prologue(): LevelScript {
 
     // Every touch on him is a ball he catches: in "Un minuto" they were cards, and it is the same.
     opening(play) {
-      play.scene.listen(true);
+      play.scene.listen('ear');
       return play.say('main', 'Tus toques son pelotitas: las atiendo de a una. ¡Tocame!');
     },
 

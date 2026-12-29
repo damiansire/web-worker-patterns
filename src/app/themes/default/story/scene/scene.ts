@@ -4,6 +4,7 @@ import { Balls, createBalls } from './scene.balls';
 import { Body, createBody } from './scene.body';
 import { Answer, ANSWER_W, Box, boxSize, drawAnswer, drawBox, LOCK_Y } from './scene.box';
 import { createScissors, cutLines, cutWidth, Strips, stripsShape } from './scene.cut';
+import { createIdle } from './scene.idle';
 import {
   clamp,
   HAND_X,
@@ -14,7 +15,7 @@ import {
   Spring,
   stepSprings,
 } from './scene.physics';
-import { CARRY_X, carrying, carryY, GIVE, LISTEN, Pose, REST, TAKE } from './scene.poses';
+import { CARRY_X, carrying, carryY, GIVE, Pose, REST, TAKE, Waiting, WAITING } from './scene.poses';
 import { labelScale, SetName, SETS } from './scene.sets';
 import { svgEl as el } from './scene.svg';
 import { createTray, Tray } from './scene.tray';
@@ -118,8 +119,12 @@ export interface Scene {
   onView(listener: () => void): void;
   /** The same as a touch on them, for whoever uses the keyboard. */
   touch(who: Who, at: number): void;
-  /** Main waits for you, with a hand at his ear, whenever he has nothing else in them. */
-  listen(on: boolean): void;
+  /**
+   * It is your turn: main waits for you that way whenever his hands are free, and if it takes long
+   * he passes the time (`scene.idle.ts`). `missing` is where what he waits for is, if it isn't
+   * the box that hangs or the door that calls. With null, he doesn't wait any more.
+   */
+  listen(how: Waiting | null, missing?: Point): void;
   /** Something of the page was pressed, at `from`: main sees to it, if he can. */
   attend(from: Point): void;
   /** Somebody who isn't in the drawing is talking from there: main looks at them. */
@@ -149,8 +154,11 @@ export interface SceneOptions {
   juggles?: boolean | 'touches';
   /** The worker is already in his place when the scene opens. */
   workerIn?: boolean;
+  /** What main says goes right over his crown: he doesn't throw it. */
+  talksAbove?: boolean;
 }
 
+export type { Waiting } from './scene.poses';
 export type Who = 'main' | 'worker';
 /** The worker of the scene, or one more. */
 export type Helper = 'worker' | 'other';
@@ -204,7 +212,7 @@ let scenes = 0;
 export function createScene(
   host: HTMLElement,
   calm: boolean,
-  { juggles = true, workerIn: startsIn = false }: SceneOptions = {},
+  { juggles = true, workerIn: startsIn = false, talksAbove = false }: SceneOptions = {},
 ): Scene {
   host.innerHTML = SCENE_SVG;
   const svg = host.querySelector('svg') as SVGSVGElement;
@@ -360,8 +368,9 @@ export function createScene(
   let workerBusy = false;
   /** He already walked to main with an answer: from the second one on, he hands it from his place. */
   let walked = false;
-  /** Main waits for you. */
-  let listening = false;
+  /** Main waits for you, that way, and for something that is there. */
+  let listening: Waiting | null = null;
+  let missing: Point | null = null;
   /** There is a letter on its way to him. */
   let taking = false;
   /** With something on his head, how he holds it. */
@@ -635,15 +644,44 @@ export function createScene(
   /** Main's hands do one thing at a time: a box, your touches, a letter and, with none, his ear. */
   const poseMain = () => {
     const free = !drag?.active && !alto && balls.quiet();
-    const next =
-      carries ?? (free && taking ? TAKE : free && listening && !busy ? LISTEN : REST.main);
+    const waits = free && listening && !busy && !idle.now.busy;
+    const next = carries ?? (free && taking ? TAKE : waits ? WAITING[listening!] : REST.main);
     if (next === posed) return;
     posed = next;
     bodies.main.pose(next);
   };
+  /** What he does if you take long. */
+  const idle = createIdle({
+    face: main,
+    fx,
+    throws: !talksAbove,
+    missing: () => {
+      if (missing) return missing;
+      if (hanging !== null) return { x: MAIN_AT.x, y: hanging - boxH / 2 };
+      return doorWrap.classList.contains('is-inviting') ? { x: set.door, y: 312 } : null;
+    },
+    hangs: () => hanging !== null,
+    loaded: () => busy === 'working',
+    squash: (force) => (r.sq.v = Math.min(r.sq.v + force, 6.5)),
+    bump: () => {
+      if (hanging === null) return;
+      gsap.fromTo(
+        block,
+        { y: hanging },
+        { y: hanging - 7, duration: 0.08, yoyo: true, repeat: 1, ease: 'power1.out' },
+      );
+      r.crown.v += 120;
+    },
+    heave: (up) => {
+      if (!carries) return;
+      carries = carrying('main', boxW, weight * (up ? 0.72 : 1));
+      poseMain();
+    },
+  });
   /** With the box in pieces, he looks at his tray for a moment and goes on. */
   let glance: gsap.core.Tween | null = null;
   const alReposo = () => {
+    idle.stop();
     reaction?.kill();
     glance?.kill();
     reaction = glance = null;
@@ -671,6 +709,7 @@ export function createScene(
     new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
 
   const pokeMain = (p: DOMPoint) => {
+    idle.stop();
     const lx = p.x - mainX();
     const ly = p.y - (FLOOR_Y - alto);
     heat += 1;
@@ -992,6 +1031,9 @@ export function createScene(
       }
     }
 
+    const waits = listening && !drag && !alto && !taking && !reaction?.isActive();
+    if (waits && !calm && balls.quiet() && (!busy || busy === 'working')) idle.step(dt);
+    else idle.stop();
     poseMain();
     // Escribir transformaciones: la pose, con los resortes encima.
     const m = bodies.main.now;
@@ -1000,7 +1042,7 @@ export function createScene(
     main.lift.setAttribute('transform', `translate(${r.x.x.toFixed(2)} ${(-alto).toFixed(2)})`);
     main.all.setAttribute(
       'transform',
-      `rotate(${(r.rot.x + m.lean).toFixed(2)}) skewX(${r.skew.x.toFixed(2)}) scale(${mainSize[0].toFixed(4)} ${mainSize[1].toFixed(4)})`,
+      `rotate(${(r.rot.x + m.lean + idle.now.sway).toFixed(2)}) skewX(${r.skew.x.toFixed(2)}) scale(${mainSize[0].toFixed(4)} ${mainSize[1].toFixed(4)})`,
     );
     main.headSpring.setAttribute(
       'transform',
@@ -1008,10 +1050,11 @@ export function createScene(
     );
     main.armL.setAttribute('transform', `rotate(${r.armL.x.toFixed(2)})`);
     main.armR.setAttribute('transform', `rotate(${r.armR.x.toFixed(2)})`);
-    // Under a box, the crown gives way.
+    // Under a box, the crown gives way. And he can throw it.
+    const { up, turn } = idle.now.crown;
     main.crown.setAttribute(
       'transform',
-      `translate(0 ${(6 * m.squat).toFixed(2)}) rotate(${(r.crown.x * (1 - 0.8 * m.squat) + 9 * m.near).toFixed(2)} 0 4) scale(1 ${(1 - 0.3 * m.squat).toFixed(3)})`,
+      `translate(0 ${(6 * m.squat - up).toFixed(2)}) rotate(${(r.crown.x * (1 - 0.8 * m.squat) + 9 * m.near).toFixed(2)} 0 4) rotate(${turn.toFixed(1)} 0 -16) scale(1 ${(1 - 0.3 * m.squat).toFixed(3)})`,
     );
     placeHeld(main.held, carryY('main', m.squat), mainSize);
     const shadow = clamp(1 - alto / 320, 0.4, 1);
@@ -1035,7 +1078,11 @@ export function createScene(
     gaze(
       main.pupils,
       mainEyes,
-      lookAt ?? listensTo ?? recent ?? (workerBusy ? { x: set.worker, y: 300 } : null),
+      lookAt ??
+        listensTo ??
+        recent ??
+        idle.now.looks ??
+        (workerBusy ? { x: set.worker, y: 300 } : null),
       7,
     );
     gaze(worker.pupils, { x: set.worker + 10, y: FLOOR_Y - 96 }, workerLookAt ?? recent, 5);
@@ -1689,7 +1736,8 @@ export function createScene(
     workerIsBusy(false);
     workerLookAt = null;
     workerIn = startsIn;
-    walked = listening = false;
+    walked = false;
+    listening = null;
     atDoor = false;
     invite(false);
     tray.show(false);
@@ -1807,7 +1855,11 @@ export function createScene(
     invite,
     knock,
     touch,
-    listen: (on) => (listening = on),
+    listen: (how, what) => {
+      listening = how;
+      missing = what ?? null;
+      if (!how) idle.stop();
+    },
     attend,
     look(at) {
       listensTo = at;
@@ -1851,6 +1903,7 @@ export function createScene(
       svg.removeEventListener('pointerleave', onLeave);
       mainPose.removeEventListener('touchstart', noScroll);
       stopWork();
+      idle.stop();
       for (const t of [blinkCall, reaction, workerTl, entering]) t?.kill();
       gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
       host.innerHTML = '';
