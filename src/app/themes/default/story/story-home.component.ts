@@ -21,7 +21,6 @@ import { ThemeService } from '../../../theming/theme.service';
 import { AskButton } from './ask-button.component';
 import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
-import { MAIN_AT } from './scene/scene.art';
 import { boxSize } from './scene/scene.box';
 import { StoryListComponent } from './story-list.component';
 import { StoryProgress } from './story-progress.service';
@@ -36,14 +35,14 @@ import { HOME_THINGS, tells, ThingId } from './story.signs';
 const WITH_BAR = '(min-width: 1080px)';
 /** Where the foot of the box hangs, in units of the drawing: over the balls main juggles. */
 const HANGS_AT = 118;
-/** The rope, next to the box. */
-const ROPE_X = MAIN_AT.x + 192;
 /** After the page is free again, the touches it kept take a moment to arrive. */
 const TOUCHES_ARRIVE_MS = 60;
 /** How long the finished box stays on the floor before another one comes down. */
 const NEXT_BOX_MS = 1500;
 /** The photo in the first box: not the one the first level starts with. */
 const FIRST_PHOTO = PICTURES.indexOf('cake');
+/** What is left over the page when it takes all the height there is, in px. */
+const PAGE_AIR = 10;
 /** Time to read that "Jugar" was heard late, before going. */
 const LATE_MS = 2200;
 
@@ -94,12 +93,14 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
         <div class="hm-left">
           <header #page class="hm-page" [class.pp-iced]="phase() === 'stuck'">
             <p class="hm-bar" aria-hidden="true"><i></i><i></i><i></i></p>
-            <div class="hm-card">
+            <div class="hm-card" [class.is-back]="back()">
               <h1 class="hm-title">La historia de main</h1>
               <p class="hm-about">¿Viste cuando una página se traba? <b>Es por él.</b></p>
               <a class="pp-btn pp-btn--pop hm-play" [routerLink]="link(go().id)">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 4.500L20 12L7 19.500Z" />
+                </svg>
                 <span>{{ go().label }}</span>
-                <span aria-hidden="true">→</span>
               </a>
             </div>
           </header>
@@ -187,8 +188,10 @@ export class StoryHomeComponent {
   protected byKeys = false;
   protected readonly things = HOME_THINGS;
   protected readonly tells = tells;
+  /** Whoever comes back has more to read on the button: where they were. */
+  protected readonly back = this.progress.started;
   protected readonly go = computed(() => {
-    if (!this.progress.started()) return { id: this.progress.next().id, label: 'Jugar' };
+    if (!this.back()) return { id: this.progress.next().id, label: 'Jugar' };
     const { id, label } = this.progress.next();
     return id ? { id, label } : { id: SIX_ID, label: 'Otra vuelta: Seis cajas' };
   });
@@ -305,13 +308,15 @@ export class StoryHomeComponent {
     if (!w || !h) return;
     this.upright = h >= w;
     const page = this.page().nativeElement;
+    const words = this.words().nativeElement;
     const above = page.offsetTop + page.offsetHeight;
-    const spot = homeSpot(w, h, above, h - this.words().nativeElement.offsetTop);
+    const spot = homeSpot(w, h, above, h - words.offsetTop);
     scene.frame(frameFor(w, h, spot));
-    stage.style.setProperty('--k', `${spot.k}px`);
-    stage.style.setProperty('--x', `${spot.x}px`);
-    stage.style.setProperty('--y', `${spot.y}px`);
-    stage.style.setProperty('--rope', `${spot.x + (ROPE_X - MAIN_AT.x) * spot.k}px`);
+    for (const [name, px] of Object.entries(spot)) stage.style.setProperty(`--${name}`, `${px}px`);
+    // In a low window the two of them may not fit, one over the other: then they are drawn smaller.
+    const foot = Math.max(...[page, words].map((el) => el.offsetTop + el.offsetHeight));
+    const has = page.parentElement!.clientHeight - PAGE_AIR;
+    stage.style.setProperty('--fit', `${Math.min(1, has / (foot - page.offsetTop))}`);
   }
 
   // ── What answers when it is touched ──

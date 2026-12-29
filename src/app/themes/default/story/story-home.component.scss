@@ -2,7 +2,9 @@
  * The home: one stage that fills the window. Not encapsulated (it shares the sheet with the
  * scene), so everything hangs from `.hm`. Sizes come from the room there is (`cqw`, `cqh`) and,
  * for what goes with the drawing, from `--k`, one unit of it; `--x`, `--y` and `--rope` are where
- * main and the rope are.
+ * main and the rope are, and `--left` and `--page`, where the page starts and how wide it is. Inside
+ * the page they come from it (`cqi`): its title always fills it from side to side. `--fit` is how
+ * much smaller the page and his words are drawn, where there is no room for them.
  */
 .hm {
   display: grid;
@@ -10,8 +12,9 @@
   height: 100%;
 }
 .hm-stage {
-  --pad: clamp(14px, 3.4cqw, 96px);
-  --talk: max(var(--fs-talk), 2.5cqh);
+  /* As big as anywhere else, unless the window is a wide and low one. */
+  --talk: max(17px, min(var(--fs-talk), 4cqh), 2.5cqh);
+  --line: max(2px, calc(var(--k) * 2.6));
   container-type: size;
   position: relative;
   min-height: 420px;
@@ -39,39 +42,38 @@
   aspect-ratio: auto;
 }
 
-/* ─── The page and what main says, on his left ─── */
+/* ─── The page and what main says, on his left: as wide as `homeSpot` says, and `cqi` is that ─── */
 .hm-left {
   position: absolute;
   z-index: 2;
   /* It ends over the floor: that is where main leaves the box when he is done. */
-  inset: 0 auto calc(100cqh - var(--y) + var(--k) * 100) 0;
+  inset: 0 auto calc(100cqh - var(--y) + var(--k) * 100) var(--left);
   display: grid;
   align-content: end;
   gap: 3.6cqh;
-  width: calc(var(--x) - var(--k) * 128);
-  padding-left: var(--pad);
+  width: var(--page);
   container-type: inline-size;
+  scale: var(--fit);
+  transform-origin: 100% 100%; /* next to him, and over the floor */
   pointer-events: none;
 }
 .hm-left > * {
   pointer-events: auto;
 }
 .hm-page {
-  border: max(2px, calc(var(--k) * 2.6)) solid var(--ink);
+  border: var(--line) solid var(--ink);
   border-radius: calc(var(--k) * 14);
   background: var(--pp-well);
   box-shadow: calc(var(--k) * 5) calc(var(--k) * 6) 0 var(--ink);
 }
 .hm-bar {
   display: flex;
-  align-items: center;
   gap: 0.5em;
-  padding: 0.55em 1em;
-  border-bottom: max(2px, calc(var(--k) * 2.6)) solid var(--ink);
+  padding: 0.75em 1em;
+  border-bottom: var(--line) solid var(--ink);
   border-radius: calc(var(--k) * 11) calc(var(--k) * 11) 0 0;
   background: var(--pp-sand);
   font-size: max(var(--fs-label), 1.9cqh);
-  font-weight: 700;
 }
 .hm-bar i {
   width: 0.75em;
@@ -84,40 +86,84 @@
   background: #f3c24f;
 }
 .hm-bar i:nth-child(3) {
-  margin-right: 0.5em;
   background: var(--pp-green-3);
 }
+/* The title fills the page from side to side; under it, what this is about and the way in. */
 .hm-card {
   display: grid;
-  gap: 2.2cqh;
-  justify-items: start;
-  padding: 3cqh 5.5cqi 3.6cqh;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2.4cqi 3cqi;
+  align-items: center;
+  padding: 3.4cqi 5cqi 4.2cqi;
 }
 .hm-title {
-  font-size: min(12.6cqi, 10cqh);
+  grid-column: 1 / -1;
+  font-size: 8.2cqi;
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: -0.03em;
-  text-wrap: balance;
+  white-space: nowrap;
 }
 .hm-about {
   color: var(--pp-ink-2);
-  font-size: max(var(--fs-body), min(2.5cqi, 3.2cqh));
-  line-height: 1.45;
+  font-size: max(var(--fs-body), 2.7cqi);
+  line-height: 1.4;
+  text-wrap: balance;
 }
 .hm-about b {
+  display: block;
   color: var(--ink);
   font-weight: 800;
 }
-.hm a.hm-play {
-  gap: 0.9em;
-  min-height: max(52px, 8.2cqh);
-  margin-top: 0.4cqh;
-  padding: 0.5em 1.5em;
-  border-width: 2px;
-  border-radius: 12px;
-  font-size: max(var(--fs-body), min(3.4cqi, 3.6cqh));
-  white-space: normal;
+/* The way in: the only strong green in the room, and the ink of what is drawn in it. */
+.hm .hm-card a.hm-play {
+  gap: 0.5em;
+  min-height: max(52px, 8.6cqi);
+  padding: 0.3em 1.1em 0.3em 0.9em;
+  border: var(--line) solid var(--ink);
+  border-radius: max(10px, calc(var(--k) * 11));
+  background: var(--pp-green-3);
+  box-shadow: calc(var(--k) * 4) calc(var(--k) * 5) 0 var(--ink);
+  font-size: max(20px, 4.3cqi);
+  font-weight: 800;
+  white-space: nowrap;
+
+  svg {
+    flex: none;
+    width: 0.95em;
+    height: 0.95em;
+    fill: var(--ink);
+    stroke: var(--ink);
+    stroke-width: 3;
+    stroke-linejoin: round;
+  }
+  &:hover {
+    background: color-mix(in srgb, var(--pp-green-3), #fff 22%);
+    transform: translate(-1px, calc(var(--k) * -2));
+    box-shadow: calc(var(--k) * 4 + 1px) calc(var(--k) * 7) 0 var(--ink);
+  }
+  &:active {
+    transform: translate(calc(var(--k) * 4), calc(var(--k) * 5));
+    box-shadow: 0 0 0 var(--ink);
+  }
+  &:focus-visible {
+    outline: max(3px, var(--line)) solid var(--ink);
+    outline-offset: calc(var(--k) * 5 + 4px);
+  }
+}
+/* Whoever comes back has more to read on it: it goes in a row of its own. */
+.hm .hm-card:where(.is-back) {
+  grid-template-columns: minmax(0, 1fr);
+
+  .hm-about b {
+    display: inline;
+  }
+  a.hm-play {
+    justify-self: start;
+    font-size: max(18px, 3cqi);
+    white-space: normal;
+    text-wrap: balance;
+  }
 }
 
 /* ─── What he says, next to him ─── */
@@ -282,7 +328,7 @@
 }
 @media (max-width: 480px) {
   .hm-stage {
-    min-height: 560px;
+    min-height: 480px;
   }
 }
 /* A phone on its side. */
@@ -291,30 +337,86 @@
     min-height: 286px;
   }
 }
+/* In a window lower than that, the list still goes below, and not under the stage. */
+@media (max-width: 480px) {
+  .hm {
+    grid-template-rows: max(100%, 480px) auto;
+  }
+}
+@media (max-height: 480px) and (min-width: 481px) and (max-width: 1079.98px) {
+  .hm {
+    grid-template-rows: max(100%, 286px) auto;
+  }
+}
 
+/* Lying down, but not so wide: the title goes in two lines, and bigger, if the window is not low. */
+@container (min-aspect-ratio: 1/1) and (max-aspect-ratio: 8/5) and (min-height: 640px) {
+  .hm-title {
+    font-size: 14cqi;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
 /* Narrow: three lines for the longest thing he says. */
 @container (max-width: 1000px) and (min-aspect-ratio: 1/1) {
   .hm-talk {
     min-height: calc(var(--talk) * 6.6);
   }
 }
+/* A narrow page: one thing below the other, and a button for the thumb. */
+@container (max-width: 430px) {
+  .hm-bar {
+    padding-block: 0.6em;
+  }
+  .hm .hm-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 3cqi 4.8cqi;
+  }
+  .hm-about {
+    font-size: max(13.5px, min(var(--fs-body), 4.3cqi));
+  }
+  .hm .hm-card a.hm-play {
+    justify-self: stretch;
+    margin-top: 1cqi;
+    font-size: max(20px, 6.2cqi);
+  }
+  .hm .hm-card:where(.is-back) a.hm-play {
+    padding-inline: 0.8em;
+    font-size: max(16px, 4.7cqi);
+  }
+}
 
-/* A phone on its side: everything in one line. */
+/* A phone on its side: all of it in the middle, and tighter. */
 @container (max-height: 480px) and (min-aspect-ratio: 1/1) {
   .hm-left {
-    inset: 0 auto 0 0;
+    bottom: 0;
     align-content: center;
     gap: 12px;
+    transform-origin: 100% 50%;
   }
-  .hm-card {
-    gap: 8px;
-    padding-block: 10px 14px;
+  .hm-bar {
+    padding-block: 0.4em;
   }
-  .hm-title {
-    font-size: min(7.6cqi, 12cqh);
+  .hm .hm-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 14px;
+    padding: 8px 4.4cqi 14px;
   }
-  .hm a.hm-play {
+  .hm-about {
+    font-size: 14px;
+  }
+  .hm .hm-card a.hm-play {
     min-height: 46px;
+    margin-top: 0;
+    font-size: max(18px, 4.3cqi);
+  }
+  .hm .hm-card:where(.is-back) {
+    grid-template-columns: minmax(0, 1fr);
+
+    a.hm-play {
+      justify-self: start;
+      font-size: 16px;
+    }
   }
   .hm-talk {
     min-height: calc(var(--talk) * 4.6);
@@ -328,12 +430,13 @@
   .hm-bar {
     padding-block: 0.25em;
   }
-  .hm-card {
-    gap: 6px;
-    padding: 8px 10px 10px;
+  .hm .hm-card {
+    padding: 6px 10px 10px;
   }
-  .hm-says {
+  .hm .hm-talk .hm-says {
     padding-block: 0.5em;
+    font-size: 15px;
+    white-space: normal;
   }
   .hm-talk {
     min-height: 0;
@@ -350,23 +453,9 @@
     padding: 12px;
     pointer-events: none;
   }
-  .hm-card {
-    gap: 1.4cqh;
-    padding: 2cqh 5cqi 2.4cqh;
-  }
-  .hm-title {
-    font-size: min(8.6cqi, 6cqh);
-  }
-  .hm-about {
-    font-size: var(--fs-body);
-  }
-  .hm a.hm-play {
-    justify-self: stretch;
-    justify-content: center;
-    padding-inline: 0.8em;
-    font-size: min(var(--talk), 4.7cqi);
-    text-align: center;
-    text-wrap: balance;
+  /* How tall it is says how big main is, so its lines don't come from him: they would never agree. */
+  .hm-page {
+    --line: max(2px, 0.4cqi);
   }
   .hm-talk {
     align-items: end;
@@ -397,19 +486,29 @@
     transform: rotate(180deg);
   }
 }
-
 @container (max-aspect-ratio: 1/1) and (min-width: 600px) {
-  .hm-about {
-    font-size: 2cqh;
-  }
   .hm-says {
     min-height: calc(var(--talk) * 4.8);
   }
 }
-/* A short phone: the title in one line, to leave main his room. */
-@container (max-aspect-ratio: 1/1) and (max-height: 620px) {
-  .hm-title {
-    font-size: 7.4cqi;
+/* A short phone: tighter above and below, to leave main his room. */
+@container (max-aspect-ratio: 1/1) and (max-height: 560px) {
+  .hm-bar {
+    padding-block: 0.4em;
+  }
+  .hm .hm-card a.hm-play {
+    min-height: 46px;
+  }
+  .hm .hm-talk .hm-says {
+    min-height: 88px;
+    padding-block: 0.6em;
+    font-size: 15px;
+  }
+}
+/* And there what he says takes two lines, unless it is a very narrow one. */
+@container (max-aspect-ratio: 1/1) and (max-height: 560px) and (min-width: 340px) {
+  .hm .hm-talk .hm-says {
+    min-height: 66px;
   }
 }
 
