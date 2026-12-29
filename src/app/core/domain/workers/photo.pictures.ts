@@ -242,5 +242,8 @@ function camp(x: number, y: number): Rgb {
 
 const DRAWN: Readonly<Record<Picture, (x: number, y: number) => Rgb>> = { beach, snow, cake, camp };
 
-/** The color of the photo, when it was new, at a point: 0,0 is its corner. */
+/** What gives the color of that photo, when it was new, at a point: 0,0 is its corner. */
+export const colorsOf = (picture: Picture): ((x: number, y: number) => Rgb) => DRAWN[picture];
+
+/** One of those colors. */
 export const colorAt = (picture: Picture, x: number, y: number): Rgb => DRAWN[picture](x, y);
