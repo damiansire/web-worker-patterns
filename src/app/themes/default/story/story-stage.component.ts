@@ -804,6 +804,9 @@ export class StoryStageComponent {
     // The scene was left above.
     if (!on && this.code() && this.place() === 'below')
       this.rootEl().nativeElement.scrollIntoView();
+    // Whoever was reading goes back to its button: the panel goes away with the focus in it.
+    if (!on && this.sideEl()?.nativeElement.contains(document.activeElement))
+      this.codeEl().nativeElement.focus({ preventScroll: true });
     this.code.set(on);
     if (on) this.codeIsNew.set(false);
   }
