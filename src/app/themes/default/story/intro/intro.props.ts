@@ -40,6 +40,11 @@ export interface IntroProps {
   putAway(pace: number): Promise<void>;
   /** Nothing to do: hands down, and he looks at you. */
   rest(): void;
+  /**
+   * He calls you with what he has in his hand: he stamps the glass of your screen. False if he has
+   * no stamp now: then his hands are the ones of the scene.
+   */
+  stampGlass(): boolean;
   /** Whether his hands are free for all this: with the box in his arms, they are not. */
   hands(free: boolean): void;
   /** His thread goes around him with each card: to his hands, back to the tray, and its name. */
@@ -131,6 +136,8 @@ export const SPOTS: Readonly<Record<View, Spots>> = {
 /** The card main is working on: in front of his chest, beside his name. */
 const WORK: Point = { x: 526, y: 436 };
 const CARD = { w: 36, h: 48 };
+/** Where he stamps the glass: at his side, where there is nothing to read. */
+const GLASS: Point = { x: 386, y: 484 };
 /** In the tray, in its units: where the first card goes, how far the next one, and how many fit. */
 const SLOT = { x: -92, step: 37, y: -50, fit: 6 };
 /** A card enters the tray from this much above. */
@@ -536,6 +543,7 @@ export function createProps(
     );
   };
   const hands = (free: boolean) => {
+    stopCalling();
     armed = free;
     svg.classList.toggle('in-armed', free);
     arms.setAttribute('visibility', free ? 'visible' : 'hidden');
@@ -682,6 +690,7 @@ export function createProps(
 
   // ── Taking, stamping, putting away ──
   const take: IntroProps['take'] = async (card, rest, pace) => {
+    stopCalling();
     const waitingCard = cards.get(card.id);
     cards.delete(card.id);
     const from = fromTray(
@@ -743,6 +752,52 @@ export function createProps(
     }
     flatCard(done++);
     while (pile.childElementCount > PILE_MAX + 1) pile.firstElementChild?.remove();
+  };
+
+  /** The mark stays on the glass for a while. */
+  const markGlass = () => {
+    const place = svgEl(front, 'g', {
+      class: 'in-tick',
+      transform: `translate(${GLASS.x} ${GLASS.y}) rotate(-14)`,
+    });
+    const mark = svgEl(place, 'g');
+    svgEl(mark, 'circle', { r: 31 });
+    svgEl(mark, 'path', { d: 'M-15 1L-4 12L16 -12' });
+    const seen = gsap.timeline({ onComplete: () => place.remove() });
+    if (!calm) seen.from(mark, { scale: 1.3, duration: 0.2, ease: 'power2.out' });
+    seen.to(mark, { opacity: 0, duration: calm ? 0.001 : 0.5 }, 3);
+  };
+  /** Counts the times he calls, and the ones he has a card to see to: that one is over then. */
+  let calls = 0;
+  /** From far to near: when it hits the glass it is bigger. */
+  const nearGlass = (scale: number, seconds: number) =>
+    gsap.to(stampTool, { scale, duration: seconds, svgOrigin: '0 0', overwrite: true });
+  const stampGlass: IntroProps['stampGlass'] = () => {
+    if (!armed) return false;
+    if (calm) {
+      markGlass();
+      return true;
+    }
+    const mine = ++calls;
+    const { x, y } = GLASS;
+    void (async () => {
+      await move(left, { x: x - 8, y: y - 92 }, 0.26, 'back.out(1.5)');
+      if (mine !== calls) return;
+      nearGlass(1.7, 0.12);
+      await move(left, { x, y: y - 46 }, 0.12, 'power2.in');
+      if (mine !== calls) return;
+      markGlass();
+      nearGlass(1, 0.2);
+      await move(left, { x: x - 8, y: y - 96 }, 0.22, 'power2.out');
+      await pause(0.35);
+      if (mine === calls) lower(left, 0.3);
+    })();
+    return true;
+  };
+  /** The stamp is for his job again. If the arm were still on its way, he would never get to stamp. */
+  const stopCalling = () => {
+    calls++;
+    nearGlass(1, 0.1);
   };
 
   // ── The stamp of the end ──
@@ -895,6 +950,7 @@ export function createProps(
     wait: layCards,
     take,
     stamp,
+    stampGlass,
     putAway,
     rest() {
       lower(right, 0.25);
