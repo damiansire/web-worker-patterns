@@ -99,6 +99,20 @@ if (typeof window === 'undefined') {
       // Sin almacenamiento o referrer inválido: la visita se cuenta sin referrer.
     }
 
+    // One reload, once the SW controls this page: from then on it comes with the headers, and
+    // crossOriginIsolated is true. Any earlier, and the page would come back without them.
+    let reloading = false;
+    const reload = () => {
+      if (reloading) return;
+      reloading = true;
+      // Until the reload arrives this page goes on: it isn't a visit to be counted
+      // (RELOADING_MARK, in src/app/core/analytics/page-view.logic.ts).
+      document.documentElement.setAttribute('data-reloading', '');
+      window.location.reload();
+    };
+    // On the first visit, the SW takes the page as soon as it is active (`clients.claim`).
+    navigator.serviceWorker.addEventListener('controllerchange', reload);
+
     navigator.serviceWorker
       .register(window.document.currentScript.src, {
         scope: window.document.currentScript.src.substring(
@@ -107,16 +121,9 @@ if (typeof window === 'undefined') {
         ),
       })
       .then((registration) => {
-        // Si aparece una versión nueva del SW, recargamos para tomarla.
-        registration.addEventListener('updatefound', () => window.location.reload());
-
-        // El SW quedó activo pero todavía no controla esta página: una única
-        // recarga la deja bajo su control y, con las cabeceras inyectadas,
-        // crossOriginIsolated pasa a true. No hay loop: tras la recarga
-        // `navigator.serviceWorker.controller` ya está seteado.
-        if (registration.active && !navigator.serviceWorker.controller) {
-          window.location.reload();
-        }
+        // It was here from before and doesn't control this page, as after a forced reload: nobody is
+        // going to tell. No loop: after reloading, `controller` is there.
+        if (registration.active && !navigator.serviceWorker.controller) reload();
       })
       .catch((error) => console.error('coi-serviceworker: registro falló', error));
   })();

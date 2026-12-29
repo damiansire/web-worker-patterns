@@ -27,6 +27,8 @@
 //   12  un solo worker sumaba y nadie pisaba a nadie: ahora son dos sobre la misma memoria
 //   13  con el worker caído no había fallback: la demo quedaba sin resultado
 //   --  con localStorage bloqueado la app no arrancaba
+//   --  en la primera visita la página podía recargarse antes de tiempo, y quedaba sin la memoria
+//       compartida que usa el 12
 //
 // Uso: node scripts/test/e2e-demos.mjs [distDir]
 
@@ -1053,6 +1055,36 @@ await check(
   SIN_SERVICE_WORKER,
 );
 
+await check('app · la primera visita recarga una sola vez y queda aislada', async (page) => {
+  // The slower the service worker is to install, the easier it was to reload too early.
+  const slow = await serveDist('e2e-demos', process.argv[2], {
+    port: 0,
+    change: (name, body) =>
+      name === 'coi-serviceworker.js'
+        ? `if (typeof window === 'undefined') {
+            self.addEventListener('install', () => {
+              const from = Date.now();
+              while (Date.now() - from < 500);
+            });
+          }
+          ${body}`
+        : body,
+  });
+  let loads = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) loads += 1;
+  });
+  try {
+    await page.goto(slow.url(), { waitUntil: 'load', timeout: 60_000 });
+    await page.waitForTimeout(3_000);
+    const isolated = await page.evaluate(() => crossOriginIsolated);
+    assert(isolated, 'la página quedó sin aislar: el ejemplo 12 no tendría memoria compartida');
+    assert(loads === 2, `se cargó ${loads} veces, y tenían que ser 2`);
+  } finally {
+    slow.close();
+  }
+});
+
 await check('app · arranca con localStorage bloqueado', async (page) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -1072,7 +1104,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 34;
+const EXPECTED_CHECKS = 35;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

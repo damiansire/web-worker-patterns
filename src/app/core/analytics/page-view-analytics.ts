@@ -12,6 +12,8 @@ import {
   firstPageReferrer,
   pageViewHitUrl,
   REFERRER_HANDOFF_KEY,
+  RELOADING_MARK,
+  reloadPending,
   shouldCountPageView,
 } from './page-view.logic';
 
@@ -35,15 +37,18 @@ export function providePageViewAnalytics(): EnvironmentProviders {
       }
 
       // Primera visita: todavía sin aislar, el coi-serviceworker va a recargar la
-      // página apenas tome el control (public/coi-serviceworker.js; puede ser más
-      // de una recarga). Se cuenta la carga ya aislada; el referrer original lo
-      // guarda ese script antes de recargar (REFERRER_HANDOFF_KEY).
-      const isolationReloadPending =
-        !window.crossOriginIsolated &&
-        window.isSecureContext &&
-        'serviceWorker' in window.navigator &&
-        !window.navigator.serviceWorker.controller;
-      if (isolationReloadPending) {
+      // página apenas tome el control (public/coi-serviceworker.js). Se cuenta la
+      // carga ya aislada; el referrer original lo guarda ese script antes de
+      // recargar (REFERRER_HANDOFF_KEY).
+      const canBe = window.isSecureContext && 'serviceWorker' in window.navigator;
+      if (
+        reloadPending({
+          isolated: window.crossOriginIsolated,
+          canBe,
+          controlled: canBe && !!window.navigator.serviceWorker.controller,
+          reloading: document.documentElement.hasAttribute(RELOADING_MARK),
+        })
+      ) {
         return;
       }
 

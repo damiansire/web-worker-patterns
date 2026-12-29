@@ -6,6 +6,7 @@ import {
   GOATCOUNTER_ENDPOINT,
   PRODUCTION_HOST,
   pageViewHitUrl,
+  reloadPending,
   shouldCountPageView,
 } from './page-view.logic';
 
@@ -24,6 +25,21 @@ describe('shouldCountPageView', () => {
 
   it('no cuenta pestañas en prerender', () => {
     expect(shouldCountPageView({ ...published, prerender: true })).toBe(false);
+  });
+});
+
+describe('reloadPending', () => {
+  const first = { isolated: false, canBe: true, controlled: false, reloading: false };
+
+  it('waits for the reload that isolates the page, also once the service worker is in control', () => {
+    expect(reloadPending(first)).toBe(true);
+    expect(reloadPending({ ...first, controlled: true, reloading: true })).toBe(true);
+  });
+
+  it('counts an isolated page, and one that is not going to be', () => {
+    expect(reloadPending({ ...first, isolated: true, controlled: true })).toBe(false);
+    expect(reloadPending({ ...first, canBe: false })).toBe(false);
+    expect(reloadPending({ ...first, controlled: true })).toBe(false);
   });
 });
 
