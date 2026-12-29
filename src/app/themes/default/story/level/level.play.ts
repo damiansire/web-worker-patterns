@@ -13,7 +13,14 @@ import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Helper, Load, Scene, SceneTouch, Who } from '../scene/scene';
 import type { Answer, Box } from '../scene/scene.box';
 import type { Mood } from '../story.music.logic';
-import { createCalls, Nudges, THINK_IT_OVER, THINKING_MS, wayToCall } from '../story.nudge';
+import {
+  createCalls,
+  Nudges,
+  THERE_IS_ANOTHER_GO,
+  THINK_IT_OVER,
+  THINKING_MS,
+  wayToCall,
+} from '../story.nudge';
 import { createPace } from '../story.pace';
 import type { Mark } from '../story.save';
 import { FIRST_TIME, StarId } from '../story.stars';
@@ -190,6 +197,8 @@ export class LevelPlay {
   readonly paused = signal(false);
   /** The stars that go with what is being asked: the next answer can win them. */
   readonly stakes = signal<readonly StarId[]>([]);
+  /** The one that just got away with a wrong answer. Whoever draws it leaving says when it is gone. */
+  readonly missed = signal<StarId | null>(null);
   /** How many answers were wrong so far. */
   misses = 0;
   /** The script said all it had to say: what is left is going on, or playing again. */
@@ -286,8 +295,10 @@ export class LevelPlay {
     if (his) this.scene.listen('ear');
     const [{ nudges }, another] = choices;
     const isQuestion = his && !!another && !choices.some((c) => c.id === AGAIN.id);
-    if (isQuestion) this.calls.start([THINK_IT_OVER], THINKING_MS);
-    else if (nudges) this.calls.start(nudges);
+    const isWorthMore = this.stakes().some((star) => FIRST_TIME.has(star));
+    if (isQuestion) {
+      this.calls.start([isWorthMore ? THERE_IS_ANOTHER_GO : THINK_IT_OVER], THINKING_MS);
+    } else if (nudges) this.calls.start(nudges);
     const id = await new Promise<string>(
       (answer) =>
         (this.answer = (id) => {
@@ -835,6 +846,7 @@ export class LevelPlay {
    */
   playsFor(stars: readonly StarId[], misses = 0): void {
     this.misses = misses;
+    this.missed.set(null);
     const late = (star: StarId) => misses > 0 && FIRST_TIME.has(star);
     this.stakes.set(stars.filter((star) => !this.has(star) && !late(star)));
   }
@@ -843,12 +855,14 @@ export class LevelPlay {
   miss(): void {
     this.misses++;
     this.host.err();
+    this.missed.set(this.stakes().find((star) => FIRST_TIME.has(star)) ?? null);
     this.stakes.update((stars) => stars.filter((star) => !FIRST_TIME.has(star)));
   }
 
   /** It was right: the stars that were at stake are won. */
   hit(): void {
     this.stakes().forEach((star) => this.win(star));
+    this.missed.set(null);
     this.stakes.set([]);
   }
 

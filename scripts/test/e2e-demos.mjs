@@ -798,6 +798,32 @@ await check(
   },
 );
 
+await check(
+  'niveles · la respuesta dice cuánto vale, y la difícil da la estrella que falta',
+  async (page) => {
+    // Somebody who got the last question of the level right the first time.
+    await page.addInitScript(() => {
+      const paths = { 'conoce-a-main': ['seen'], prologo: ['worker'] };
+      const stars = { prologo: ['solved', 'first'] };
+      localStorage.setItem('wwp-story', JSON.stringify({ version: 1, paths, stars }));
+    });
+    await openExample(page, 'prologo');
+    const level = await playerOf(page);
+    const stars = (n) =>
+      page.getByRole('button', { name: new RegExp(`^Tenés ${n} de 3 estrellas`) });
+    const worth = await page.locator('.lv-stakes').innerText({ timeout: 10_000 });
+    assert(worth.includes('la difícil'), `la etiqueta de la pregunta dice «${worth}»`);
+    await level.press('Una cada uno');
+    await level.says('¿Habrá otra forma?');
+    assert(await stars(2).isVisible(), 'dio la estrella sin que la ganaran');
+    await level.press('Otra vez');
+    await level.press('El worker');
+    await level.says('¡Las tres!');
+    await stars(3).waitFor({ timeout: 10_000 });
+    await page.locator('.lv-stakes').waitFor({ state: 'detached', timeout: 5_000 });
+  },
+);
+
 await check('niveles · tocar el globo adelanta la charla', async (page) => {
   await openExample(page, '01-setinterval-counter');
   await page
@@ -1403,7 +1429,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 42;
+const EXPECTED_CHECKS = 43;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

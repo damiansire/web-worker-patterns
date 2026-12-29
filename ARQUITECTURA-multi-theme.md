@@ -448,9 +448,11 @@ El botón «?» les cuelga un cartel de dos o tres palabras a las cosas que se v
 se toca. Está en la portada, en «Conocé a main» y en los niveles (`story.signs.ts`).
 
 Las estrellas se ganan resolviendo, no mirando: la última pregunta del nivel, a la primera, y la difícil
-(`story.stars.ts`). Soltar la caja, los cortes y la apuesta no valen ninguna. Errar no cierra nada: se ve
-qué pasa, se vuelve a preguntar y se sigue igual, y main guarda la estrella para **la revancha**
-(`rematch`), otra caja a un toque.
+(`story.stars.ts`). Al preguntar, del globo cuelga una etiqueta con lo que vale la respuesta
+(`LevelPlay.stakes`); lo que no la tiene (soltar la caja, los cortes, la apuesta) no vale ninguna. Errar
+no cierra nada: se ve qué pasa, se vuelve a preguntar y se sigue igual, y main guarda la estrella para
+**la revancha** (`rematch`), otra caja a un toque. Lo que falta está escrito al lado del hueco, en el
+título, y es lo que ofrece el botón de al lado de «Seguir».
 
 **La difícil** (`hard`, en cada guion) es otra vuelta, más corta: la misma idea donde hay que pensarla.
 Se elige una sola vez, y da la estrella si no había nada mejor, por lo que se eligió y no por el reloj.

@@ -50,7 +50,16 @@ import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { handFor } from './story.hand';
 import { Level, ScriptedScene } from './story.levels';
 import { LEVEL_THINGS, tells, ThingId } from './story.signs';
-import { countStars, GOALS, MISSED, StarId, starsTell, WAY_OUT } from './story.stars';
+import {
+  countStars,
+  GOALS,
+  MISSED,
+  nextStar,
+  STAR_NAMES,
+  StarId,
+  starsTell,
+  WAY_OUT,
+} from './story.stars';
 import { underList, waitsUnseen } from './story.wait';
 
 /** What no sign should cover, if there is room for it somewhere else. */
@@ -117,7 +126,13 @@ const NAMES = 3;
         <button
           type="button"
           class="lv-stars"
-          [attr.aria-label]="'Tenés ' + starCount() + ' de 3 estrellas. Ver cómo se ganan'"
+          [attr.aria-label]="
+            'Tenés ' +
+            starCount() +
+            ' de 3 estrellas. ' +
+            (missing() ? 'Falta: ' + missing() + '. ' : '') +
+            'Ver cómo se ganan'
+          "
           [attr.aria-pressed]="asking() && asked() === 'stars'"
           (click)="askStars($event)"
         >
@@ -126,6 +141,9 @@ const NAMES = 3;
               [on]="star.earned && !flying().has(star.id)"
               [class.is-new]="landed().has(star.id)"
             />
+          }
+          @if (missing(); as name) {
+            <span class="lv-missing"><i>falta: </i>{{ name }}</span>
           }
         </button>
         <div class="lv-tools">
@@ -233,6 +251,18 @@ const NAMES = 3;
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l9 7-9 7z" /></svg>
               </button>
             }
+            <!-- What the answer is worth, hanging from the bubble of whoever asks. -->
+            @if (stakes(); as worth) {
+              <p class="lv-stakes" aria-hidden="true" animate.leave="is-paid">
+                {{ worth.text }}
+                @for (star of worth.stars; track star) {
+                  <default-level-star />
+                }
+                @if (worth.missed) {
+                  <default-level-star class="is-missed" />
+                }
+              </p>
+            }
           </div>
         </section>
 
@@ -292,7 +322,14 @@ const NAMES = 3;
         />
 
         <!-- What you can do now: always in the same place. -->
-        <div class="lv-actions" role="group" aria-label="Qué podés hacer" [attr.inert]="behind()">
+        <div
+          class="lv-actions"
+          role="group"
+          [attr.aria-label]="
+            stakes() ? 'Qué podés hacer. Con estrella: ' + stakes()!.text : 'Qué podés hacer'
+          "
+          [attr.inert]="behind()"
+        >
           @if (asking()) {
             <button type="button" class="pp-btn pp-btn--pop lv-act" (click)="closeAsk()">
               Listo
@@ -533,6 +570,22 @@ export class StoryStageComponent {
     })),
   );
   protected readonly starCount = computed(() => countStars(this.stars()));
+  /** What is missing, next to its empty place. Not before the level is solved: until then, all of it. */
+  protected readonly missing = computed(() => {
+    const stars = this.stars();
+    const next = nextStar(stars);
+    return stars[0]?.earned && next && !this.flying().size ? STAR_NAMES[next.id] : null;
+  });
+  /** What the answer to this question is worth, while there is something to win with it. */
+  protected readonly stakes = computed(() => {
+    const play = this.play();
+    if (!play || this.asking()) return null;
+    const stars = play.told() ? [] : play.stakes();
+    // It goes to main's hand, and only then the tag says something else.
+    const missed = this.calm ? null : play.missed();
+    const best = missed ?? stars[stars.length - 1];
+    return best ? { text: best === 'solved' ? 'ahora' : STAR_NAMES[best], stars, missed } : null;
+  });
   protected readonly cleared = computed(() => this.progress.isDone(this.level().id));
   protected readonly next = computed(() => this.progress.nextStep(this.level().id));
   protected readonly nextLink = computed(() => {
@@ -636,6 +689,11 @@ export class StoryStageComponent {
       if (this.play()?.choices().length || this.play()?.told()) {
         untracked(() => this.focusAnswer());
       }
+    });
+
+    effect(() => {
+      const play = this.play();
+      if (play?.missed()) untracked(() => this.keepsStar(play));
     });
 
     destroyRef.onDestroy(() => {
@@ -889,6 +947,45 @@ export class StoryStageComponent {
         this.flying.update((stars) => new Set([...stars].filter((s) => s !== star)));
         this.landed.update((stars) => new Set(stars).add(star));
       });
+  }
+
+  /** The one that got away with a wrong answer isn't lost: main catches it, for the rematch. */
+  private keepsStar(play: LevelPlay): void {
+    const catches = () => {
+      const star = this.setEl().nativeElement.querySelector('.lv-stakes .is-missed');
+      if (!star || !this.stage) return play.missed.set(null);
+      const stage = this.sceneEl().nativeElement.getBoundingClientRect();
+      const { left, top, width, height } = star.getBoundingClientRect();
+      /** How far it is from there to a place of the scene. */
+      const far = (sceneX: number, sceneY: number) => {
+        const { x, y } = this.stage!.toScreen(sceneX, sceneY);
+        return { x: stage.left + x - left - width / 2, y: stage.top + y - top - height / 2 };
+      };
+      const hand = far(MAIN_AT.x - 84, MAIN_AT.y - 62);
+      // It goes round what is being read and round his face: along the border of the bubble until it
+      // is past it; and on a phone, where he is under the bubble, down by his side.
+      const wide = this.view() === 'wide';
+      const side = far(MAIN_AT.x - 112, MAIN_AT.y - 200);
+      const by = wide ? { x: side.x, y: 0 } : side;
+      const at = ({ x, y }: { x: number; y: number }) => `translate(${x}px, ${y}px)`;
+      star
+        .animate(
+          [
+            { transform: 'none', easing: 'ease-out' },
+            {
+              transform: `${at(by)} rotate(${wide ? 260 : 170}deg) scale(1.4)`,
+              offset: wide ? 0.7 : 0.5,
+              easing: 'ease-in',
+            },
+            { transform: `${at(hand)} rotate(330deg) scale(1.1)`, offset: 0.9 },
+            { transform: `${at(hand)} rotate(360deg) scale(0)` },
+          ],
+          { duration: 900, fill: 'forwards' }, // in his hand, and not back in the tag while that goes
+        )
+        .finished.catch(() => undefined)
+        .then(() => play.missed.set(null));
+    };
+    afterNextRender(catches, { injector: this.injector });
   }
 
   /** Everything where it fits, for the room there is. */

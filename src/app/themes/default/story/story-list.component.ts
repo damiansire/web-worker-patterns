@@ -68,6 +68,8 @@ const EXTRAS = [
                   {{ lv.title }}
                   @if (lv.state === 'half') {
                     <small>A medias</small>
+                  } @else if (lv.missing; as name) {
+                    <small>Falta: {{ name }}</small>
                   } @else if (lv.isNext && lv.id !== hereId()) {
                     <small>Te toca esta</small>
                   } @else if (lv.aside) {

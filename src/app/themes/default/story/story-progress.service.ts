@@ -42,8 +42,10 @@ import {
   countStars,
   GOALS,
   LevelGoals,
+  nextStar,
   Star,
   STAR_IDS,
+  STAR_NAMES,
   StarId,
   starsBefore,
   starsOf,
@@ -115,6 +117,8 @@ export interface IndexLevel {
   best: Round | null;
   /** Why it is off the way, if it is. */
   aside: string | null;
+  /** What the next one is called, in a level that is done but doesn't have them all. */
+  missing: string | null;
 }
 
 /** A group of the list, with what is in it. */
@@ -190,6 +194,7 @@ export class StoryProgress {
       ...chapter,
       levels: levelsOf(chapter.key).map((l) => {
         const stars = this.starsOf(l);
+        const next = stars && this.isDone(l.id) ? nextStar(stars) : null;
         return {
           id: l.id,
           title: l.title,
@@ -199,6 +204,7 @@ export class StoryProgress {
           stars: stars ? countStars(stars) : null,
           best: l.id === SIX_ID ? this.best() : null,
           aside: l.aside ?? null,
+          missing: next && STAR_NAMES[next.id],
         };
       }),
     })),

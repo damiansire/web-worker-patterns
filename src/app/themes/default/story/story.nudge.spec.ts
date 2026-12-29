@@ -6,6 +6,7 @@ import {
   INTRO_NUDGES,
   NUDGE_MS,
   Nudges,
+  THERE_IS_ANOTHER_GO,
   THINK_IT_OVER,
   THINK_OF_THE_BOX,
   THINKING_MS,
@@ -20,9 +21,12 @@ const ALL: readonly Nudges[] = [
   TRAVEL_NUDGES,
 ];
 
+/** Over something to think about. */
+const THINKING = [THINK_IT_OVER, THERE_IS_ANOTHER_GO, THINK_OF_THE_BOX];
+
 describe('lo que dice main si tardás', () => {
   it('entra de una mirada, y no apura', () => {
-    for (const text of [...ALL.flat(), THINK_IT_OVER, THINK_OF_THE_BOX]) {
+    for (const text of [...ALL.flat(), ...THINKING]) {
       expect(text.split(' ').length, text).toBeLessThanOrEqual(12);
       // Two lines of a phone, with thirty letters in each.
       expect(text.length, text).toBeLessThanOrEqual(56);
@@ -41,10 +45,7 @@ describe('lo que dice main si tardás', () => {
     expect(THINKING_MS).toHaveLength(1);
     expect(THINKING_MS[0]).toBeGreaterThan(NUDGE_MS[0] * 1.5);
     // And he doesn't knock on the glass.
-    expect([THINK_IT_OVER, THINK_OF_THE_BOX].map((text) => wayToCall(text, 0))).toEqual([
-      'jump',
-      'jump',
-    ]);
+    for (const text of THINKING) expect(wayToCall(text, 0)).toBe('jump');
   });
 
   it('golpea el vidrio cuando te llama, y juega cuando dice que puede esperar', () => {
