@@ -122,6 +122,8 @@ export interface PlayHost {
   iceBreaks: () => void;
   /** The lid under the page: the compositor comes out. */
   hatchOpens: () => void;
+  /** The level is over: everybody in the room is happy. */
+  cheer: () => void;
   /** Whoever wanted the code of the level has it on the screen already. */
   codeIsOpen: () => boolean;
   /** Main says where the code is: its button calls for it, and he points at it. */
@@ -899,6 +901,11 @@ export class LevelPlay {
   mood(mood: Mood): void {
     this.alive();
     this.host.mood(mood);
+  }
+
+  cheer(): void {
+    this.alive();
+    this.host.cheer();
   }
 
   pause(): void {
