@@ -430,7 +430,9 @@ y main contesta al toque («Main y su malabar», «Lo que no se congela»), un r
 esperó). Y al final viene otra cosa y hay que elegir quién la hace: no siempre es el worker. Debajo,
 dos barras con lo que hizo cada hilo, medido. Las tres estrellas van junto al título. Al ganar no se abre
 nada solo: la escena festeja del tamaño en que se jugó, los botones para seguir ya están en su lugar, y main
-dice dónde está el código, que espera entero y quieto en su botón. Los colores nombran cosas: durazno es main, violeta el worker, verde seguir y
+dice dónde está el código, que espera entero y quieto en su botón. Lo que queda del nivel cae en un sello,
+en dos mitades cortas (`seal`, en cada guion), y la foto que se arregló se ve más grande; quien vuelve los
+encuentra ahí. Los colores nombran cosas: durazno es main, violeta el worker, verde seguir y
 rojo lo que salió mal. Las piezas (tarjeta, botón, barra, globo, hielo, aviso, casilla) son clases
 globales `pp-*` de `themes/default/styles/_theme.scss`; los dibujos son relleno plano con borde de
 tinta, sin degradados.
@@ -513,7 +515,7 @@ themes/default/story/
 │   ├── level.code.ts        # el código de cada nivel, contado por quien lo hace
 │   ├── level.slices.ts      # la caja en pedazos: qué corte alcanza
 │   ├── level.marks.ts       # cómo salió, al lado de la vez pasada
-│   └── level-*.component.ts # «tu página», las barras, el código, el compositor, los papelitos: solo dibujan
+│   └── level-*.component.ts # «tu página», las barras, el código, el compositor, el sello, los papelitos: solo dibujan
 ├── story-progress.service.ts# signals + localStorage sobre todo eso; arma la lista
 ├── story-tally.service.ts   # cuenta los toques y las trabas mientras se juega
 ├── trial/                   # las pantallas de prueba (`/prueba/:id`)

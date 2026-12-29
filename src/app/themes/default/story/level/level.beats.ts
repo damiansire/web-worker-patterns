@@ -2,7 +2,7 @@ import { Picture, PICTURES } from '../../../../core/domain/workers/photo.picture
 import type { Helper } from '../scene/scene';
 import type { Mark } from '../story.save';
 import type { Marks } from './level.marks';
-import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.play';
+import { AGAIN, Choice, Job, LevelPlay, MainWork, Seal, WorkerWork } from './level.play';
 
 /**
  * What the levels have in common: it happens to you, you see the way out, and then another box
@@ -23,10 +23,14 @@ export interface LevelScript {
   chooses(play: LevelPlay): Promise<void>;
   /** What main asks for when the first star is missing. */
   missing: string;
-  /** What is left of the level. */
-  goodbye: string;
+  /** What is left of the level, in a few words: it falls on a stamp when it is won. */
+  seal: Seal['words'];
+  /** What main says meanwhile, about what is on the screen: the idea is on the stamp. */
+  bravo: string;
   /** Then, what there is to see in its code, that nobody opens for you. */
   code: string;
+  /** What is left of the level, as he says it to whoever plays again and gets nowhere new. */
+  goodbye: string;
   /** How everything is for whoever comes back once it was all found out: as it was left. */
   known?(play: LevelPlay): void;
   /** How this first time went (`level.marks.ts`): the next one is compared with it. */
@@ -56,6 +60,9 @@ export const album =
   (first: number) =>
   (box: number): Picture =>
     PICTURES[(first + box) % PICTURES.length];
+
+/** What main says to whoever comes back and has nothing left to win. */
+export const BACK = '¡Volviste! Acá sigue tu sello.';
 
 /** How long main has the box. Long enough to notice, and never more than 2.5 s. */
 export const LONG_MS = 2200;
@@ -97,9 +104,10 @@ export async function playLevel(
   const mark = level.mark();
   if (mark !== null) play.leaveMark(mark);
   play.mood('won');
-  if (!back) play.cheer();
+  play.stamp(level.seal, !back);
   // Whoever comes back was already told where the code is.
-  await play.goodbye(level.goodbye, level.encore.label, back ? undefined : level.code);
+  const code = back ? undefined : level.code;
+  await play.goodbye(back ? BACK : level.bravo, level.encore.label, code);
 }
 
 /** One more, and how it went beside the last one. */

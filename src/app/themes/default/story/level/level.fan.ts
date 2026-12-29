@@ -88,8 +88,10 @@ export function fan(): LevelScript {
     mark: () => hits,
 
     missing: 'Te falta la primera estrella: mirá qué se frena.',
-    goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
+    seal: ['Lo que no para,', 'al compositor'],
+    bravo: '¡Miralo: sigue girando!',
     code: '¿Vemos cómo se mueve cada cosa? Tocá «Código».',
+    goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
 
     known: everythingIsKnown,
 

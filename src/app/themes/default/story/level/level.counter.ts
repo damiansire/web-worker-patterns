@@ -22,8 +22,10 @@ export function counter(): LevelScript {
     mark: () => silent,
 
     missing: 'Te falta la primera estrella: mirá qué luces se frenan.',
-    goodbye: 'Listo. Un reloj parejo, en un worker.',
+    seal: ['Reloj parejo,', 'en un worker'],
+    bravo: '¡Cada uno en lo suyo!',
     code: '¿Vemos los relojes por dentro? Tocá «Código».',
+    goodbye: 'Listo. Un reloj parejo, en un worker.',
 
     opening: (play) => play.say('main', 'Cada uno prende una luz cada medio segundo.'),
 

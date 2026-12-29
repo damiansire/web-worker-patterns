@@ -129,6 +129,8 @@ export interface Scene {
    * he has nothing in his hands. With null he is done.
    */
   point(at: Point | null): void;
+  /** Something fell hard on the room, there: dust comes out from under it, and main looks at it. */
+  thud(at: Point): void;
   /** Something was touched. It also comes for the touches main can't answer yet. */
   onTouch(listener: (touch: SceneTouch) => void): void;
   /** The touches that waited for main, as balls. */
@@ -198,6 +200,8 @@ const JUMP = 760;
 const REBOUND = 0.6;
 /** After this long showing something he looks at you again. His arm goes on saying where it is. */
 const POINTS_S = 1.8;
+/** And after this long looking at what fell. */
+const STARES_S = 1.4;
 
 const POKE_HEAD = ['¡ey!', '¡mi corona!', '¡boing!'];
 const POKE_BODY = ['¡jiji!', '¡boing!', '¡cosquillas!'];
@@ -1706,13 +1710,21 @@ export function createScene(
     sparks(mainX(), FLOOR_Y - 260, fx, 10);
   };
 
-  /** For as long as he looks at what he is showing. */
-  let showing: gsap.core.Tween | null = null;
+  /** For as long as he looks at something that isn't you. */
+  let looking: gsap.core.Tween | null = null;
+  const lookFor = (seconds: number, at: Point | null) => {
+    if (looking || at) lookAt = at;
+    looking?.kill();
+    looking = at && gsap.delayedCall(seconds, () => (lookAt = looking = null));
+  };
   const point = (at: Point | null) => {
     pointing = !!at;
-    if (showing || at) lookAt = at;
-    showing?.kill();
-    showing = at && gsap.delayedCall(POINTS_S, () => (lookAt = showing = null));
+    lookFor(POINTS_S, at);
+  };
+  const thud = (at: Point) => {
+    impacto(at.x, at.y, 0.8);
+    for (const side of [-1, 1]) dust(at.x + side * 120, Math.max(at.y, FLOOR_Y) + 14, 5, 60);
+    lookFor(STARES_S, at);
   };
 
   const invite = (on: boolean) => doorWrap.classList.toggle('is-inviting', on);
@@ -1854,6 +1866,7 @@ export function createScene(
       listensTo = at;
     },
     point,
+    thud,
     onTouch: (listener) => touchListeners.push(listener),
     balls,
     tray,
@@ -1893,7 +1906,7 @@ export function createScene(
       svg.removeEventListener('pointerleave', onLeave);
       mainPose.removeEventListener('touchstart', noScroll);
       stopWork();
-      for (const t of [blinkCall, reaction, workerTl, entering, showing]) t?.kill();
+      for (const t of [blinkCall, reaction, workerTl, entering, looking]) t?.kill();
       gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
       host.innerHTML = '';
     },

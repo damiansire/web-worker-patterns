@@ -36,8 +36,10 @@ export function queue(): LevelScript {
     mark: () => held,
 
     missing: 'Te falta la primera estrella: tocá mientras tengo la caja.',
-    goodbye: 'Listo. Si se puede cortar, puedo yo. Si no, un worker.',
+    seal: ['¿Se corta? Main', '¿No? Un worker'],
+    bravo: '¡Dos cajas, dos soluciones!',
     code: '¿Querés ver cómo se corta? Tocá «Código».',
+    goodbye: 'Listo. Si se puede cortar, puedo yo. Si no, un worker.',
 
     known: (play) => play.keeps(photo(0), 'main'),
 
