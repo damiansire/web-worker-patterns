@@ -169,7 +169,13 @@ const readSound = () => {
             >
               @if (place === 'scissors' || place === 'trash') {
                 <default-six-art [tool]="place" />
-                <span class="six-label">{{ place === 'trash' ? 'basura' : 'en pedazos' }}</span>
+                @if (place === 'trash') {
+                  <span class="six-label">basura</span>
+                } @else {
+                  <span class="six-label">en pedazos</span>
+                  <!-- Where the long one would end up under the bin. -->
+                  <span class="six-label six-label--short">cortar</span>
+                }
               }
             </button>
           }
@@ -265,7 +271,12 @@ const readSound = () => {
       }
     </ng-template>
   `,
-  styleUrls: ['../scene/scene.scss', './six.art.scss', './six-boxes.component.scss'],
+  styleUrls: [
+    '../scene/scene.scss',
+    './six.art.scss',
+    './six.board.scss',
+    './six-boxes.component.scss',
+  ],
 })
 export class SixBoxesComponent {
   private readonly themeId = inject(ThemeService).activeId;
