@@ -190,7 +190,6 @@ export interface ThemePack {
   home: () => Promise<Type<unknown>>;
   exampleLayout: () => Promise<Type<unknown>>;
   example?: (id: string) => Promise<unknown>; // what exampleLayout needs for that example
-  trial?: () => Promise<Type<unknown>>; // pantallas de prueba: tienen dirección y ningún enlace
 
   // CSS de librería UI a inyectar SOLO cuando este theme está activo
   stylesheets?: string[]; // urls o paths a hojas de estilo globales
@@ -330,7 +329,7 @@ Este es el punto delicado. Cuatro mecanismos:
 
 **c) Scoping bajo `[data-theme]`.** Cuando la librería trae CSS global inevitable, se la namespacea bajo el atributo del theme (con la API de theming de la librería, o `@scope`, o prefijado en build). El theme activo es el único cuyo `[data-theme]` matchea `<html>`.
 
-**d) Encapsulación de componentes.** Los componentes usan `ViewEncapsulation.Emulated` (default), menos las pantallas que dibujan su SVG por código: la portada, el intro, los niveles, la lección y las de prueba van con `None`. Sus estilos son globales y se separan por el prefijo de la clase (`.hm`, `.in`, `.lv`, `.e-` y los demás), que no se puede repetir.
+**d) Encapsulación de componentes.** Los componentes usan `ViewEncapsulation.Emulated` (default), menos las pantallas que dibujan su SVG por código: la portada, el intro, los niveles y la lección van con `None`. Sus estilos son globales y se separan por el prefijo de la clase (`.hm`, `.in`, `.lv`, `.e-` y los demás), que no se puede repetir.
 
 ---
 
@@ -366,7 +365,7 @@ export const routes: Routes = [
     children: [
       { path: '', loadComponent: homeFromActiveTheme },
       { path: 'example/:id', loadComponent: layoutFromActiveTheme },
-      { path: 'prueba/:id', loadComponent: trialFromActiveTheme }, // sin `trial`, la portada
+      { path: 'prueba/:id', redirectTo: 'example/:id' }, // la dirección de cuando dos niveles estaban a prueba
     ],
   },
   { path: '**', redirectTo: '' }, // un link viejo vuelve a entrar por la raíz
@@ -414,16 +413,16 @@ y el marco en `shell/`) y consume el dominio neutral: los workers reales, el pro
 la misma regla del repo: **la regla se escribe como lógica pura y la pantalla solo la dibuja**.
 
 Cómo se ve ("papel y tinta"): la pantalla es para lo que se juega, y la lista de todo lo que hay
-(`story-list`) vive en un cajón que se abre encima (en angosto, también al pie de la portada). Desde 1080 px de ancho todas las pantallas, menos el final, tienen la misma
+(`story-list`) vive en un cajón que se abre encima (en angosto, también al pie de la portada). Desde 1080 px de ancho todas las pantallas, menos las dos que vienen después del último nivel, tienen la misma
 barra (`.pp-bar`): el botón de la lista, el título (o el nombre del sitio, donde no hay) y, a la derecha,
 lo que está a mano; más angosto, el botón va en una barra propia, arriba. La lista tiene cuatro grupos,
 sin candados: los niveles, las cuatro lecciones que alcanzan para usar un worker, las que van más lejos
 y las de consulta. De cada cosa dice en qué está, de una sola manera: hecha, a medias o «te toca
 esta». Lo que falta dice cuánto dura (la que toca, «Jugar») y un nivel jugado, sus estrellas.
 
-Cada nivel es una charla en una escena que sigue sola, en tres partes (`level.beats.ts`). Primero te
-pasa: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
-se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede
+Los cuatro niveles con guion son una charla en una escena que sigue sola, en tres partes
+(`level.beats.ts`). Primero te pasa: a main le cuelga una caja (un trabajo pesado de verdad), quien
+juega la suelta y la página se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede
 hablar el que avisa es un cartel. Después se ve una salida, según el nivel: un worker hace la misma caja
 y main contesta al toque («Main y su malabar», «Lo que no se congela»), un reloj que ya iba en otro hilo
 («Tic, tac») o la misma caja cortada en pedazos («La fila de main», donde cada toque dice cuánto
@@ -450,17 +449,31 @@ con un cartel, «no tirar». Quien tira traba la página de verdad: poco más de
 hasta dos y medio si después la tiene agarrada. Nada más la traba.
 «Seguir» lleva a lo último que se abrió, si quedó a medias; si no, a lo que falta.
 
-El nivel de entrada («Conocé a main», `story-intro`) no tiene código ni estrellas: es una charla de cinco
+Se entra por «Un minuto» (`trial/minute.*`): quien juega hace a mano lo que main hace todo el día. Lo que
+un visitante toca en la página le cae en la mesa como una tarjeta, las hace de a una y la página cambia
+recién cuando termina cada una. Con una foto pesada en las manos la fila crece y la página no contesta, y
+una mano violeta se lleva la que sigue. Al final aparece main, y ahora la foto la tiene él: ahí la traba es de
+verdad. No lo apura ningún reloj, y se juega entero con el teclado. De ahí se sigue a
+«Main y su malabar».
+
+«Conocé a main» (`story-intro`) cuenta lo mismo más despacio. Está en la lista para quien lo busque, y
+«Seguir» no lleva nunca ahí (`aside`, en `story.levels.ts`). No tiene código ni estrellas: es una charla de cinco
 pasos. Cada respuesta hace algo en la escena y, si nadie contesta, la charla sigue sola; espera un solo
 toque, el que se hace con main ocupado. Si se corta, vuelve al paso donde quedó. «Tu página» muestra solo
 lo que main ya hizo: lo demás está en su bandeja, una tarjeta por toque. La traba de esta charla es
 actuada, y un cartel lo dice.
 
-El final (`story-finale`) llega con las doce estrellas: lo que hizo quien jugó, en números; una cosa más,
-donde main se traba de verdad copiando miles de cositas para el worker (se mide en el aparato, con tope de
-tiempo y de memoria), y un archivo para llevarse, `public/mi-primer-worker.html`, con un worker que anda
-al abrirlo con doble clic. Quien quiere lo arma antes (`story-build`): cinco tiras desordenadas que se
-ponen en el orden en que pasan. Ese código está en un solo lugar, `core/domain/workers/first-worker.ts`: es
+El último es «Seis cajas» (`trial/six.*`): seis trabajos de la misma página, uno por vez, y hay que llevar
+cada uno a quien corresponda: main, el worker, la tijera o la basura. Lo que pasa después es de verdad y está
+medido. Cada vuelta trae otra página, y la mejor queda guardada para compararla con la próxima. Es el final del
+juego: la página despega, main cuenta cuántas veces lo tocaron y lo trabaron en toda la partida, y se puede
+dar otra vuelta. No hace falta tener las doce estrellas.
+
+Para quien quiere más hay dos pantallas (`story-finale`), que también están en la lista. En «Una cosa más…»
+main se traba de verdad copiando miles de cositas para el worker (se mide en el aparato, con tope de tiempo y de
+memoria). En «Armalo vos» (`story-build`) hay cinco tiras desordenadas, que se ponen en el orden en que pasan;
+al terminar se puede llevar el archivo, `public/mi-primer-worker.html`, con un worker que anda al abrirlo con
+doble clic. Ese código está en un solo lugar, `core/domain/workers/first-worker.ts`: es
 el que se muestra, el que corre y el del archivo, y `first-worker.spec.ts` falla si dejan de ser el mismo.
 
 Los que no tienen escena son **lecciones** (`example-layout/`): se prueban en cualquier orden, sin
@@ -486,7 +499,7 @@ themes/default/story/
 ├── story.save.ts            # el guardado propio del juego (lee sin confiar, nunca tira)
 ├── story.tally.ts           # los toques y las trabas de verdad de toda la partida
 ├── story.home.ts            # la portada: cómo saluda main, la soga y el encuadre
-├── story.finale.ts          # el final: cómo se cuenta lo que hiciste
+├── story.finale.ts          # lo que dice main al terminar, con los números de quien jugó
 ├── story.build.ts           # «Armá tu primer worker»: las cinco tiras y su orden
 ├── story.signs.ts           # los carteles del «?»: qué cuenta main de cada cosa y dónde entra cada uno
 ├── story.taps.ts            # tus toques, lo que esperó cada uno y las dos barras de hilos
@@ -515,7 +528,7 @@ themes/default/story/
 │   └── level-*.component.ts # «tu página», las barras, el código, el compositor: solo dibujan
 ├── story-progress.service.ts# signals + localStorage sobre todo eso; arma la lista
 ├── story-tally.service.ts   # cuenta los toques y las trabas mientras se juega
-├── trial/                   # las pantallas de prueba (`/prueba/:id`)
+├── trial/                   # el primer nivel y el último: estuvieron a prueba, y de ahí el nombre
 │   ├── six.deal.ts          # «Seis cajas»: qué cajas vienen y qué pasa con cada una en cada lugar
 │   ├── six.play.ts          # el motor: una vuelta entera, sin dibujar ni medir
 │   ├── six.works.ts         # quién hace el trabajo de verdad: main, main en pedazos o un worker
@@ -541,9 +554,10 @@ Cómo se reparten las responsabilidades en un nivel:
 Reglas del juego que son tests, no prosa:
 
 - Nada está bloqueado. «Seguir» va siempre a algo que falta. Desde la portada, primero a lo último que se
-  abrió, si quedó a medias. Desde un nivel: los niveles que faltan, después las estrellas sueltas, después
-  el final y recién ahí las lecciones. Desde una lección, otra lección, y primero las cuatro que alcanzan
-  (`story.next-step.spec.ts`).
+  abrió, si quedó a medias. Desde un nivel: los niveles que faltan, menos el que está fuera del camino, después las
+  estrellas sueltas y recién ahí las lecciones. Desde una lección, otra lección, y primero las cuatro que
+  alcanzan (`story.next-step.spec.ts`). A quien ya conocía a main no se lo manda a «Un minuto», que llegó
+  después (`story-progress.service.spec.ts`).
 - Algo queda hecho por hacerlo, no por abrirlo: abrirlo lo deja a medias
   (`story-progress.service.spec.ts`).
 - Todos los niveles con guion dan las mismas tres estrellas: lo viste, lo arreglaste y sabés cuándo
@@ -563,7 +577,7 @@ registry, que uno de los caminos de sus metas se llame como su camino `pattern` 
 `core/domain/learning/missions.ts`. La lista y las estrellas lo toman solos, y los tests de niveles,
 guiones, marcas y estrellas piden su caso.
 
-Una pantalla de prueba vive en `trial/` y se abre sólo con su dirección (`/t/default/prueba/seis-cajas`,
-`/t/default/prueba/un-minuto`). Baja su código aparte, no guarda más que la preferencia de sonido, y lo que se toca ahí no cuenta para el final (`isStory` en
-`story.tally.ts`). Es para decidir jugándola: si se queda, pasa a ser parte del juego; si no, se borran
-la carpeta y la línea `trial` de `default.theme.ts`.
+Un nivel que se juega de otra manera tiene su propia pantalla: su nombre en `SceneId`, afuera de
+`ScriptedScene`, y su línea en `SCREENS` (`story.screens.ts`). No da estrellas, así que alguien tiene que
+darlo por hecho: su entrada en `OWN` y la pantalla que la completa. Si al abrirse necesita algo que a main
+le lleva un rato (las fotos de «Un minuto»), lo hace antes, de a poco, en su `prepare`.
