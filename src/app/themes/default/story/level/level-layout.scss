@@ -100,6 +100,8 @@
 .lv-word {
   pointer-events: auto;
   display: inline;
+  /* A line with one of them is as tall as the rest: the bubble stays as it is, and what is under it. */
+  margin-block: -0.15em;
   padding: 0.15em 0;
   border: 0;
   background: none;
