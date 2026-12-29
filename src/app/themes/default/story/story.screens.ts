@@ -6,17 +6,23 @@ import { FINALE_ID } from './story.next-step';
 const scene = () => import('./scene/scene');
 /** Each kind of screen comes in its own file: whoever plays a level doesn't download the lessons. */
 const SCREENS: Readonly<Record<ScreenKind, () => Promise<Type<unknown>>>> = {
+  minute: () =>
+    Promise.all([import('./trial/minute.component'), scene()]).then(([m]) => m.MinuteComponent),
   intro: () =>
     Promise.all([import('./story-intro.component'), scene()]).then(([m]) => m.StoryIntroComponent),
   stage: () =>
     Promise.all([import('./story-stage.component'), scene()]).then(([m]) => m.StoryStageComponent),
+  six: () =>
+    Promise.all([import('./trial/six-boxes.component'), scene()]).then(
+      ([m]) => m.SixBoxesComponent,
+    ),
   finale: () => import('./story-finale.component').then((m) => m.StoryFinaleComponent),
   lesson: () =>
     import('../example-layout/default-example-layout.component').then(
       (m) => m.DefaultExampleLayoutComponent,
     ),
 };
-export type ScreenKind = 'intro' | 'stage' | 'finale' | 'lesson';
+export type ScreenKind = 'minute' | 'intro' | 'stage' | 'six' | 'finale' | 'lesson';
 
 /** An example, with the screen it opens on already here. */
 export interface Example {
@@ -29,7 +35,7 @@ export function screenOf(id: string): ScreenKind {
   if (id === FINALE_ID) return 'finale';
   const scene = findLevel(id)?.scene;
   if (!scene) return 'lesson';
-  return scene === 'intro' ? 'intro' : 'stage';
+  return scene === 'minute' || scene === 'intro' || scene === 'six' ? scene : 'stage';
 }
 
 /** Its screen, and what shows it: the route asks for that one afterwards. */

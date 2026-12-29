@@ -38,6 +38,8 @@ const everything = [
   words.closing({ well: 4, of: 6, stuckMs: 1700 }),
   words.closing({ well: 4, of: 6, stuckMs: 0 }),
   words.closing({ well: 0, of: 6, stuckMs: 6100 }),
+  words.closing({ well: 6, of: 6, stuckMs: 0 }, { well: 4, stuckMs: 3200 }),
+  words.closing({ well: 6, of: 6, stuckMs: 0 }, { well: 6, stuckMs: 3200 }),
   ...lessons,
 ];
 
@@ -94,6 +96,19 @@ describe('what is said in "Seis cajas"', () => {
     expect(said.map(({ about }) => about)).toEqual([undefined, photo.id, undefined]);
     expect(said[0].sorry).toBe(true);
     expect(said.at(-1)?.text).toBe(words.THE_RULE);
+  });
+
+  it('compares a round with the best one, once there is one', () => {
+    const score = { well: 5, of: 6, stuckMs: 0 };
+    expect(words.record(score, null)).toBeNull();
+    expect(words.record(score, { well: 4, stuckMs: 0 })).toMatchObject({ isNew: true });
+    expect(words.closing(score, { well: 4, stuckMs: 0 })).toBe('¡Tu mejor vuelta! Antes, 4 de 6.');
+    expect(words.closing(score, { well: 5, stuckMs: 3200 })).toContain('me trabaste 3,2\xa0s');
+    expect(words.record(score, { well: 6, stuckMs: 0 })).toEqual({
+      text: 'Tu mejor vuelta: 6 de 6',
+      isNew: false,
+    });
+    expect(words.closing(score, { well: 6, stuckMs: 0 })).toBe(words.closing(score));
   });
 
   it('with everything in its place there is no mistake to talk about', () => {

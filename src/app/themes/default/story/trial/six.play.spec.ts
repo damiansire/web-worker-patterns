@@ -1,5 +1,5 @@
 import { bestFor, comesBack, fateOf, Job, Place, PLACES, wellPlaced } from './six.deal';
-import { Phase, SixHands, SixPlay, SixScene } from './six.play';
+import { Phase, SixBook, SixHands, SixPlay, SixScene } from './six.play';
 import { NOT_YET, THE_RULE, WAIT_FOR_IT } from './six.words';
 
 const after = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -61,7 +61,8 @@ function rehearse({ workMs = 1600, breaks = false } = {}) {
       return done;
     }),
   } satisfies SixHands;
-  const play = new SixPlay(scene, hands, () => 0.37);
+  const book = { leaveRound: vi.fn<SixBook['leaveRound']>(() => null) } satisfies SixBook;
+  const play = new SixPlay(scene, hands, book, () => 0.37);
 
   /** Plays the whole round: `answer` says where each box goes, and how many tries it had. */
   const playRound = async (answer: (job: Job, tries: number) => Place, round = 1) => {
@@ -76,7 +77,7 @@ function rehearse({ workMs = 1600, breaks = false } = {}) {
       play.give(answer(job, tried));
     }
   };
-  return { play, scene, hands, log, playRound };
+  return { play, scene, hands, book, log, playRound };
 }
 
 describe('a round of "Seis cajas"', () => {
@@ -217,6 +218,17 @@ describe('a round of "Seis cajas"', () => {
     }
     await vi.advanceTimersByTimeAsync(20_000);
     expect(play.line()?.text).toBe(THE_RULE);
+  });
+
+  it('each round is written down once, and main compares it with the best one before it', async () => {
+    const { play, book, playRound } = rehearse();
+    await playRound((job) => bestFor(job)[0]);
+    expect(book.leaveRound).toHaveBeenCalledExactlyOnceWith({ well: 6, of: 6, stuckMs: 0 });
+    expect(play.line()?.text).not.toContain('Antes');
+    book.leaveRound.mockReturnValueOnce({ well: 3, stuckMs: 0 });
+    await playRound((job) => bestFor(job)[0], 2);
+    expect(book.leaveRound).toHaveBeenCalledTimes(2);
+    expect(play.line()?.text).toContain('Antes, 3 de 6');
   });
 
   it('starting another round leaves the previous one behind', async () => {

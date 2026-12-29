@@ -1,10 +1,10 @@
-import { INTRO_ID, LEVELS, PROLOGUE_ID } from './story.levels';
+import { INTRO_ID, LEVELS, MINUTE_ID, PROLOGUE_ID, SIX_ID } from './story.levels';
 import { FINALE_ID, nextStep, PlayerFacts } from './story.next-step';
 import { Milestone } from './story.save';
 
 const LEVEL_IDS = LEVELS.filter((l) => l.scene).map((l) => l.id);
 const LESSON_IDS = LEVELS.filter((l) => !l.scene).map((l) => l.id);
-const SCORED = LEVEL_IDS.filter((id) => id !== INTRO_ID);
+const SCORED = LEVEL_IDS.filter((id) => ![MINUTE_ID, INTRO_ID, SIX_ID].includes(id));
 
 /** A player who did `done`; `left` says how many stars are missing in the levels already done. */
 function player(
@@ -22,11 +22,14 @@ function player(
 
 describe('next step', () => {
   it('sin nada jugado, la portada manda al primer nivel', () => {
-    expect(nextStep(null, player([]))).toEqual({ id: INTRO_ID, label: 'Seguir: Conocé a main' });
+    expect(nextStep(null, player([]))).toEqual({ id: MINUTE_ID, label: 'Seguir: Un minuto' });
   });
 
   it('desde un nivel, el que sigue; si se salteó uno, vuelve a buscarlo', () => {
-    expect(nextStep(INTRO_ID, player([INTRO_ID])).id).toBe(PROLOGUE_ID);
+    expect(nextStep(MINUTE_ID, player([MINUTE_ID])).id).toBe(INTRO_ID);
+    expect(nextStep(INTRO_ID, player([MINUTE_ID, INTRO_ID])).id).toBe(PROLOGUE_ID);
+    const last = LEVEL_IDS.filter((id) => id !== SIX_ID);
+    expect(nextStep('16-compositor-vs-main', player(last)).label).toBe('Seguir: Seis cajas');
     const skipped = LEVEL_IDS.filter((id) => id !== '01-setinterval-counter');
     expect(nextStep('16-compositor-vs-main', player(skipped)).id).toBe('01-setinterval-counter');
   });

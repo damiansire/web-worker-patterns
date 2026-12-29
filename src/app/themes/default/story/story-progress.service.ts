@@ -10,8 +10,10 @@ import {
   Level,
   LEVELS,
   levelsOf,
+  MINUTE_ID,
   PROLOGUE_ID,
   ScriptedScene,
+  SIX_ID,
 } from './story.levels';
 import { NextStep, nextStep, PlayerFacts } from './story.next-step';
 import {
@@ -21,6 +23,7 @@ import {
   Mark,
   Milestone,
   parseSave,
+  Round,
   SaveShape,
   serializeSave,
   StorySave,
@@ -30,6 +33,7 @@ import {
   withLesson,
   withMark,
   withPath,
+  withRound,
   withTold,
   withTouch,
   withVisit,
@@ -61,11 +65,13 @@ interface OwnLevel {
 const OWN: Record<string, OwnLevel> = {
   [PROLOGUE_ID]: { paths: GOALS.prologue.paths, goal: 'worker' },
   [INTRO_ID]: { paths: [...INTRO_STEP_IDS, 'seen'], goal: 'seen', steps: INTRO_STEP_IDS },
+  [MINUTE_ID]: { paths: ['seen'], goal: 'seen' },
+  [SIX_ID]: { paths: ['played'], goal: 'played' },
 };
 
-/** The goals (paths and challenge) of a level, if it has a script; the entry one and lessons have none. */
+/** The goals (paths and challenge) of a level, if it has a script: the others and the lessons have none. */
 export function goalsOf(level: Level): LevelGoals | null {
-  return level.scene && level.scene !== 'intro' ? GOALS[level.scene as ScriptedScene] : null;
+  return GOALS[level.scene as ScriptedScene] ?? null;
 }
 
 /** Los niveles que dan estrellas. */
@@ -95,6 +101,8 @@ export interface IndexLevel {
   isNext: boolean;
   /** Stars won (out of 3), or null if it gives none. */
   stars: number | null;
+  /** The best round, where what is played are rounds. */
+  best: Round | null;
 }
 
 /** A group of the list, with what is in it. */
@@ -139,6 +147,8 @@ export class StoryProgress {
   );
   /** What the player did to main, for the ending. */
   readonly tally = computed(() => this.save().tally);
+  /** The best round of "Seis cajas" so far. */
+  readonly best = computed(() => this.save().best);
   /** How many lessons are not done yet. */
   readonly lessonsLeft = computed(
     () => LEVELS.filter((l) => !l.scene && !this.isDone(l.id)).length,
@@ -169,6 +179,7 @@ export class StoryProgress {
           state: this.stateOf(l.id),
           isNext: l.id === this.next().id,
           stars: stars ? countStars(stars) : null,
+          best: l.id === SIX_ID ? this.best() : null,
         };
       }),
     })),
@@ -188,7 +199,10 @@ export class StoryProgress {
         !!own.steps?.every((step) => hasPath(this.save(), id, step))
       );
     }
-    return this.isLessonDone(id) || this.learning.isMissionDone(id);
+    if (this.isLessonDone(id) || this.learning.isMissionDone(id)) return true;
+    // The two saves say the same of a level. If only the one of this game is left, it is enough.
+    const goals = SCORED.some((l) => l.id === id) && goalsOf(findLevel(id)!);
+    return !!goals && goals.fixed.some((pathId) => hasPath(this.save(), id, pathId));
   }
 
   stateOf(id: string): LevelState {
@@ -236,6 +250,14 @@ export class StoryProgress {
     this.store(withMark(this.save(), levelId, last, again ? 1 : 0));
   }
 
+  /** A round of "Seis cajas" was played to the end. Returns the best one there was before it. */
+  leaveRound(round: Round): Round | null {
+    const best = this.best();
+    this.store(withRound(this.save(), round));
+    this.completePath(SIX_ID, 'played');
+    return best;
+  }
+
   isLessonDone(lessonId: string): boolean {
     return this.save().lessons.includes(lessonId);
   }
@@ -259,7 +281,8 @@ export class StoryProgress {
 
   private facts(): PlayerFacts {
     return {
-      isDone: (id) => this.isDone(id),
+      // Whoever had already met main before «Un minuto» was the way in isn't sent back to the door.
+      isDone: (id) => this.isDone(id) || (id === MINUTE_ID && this.isDone(INTRO_ID)),
       starsLeft: (id) => {
         const stars = this.starsOf(findLevel(id)!);
         return stars ? stars.length - countStars(stars) : 0;

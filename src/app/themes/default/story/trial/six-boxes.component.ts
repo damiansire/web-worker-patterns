@@ -18,14 +18,16 @@ import { ThemeService } from '../../../../theming/theme.service';
 import { HAND } from '../../primitives/hand.art';
 import type { View } from '../level/level.layout';
 import { LevelFace } from '../level/level-face.component';
+import { StoryProgress } from '../story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
+import { SIX_ID } from '../story.levels';
 import { SixArtComponent } from './six-art.component';
 import { SixPageComponent } from './six-page.component';
 import { bestFor, Given, Place, PLACES, wellPlaced } from './six.deal';
 import { sixViewFor } from './six.layout';
 import { Line, SixPlay } from './six.play';
 import { SixStage } from './six.stage';
-import { BOX_WORDS, BUSY_NOTE, results, TO } from './six.words';
+import { BOX_WORDS, BUSY_NOTE, record, results, TO } from './six.words';
 import { SixWorks } from './six.works';
 
 const readSound = () => {
@@ -37,7 +39,7 @@ const readSound = () => {
 };
 
 /**
- * "Seis cajas", a trial on a screen of its own: six jobs come down one at a time, and the player
+ * "Seis cajas", the last level, on a screen of its own: six jobs come down one at a time, and the player
  * drags each one (or taps it, and then the place) to whoever should do it. Not encapsulated: the
  * scenes draw their SVG by code and their styles hang from `.jh`; the ones of this screen, from
  * `.six`.
@@ -194,6 +196,18 @@ const readSound = () => {
                 <b>{{ results().well }}</b> a la primera
               </p>
               <p class="six-stuck" [class.is-good]="!play.score().stuckMs">{{ results().stuck }}</p>
+              @if (record(); as best) {
+                <p class="six-best" [class.is-new]="best.isNew">
+                  @if (best.isNew) {
+                    <svg viewBox="-12 -12 24 24" aria-hidden="true">
+                      <path
+                        d="M0 -10.4L3 -4L10.1 -3.2L4.900 1.600L6.200 8.600L0 5.100L-6.200 8.600L-4.900 1.600L-10.100 -3.200L-3 -4Z"
+                      />
+                    </svg>
+                  }
+                  {{ best.text }}
+                </p>
+              }
               <ol class="six-given">
                 @for (one of given(); track one.job.id) {
                   <li>
@@ -233,7 +247,9 @@ const readSound = () => {
                 <button #again type="button" class="pp-btn pp-btn--pop" (click)="newRound()">
                   Otra vuelta
                 </button>
-                <a class="pp-btn" [routerLink]="['/t', themeId()]">Salir</a>
+                <a class="pp-btn pp-btn--pop six-next" [routerLink]="nextLink()">{{
+                  next().label
+                }}</a>
               </p>
             </section>
           }
@@ -252,7 +268,8 @@ const readSound = () => {
   styleUrls: ['../scene/scene.scss', './six.art.scss', './six-boxes.component.scss'],
 })
 export class SixBoxesComponent {
-  protected readonly themeId = inject(ThemeService).activeId;
+  private readonly themeId = inject(ThemeService).activeId;
+  private readonly progress = inject(StoryProgress);
   private readonly injector = inject(Injector);
 
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
@@ -283,7 +300,13 @@ export class SixBoxesComponent {
     addStars: (stars) => this.page().addStars(stars),
   });
   private readonly stage = new SixStage();
-  protected readonly play = new SixPlay(this.stage, this.works);
+  protected readonly play = new SixPlay(this.stage, this.works, this.progress);
+
+  protected readonly next = computed(() => this.progress.nextStep(SIX_ID));
+  protected readonly nextLink = computed(() => {
+    const { id } = this.next();
+    return id ? ['/t', this.themeId(), 'example', id] : ['/t', this.themeId()];
+  });
 
   protected readonly view = signal<View>(sixViewFor(innerWidth, innerHeight));
   /** In the hand of the player, and where it would fall. */
@@ -325,6 +348,7 @@ export class SixBoxesComponent {
     }));
   });
   protected readonly results = computed(() => results(this.play.score()));
+  protected readonly record = computed(() => record(this.play.score(), this.play.best()));
   /** In the order they came down, not in the one they were finished. */
   protected readonly given = computed(() =>
     [...this.play.given()].sort((a, b) => a.job.id - b.job.id),

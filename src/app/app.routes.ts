@@ -26,13 +26,8 @@ export const routes: Routes = [
         },
         loadComponent: () => inject(ThemeService).active().exampleLayout(),
       },
-      {
-        path: 'prueba/:id',
-        loadComponent: () => {
-          const { trial, home } = inject(ThemeService).active();
-          return (trial ?? home)();
-        },
-      },
+      // Two levels were on trial at this address before they were part of the game.
+      { path: 'prueba/:id', redirectTo: 'example/:id' },
     ],
   },
   // Catch-all: cualquier URL fuera del árbol (link viejo, typo, ejemplo

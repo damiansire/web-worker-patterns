@@ -1,4 +1,4 @@
-import { INTRO_ID, PROLOGUE_ID } from './story.levels';
+import { INTRO_ID, MINUTE_ID, PROLOGUE_ID, SIX_ID } from './story.levels';
 import { FINALE_ID } from './story.next-step';
 
 /**
@@ -16,7 +16,19 @@ const box = (x: number, y: number, size: number): readonly [PictureFill, string]
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 -${r * 2} 0`;
 
+/** The six boxes, each one with the color of whoever does it. */
+const SIX: Picture = (['worker', 'main', 'sand', 'job', 'worker', 'main'] as const).map(
+  (who, i) => [who, `M${2.5 + (i % 3) * 9.7} ${6 + Math.floor(i / 3) * 10.8}h7.6v8.6h-7.6z`],
+);
+
 export const PICTURES: Readonly<Record<string, Picture>> = {
+  [MINUTE_ID]: [
+    ['paper', 'M7 3H25Q28 3 28 6V26Q28 29 25 29H7Q4 29 4 26V6Q4 3 7 3Z'],
+    [
+      'main',
+      'M16 24.5C8.6 18.9 7.300 15 9.500 12C11.200 9.800 14.700 10.200 16 13.300C17.300 10.200 20.800 9.800 22.500 12C24.700 15 23.400 18.900 16 24.500Z',
+    ],
+  ],
   [INTRO_ID]: [
     ['main', 'M5.5 29C2.5 19 5 11 12 9.5C15 8.8 18 8.8 21 9.5C28 11 30.5 19 27.5 29Z'],
     ['gold', 'M10.5 9.5L9.5 3L13.7 5.7L16.5 1.8L19.3 5.7L23.5 3L22.5 9.5Z'],
@@ -98,6 +110,7 @@ export const PICTURES: Readonly<Record<string, Picture>> = {
     ['worker', 'M7 3.5h18v25.5H7z'],
     ['line', 'M12.8 12.5C12.8 8.5 19.2 8.5 19.2 12.5C19.2 15 16 15 16 18.2M16 22.8v.4'],
   ],
+  [SIX_ID]: SIX,
 
   [FINALE_ID]: [
     ['gold', 'M8 4.5H27L22.5 10.5L27 16.5H8Z'],

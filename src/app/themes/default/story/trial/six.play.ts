@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { createPace } from '../story.pace';
+import type { Round } from '../story.save';
 import { comesBack, dealFor, fateOf, Given, Job, Place, scoreOf, Slot } from './six.deal';
 import type { Away, Blocked, Result } from './six.works';
 import * as words from './six.words';
@@ -51,6 +52,12 @@ export interface SixHands {
   away(job: Job): Promise<Away>;
 }
 
+/** Whoever remembers the best round. */
+export interface SixBook {
+  /** A round is over. Returns the best one there was before it. */
+  leaveRound(round: Round): Round | null;
+}
+
 export type Phase =
   /** A box is on its way. */
   | 'coming'
@@ -84,6 +91,8 @@ export class SixPlay {
   readonly first = signal<readonly string[]>([]);
   readonly given = signal<readonly Given[]>([]);
   readonly score = computed(() => scoreOf(this.given()));
+  /** The best one before this round. */
+  readonly best = signal<Round | null>(null);
 
   private pace = createPace();
   /** Each round is a life: what was left of the previous one doesn't go on. */
@@ -103,6 +112,7 @@ export class SixPlay {
   constructor(
     private readonly scene: SixScene,
     private readonly hands: SixHands,
+    private readonly book: SixBook,
     private readonly random: () => number = Math.random,
   ) {}
 
@@ -193,9 +203,10 @@ export class SixPlay {
     if (gone()) return;
     this.line.set(null);
     this.cheer();
+    this.best.set(this.book.leaveRound(this.score()));
     await this.pace.wait(PARTY_MS);
     this.phase.set('over');
-    await this.tell(words.ending(this.score(), this.given()));
+    await this.tell(words.ending(this.score(), this.given(), this.best()));
   }
 
   private cheer(): void {
