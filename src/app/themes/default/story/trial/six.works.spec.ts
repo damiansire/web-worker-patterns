@@ -36,4 +36,32 @@ describe('who really works in "Seis cajas"', () => {
     await expect(works.away(SUM)).rejects.toThrow('worker');
     expect(works.busy).toBe(false);
   });
+
+  it('the photo he painted is painted again over his, and that one stays', async () => {
+    const canvas = HTMLCanvasElement.prototype;
+    const lends = Object.getOwnPropertyDescriptor(canvas, 'transferControlToOffscreen');
+    Object.defineProperty(canvas, 'transferControlToOffscreen', { configurable: true });
+    vi.stubGlobal('ImageData', class {});
+    const put = [0, 0].map(() => vi.fn());
+    const newPhoto = vi.fn((..._: Parameters<PageDesk['newPhoto']>) => ({
+      transferControlToOffscreen: () => ({}),
+      getContext: () => ({ putImageData: put[newPhoto.mock.calls.length - 1] }),
+    }));
+    const worker = { postMessage: vi.fn() } as unknown as WorkerLike;
+    const works = new SixWorks({ newPhoto } as unknown as PageDesk, () => worker);
+    try {
+      const back = works.away({ ...SUM, kind: 'photo', slot: 'photo', picture: 'hills' });
+      expect(newPhoto).toHaveBeenCalledTimes(1);
+      const painted = [0, 75].map((from) => ({ from, rows: new Uint8ClampedArray(4) }));
+      worker.onmessage?.({ data: { id: 1, type: 'done', ms: 9, painted } } as MessageEvent);
+      await back;
+      expect(newPhoto.mock.calls.map(([slot]) => slot)).toEqual(['photo', 'photo']);
+      expect(put[0]).not.toHaveBeenCalled();
+      expect(put[1].mock.calls.map(([, , from]) => from)).toEqual([0, 75]);
+    } finally {
+      vi.unstubAllGlobals();
+      if (lends) Object.defineProperty(canvas, 'transferControlToOffscreen', lends);
+      else Reflect.deleteProperty(canvas, 'transferControlToOffscreen');
+    }
+  });
 });

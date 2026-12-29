@@ -57,6 +57,8 @@ interface Waiting {
   queued: boolean;
   /** Only when he can't paint it himself. */
   paint?: (strip: Strip) => void;
+  /** Only when he can: another one over his, for what he painted. */
+  paintAgain?: () => (strip: Strip) => void;
   done: (away: Away) => void;
   failed: (error: Error) => void;
 }
@@ -134,8 +136,8 @@ export class SixWorks {
       }
       const id = ++this.lastId;
       const queued = this.busy;
-      const { order, transfer, paint } = this.orderFor(id, job);
-      this.waiting.set(id, { from: performance.now(), queued, paint, done, failed });
+      const { order, transfer, paint, paintAgain } = this.orderFor(id, job);
+      this.waiting.set(id, { from: performance.now(), queued, paint, paintAgain, done, failed });
       worker.postMessage(order, transfer);
     });
   }
@@ -166,7 +168,7 @@ export class SixWorks {
   private orderFor(
     id: number,
     job: Job,
-  ): { order: ChoreOrder; transfer: Transferable[]; paint?: (strip: Strip) => void } {
+  ): Pick<Waiting, 'paint' | 'paintAgain'> & { order: ChoreOrder; transfer: Transferable[] } {
     const plain = (order: ChoreOrder) => ({ order, transfer: [] });
     if (job.kind === 'sum') return plain({ id, type: 'sum', numbers: job.numbers });
     if (job.kind === 'sort') return plain({ id, type: 'sort', ms: SORT_MS });
@@ -174,7 +176,12 @@ export class SixWorks {
     // He paints it himself, and the page sees it appear even while main is with something else.
     if ('transferControlToOffscreen' in HTMLCanvasElement.prototype) {
       const canvas = this.desk.newPhoto(job.slot, PHOTO).transferControlToOffscreen();
-      return { order: { id, type: 'photo', job: photoOf(job), canvas }, transfer: [canvas] };
+      return {
+        order: { id, type: 'photo', job: photoOf(job), canvas },
+        transfer: [canvas],
+        // Firefox forgets what is on that one once he lets go of it.
+        paintAgain: () => this.photoFor(job),
+      };
     }
     const order: ChoreOrder = { id, type: 'photo', job: photoOf(job), canvas: null };
     return { order, transfer: [], paint: this.photoFor(job) };
@@ -217,7 +224,8 @@ export class SixWorks {
     if (report.type === 'no-page') {
       order.done({ noPage: report.reason, ms: 0, totalMs, queued });
     } else {
-      const { ms, total, first } = report;
+      const { ms, total, first, painted } = report;
+      if (painted && order.paintAgain) painted.forEach(order.paintAgain());
       order.done({ ms, totalMs, queued, total, first });
     }
   }

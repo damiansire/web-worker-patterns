@@ -25,6 +25,8 @@ export interface PageParts {
    * send the strips.
    */
   lend(sheet: number): OffscreenCanvas | null;
+  /** What a worker painted on that photo stays there when he goes. */
+  keep(painted: readonly Strip[], sheet: number): void;
   /**
    * Whether the worker is there with his clock. If he couldn't start, asking again tries with
    * another one.

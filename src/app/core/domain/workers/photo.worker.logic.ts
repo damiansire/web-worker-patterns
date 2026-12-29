@@ -155,5 +155,8 @@ export interface PhotoOrder {
 
 export type PhotoReport =
   | { type: 'strip'; strip: Strip }
-  /** How long it took, from the first strip to the last one. */
-  | { type: 'done'; ms: number };
+  /**
+   * How long it took, from the first strip to the last one. The ones he painted himself come with
+   * it: in Firefox, what is on a lent canvas can go away with whoever painted it.
+   */
+  | { type: 'done'; ms: number; painted?: Strip[] };

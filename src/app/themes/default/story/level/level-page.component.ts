@@ -371,6 +371,10 @@ export class LevelPage implements PageParts {
     return this.photoOf(sheet)?.lend() ?? null;
   }
 
+  keep(painted: readonly Strip[], sheet: number): void {
+    this.photoOf(sheet)?.keep(painted);
+  }
+
   /** The list never comes with a photo beside it: the ones on the page are as many as the sheets. */
   private photoOf(sheet: number): Photo | undefined {
     return this.photos()[this.sheets().findIndex(({ id }) => id === sheet)];

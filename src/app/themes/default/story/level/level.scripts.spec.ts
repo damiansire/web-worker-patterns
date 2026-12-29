@@ -146,6 +146,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       lent.add(sheet);
       return null;
     },
+    keep: () => events.push('keep'),
   };
 
   const tray = new Proxy({}, { get: () => () => Promise.resolve() });
@@ -180,7 +181,9 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
             breaks = false;
             worker.onerror?.({ message: 'x', preventDefault: () => undefined } as ErrorEvent);
           } else {
-            worker.onmessage?.({ data: { type: 'done', first: SORTED, ms: 400 } } as MessageEvent);
+            const painted = [{ from: 0, rows: new Uint8ClampedArray(), passes: 1 }];
+            const data = { type: 'done', first: SORTED, ms: 400, painted };
+            worker.onmessage?.({ data } as MessageEvent);
           }
         }, 400);
       },
@@ -692,7 +695,11 @@ describe('los guiones de los niveles', () => {
       // With both he does one after the other, on the same thread.
       const [one, other] = photos(worker);
       expect(one.picture).not.toBe(other.picture);
-      expect(worker.events.filter((event) => event === 'terminate')).toHaveLength(1);
+      // Each photo is painted again before he goes: in Firefox, his goes away with him.
+      const itsEnd = ({ events }: { events: string[] }) =>
+        events.filter((event) => ['keep', 'terminate'].includes(event));
+      expect(itsEnd(both)).toEqual(['keep', 'terminate']);
+      expect(itsEnd(worker)).toEqual(['keep', 'keep', 'terminate']);
     });
 
     it.each(['both', 'worker'])('si el worker no arranca se elige de nuevo: %s', async (who) => {
