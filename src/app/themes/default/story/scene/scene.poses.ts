@@ -45,6 +45,9 @@ export const LISTEN: Pose = {
 };
 /** How main waits for you: with a hand at his ear, only closer, or reaching out for what you have. */
 export type Waiting = 'ear' | 'close' | 'reach';
+/** One arm in front of him, below his cheek: the hand that knocks on the glass. */
+export const FIST: Arm = [-34, 26, -14, 46, 36, 16];
+
 /** The worker hands the letter over. */
 export const GIVE: Pose = {
   arms: [

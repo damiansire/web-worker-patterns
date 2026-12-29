@@ -503,10 +503,27 @@
   fill: var(--jh-ink);
   opacity: 0;
 }
-/* What comes out of main while he waits: a tune, or a drop of sweat. */
+/* What comes out of main while he waits: a tune, a drop of sweat, or his knuckles on the glass. */
 .jh-note,
-.jh-drop {
+.jh-drop,
+.jh-hit {
   pointer-events: none;
+}
+.jh-knuckles {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 2;
+}
+.jh-hit path {
+  fill: none;
+  stroke: var(--jh-ink);
+  stroke-width: 4;
+
+  /* On whatever color they fall. */
+  &:first-child {
+    stroke: var(--jh-white);
+    stroke-width: 10;
+  }
 }
 .jh-note {
   fill: none;

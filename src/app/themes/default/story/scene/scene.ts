@@ -4,7 +4,7 @@ import { Balls, createBalls } from './scene.balls';
 import { Body, createBody } from './scene.body';
 import { Answer, ANSWER_W, Box, boxSize, drawAnswer, drawBox, LOCK_Y } from './scene.box';
 import { createScissors, cutLines, cutWidth, Strips, stripsShape } from './scene.cut';
-import { createIdle } from './scene.idle';
+import { Call, createIdle } from './scene.idle';
 import {
   clamp,
   HAND_X,
@@ -125,6 +125,8 @@ export interface Scene {
    * the box that hangs or the door that calls. With null, he doesn't wait any more.
    */
   listen(how: Waiting | null, missing?: Point): void;
+  /** It has been your turn for long: while he waits, main calls you. */
+  callYou(how: Call): void;
   /** Something of the page was pressed, at `from`: main sees to it, if he can. */
   attend(from: Point): void;
   /** Somebody who isn't in the drawing is talking from there: main looks at them. */
@@ -158,6 +160,7 @@ export interface SceneOptions {
   talksAbove?: boolean;
 }
 
+export type { Call } from './scene.idle';
 export type { Waiting } from './scene.poses';
 export type Who = 'main' | 'worker';
 /** The worker of the scene, or one more. */
@@ -644,8 +647,9 @@ export function createScene(
   /** Main's hands do one thing at a time: a box, your touches, a letter and, with none, his ear. */
   const poseMain = () => {
     const free = !drag?.active && !alto && balls.quiet();
-    const waits = free && listening && !busy && !idle.now.busy;
-    const next = carries ?? (free && taking ? TAKE : waits ? WAITING[listening!] : REST.main);
+    const waits = free && listening && !busy;
+    const waiting = waits ? (idle.now.pose ?? WAITING[listening!]) : REST.main;
+    const next = carries ?? (free && taking ? TAKE : waiting);
     if (next === posed) return;
     posed = next;
     bodies.main.pose(next);
@@ -654,7 +658,16 @@ export function createScene(
   const idle = createIdle({
     face: main,
     fx,
+    calm,
     throws: !talksAbove,
+    fist: {
+      hand: main.armL.querySelector('circle')!,
+      at: () => {
+        const { x, y } = bodies.main.hand('l');
+        return { x: mainX() + x, y: FLOOR_Y + y };
+      },
+    },
+    waiting: () => (listening ? WAITING[listening] : REST.main),
     missing: () => {
       if (missing) return missing;
       if (hanging !== null) return { x: MAIN_AT.x, y: hanging - boxH / 2 };
@@ -677,6 +690,7 @@ export function createScene(
       carries = carrying('main', boxW, weight * (up ? 0.72 : 1));
       poseMain();
     },
+    knocked: () => cue({ kind: 'knock' }),
   });
   /** With the box in pieces, he looks at his tray for a moment and goes on. */
   let glance: gsap.core.Tween | null = null;
@@ -1032,8 +1046,9 @@ export function createScene(
     }
 
     const waits = listening && !drag && !alto && !taking && !reaction?.isActive();
-    if (waits && !calm && balls.quiet() && (!busy || busy === 'working')) idle.step(dt);
-    else idle.stop();
+    const free = waits && balls.quiet() && (!busy || busy === 'working');
+    if (!free) idle.stop();
+    else if (!calm) idle.step(dt);
     poseMain();
     // Escribir transformaciones: la pose, con los resortes encima.
     const m = bodies.main.now;
@@ -1859,6 +1874,9 @@ export function createScene(
       listening = how;
       missing = what ?? null;
       if (!how) idle.stop();
+    },
+    callYou: (how) => {
+      if (listening) idle.call(how);
     },
     attend,
     look(at) {
