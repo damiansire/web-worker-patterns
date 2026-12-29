@@ -1,10 +1,11 @@
 ---
 description: Revisa un PR (o el diff de la rama actual) buscando solo problemas funcionales, con foco en el dominio Web Workers. Rúbrica con tabla de veredicto.
 argument-hint: <número-de-PR>, o vacío para tomar el PR abierto de la rama actual
+arguments: [pr]
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
-# Revisar PR: `$1`
+# Revisar PR: `$pr`
 
 Revisá el pull request indicado buscando **solo problemas funcionales**: correctitud,
 performance, concurrencia y mantenibilidad. Ignorá los nits de estilo que no impactan el
@@ -27,31 +28,31 @@ La fila de **Web Workers** es propia de este repo y es la que más importa acá.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Web Workers**            | Race conditions; protocolo de `postMessage` mal tipado o desincronizado (mensajes sin discriminante, respuestas sin correlación); ownership de `Transferable` (un `ArrayBuffer` transferido queda detached del lado emisor); `SharedArrayBuffer`/`Atomics` sin los headers COOP/COEP o sin fallback; workers/`MessagePort` que no se terminan (`terminate()`/`close()`) → leaks. |
 | **Regla de oro / capas**   | `core/` importando algo de `themes/` (va en un solo sentido). La lógica de workers debe vivir en `core/domain/workers/`, nunca en un theme. |
-| **Estado y ciclo de vida** | El estado debe sobrevivir al cambio de theme (un worker corriendo sigue). Estado mutable a nivel módulo; limpieza faltante en `ngOnDestroy`. |
+| **Estado y ciclo de vida** | El worker de una demo se cierra cuando la demo se va (`DestroyRef.onDestroy` → `reset()` o `close()` de su servicio): si falta, queda corriendo. Estado mutable a nivel módulo. |
 | **Bugs de lógica**         | Off-by-one, condiciones invertidas, código inalcanzable, fallas silenciosas.                                                                |
 | **Type safety**            | Casts inseguros, huecos en la discriminación de uniones de mensajes, fugas de `any`, genéricos incorrectos.                                 |
 | **Performance**            | Ráfagas de `postMessage` que disparan N reconciliaciones (drená por frame / coalescing por scope); copias innecesarias donde corresponde transferir; O(n²) evitable. |
-| **Contratos de API**       | Cambios de comportamiento silenciosos en el contrato de mensajes `shared`; manejo de errores incorrecto en los bordes worker↔main.        |
+| **Contratos de API**       | Cambios de comportamiento silenciosos en los mensajes de un worker (sus tipos, en `*.worker.logic.ts`) o en lo que exporta `packages/worker-patterns-core`; manejo de errores incorrecto en los bordes worker↔main. |
 | **Cobertura de tests**     | ¿Los tests ejercitan de verdad los paths que cambiaron? La lógica pura del worker (`*.worker.logic.ts`) debe testearse sin Worker real (jsdom no los soporta). |
-| **i18n**                   | Si se sumó contenido, ¿está en `public/i18n/es.json` (único idioma registrado hoy, ver `availableLangs` en `app.config.ts`) y es neutral (sin chrome de theme)? |
+| **i18n**                   | ¿La explicación de cada lección está en `public/i18n/es.json` (único idioma registrado hoy, ver `availableLangs` en `app.config.ts`)? Lo que dicen los personajes va en el código de `themes/default/`, y hay tests que cuidan el largo. |
 
 ## 3. Chequeo mecánico de convenciones
 
-El repo no tiene `CONTRIBUTING.md`; las reglas viven en `AGENTS.md` y `docs/AI-PROCESS.md`.
-Verificá solo lo mecánico:
+El repo no tiene `CONTRIBUTING.md`; las reglas viven en `AGENTS.md`, `CLAUDE.md` y
+`docs/AI-PROCESS.md`. Verificá solo lo mecánico:
 
 | Convención            | Cómo verificar                                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Mensaje de commit** | Conventional Commits **en español** (`feat`/`fix`/`docs`/`refactor`/`chore`/`perf`/`test`). Scope real del repo.    |
+| **Mensaje de commit** | Conventional Commits **en inglés** (`feat`/`fix`/`docs`/`refactor`/`chore`/`perf`/`test`/`ci`/`style`/`build`). Scope real del repo. |
 | **Sin atribución IA** | El mensaje **no** menciona a Claude/Anthropic ni lleva `Co-Authored-By`.                                             |
 | **Tests incluidos**   | Si tocó dominio/lógica, debe haber un test que lo cubra.                                                             |
-| **Gates verdes**      | `npm run format:check`, `npm run build`, `npm test`, `npm run lint:boundaries` deben pasar (es lo que corre el CI).  |
+| **Gates verdes**      | Los checks `gates` e `hygiene` del PR, en verde (`gh pr checks <número>`). `gates` corre los de `AGENTS.md` y el e2e. |
 | **Commit atómico**    | Un cambio lógico por commit; marcá cambios dispares que deberían ir separados.                                       |
 
 ## 4. Formato de salida
 
-Escribí los hallazgos en **segunda persona**, accionables, listos para pegar como comentario
-de review.
+Escribí los hallazgos **en inglés**, en **segunda persona**, accionables, listos para pegar como
+comentario de review.
 
 - Hallazgos de código como lista plana agrupada por severidad. Por cada uno: nombrá la
   categoría, referenciá archivo y código, explicá el impacto funcional y sugerí un fix si no
@@ -63,9 +64,9 @@ Omití las categorías sin hallazgos. No rellenes con elogios ni paja.
 Cerrá con una tabla de veredicto:
 
 ```
-| Área | Veredicto |
-|------|-----------|
-| ...  | ...       |
+| Area | Verdict |
+|------|---------|
+| ...  | ...     |
 ```
 
-Veredictos de una frase: "Limpio", "Reparo menor", "Arreglar antes de mergear", "Bloqueante".
+Veredictos de una frase: "Clean", "Minor", "Fix before merging", "Blocking".

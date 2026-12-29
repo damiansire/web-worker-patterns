@@ -3,33 +3,46 @@
 Guía para **cualquier** asistente de IA o editor (Claude Code, Cursor, GitHub Copilot,
 Codex, Zed, Gemini, Jules…). Este archivo es un **puntero**, no la fuente de verdad: las
 reglas se escriben una sola vez y acá solo se resumen para que ninguna herramienta las ignore.
+La excepción es la lista de gates, que es la de acá. El README también los nombra: uno nuevo se
+anota en los dos.
 
 Leé, en este orden:
 
 1. `ARQUITECTURA-multi-theme.md`: el diseño (fuente de verdad).
 2. `CLAUDE.md`: cómo trabajar (fases, convenciones de código).
-3. `docs/AI-PROCESS.md`: gates, loop de design-review, hooks.
+3. `docs/AI-PROCESS.md`: loop de design-review, hooks, tooling.
 
 ## Estado actual (un theme, un idioma)
 
 Hoy el repo corre con **un solo theme** (`default`) y **un solo idioma** (`es`). Ver
-`src/app/theming/theme.registry.ts`. El motor de theming e i18n queda **genérico**: sumar
-themes/idiomas es agregar entradas al registry / a `availableLangs`, sin tocar el dominio.
+`src/app/theming/theme.registry.ts`. El motor de theming queda **genérico**: sumar un theme es su
+`ThemePack` en el registry y sus tokens y estilos en `src/styles.scss`, sin tocar el dominio; antes
+del segundo hay que arreglar las rutas y un gráfico compartido (§9 y §6 de
+`ARQUITECTURA-multi-theme.md`). El i18n cubre solo la explicación de las lecciones (su JSON,
+`LanguageService` y `availableLangs`): lo que dice el juego está en español en el código.
 (Antes convivían 5 themes y 3 idiomas; se consolidó a uno de cada uno, después se sumaron
 `midnight` y `rpg`, y el 2026-11-08 se volvió a uno solo para concentrarse en una historia
 por niveles.)
 
-El contenido de `learning` (`core/domain/learning` y `public/i18n/es.json`) tiene reglas
-que son tests: como mucho 8 palabras por línea de diálogo y 4 por botón, y ningún nombre de
-API escrito antes de aprenderse. Si lo tocás, corré `npm test`.
+Los textos del juego tienen límites de palabras que son tests (`level.scripts.spec.ts`,
+`lesson-lines.spec.ts`, `lesson-texts.spec.ts`, `lesson-comics.spec.ts`): si tocás uno, corré
+`npm test`. Están en el código del theme (`themes/default/story/` y `example-layout/`); en
+`public/i18n/es.json` está la explicación de cada lección. La clave `learning` de `es.json` quedó
+del theme `rpg` y ninguna pantalla la muestra, aunque un test la sigue cuidando: de
+`core/domain/learning` la app usa solo las misiones y el progreso.
+
+`packages/worker-patterns-core` es `@worker-patterns/core` (pool, memoria compartida y RPC, sin
+Angular): la app lo importa, sus tests corren con `npm test` y todavía no está publicado en npm.
+`src/app/agent-tools/` son las herramientas WebMCP para un agente de IA en el navegador.
 
 ## La regla de oro (no negociable)
 
 > El dominio se escribe una vez. La presentación es un layer de theme intercambiable.
 
-- Todo lo neutral (workers reales, registry de ejemplos, estado de hilos, i18n) vive en
+- Todo lo neutral (workers reales, registry de ejemplos, un servicio por demo, i18n) vive en
   `core/` y **no conoce los themes**.
-- `core/` **NUNCA** importa nada de `themes/`. La dependencia va en un solo sentido.
+- `core/` **NUNCA** importa nada de `themes/` ni de `ui-primitives/`, y `ui-contracts/` tampoco. La
+  dependencia va en un solo sentido.
 - La lógica de Web Workers vive en `core/domain/workers/`, **nunca** dentro de un theme.
 
 ## Gates antes de cerrar cualquier cambio
@@ -37,13 +50,20 @@ API escrito antes de aprenderse. Si lo tocás, corré `npm test`.
 ```bash
 npm run format:check       # Prettier; `npm run format` arregla
 npm run build              # 0 errores, 0 warnings nuevos
-npm test                   # Vitest
+npm test                   # los tests de packages/, ESLint, ng build y Vitest
 npm run lint:boundaries    # hace cumplir la regla de oro; se auto-verifica
+npm run lint:style         # ninguna raya larga (U+2014) en ningún archivo, tampoco en los .md
 ```
 
-Estos gates se aplican **igual sin importar tu IDE/IA**: hay un git pre-commit (`.githooks/`,
-se activa con `npm run setup`) y CI (`.github/workflows/ci.yml`) que los corren. No dependen
-de que tu editor tenga hooks. Si trabajás en otro harness, esa es la red que te cubre.
+Si sumaste o sacaste tests, corré `node scripts/update-metrics.mjs` y commiteá el README: el CI
+falla si el número no es el real. El CI corre además `npm run test:e2e`, en un navegador real.
+
+Nada de esto depende de tu IDE/IA. El **CI** (`.github/workflows/ci.yml`) lo corre todo en cada PR
+y en cada push a `main`. El **git pre-commit** (`.githooks/`, se activa solo con `npm install`, o
+con `npm run setup`) corre nada más que `lint:boundaries`: el resto, correlo a mano antes de subir.
+
+A `main` se entra solo por PR, con los checks `gates` e `hygiene` en verde, y se mergea con rebase:
+cada commit queda en `main` tal como está escrito.
 
 ## Tarjeta social
 
@@ -53,10 +73,11 @@ título, hay que regenerarla.
 
 ## Atajos opcionales por herramienta (feedback temprano, no reemplazan los gates)
 
-- **Claude Code**: hooks en `scripts/hooks/`; registro en `.claude/settings.hooks.sample.json`.
+- **Claude Code**: comandos `/migrate-example` y `/review-pr` en `.claude/commands/`; hooks en
+  `scripts/hooks/`, con su registro en `.claude/settings.hooks.sample.json`.
 - **Cursor**: `.cursor/rules/`.
 - **GitHub Copilot**: `.github/copilot-instructions.md`.
 - **Google Antigravity**: lee este `AGENTS.md`; además hay regla nativa en `.agents/rules/`.
 
-Convención del repo: los mensajes de commit van en español, estilo Conventional Commits, y
-**sin atribución a la IA**.
+Convención del repo: los commits (Conventional Commits), los PR y los comentarios del código van en
+inglés; los documentos, en el idioma que ya tiene cada uno. Los commits, **sin atribución a la IA**.
