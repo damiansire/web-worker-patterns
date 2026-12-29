@@ -688,7 +688,11 @@
     display: none;
   }
   .six-label {
-    margin-top: -9px;
+    // In front of the rings of the scissors: its letters are what has to be read.
+    position: relative;
+    z-index: 1;
+    margin-top: -10px;
+    line-height: 1.15;
   }
   .six-page .six-note {
     inset-inline: 3%;
