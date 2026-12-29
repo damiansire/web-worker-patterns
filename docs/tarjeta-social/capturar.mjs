@@ -1,6 +1,6 @@
-// Regenera public/tarjeta-social.jpg: la portada del curso, a 1200x630 (la medida
-// de og:image). Se captura en vez de dibujarse para que la tarjeta sea la app tal
-// cual; tarjeta.css solo saca lo que en una miniatura es ruido.
+// Makes public/tarjeta-social.jpg again: the home of the course, at 1200x630 (the size of
+// og:image). It is captured instead of drawn so that the card is the app as it is; tarjeta.css takes
+// away what is noise in a thumbnail, and makes the title and the button bigger.
 //
 //   npm start -- --port 4204
 //   node docs/tarjeta-social/capturar.mjs [url] [salida.jpg]

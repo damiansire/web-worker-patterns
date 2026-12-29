@@ -1,10 +1,7 @@
 /**
- * Contrato neutral de actividad de hilos (dominio).
- *
- * Es la frontera entre quien produce el dato y quien lo dibuja: el contrato de UI
- * y la primitiva ThreadVisualizer de cada theme. Vive en dominio, no en un
- * servicio, para que el dominio no dependa del servicio que lo produce (evita la
- * inversión dominio-servicio).
+ * What each thread did, as neutral data: between whoever produces it and whoever draws it (the
+ * contract of the UI, and the ThreadVisualizer of each theme). It is in the domain and not in a
+ * service, so that the domain does not depend on whoever produces it. Today nobody does.
  */
 
 export type ThreadState = 'main' | 'worker' | 'blocked' | 'idle';

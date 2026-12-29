@@ -3,9 +3,9 @@
  *
  *   node scripts/screenshot.mjs <ruta> [out.png] [textoBotonAClickear]
  *
- * Ej:  node scripts/screenshot.mjs /t/brutalist/example/01-setinterval-counter shot.png Start
+ * Ej:  node scripts/screenshot.mjs /t/default/example/04-offloading-computation shot.png 'Que la arregle el worker'
  *
- * Requiere `npm i -D playwright` + `npx playwright install chromium`.
+ * Requiere `npx playwright install chromium`.
  */
 import { chromium } from 'playwright';
 

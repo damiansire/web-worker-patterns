@@ -144,7 +144,7 @@ export class StoryProgress {
     () => LEVELS.filter((l) => !l.scene && !this.isDone(l.id)).length,
   );
 
-  /** Where the big button of the home goes: what was left half done, or the first thing missing. */
+  /** Where the big button of the home goes: the last thing opened, if half done, or the next. */
   readonly next = computed(() => nextStep(null, this.facts()));
 
   /** The freshest idea: the one of the last thing finished. */

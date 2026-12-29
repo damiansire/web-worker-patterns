@@ -35,7 +35,7 @@ function inOrder(here: Level | undefined, levels: readonly Level[]): Level[] {
  * Where "Seguir" goes from a screen, or from the home with `from` in null: always to
  * something that is missing.
  *
- *  1. From the home, whatever was left half done.
+ *  1. From the home, the last thing that was opened, if it was left half done.
  *  2. What is new: levels first. Whoever is on a lesson keeps going with lessons, and the
  *     four that suffice come before the rest.
  *  3. The levels with a star left, and the ending once there is none.

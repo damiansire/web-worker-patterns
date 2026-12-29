@@ -4,10 +4,11 @@ import { ThemeId, ThemePack } from './theme.types';
 import { DEFAULT_THEME } from '../themes/default/default.theme';
 
 /**
- * Themes registrados. Hoy uno solo, `default`: la historia por niveles con main y
- * los workers. `midnight` y `rpg` se sacaron el 2026-11-08 (ver el estado actual en ARQUITECTURA-multi-theme.md).
- * El motor sigue siendo genérico: sumar un theme es agregar su `ThemePack` acá
- * (cada uno es liviano, solo metadata + loaders lazy).
+ * The registered themes. Today only one, `default`: the story in levels with main and the
+ * workers. `midnight` and `rpg` were taken out on 2026-11-08 (see the current state in
+ * ARQUITECTURA-multi-theme.md). The engine is still generic: another theme is its `ThemePack`
+ * here (a light one: metadata and lazy loaders) and its tokens and styles in `src/styles.scss`.
+ * Before the second one, the routes (§9 there) and a shared chart (§6) have to be fixed.
  */
 export const THEME_PACKS: ThemePack[] = [DEFAULT_THEME];
 

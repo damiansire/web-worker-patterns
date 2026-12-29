@@ -13,9 +13,9 @@ import { ThemeService } from './theming/theme.service';
 import { LanguageService } from './core/services/language.service';
 
 /**
- * Host de la app (ARQUITECTURA §4.3): monta el shell del theme activo vía
- * `ngComponentOutlet`. Al cambiar de theme, el effect re-monta el shell; el
- * estado de dominio (workers, monitor) vive en signals root y no se reinicia.
+ * Host of the app (ARQUITECTURA §4.3): it mounts the shell of the active theme with
+ * `ngComponentOutlet`, and the effect brings another one when the theme changes. The state of
+ * each demo is in its service, and a demo that goes away with its shell resets it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,9 +38,8 @@ export class App {
     // Setea data-theme inicial (y, en el futuro, inyecta el CSS del theme).
     this.theme.setTheme(this.theme.active().id);
 
-    // El idioma activo de Transloco sigue al LanguageService (geo + persistencia),
-    // que es la fuente de verdad del idioma. Así el contenido educativo neutral
-    // (i18n) se renderiza en el idioma del usuario.
+    // The active language of Transloco follows LanguageService, which is the source of truth and
+    // keeps it between visits: that is how the text of the lessons comes in the right one.
     effect(() => this.transloco.setActiveLang(this.language.currentLanguage()));
 
     effect(() => {
