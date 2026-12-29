@@ -1,6 +1,8 @@
 /* A little browser window. Everything in it is in `em`: whoever places it decides its size. */
 :host {
   display: block;
+  /* What is above its ice stays inside: on a low phone it would go over the buttons. */
+  isolation: isolate;
   container: page / size;
 }
 .pg {

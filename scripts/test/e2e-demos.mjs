@@ -19,6 +19,7 @@
 //   --  la ayuda de los niveles tapaba lo que explicaba; en un teléfono, un cartel que cae fuera de
 //       la pantalla o debajo de otra cosa no se puede tocar
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
+//   --  en un teléfono bajo, "tu página" tapaba los botones de tres niveles y se quedaba con el toque
 //   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
@@ -619,6 +620,29 @@ await check(
   { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
 );
 
+await check('niveles · en un teléfono bajo, nada tapa el botón que hay que tocar', async (page) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  for (const [id, name] of [
+    ['01-setinterval-counter', 'Soltar la caja'],
+    ['02-main-thread', 'Soltar la caja'],
+    ['16-compositor-vs-main', 'No sé'],
+  ]) {
+    await openExample(page, id);
+    const button = page.locator('.lv-actions button', { hasText: name });
+    await button.waitFor({ timeout: 30_000 });
+    // What a finger would touch, all over it.
+    const covered = await button.evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      const spots = [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((x) => [0.25, 0.5, 0.75].map((y) => [x, y]));
+      return spots.filter(([x, y]) => {
+        const there = document.elementFromPoint(left + width * x, top + height * y);
+        return !el.contains(there);
+      }).length;
+    });
+    assert(covered === 0, `${id}: en ${covered} de 15 lugares, «${name}» está tapado`);
+  }
+});
+
 await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo movía', async (page) => {
   await openExample(page, '16-compositor-vs-main');
   const level = await playerOf(page);
@@ -962,7 +986,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 29;
+const EXPECTED_CHECKS = 30;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
