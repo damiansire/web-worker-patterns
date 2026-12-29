@@ -60,10 +60,13 @@ describe('story pace', () => {
     const { log, pace, note } = start();
     note('frase', pace.read('Volví. Me tocaste cuatro veces.'));
     note('espera', pace.wait(3000));
+    pace.skip(); // too soon: that click was for the line before
+    await vi.advanceTimersByTimeAsync(300);
+    expect(log).toEqual([]);
     pace.skip();
     await vi.advanceTimersByTimeAsync(0);
     expect(log).toEqual(['frase']);
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(2700);
     expect(log).toEqual(['frase', 'espera']);
   });
 

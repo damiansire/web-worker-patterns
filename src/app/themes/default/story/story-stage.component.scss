@@ -473,12 +473,22 @@
         display: none;
       }
     }
+    /* At the side of the bubble, that can still be read. */
     .lv-stopped {
       grid-template-columns: auto auto;
+      padding-left: calc(var(--x0) + var(--u) * 336);
+
+      .pp-btn {
+        min-width: 0;
+      }
 
       h2 {
         grid-column: 1 / -1;
       }
+    }
+    /* And right next to it with the code open, that covers the other side. */
+    &[data-panel='over'] .lv-stopped {
+      justify-content: start;
     }
     /* Over the title, too: its own button closes it. */
     .lv-side {

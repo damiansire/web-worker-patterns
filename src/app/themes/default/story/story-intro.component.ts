@@ -160,7 +160,7 @@ const SLOW: Readonly<Partial<Record<IntroStepId, string>>> = {
                 }
               </p>
             }
-            @if (!asking() && play()?.reading()) {
+            @if (!asking() && !word() && !listing() && play()?.reading()) {
               <button type="button" class="lv-read" aria-label="Ya lo leí, seguir" (click)="skip()">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l9 7-9 7z" /></svg>
               </button>
