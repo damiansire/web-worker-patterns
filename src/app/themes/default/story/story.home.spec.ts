@@ -13,10 +13,18 @@ const visitor = (extra: Partial<Visitor> = {}): Visitor => ({
 });
 
 describe('what main says at the home', () => {
-  it('introduces himself to whoever is new', () => {
+  it('answers what the page has just said about him, to whoever is new', () => {
     expect(greeting(visitor({ started: false, next: null }))).toEqual([
-      'Soy main: atiendo tus clics, corro tu código y dibujo la página.',
+      '¿Yo? Mientras nadie tire de\nesa soga, todo tranquilo.',
     ]);
+  });
+
+  it('says nothing to whoever is new that has to be known before', () => {
+    const all = [
+      ...greeting(visitor({ started: false })),
+      ...[0, 3].flatMap((n) => [1, 2].flatMap((t) => afterTug(n, t, tugFor(9000, t)))),
+    ];
+    for (const line of all) expect(line).not.toMatch(/javascript|código|worker|hilo/i);
   });
 
   it('remembers where they were and the last idea', () => {
@@ -64,10 +72,10 @@ describe('the rope', () => {
   it('first tells them their touches arrived late, and then what it was', () => {
     expect(afterTug(3, 1, tugFor(0, 0))).toEqual([
       'Tocaste 3 veces. Recién ahora me entero.',
-      'Esto le pasa a tu página cuando me das algo pesado.',
+      'Bueno, sí: con algo tan pesado\nencima, no puedo atenderte.',
     ]);
     expect(afterTug(0, 2, tugFor(2000, 1))).toEqual([
-      'Cuanto más pesada la caja, más tardo en contestarte.',
+      'Cuanto más pesada la caja,\nmás tardo en contestarte.',
     ]);
   });
 });

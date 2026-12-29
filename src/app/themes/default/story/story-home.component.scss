@@ -100,10 +100,14 @@
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
-.hm-for {
+.hm-about {
   color: var(--pp-ink-2);
   font-size: max(var(--fs-body), min(2.5cqi, 3.2cqh));
   line-height: 1.45;
+}
+.hm-about b {
+  color: var(--ink);
+  font-weight: 800;
 }
 .hm a.hm-play {
   gap: 0.9em;
@@ -131,6 +135,8 @@
   font-size: var(--talk);
   font-weight: 600;
   line-height: 1.4;
+  /* Where a line says where to go on, the bubble is only as wide as it takes. */
+  white-space: pre-line;
   text-wrap: balance;
 }
 .hm-tail {
@@ -351,7 +357,7 @@
   .hm-title {
     font-size: min(8.6cqi, 6cqh);
   }
-  .hm-for {
+  .hm-about {
     font-size: var(--fs-body);
   }
   .hm a.hm-play {
@@ -381,6 +387,7 @@
     min-height: calc(var(--talk) * 6.4);
     margin-left: 0;
     justify-self: stretch;
+    white-space: normal;
   }
   .hm-tail {
     top: auto;
@@ -392,7 +399,7 @@
 }
 
 @container (max-aspect-ratio: 1/1) and (min-width: 600px) {
-  .hm-for {
+  .hm-about {
     font-size: 2cqh;
   }
   .hm-says {

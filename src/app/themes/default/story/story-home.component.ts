@@ -93,10 +93,10 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
 
         <div class="hm-left">
           <header #page class="hm-page" [class.pp-iced]="phase() === 'stuck'">
-            <p class="hm-bar"><i></i><i></i><i></i>Un juego sobre Web Workers</p>
+            <p class="hm-bar" aria-hidden="true"><i></i><i></i><i></i></p>
             <div class="hm-card">
               <h1 class="hm-title">La historia de main</h1>
-              <p class="hm-for">Con algo de JavaScript alcanza.</p>
+              <p class="hm-about">¿Viste cuando una página se traba? <b>Es por él.</b></p>
               <a class="pp-btn pp-btn--pop hm-play" [routerLink]="link(go().id)">
                 <span>{{ go().label }}</span>
                 <span aria-hidden="true">→</span>
