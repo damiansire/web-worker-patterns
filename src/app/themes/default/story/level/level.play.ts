@@ -15,7 +15,7 @@ import type { Answer, Box } from '../scene/scene.box';
 import type { Mood } from '../story.music.logic';
 import { createPace } from '../story.pace';
 import type { Mark } from '../story.save';
-import type { StarId } from '../story.stars';
+import { FIRST_TIME, StarId } from '../story.stars';
 import { LAMPS, Lane, longestMs, Round, silentMs, Tap, tappedAt, waitOf } from '../story.taps';
 import type { PageParts, Thing } from './level.page';
 import type { Sliced } from './level.slices';
@@ -51,6 +51,23 @@ export interface Choice {
 }
 
 export const AGAIN: Choice = { id: 'again', label: 'Otra vez', icon: 'again' };
+
+/**
+ * How a level is played: from what is missing, whole again, one more box for whoever missed the last
+ * one (the rematch), or the short one for whoever has it all.
+ */
+export type Way = 'missing' | 'whole' | 'rematch' | 'encore';
+
+/** What there is to play once a level is over. */
+export interface Next {
+  /** The button that brings it says what is different. */
+  label: string;
+  way: Way;
+  /** There is a star to win there. */
+  star?: boolean;
+  /** What main says of it, once his last line has been read. */
+  tells?: string;
+}
 
 /** What is in a heavy box: a photo to fix, or a list to sort, that is one single call. */
 export type Job = Picture | 'list';
@@ -93,8 +110,8 @@ export interface PlayHost {
   last: Mark | null;
   /** And how it went now. */
   leaveMark: (mark: number) => void;
-  /** Once more: the short one, for whoever has all of it. */
-  restart: () => void;
+  /** Once more, in one of its ways. */
+  restart: (way: Way) => void;
 }
 
 /** What main's music did while he worked. Null with the sound off. */
@@ -160,6 +177,10 @@ export class LevelPlay {
   /** The line that no touch should pass, in ms, once there is one. */
   readonly goal = signal<number | null>(null);
   readonly paused = signal(false);
+  /** The stars that go with what is being asked: the next answer can win them. */
+  readonly stakes = signal<readonly StarId[]>([]);
+  /** How many answers to it were wrong so far. */
+  misses = 0;
   /** The script said all it had to say: what is left is going on, or playing again. */
   readonly told = signal(false);
   /** What is asked is only for a star that was left behind: you can also go on without it. */
@@ -247,12 +268,19 @@ export class LevelPlay {
     return id;
   }
 
-  /** The last line. From here you go on, or play it again: the button can say what it would be. */
-  async goodbye(text: string, label = AGAIN.label): Promise<void> {
+  /**
+   * The last line. From here you go on, or play again: what main has to say about that comes after
+   * it, with the buttons already there. Nobody has to wait for him.
+   */
+  async goodbye(text: string, { label, way, star, tells }: Next): Promise<void> {
     this.told.set(true);
     this.show('main', text);
-    await this.ask({ ...AGAIN, label });
-    this.host.restart();
+    if (tells) {
+      this.reading.set(true);
+      void this.pace.read(text).then(() => this.show('main', tells));
+    }
+    await this.ask({ ...AGAIN, label, star });
+    this.host.restart(way);
   }
 
   /** Something the player can do. After `ms` the level goes on without it. */
@@ -757,6 +785,29 @@ export class LevelPlay {
   win(star: StarId): void {
     this.alive();
     if (!this.has(star)) this.host.win(star);
+  }
+
+  /** Something is about to be asked, for these stars. The ones that were won before are won. */
+  playsFor(...stars: StarId[]): void {
+    this.misses = 0;
+    this.stakes.set(stars.filter((star) => !this.has(star)));
+  }
+
+  /** It was wrong, and what came of it was seen. Nothing is lost: it just isn't the first time any more. */
+  miss(): void {
+    this.misses++;
+    this.stakes.update((stars) => stars.filter((star) => !FIRST_TIME.has(star)));
+  }
+
+  /** It was right: the stars that were at stake are won. */
+  hit(): void {
+    this.stakes().forEach((star) => this.win(star));
+    this.stakes.set([]);
+  }
+
+  /** What main says when it is right: the first time has a word of its own. */
+  bravo(text: string): string {
+    return `${this.misses ? '¡Ahora sí!' : '¡A la primera!'} ${text}`;
   }
 
   mood(mood: Mood): void {

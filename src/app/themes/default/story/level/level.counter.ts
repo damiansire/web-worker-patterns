@@ -1,3 +1,4 @@
+import type { PageChange } from '../../../../core/domain/workers/lamps.worker.logic';
 import type { Picture } from '../../../../core/domain/workers/photo.pictures';
 import { album, LevelScript, LONG_MS, theBoxFalls, tryAnother } from './level.beats';
 import { MARKS } from './level.marks';
@@ -5,6 +6,23 @@ import type { Choice, LevelPlay } from './level.play';
 
 /** Both rows light together for a while, so that what stops had been seen going. */
 const TOGETHER_MS = 1200;
+
+/** Something of the page to be changed, and how it is asked for. */
+interface Request {
+  word: string;
+  ask: string;
+  change: PageChange;
+}
+const TITLE: Request = {
+  word: 'título',
+  ask: 'Hay que cambiar el título de tu página. ¿Quién?',
+  change: { type: 'retitle', title: 'Tic, tac' },
+};
+const BACKGROUND: Request = {
+  word: 'fondo',
+  ask: 'Ahora hay que pintar el fondo de tu página. ¿Quién?',
+  change: { type: 'tint', color: '#f7cfd8' },
+};
 
 /** Any of the three can do it. What changes is whose clock waits for the box: only his. */
 const WHO: readonly (Choice & { id: 'main' | 'worker' | 'other' })[] = [
@@ -70,7 +88,13 @@ export function counter(): LevelScript {
       );
     },
 
-    chooses: retitle,
+    async chooses(play) {
+      while (!(await isChanged(play, TITLE)));
+    },
+
+    async rematch(play, go) {
+      await isChanged(play, go % 2 ? TITLE : BACKGROUND);
+    },
 
     encore: {
       label: 'Otra vez, sin frenar relojes',
@@ -116,25 +140,28 @@ async function withoutStopping(play: LevelPlay, photo: Picture): Promise<number 
   }
 }
 
-/** Not everything goes to a worker: the page can only be touched by main. */
-async function retitle(play: LevelPlay): Promise<void> {
-  const title = 'Tic, tac';
-  for (;;) {
-    play.show('main', 'Hay que cambiar el título de tu página. ¿Quién?');
-    const who = await play.ask(
-      { id: 'main', label: 'Main', who: 'main' },
-      { id: 'worker', label: 'El worker', who: 'worker' },
-    );
-    if (who === 'main') {
-      await play.mainDoes({ words: ['título'], small: true }, () => play.page.retitle(title));
-      play.win('knows');
-      play.scene.celebrate('main');
-      await play.say('main', 'Hecho. La página la toco solo yo.');
-      return;
-    }
-    await play.scene.handToWorker({ words: ['título'], small: true });
-    await play.page.workerRetitles(title);
+/**
+ * Not everything goes to a worker: the page can only be touched by main. Resolves with whether he was
+ * the one who got to do it.
+ */
+async function isChanged(play: LevelPlay, { word, ask, change }: Request): Promise<boolean> {
+  const box = { words: [word], small: true };
+  play.show('main', ask);
+  const who = await play.ask(
+    { id: 'main', label: 'Main', who: 'main' },
+    { id: 'worker', label: 'El worker', who: 'worker' },
+  );
+  if (who === 'worker') {
+    await play.scene.handToWorker(box);
+    await play.page.workerChanges(change);
     await play.scene.fumble();
+    play.miss();
     await play.say('worker', 'No puedo: desde acá no veo tu página.');
+    return false;
   }
+  await play.mainDoes(box, () => play.page.change(change));
+  play.hit();
+  play.scene.celebrate('main');
+  await play.say('main', play.bravo('La página la toco solo yo.'));
+  return true;
 }

@@ -23,6 +23,7 @@ import {
   LampsCommand,
   LampSize,
   LampsReport,
+  PageChange,
 } from '../../../../core/domain/workers/lamps.worker.logic';
 import { PhotoJob, Strip } from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
@@ -31,7 +32,7 @@ import { ScriptedScene } from '../story.levels';
 import { LAMPS, Lane, longestMs, Round, secs, tapRows } from '../story.taps';
 import { LevelFace } from './level-face.component';
 import { LevelStrip, SLID_PX } from './level-strip.component';
-import type { Animated, Movers, PageParts, Thing } from './level.page';
+import type { Animated, Movers, PageParts, Restless, Thing } from './level.page';
 import { Choice, Sheet } from './level.play';
 
 const TICK_MS = 500;
@@ -41,8 +42,16 @@ const FULL_BAR_MS = 2000;
 const LINES_IN_A_BAR = 3;
 /** One turn of the clock that main moves. */
 const TURN_MS = 4000;
+/** From one beat of the heart to the next, as in `beat` (`level-page.component.scss`). */
+const BEAT_MS = 1100;
 /** What the ring takes besides the job: the two frames before it, and what comes right after. */
 const AROUND_MS = 90;
+/** How big it is `at` some point of a beat, from 0 to 1: it goes up twice, and rests. */
+function beating(at: number): number {
+  const bump = (from: number, high: number) =>
+    at > from && at < from + 0.3 ? high * Math.sin(((at - from) / 0.3) * Math.PI) ** 2 : 0;
+  return 1 + bump(0, 0.2) + bump(0.3, 0.13);
+}
 /** A finger that points, for the hint. */
 const FINGER =
   'M9 17V4.6a2.6 2.6 0 0 1 5.2 0V13l5.6 1.5c1.6.4 2.5 1.7 2.3 3.3l-.9 6.2c-.3 1.9-1.5 3-3.4 3h-5.6c-1.3 0-2.3-.5-3.1-1.5L4 19.2c-.8-1-.6-2.2.3-3 .9-.7 2-.6 2.9.2Z';
@@ -71,6 +80,9 @@ const FINGER =
       <div class="body" [class.pp-iced]="iced()" [attr.data-scene]="scene()">
         @switch (scene()) {
           @case ('counter') {
+            @if (background(); as color) {
+              <i class="painted" [style.background]="color"></i>
+            }
             <div class="lamps">
               <default-level-face who="main" />
               <canvas #mainLamps role="img" aria-label="Las luces de main"></canvas>
@@ -93,10 +105,20 @@ const FINGER =
                   </div>
                 }
               </div>
-            } @else if (sign() !== undefined) {
-              <div class="sign" [class.alive]="sign() === 'css'">
-                <i #spinner class="spinner" [class.by-css]="sign() === 'css'"></i>
-                <span>cargando</span>
+            } @else if (restless(); as thing) {
+              <div class="sign" [class.alive]="thing.by === 'css'">
+                @if (thing.what === 'heart') {
+                  <i #restless class="heart" [class.by-css]="thing.by === 'css'">
+                    <svg viewBox="-22 -24 44 40" aria-hidden="true">
+                      <path
+                        d="M0 12C-17 -1 -20 -10 -15 -17C-11 -22 -3 -21 0 -14C3 -21 11 -22 15 -17C20 -10 17 -1 0 12Z"
+                      />
+                    </svg>
+                  </i>
+                } @else {
+                  <i #restless class="spinner" [class.by-css]="thing.by === 'css'"></i>
+                  <span>cargando</span>
+                }
               </div>
             } @else {
               @for (thing of things; track thing.id) {
@@ -250,7 +272,7 @@ export class LevelPage implements PageParts {
   private readonly workerLamps = viewChild<ElementRef<HTMLCanvasElement>>('workerLamps');
   private readonly hand = viewChild<ElementRef<HTMLElement>>('hand');
   private readonly blades = viewChild<ElementRef<HTMLElement>>('blades');
-  private readonly spinner = viewChild<ElementRef<HTMLElement>>('spinner');
+  private readonly restlessEl = viewChild<ElementRef<HTMLElement>>('restless');
   private readonly touchMe = viewChild<ElementRef<HTMLButtonElement>>('touchMe');
   private readonly strip = viewChild(LevelStrip);
   private readonly photos = viewChildren(Photo);
@@ -258,8 +280,9 @@ export class LevelPage implements PageParts {
   /** The list, before anybody sorts it. */
   protected readonly jumbled = ['Zárate', 'Gómez', 'Acosta'];
   protected readonly title = signal<string | null>(null);
-  /** The "cargando" sign: who moves it (null: nobody yet), or undefined if it isn't there. */
-  protected readonly sign = signal<'main' | 'css' | null | undefined>(undefined);
+  protected readonly background = signal<string | null>(null);
+  /** What can't stop, if it is there, and who moves it. Nobody does until it is asked. */
+  protected readonly restless = signal<{ what: Restless; by: 'main' | 'css' | null } | null>(null);
   protected readonly rows = computed(() => {
     const round = this.round();
     if (!round) return { rows: [], more: 0 };
@@ -343,7 +366,8 @@ export class LevelPage implements PageParts {
   /** Back to how it was when the level opened. */
   reset(): void {
     this.title.set(null);
-    this.sign.set(undefined);
+    this.background.set(null);
+    this.restless.set(null);
     this.movers.set(null);
     this.bars.set(null);
     this.bet.set(null);
@@ -501,15 +525,16 @@ export class LevelPage implements PageParts {
     return done;
   }
 
-  // ── The title ──
-  retitle(title: string): void {
-    this.title.set(title);
+  // ── The title and the background ──
+  change(what: PageChange): void {
+    if (what.type === 'retitle') this.title.set(what.title);
+    else this.background.set(what.color);
   }
 
-  workerRetitles(title: string): Promise<string> {
+  workerChanges(what: PageChange): Promise<string> {
     return new Promise((resolve) => {
       this.denied = resolve;
-      this.order({ type: 'retitle', title });
+      this.order(what);
     });
   }
 
@@ -539,8 +564,8 @@ export class LevelPage implements PageParts {
     return this.slidPx > SLID_PX;
   }
 
-  spin(by: 'main' | 'css' | null): void {
-    this.sign.set(by);
+  spin(by: 'main' | 'css' | null, what: Restless = 'sign'): void {
+    this.restless.set({ what, by });
   }
 
   drive(movers: Movers): void {
@@ -568,14 +593,17 @@ export class LevelPage implements PageParts {
       last = now;
       const degrees = (this.turned / TURN_MS) * 360;
       const angle = this.calm() ? Math.floor(degrees / 30) * 30 : degrees;
+      const moves = (what: ElementRef<HTMLElement> | undefined, how: string) =>
+        what?.nativeElement.style.setProperty('transform', how);
       const rotate = (what: ElementRef<HTMLElement> | undefined, times: number) =>
-        what?.nativeElement.style.setProperty(
-          'transform',
-          `rotate(${(angle * (this.calm() ? 1 : times)).toFixed(1)}deg)`,
-        );
+        moves(what, `rotate(${(angle * (this.calm() ? 1 : times)).toFixed(1)}deg)`);
       if (this.isMains('clock')) rotate(this.hand(), 1);
       if (this.isMains('fan')) rotate(this.blades(), 3);
-      if (this.sign() === 'main') rotate(this.spinner(), 3);
+      const thing = this.restless();
+      if (thing?.by === 'main' && thing.what === 'heart') {
+        const at = (this.turned / (this.calm() ? 3 * BEAT_MS : BEAT_MS)) % 1;
+        moves(this.restlessEl(), `scale(${beating(at).toFixed(3)})`);
+      } else if (thing?.by === 'main') rotate(this.restlessEl(), 3);
       this.frame = requestAnimationFrame(step);
     };
     cancelAnimationFrame(this.frame);

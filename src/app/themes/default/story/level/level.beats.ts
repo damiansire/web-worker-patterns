@@ -2,12 +2,15 @@ import { Picture, PICTURES } from '../../../../core/domain/workers/photo.picture
 import type { Helper } from '../scene/scene';
 import type { Mark } from '../story.save';
 import type { Marks } from './level.marks';
-import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.play';
+import { AGAIN, Choice, Job, LevelPlay, MainWork, Next, Way, WorkerWork } from './level.play';
 
 /**
  * What the levels have in common: it happens to you, you see the way out, and then another box
  * comes and you decide. When it is over, the code of what happened stays beside it. The talk goes
  * on by itself: on the way it only waits for you to let the box go.
+ *
+ * Being wrong doesn't close anything: you see what comes of it and you are asked again. The last star
+ * is for the first answer, though, and whoever missed it has a rematch a touch away: another box.
  */
 export interface LevelScript {
   /** The photo that is on the page before anything happens, also for whoever comes back. */
@@ -18,8 +21,16 @@ export interface LevelScript {
   happens(play: LevelPlay, again: boolean): Promise<void>;
   /** The same box, and a way out of waiting for it. Gives the second star. */
   solved(play: LevelPlay): Promise<void>;
-  /** Another box: who should have it? Resolves with the right answer. Gives the third star. */
+  /**
+   * Another box: who should have it? Resolves with the right answer. Gives the third star if it was
+   * the first one: that is told to the play (`hit` and `miss`), that knows what is at stake.
+   */
   chooses(play: LevelPlay): Promise<void>;
+  /**
+   * The rematch: one more box, that isn't the same one, and one answer. `go` counts them, from 0.
+   * Gives the third star, too.
+   */
+  rematch(play: LevelPlay, go: number): Promise<void>;
   /** What main asks for when the first star is missing. */
   missing: string;
   /** What is left of the level. */
@@ -45,9 +56,6 @@ export interface Encore {
   unmeasured?: string;
 }
 
-/** From what is missing, whole again, or the short one for whoever has it all. */
-export type Way = 'missing' | 'whole' | 'encore';
-
 /** The photos of a level, one per box. No two levels start with the same one. */
 export const album =
   (first: number) =>
@@ -63,14 +71,24 @@ const KNOCK_MS = 7000;
 /** Lets the box go. Touching the box itself does the same. */
 const DROP: Choice = { id: 'drop', label: 'Soltar la caja', icon: 'box', who: 'main' };
 
-/** Plays a level. Whoever had already fixed it goes straight to what is missing. */
+/** Whoever missed the last box. Nothing was lost: main keeps the star for the rematch. */
+const REMATCH: Next = { label: 'Revancha', way: 'rematch', star: true };
+const KEPT = 'Te guardé una estrella: ¿vamos a la revancha?';
+const STILL_KEPT = 'Te la sigo guardando. ¿Va otra?';
+
+/**
+ * Plays a level. Whoever had already fixed it goes straight to what is missing. `go` counts the
+ * rematches that came before this one.
+ */
 export async function playLevel(
   play: LevelPlay,
   level: LevelScript,
   way: Way = 'missing',
+  go = 0,
 ): Promise<void> {
   if (way === 'encore') return playAgain(play, level.encore, level.goodbye);
   if (level.page) play.lay(level.page);
+  if (way === 'rematch') return playRematch(play, level, go);
   const known = way === 'missing' && play.has('fixed');
   let chose = known && play.has('knows');
   if (known && play.has('saw')) level.known?.(play);
@@ -79,6 +97,7 @@ export async function playLevel(
     await level.happens(play, false);
     await level.solved(play);
     // Whoever never touched main has something to decide, too.
+    play.playsFor('knows');
     await level.chooses(play);
     chose = true;
   }
@@ -89,6 +108,7 @@ export async function playLevel(
       await level.happens(play, true);
       continue;
     }
+    play.playsFor('knows');
     await level.chooses(play);
     chose = true;
   }
@@ -96,7 +116,19 @@ export async function playLevel(
   if (mark !== null) play.leaveMark(mark);
   play.mood('won');
   play.showCode();
-  await play.goodbye(level.goodbye, level.encore.label);
+  const all: Next = { label: level.encore.label, way: 'encore' };
+  await play.goodbye(level.goodbye, play.has('knows') ? all : { ...REMATCH, tells: KEPT });
+}
+
+/** One more box, and one answer. Whoever misses it again is as welcome to the next one. */
+async function playRematch(play: LevelPlay, level: LevelScript, go: number): Promise<void> {
+  level.known?.(play);
+  play.playsFor('knows');
+  await level.rematch(play, go);
+  play.mood('won');
+  if (play.has('knows')) {
+    await play.goodbye(level.goodbye, { label: level.encore.label, way: 'encore' });
+  } else await play.goodbye(STILL_KEPT, REMATCH);
 }
 
 /** One more, and how it went beside the last one. */
@@ -107,6 +139,7 @@ async function playAgain(play: LevelPlay, encore: Encore, goodbye: string): Prom
   play.mood('won');
   await play.goodbye(
     mark === null ? (encore.unmeasured ?? goodbye) : encore.marks.compare(mark, last?.last ?? null),
+    { label: AGAIN.label, way: 'encore' },
   );
 }
 
@@ -198,13 +231,13 @@ export const LOOK_MS = 1100;
  * You gave it to the worker, and that was the right answer: the star comes before the work. So if he
  * breaks nobody has to call another one, and the box can also be left like that.
  */
-export async function heDoesIt(play: LevelPlay, bravo: string): Promise<WorkerWork> {
+export async function heDoesIt(play: LevelPlay, text: string): Promise<WorkerWork> {
   await play.scene.workerEnter();
   for (;;) {
     await play.hand();
-    play.win('knows');
+    play.hit();
     // Main says it: over the worker's head there is a box, and no room for words.
-    const told = play.say('main', bravo);
+    const told = play.say('main', play.bravo(text));
     const work = await play.workerWorks(SHORT_MS);
     if ('ms' in work) {
       await play.scene.deliver(work.answer);
@@ -217,6 +250,15 @@ export async function heDoesIt(play: LevelPlay, bravo: string): Promise<WorkerWo
     play.show('worker', 'Uy, no pude arrancar. ¿Probamos de nuevo?');
     if ((await play.ask(AGAIN, { id: 'skip', label: 'Seguir' })) === 'skip') return work;
   }
+}
+
+/** In the rematch you gave it to main: he leaves you waiting once more, and that's it. */
+export async function leavesYouWaiting(play: LevelPlay): Promise<void> {
+  await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
+  play.miss();
+  const told = play.say('main', 'Uf, otra vez te dejé esperando.');
+  await play.scene.thaw();
+  await told;
 }
 
 /** It is over: the worker goes back in while main is still telling it. */

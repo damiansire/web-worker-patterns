@@ -441,6 +441,10 @@ tiene que girar con main trabado.
 El botón «?» les cuelga un cartel de dos o tres palabras a las cosas que se ven, y main cuenta la que
 se toca. Está en la portada, en «Conocé a main» y en los niveles (`story.signs.ts`).
 
+La última estrella de cada nivel es para quien acierta a la primera. Errar no cierra nada: se ve qué
+pasa, se vuelve a preguntar y el nivel termina igual, y main guarda la estrella para **la revancha**
+(`rematch`, en cada guion): otra caja, una sola respuesta, a un toque del final y las veces que haga falta.
+
 Un nivel terminado se vuelve a jugar con «Otra vez…», y es otra versión, más corta (`encore`, en cada
 guion), que al final se compara con la vez pasada (`level.marks.ts`). Para rever la primera con todo
 ganado: pausa y «Empezar de nuevo».
@@ -506,7 +510,7 @@ themes/default/story/
 │   └── intro-page.component.ts # «tu página»: el corazón y el campo
 ├── level/                   # un nivel con guion
 │   ├── level.play.ts        # el motor: la charla, las rondas y el trabajo de verdad
-│   ├── level.beats.ts       # lo que tienen en común: te pasa, se arregla, elegís, y otra vuelta
+│   ├── level.beats.ts       # lo que tienen en común: te pasa, se arregla, elegís, la revancha y otra vuelta
 │   ├── level.<nivel>.ts     # el guion de cada uno; se lee como una obra
 │   ├── level.words.ts       # las palabras que se explican al tocarlas
 │   ├── level.code.ts        # el código de cada nivel, contado por quien lo hace
@@ -547,14 +551,16 @@ Reglas del juego que son tests, no prosa:
 - Algo queda hecho por hacerlo, no por abrirlo: abrirlo lo deja a medias
   (`story-progress.service.spec.ts`).
 - Todos los niveles con guion dan las mismas tres estrellas: lo viste, lo arreglaste y sabés cuándo
-  usarlo. Ninguna premia ser rápido. Un guardado viejo no pierde ninguna (`story.stars.spec.ts`).
+  usarlo, a la primera o en la revancha. Ninguna premia ser rápido: donde hay que tocar, la segunda vez la
+  caja cae cuando se empieza a tocar. Se guardan por su nombre, y un guardado de antes no pierde ninguna
+  (`story.stars.spec.ts`).
 - Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): sólo esperan a quien juega
   para soltar la caja y para elegir, ningún globo pasa de doce palabras y equivocarse no cierra nada.
 - El guardado se lee sin confiar: uno roto, viejo o editado a mano arranca de cero y lo que no se
   reconoce se descarta (`story.save.spec.ts`), igual que el progreso neutral.
 
 Sumar un nivel con escena es su entrada en `LEVELS`, con su nombre en `SceneId` (`story.levels.ts`).
-Con eso, TypeScript reclama lo demás: su guion, con sus dos vueltas, en `level/` y en `LEVEL_SCRIPTS`; su
+Con eso, TypeScript reclama lo demás: su guion, con su revancha y su otra vuelta, en `level/` y en `LEVEL_SCRIPTS`; su
 código en `LEVEL_CODE` (`level.code.ts`); sus metas en `GOALS` (`story.stars.ts`); su marca en `MARKS`
 (`level.marks.ts`), y sus carteles en `LEVEL_THINGS` (`story.signs.ts`). Lo que no reclama nadie: su dibujo
 en `story.pictures.ts`, y qué lo da por hecho; sin eso queda «a medias» aunque tenga las tres estrellas.

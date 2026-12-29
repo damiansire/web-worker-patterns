@@ -823,8 +823,15 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
   await level.says('Se frenó conmigo');
   await level.press('El compositor, con CSS');
   await level.says('Siguió girando sin mí');
-  const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
-  await stars.waitFor({ timeout: 30_000 });
+  const stars = (n) =>
+    page
+      .getByRole('button', { name: new RegExp(`^Tenés ${n} de 3 estrellas`) })
+      .waitFor({ timeout: 30_000 });
+  await stars(2); // it wasn't the first answer, and there is a rematch for that
+  await level.press('Revancha');
+  await level.press('El compositor, con CSS');
+  await level.says('Siguió latiendo sin mí');
+  await stars(3);
 });
 
 await check('lista · un doble clic en «Empezar de cero» no borra nada', async (page) => {

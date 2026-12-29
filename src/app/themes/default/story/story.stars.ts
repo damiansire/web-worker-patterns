@@ -5,7 +5,8 @@ import { ScriptedScene } from './story.levels';
  *
  *  - `saw`: it happened to you. Main had the box and your page didn't answer.
  *  - `fixed`: you saw the way out work.
- *  - `knows`: another box came and you gave it to the right one.
+ *  - `knows`: another box came and you gave it to the right one, the first time. Whoever didn't has a
+ *    rematch right there, with one more box.
  *
  * None of them asks to be fast. Pure logic (tested without TestBed). They are saved by name. The
  * saves from before that kept paths instead, and whoever had a star there keeps it
@@ -14,6 +15,8 @@ import { ScriptedScene } from './story.levels';
 export type StarId = 'saw' | 'fixed' | 'knows';
 
 export const STAR_IDS: readonly StarId[] = ['saw', 'fixed', 'knows'];
+/** Of the ones that go with a question, those for whoever gets it right the first time. */
+export const FIRST_TIME: ReadonlySet<StarId> = new Set(['knows']);
 
 export interface LevelGoals {
   /** Every path the level saves. */
@@ -36,7 +39,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     asks: {
       saw: 'tocame mientras tengo la caja.',
       fixed: 'mirá la misma caja en manos de un worker.',
-      knows: 'dale la caja que viene a quien corresponda.',
+      knows: 'acertá a la primera quién arregla la foto.',
     },
   },
   counter: {
@@ -46,7 +49,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     asks: {
       saw: 'mirá qué luces se frenan cuando me cae la caja.',
       fixed: 'mirá las luces que marca el worker.',
-      knows: 'dale la caja que viene a quien corresponda.',
+      knows: 'acertá a la primera quién cambia la página.',
     },
   },
   queue: {
@@ -56,7 +59,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     asks: {
       saw: 'tocá el botón mientras tengo la caja.',
       fixed: 'cortá la caja para que ningún toque pase la raya.',
-      knows: 'dale la caja cerrada a quien corresponda.',
+      knows: 'acertá a la primera quién ordena la lista.',
     },
   },
   fan: {
@@ -66,7 +69,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     asks: {
       saw: 'mirá qué se frena mientras tengo la caja.',
       fixed: 'mirá la misma caja en manos de un worker.',
-      knows: 'elegí quién mueve el «cargando».',
+      knows: 'acertá a la primera quién mueve el «cargando».',
     },
   },
 };

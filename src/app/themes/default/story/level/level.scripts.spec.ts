@@ -7,8 +7,8 @@ import { StarId } from '../story.stars';
 import { LAMPS, secs } from '../story.taps';
 import { MARKS } from './level.marks';
 import type { PageParts } from './level.page';
-import { LevelPlay, Line } from './level.play';
-import { LEVEL_SCRIPTS, playLevel, Way } from './level.scripts';
+import { LevelPlay, Line, Way } from './level.play';
+import { LEVEL_SCRIPTS, playLevel } from './level.scripts';
 
 /** How much main works on a photo in the tests, whatever the time he is given. */
 const PASSES = 7;
@@ -68,9 +68,11 @@ interface Player {
   pick: string;
   /** Who gets the box when there are three to choose from. */
   who: string;
-  /** Whole, or the short one for whoever has it all; and how it went the last time. */
+  /** Whole, one more box, or the short one for whoever has it all; and how it went the last time. */
   way: Way;
   last: Mark | null;
+  /** How many rematches there were before. */
+  go: number;
 }
 
 /** Main schedules the music this far ahead: away for longer than that, and it is cut. */
@@ -94,7 +96,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
   const orders: unknown[] = [];
   const lent = new Set<number>();
   let breaks = workerBreaks === true;
-  let restarted = false;
+  /** What the last button brings. */
+  let restarted: Way | undefined;
   /** What the button to play again said. */
   let again: string | undefined;
   /** Each time the page got stuck: the ring of the corner, and whether the crank was turning. */
@@ -130,12 +133,12 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       return new Promise((done) => setTimeout(() => done(true), job.ms));
     },
     pause: () => undefined,
-    retitle: () => events.push('retitle'),
-    workerRetitles: () => {
+    change: ({ type }) => events.push(type),
+    workerChanges: () => {
       events.push('no-page');
       return Promise.resolve('ReferenceError: document is not defined');
     },
-    spin: (by) => events.push(`spin ${by}`),
+    spin: (by, what) => events.push(`${what} ${by}`),
     drive: ({ clock, fan }) => events.push(`clock ${clock}, fan ${fan}`),
     load: (bars) => events.push(bars.join(' or ')),
     credit: (thing, by) => events.push(`${thing}: ${by}`),
@@ -247,12 +250,12 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     showCode: () => events.push('code'),
     last: player.last ?? null,
     leaveMark: (mark) => marks.push(mark),
-    restart: () => (restarted = true),
+    restart: (way) => (restarted = way),
   });
 
   const level = LEVEL_SCRIPTS[id]();
   let over = false;
-  const run = play.run((p) => playLevel(p, level, player.way)).then(() => (over = true));
+  const run = play.run((p) => playLevel(p, level, player.way, player.go)).then(() => (over = true));
 
   for (let i = 0; i < 3000 && !over; i++) {
     const line = play.line();
@@ -318,7 +321,7 @@ describe('los guiones de los niveles', () => {
     const { won, texts, goodbye, restarted } = await playThrough(id);
     expect(won).toEqual(['saw', 'fixed', 'knows']);
     expect(texts.at(-1)).toBe(goodbye);
-    expect(restarted).toBe(true); // "Otra vez", from there, starts it over
+    expect(restarted).toBe('encore'); // "Otra vez", from there, brings the short one
   });
 
   it.each(SCENES)(
@@ -360,13 +363,58 @@ describe('los guiones de los niveles', () => {
   });
 
   it.each(SCENES)(
-    '%s: errar no cierra nada: pasa de verdad y se vuelve a preguntar',
+    '%s: errar no cierra nada: pasa de verdad, se vuelve a preguntar y queda la revancha',
     async (id) => {
-      const { won, asked } = await playThrough(id, { mistakes: 2 });
+      const { won, asked, texts, goodbye, again, restarted, events } = await playThrough(id, {
+        mistakes: 2,
+      });
       expect(asked.filter((ids) => ids.includes(RIGHT[id]))).toHaveLength(3);
-      expect(won).toEqual(['saw', 'fixed', 'knows']);
+      // The last star is for the first answer. The level ends the same, with its code and all.
+      expect(won).toEqual(['saw', 'fixed']);
+      expect(events).toContain('code');
+      expect(texts.at(-1)).toBe(goodbye);
+      expect([again, restarted]).toEqual(['Revancha', 'rematch']);
     },
   );
+
+  describe('la revancha', () => {
+    const rematch = (id: ScriptedScene, player: Partial<Player> = {}) =>
+      playThrough(id, { stars: ['saw', 'fixed'], ...player, way: 'rematch' });
+
+    it.each(SCENES)('%s: es una caja sola, que no es la misma, y da la estrella', async (id) => {
+      const question = async (go: number) => {
+        const { won, texts, asked, goodbye, restarted } = await rematch(id, { go });
+        expect(won).toEqual(['knows']);
+        expect(asked).toHaveLength(2); // who, and what to play next
+        expect(texts.at(-1)).toBe(goodbye);
+        expect(restarted).toBe('encore');
+        return texts[0];
+      };
+      const first = await playThrough(id, { mistakes: 1 });
+      expect(first.texts).not.toContain(await question(0));
+      await question(1);
+    });
+
+    it.each(SCENES)('%s: si no sale se ve qué pasó, y la estrella sigue guardada', async (id) => {
+      const { won, texts, asked, again, restarted } = await rematch(id, { mistakes: 1 });
+      expect(won).toEqual([]);
+      expect(asked.filter((ids) => ids.includes(RIGHT[id]))).toHaveLength(1); // nobody insists
+      expect(texts.at(-1)).toBe('Te la sigo guardando. ¿Va otra?');
+      expect([again, restarted]).toEqual(['Revancha', 'rematch']);
+    });
+
+    it.each(SCENES)('%s: una idea por globo, en doce palabras', async (id) => {
+      for (const go of [0, 1]) {
+        for (const mistakes of [0, 1]) {
+          const { texts } = await rematch(id, { go, mistakes, taps: [2] });
+          for (const line of texts) {
+            expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
+            expect(line, line).toMatch(/^[«¡¿\p{Lu}\d].*[.!?…]$/u);
+          }
+        }
+      }
+    });
+  });
 
   it.each(SCENES)(
     '%s: al volver con todo ganado, el código ya está y se puede jugar otra vez',
@@ -649,7 +697,7 @@ describe('los guiones de los niveles', () => {
       expect(texts.length).toBeLessThan(first.texts.length);
       expect(asked.at(-1)).toEqual(['again']);
       expect(again).toBe('Otra vez');
-      expect(restarted).toBe(true);
+      expect(restarted).toBe('encore');
       // There is nothing to win any more, and the code was already there.
       expect(won).toEqual([]);
       expect(events).not.toContain('code');
