@@ -20,6 +20,7 @@ function rehearse({ from = 0, missing = null as string | null, desk = signal(EMP
     hang: vi.fn(),
     invite: vi.fn(),
     listen: vi.fn((_how: string | null) => undefined),
+    callYou: vi.fn(),
     pause: vi.fn(),
     dropOnMain: vi.fn(async () => {
       await after(700);
@@ -36,6 +37,7 @@ function rehearse({ from = 0, missing = null as string | null, desk = signal(EMP
     hands: vi.fn(),
     wait: vi.fn(),
     rest: vi.fn(),
+    stampGlass: vi.fn(() => play.step() !== 'hello' && play.step() !== 'code'),
     read: vi.fn(() => after(2600)),
     fall: vi.fn(() => after(320)),
     take: vi.fn((_card: unknown, _left: unknown, pace: number) => after(700 * pace)),
@@ -63,10 +65,14 @@ function rehearse({ from = 0, missing = null as string | null, desk = signal(EMP
   void play.run((p) => tellIntro(p, from));
   /** Whose turn it is: the answer that waits, or the heart. */
   const waits = () => play.reply()?.id ?? (play.pointing() ? 'heart' : null);
-  /** Goes on until it is the player's turn, and does what there is to do. */
+  /** Goes on until it is the player's turn, or until there is nothing else to say. */
+  const goOn = async () => {
+    for (let s = 0; s < 60 && !waits() && !play.told(); s++) await pass(SECOND);
+    return waits();
+  };
+  /** And does what there is to do. */
   const answer = async () => {
-    for (let s = 0; s < 60 && !waits(); s++) await pass(SECOND);
-    const id = waits();
+    const id = await goOn();
     if (id === 'heart') void play.drop({ kind: 'heart' });
     else if (id) play.choose(id as Reply['id']);
     await pass(0);
@@ -80,6 +86,7 @@ function rehearse({ from = 0, missing = null as string | null, desk = signal(EMP
     props,
     desk,
     waits,
+    goOn,
     answer,
     says: () => play.line()?.text ?? '',
   };
@@ -92,21 +99,37 @@ describe('la charla de «Conocé a main»', () => {
   afterEach(() => vi.useRealTimers());
 
   it('sigue sola hasta que te toca, y ahí te espera todo lo que haga falta', async () => {
-    const { play, finished, waits, answer, lines } = rehearse();
+    const { finished, waits, goOn, answer, says } = rehearse();
     const turns: (string | null)[] = [];
-    while (!play.told() && turns.length < 10) {
-      await pass(MINUTE);
-      if (play.told()) break;
-      // Ten minutes later nobody did it for you, and nobody said anything else.
-      const [turn, said] = [waits(), lines.length];
-      expect(turn).not.toBeNull();
+    for (let turn = await goOn(); turn; turn = await goOn()) {
+      const asked = says();
+      // Ten minutes later nobody did it for you, and he is still asking for the same.
       await pass(10 * MINUTE);
       expect(waits()).toBe(turn);
-      expect(lines).toHaveLength(said);
+      expect(says()).toBe(asked);
       turns.push(await answer());
     }
     expect(turns).toEqual(['greet', 'code', 'heart', 'five', 'box', 'heart']);
     expect(finished).toEqual([...INTRO_STEP_IDS]);
+  });
+
+  it('si tardás te llama dos veces, de una manera que sus manos le permitan', async () => {
+    const { goOn, answer, lines, scene, says, play } = rehearse();
+    const called: string[] = [];
+    while (await goOn()) {
+      const [asked, said] = [says(), lines.length];
+      scene.callYou.mockClear();
+      await pass(5 * MINUTE);
+      expect(lines.length - said).toBe(2);
+      // With the box in his arms he can't talk, not even for this.
+      const who = play.iced() ? 'note' : 'main';
+      expect(lines.slice(said).map((line) => line.who)).toEqual([who, who]);
+      expect(says()).toBe(asked);
+      called.push(scene.callYou.mock.calls.join(' '));
+      await answer();
+    }
+    // From the third one on he has the stamp in his hand, and he uses it.
+    expect(called).toEqual([...Array(2).fill('knock play'), ...Array(4).fill('jump play')]);
   });
 
   it('main te espera en cada turno, estirando la mano si te pide algo, y cuando contestás ya no', async () => {

@@ -13,6 +13,7 @@ import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Helper, Load, Scene, SceneTouch, Who } from '../scene/scene';
 import type { Answer, Box } from '../scene/scene.box';
 import type { Mood } from '../story.music.logic';
+import { createCalls, Nudges, THINK_IT_OVER, THINKING_MS, wayToCall } from '../story.nudge';
 import { createPace } from '../story.pace';
 import type { Mark } from '../story.save';
 import type { StarId } from '../story.stars';
@@ -46,6 +47,8 @@ export interface Choice {
   pieces?: number;
   /** There is a star to win there. */
   star?: boolean;
+  /** What main says if it is the only thing to do and it takes long. */
+  nudges?: Nudges;
 }
 
 export const AGAIN: Choice = { id: 'again', label: 'Otra vez', icon: 'again' };
@@ -166,6 +169,18 @@ export class LevelPlay {
   /** The last photo main fixed whole, and how much he worked on each strip. */
   private did: { picture: Picture; passes: readonly number[] } | null = null;
   private answer: ((id: string) => void) | null = null;
+  /** If you take long with the only thing there is to do, main calls you. */
+  private readonly calls = createCalls<Line>({
+    line: this.line,
+    before: this.before,
+    call: (text, n) => {
+      this.show('main', text);
+      this.scene.callYou(wayToCall(text, n));
+    },
+    can: () => !this.elsewhere,
+  });
+  /** The player is reading the code, at the side: nobody calls them from here. */
+  elsewhere = false;
   private over = false;
   /** Main has the box: touches wait. */
   private taken = false;
@@ -188,6 +203,7 @@ export class LevelPlay {
   end(): void {
     this.over = true;
     this.pace.stop();
+    this.calls.stop();
     for (const worker of this.owned) worker.terminate();
     this.owned.clear();
   }
@@ -233,7 +249,17 @@ export class LevelPlay {
     // Whoever asks waits for you. After the last line, nobody does.
     const his = this.line()?.who === 'main' && !this.told();
     if (his) this.scene.listen('ear');
-    const id = await new Promise<string>((answer) => (this.answer = answer));
+    const [{ nudges }, another] = choices;
+    const isQuestion = his && !!another && !choices.some((c) => c.id === AGAIN.id);
+    if (isQuestion) this.calls.start([THINK_IT_OVER], THINKING_MS);
+    else if (nudges) this.calls.start(nudges);
+    const id = await new Promise<string>(
+      (answer) =>
+        (this.answer = (id) => {
+          this.calls.stop();
+          answer(id);
+        }),
+    );
     this.alive();
     if (his) this.scene.listen(null);
     return id;
@@ -245,6 +271,11 @@ export class LevelPlay {
     this.show('main', text);
     await this.ask({ ...AGAIN, label });
     this.host.restart();
+  }
+
+  /** The player did something, even if it wasn't what he waits for: he doesn't call them yet. */
+  stir(): void {
+    this.calls.stir();
   }
 
   /** Nothing is running: the level waits for the player, for as long as it takes. */
@@ -753,6 +784,7 @@ export class LevelPlay {
     const round = this.rounds().at(-1);
     if (round?.ticks && round.jobs.some((job) => job.to === null)) this.add({ spoiled: true });
     this.pace.pause();
+    this.calls.pause();
     this.host.scene.pause(true);
     this.host.page.pause(true);
   }
@@ -769,6 +801,7 @@ export class LevelPlay {
     this.host.scene.pause(false);
     this.host.page.pause(false);
     this.pace.resume(again);
+    this.calls.resume();
   }
 
   private alive(): void {

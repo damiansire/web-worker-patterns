@@ -2,6 +2,7 @@ import { signal, WritableSignal } from '@angular/core';
 import type { Scene, SceneCue, SceneTouch, Waiting } from '../scene/scene';
 import type { Box } from '../scene/scene.box';
 import { IntroStepId } from '../story.levels';
+import { createCalls, INTRO_NUDGES } from '../story.nudge';
 import { createPace } from '../story.pace';
 import { arrive, clear, Desk, finish, NewCard, paceFor, take, waitingLine } from './intro.desk';
 import type { IntroProps, Point } from './intro.props';
@@ -88,6 +89,13 @@ export class IntroPlay {
   private touched: (() => void) | null = null;
   /** It is the player's turn, and how main waits for them. */
   private waits: { how: Waiting; since: number } | null = null;
+  /** If they take long, main calls them. */
+  private readonly calls = createCalls<Line>({
+    line: this.line,
+    before: this.before,
+    call: (text, n) => this.call(text, n),
+    can: () => !this.working && !this.waiting,
+  });
   private held: (() => void) | null = null;
   /** Everything that ever fell in the tray, and what is still in the air. */
   private arrivals = 0;
@@ -121,6 +129,7 @@ export class IntroPlay {
   end(): void {
     this.over = true;
     this.pace.stop();
+    this.calls.stop();
   }
 
   get scene(): Scene {
@@ -182,24 +191,47 @@ export class IntroPlay {
   async ask(reply: Reply): Promise<void> {
     this.alive();
     this.reply.set(reply);
-    await this.turn(WAITS[reply.id], (done) => (this.answer = done));
+    await this.turn(reply.id, WAITS[reply.id], (done) => (this.answer = done));
   }
 
   /** Waits for the next thing that the player touches or types in the page: a hand shows where. */
   async touch(): Promise<void> {
     this.alive();
     this.pointing.set(true);
-    await this.turn('close', (done) => (this.touched = done));
+    await this.turn(this.loaded ? 'busy' : 'heart', 'close', (done) => (this.touched = done));
     this.pointing.set(false);
   }
 
-  private async turn(how: Waiting, arm: (done: () => void) => void): Promise<void> {
+  private async turn(
+    what: keyof typeof INTRO_NUDGES,
+    how: Waiting,
+    arm: (done: () => void) => void,
+  ): Promise<void> {
     this.waits = { how, since: performance.now() };
     this.listen();
-    await new Promise<void>(arm);
+    this.calls.start(INTRO_NUDGES[what]);
+    await new Promise<void>((done) =>
+      arm(() => {
+        this.calls.stop();
+        done();
+      }),
+    );
     this.waits = null;
     this.host.scene.listen(null);
     this.alive();
+  }
+
+  /** Main calls the player: with his knuckles on the glass, or with the stamp if he has it. */
+  private call(text: string, n: number): void {
+    const { scene, props } = this.host;
+    if (n) scene.callYou('play');
+    else scene.callYou(props.stampGlass() ? 'jump' : 'knock');
+    this.show(text, this.iced() ? 'note' : 'main');
+  }
+
+  /** The player did something, even if it wasn't what he waits for: he doesn't call them yet. */
+  stir(): void {
+    this.calls.stir();
   }
 
   /** Main waits for the player, unless he has a card in his hands: he does one thing at a time. */
@@ -387,6 +419,7 @@ export class IntroPlay {
     if (this.paused() || this.over) return;
     this.paused.set(true);
     this.pace.pause();
+    this.calls.pause();
     this.host.scene.pause(true);
   }
 
@@ -396,6 +429,7 @@ export class IntroPlay {
     this.paused.set(false);
     this.host.scene.pause(false);
     this.pace.resume(again);
+    this.calls.resume();
   }
 
   private alive(): void {

@@ -55,6 +55,7 @@ const readSound = () => {
   imports: [LevelFace, NgTemplateOutlet, RouterLink, SixArtComponent, SixPageComponent, StoryHand],
   host: {
     '(document:keydown.escape)': 'unpick()',
+    '(document:keydown)': 'play.stir()',
     '(document:visibilitychange)': 'hush()',
   },
   template: `
@@ -103,7 +104,7 @@ const readSound = () => {
         </button>
       </header>
 
-      <div #body class="six-body" (pointerdown)="works.noteTouch($event)">
+      <div #body class="six-body" (pointerdown)="touched($event)">
         <div class="six-page" (pointerdown)="touchPage($event)">
           <default-six-page
             #page
@@ -550,6 +551,11 @@ export class SixBoxesComponent {
     this.audio?.cue({ kind: 'choose' });
     this.play.give(place);
     if (this.byKeyboard) this.boxEl().nativeElement.focus();
+  }
+
+  protected touched(event: PointerEvent): void {
+    this.works.noteTouch(event);
+    this.play.stir();
   }
 
   /** Its corner, so that what it says can be read. */

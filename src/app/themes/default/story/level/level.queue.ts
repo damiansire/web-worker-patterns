@@ -1,4 +1,5 @@
 import { Picture } from '../../../../core/domain/workers/photo.pictures';
+import { BOX_NUDGES } from '../story.nudge';
 import { secs } from '../story.taps';
 import {
   album,
@@ -45,6 +46,7 @@ export function queue(): LevelScript {
         const work = await theBoxFalls(play, {
           job: photo(box++),
           ask: 'Soltá la caja y tocá «Tocame» varias veces.',
+          nudges: BOX_NUDGES.queue,
           ready: '¡Ahí viene! Prepará el dedo…',
           note: 'Main está ocupado. ¡Tocá el botón de tu página!',
           again: retry,
