@@ -100,6 +100,8 @@
 .lv-word {
   pointer-events: auto;
   display: inline;
+  /* More room for the finger, without making its line taller than the others. */
+  margin-block: -0.15em;
   padding: 0.15em 0;
   border: 0;
   background: none;
