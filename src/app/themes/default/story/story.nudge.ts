@@ -10,8 +10,15 @@ import { createPace, readingMs } from './story.pace';
 export type Nudges = readonly [calls: string, waits: string];
 /** Over a question there is something to think about: only once, much later, and to take the fear away. */
 export const THINK_IT_OVER = 'Pensalo con calma. Si le errás, no pasa nada.';
+/** With a star for the first answer, something does happen: he keeps it for another go. */
+export const THERE_IS_ANOTHER_GO = 'Pensalo con calma. Si le errás, hay revancha.';
 /** The same in "Seis cajas", with a box in the air. */
 export const THINK_OF_THE_BOX = 'Pensalo con calma. Esta caja no tiene apuro.';
+const THINKING: ReadonlySet<string> = new Set([
+  THINK_IT_OVER,
+  THERE_IS_ANOTHER_GO,
+  THINK_OF_THE_BOX,
+]);
 
 /** The box hangs and it is up to you to let it go: each level with its own joke. */
 export const BOX_NUDGES = {
@@ -68,7 +75,7 @@ const LINGER_MS = 1200;
  */
 export function wayToCall(text: string, n: number): Call {
   if (n) return 'play';
-  return text === THINK_IT_OVER || text === THINK_OF_THE_BOX ? 'jump' : 'knock';
+  return THINKING.has(text) ? 'jump' : 'knock';
 }
 
 /** Main's calls while it is your turn, over what he had asked for, that comes back after each one. */

@@ -6,7 +6,7 @@ import {
 } from '../../../../core/domain/workers/photo.worker.logic';
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
-import { NUDGE_MS, THINK_IT_OVER } from '../story.nudge';
+import { NUDGE_MS, THERE_IS_ANOTHER_GO, THINK_IT_OVER } from '../story.nudge';
 import type { StarId } from '../story.stars';
 import { roundText } from '../story.taps';
 import { AGAIN, LevelPlay, Next, PlayHost } from './level.play';
@@ -375,6 +375,14 @@ describe('LevelPlay', () => {
     expect(said).toEqual([question, THINK_IT_OVER, question]);
     play.choose('main');
 
+    // With a star for the first answer, it isn't true that nothing happens.
+    play.playsFor(['solved', 'first']);
+    play.show('main', question);
+    void play.ask({ id: 'main', label: 'Main' }, { id: 'worker', label: 'Un worker' });
+    await listen();
+    expect(said).toEqual([question, THERE_IS_ANOTHER_GO, question]);
+    play.choose('main');
+
     // There is nothing to think about here.
     play.show('main', '¿Probamos otra vez?');
     void play.ask(AGAIN, { id: 'skip', label: 'Seguir' });
@@ -419,6 +427,10 @@ describe('LevelPlay', () => {
     expect(play.bravo('Esa era.')).toBe('¡A la primera! Esa era.');
     play.miss();
     expect(play.stakes()).toEqual(['solved']);
+    expect(play.missed()).toBe('first'); // it can be seen going away
+    play.miss();
+    expect(play.stakes()).toEqual(['solved']);
+    expect(play.missed()).toBeNull(); // there was nothing else to lose
     expect(play.bravo('Esa era.')).toBe('¡Ahora sí! Esa era.');
     play.hit();
     expect(won).toEqual(['solved']);
@@ -432,6 +444,7 @@ describe('LevelPlay', () => {
     // The same question with a wrong answer from another day: the first time is gone.
     play.playsFor(['solved', 'first'], 1);
     expect(play.stakes()).toEqual(['solved']);
+    expect(play.missed()).toBeNull();
     expect(play.bravo('Esa era.')).toBe('¡Ahora sí! Esa era.');
   });
 

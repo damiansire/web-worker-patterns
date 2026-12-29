@@ -140,6 +140,50 @@
   }
 }
 
+/* What the answer is worth: a tag that hangs from the border of the bubble. */
+.lv-stakes {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 1em;
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0.12em 0.55em 0.16em 0.7em;
+  border: max(1.5px, 0.12em) solid var(--ink);
+  border-radius: 1em;
+  background: var(--pp-sand);
+  font-size: 0.74em;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  translate: 0 -50%;
+  animation: lv-stakes-in 0.32s cubic-bezier(0.3, 1.5, 0.5, 1);
+
+  default-level-star {
+    width: 1.35em;
+
+    &:first-of-type {
+      margin-left: 0.25em;
+    }
+  }
+}
+@keyframes lv-stakes-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5em) scale(0.8);
+  }
+}
+/* They were won, and they are on their way: the tag goes. */
+.lv-stakes.is-paid {
+  animation: lv-stakes-out 0.25s ease-in both;
+}
+@keyframes lv-stakes-out {
+  to {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
 .lv-talk[data-who='compositor'] .lv-bubble {
   --bubble: #d5efec;
 }
@@ -335,6 +379,11 @@
   }
   /* The worker's: above him, with the tail down. */
   .lv-talk[data-who='worker'] {
+    .lv-stakes {
+      left: auto;
+      right: 1em; /* at the other side of the tail */
+    }
+
     right: auto;
     left: calc(var(--x0) + var(--u) * 1006);
     bottom: calc(100% - var(--y0) - var(--u) * 282);
@@ -395,6 +444,13 @@
   }
   .lv-talk[data-who='worker'] {
     --who-x: 762;
+  }
+  /* Most of it out of the bubble, that has less air here, and short of its tail. */
+  .lv-stakes {
+    left: 0.7em;
+    padding-inline: 0.6em 0.5em;
+    font-size: 0.68em;
+    translate: 0 -22%;
   }
   /* Nothing hangs over him: straight down on his cap, and clear of the "?". */
   .lv-talk[data-who='compositor'] {
@@ -613,7 +669,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv-line {
+  .lv-line,
+  .lv-stakes,
+  .lv-stakes.is-paid {
     animation: none;
   }
 }

@@ -112,6 +112,21 @@ describe('StoryProgress', () => {
     expect(load().stars()).toBe(0);
   });
 
+  it('la lista dice qué estrella falta, recién con el nivel hecho', () => {
+    const progress = load();
+    const row = () => rowOf(progress, PROLOGUE_ID);
+    progress.visit(PROLOGUE_ID);
+    expect(row()).toMatchObject({ state: 'half', missing: null });
+    progress.completePath(PROLOGUE_ID, 'worker');
+    progress.winStar(PROLOGUE_ID, 'solved');
+    expect(row()).toMatchObject({ state: 'done', stars: 1, missing: 'a la primera' });
+    progress.winStar(PROLOGUE_ID, 'first');
+    expect(row().missing).toBe('la difícil');
+    progress.winStar(PROLOGUE_ID, 'hard');
+    expect(row()).toMatchObject({ stars: 3, missing: null });
+    expect(rowOf(progress, '03-basic-communication').missing).toBeNull();
+  });
+
   it('al volver otro día se sigue en lo que quedó por la mitad, con la última idea', () => {
     const before = load();
     before.visit(PROLOGUE_ID);
