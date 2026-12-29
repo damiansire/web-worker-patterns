@@ -47,20 +47,30 @@ Angular): la app lo importa, sus tests corren con `npm test` y todavía no está
 
 ## Gates antes de cerrar cualquier cambio
 
+En tu máquina, solo lo que toca el cambio:
+
 ```bash
-npm run format:check       # Prettier; `npm run format` arregla
-npm run build              # 0 errores, 0 warnings nuevos
-npm test                   # los tests de packages/, ESLint, ng build y Vitest
-npm run lint:boundaries    # hace cumplir la regla de oro; se auto-verifica
-npm run lint:style         # ninguna raya larga (U+2014) en ningún archivo, tampoco en los .md
+npx ng test --watch=false --include <spec>    # un spec o una carpeta
+npx eslint <archivos>                         # 0 errores, 0 warnings nuevos
+npx prettier --check <archivos de src/>       # `--write` arregla
+npm run lint:boundaries                       # hace cumplir la regla de oro; se auto-verifica
+npm run lint:style                            # ninguna raya larga (U+2014), tampoco en los .md
 ```
 
-Si sumaste o sacaste tests, corré `node scripts/update-metrics.mjs` y commiteá el README: el CI
-falla si el número no es el real. El CI corre además `npm run test:e2e`, en un navegador real.
+La app importa `packages/worker-patterns-core` ya compilado: la primera vez, y cada vez que lo toques,
+`npm run build --workspace packages/worker-patterns-core`. Sus tests, con `npm test` y el mismo `--workspace`.
 
-Nada de esto depende de tu IDE/IA. El **CI** (`.github/workflows/ci.yml`) lo corre todo en cada PR
-y en cada push a `main`. El **git pre-commit** (`.githooks/`, se activa solo con `npm install`, o
-con `npm run setup`) corre nada más que `lint:boundaries`: el resto, correlo a mano antes de subir.
+La suite entera corre en GitHub Actions, sobre la rama: el **CI** (`.github/workflows/ci.yml`) corre en
+cada PR, también en borrador, y en cada push a `main` el formato, el lint, todos los tests, el build y
+`npm run test:e2e`, en un navegador real. Abrí el PR en borrador, esperá con `gh pr checks --watch` y
+marcalo con `gh pr ready` cuando esté en verde. Si algo da rojo, en tu máquina se corre solo eso.
+Un warning del build no da rojo: mirá en el registro de ese paso que no haya uno nuevo.
+
+Si sumaste o sacaste tests, el CI falla en «Metrics drift check» y muestra el número real en el diff:
+ponelo en el README.
+
+Nada de esto depende de tu IDE/IA. El **git pre-commit** (`.githooks/`, se activa solo con
+`npm install`, o con `npm run setup`) corre nada más que `lint:boundaries`.
 
 A `main` se entra solo por PR, con los checks `gates` e `hygiene` en verde, y se mergea con rebase:
 cada commit queda en `main` tal como está escrito.

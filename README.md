@@ -219,7 +219,7 @@ npm run lint:style     # House style: no em dashes anywhere in the repo
 npm run bench          # Reproducible structured-clone cost benchmark (example 15)
 ```
 
-Quality gates (format, boundaries, house style, lint, tests, build and the real-browser e2e) run via [CI](.github/workflows/ci.yml) on every pull request and every push to `main`. The local git pre-commit hook, which `npm install` turns on, runs only the quick one, `lint:boundaries`: run the rest by hand before pushing. Neither depends on your editor. ESLint enforces the invariants the repo preaches: `no-console` in the lib, `ChangeDetectionStrategy.OnPush` on every component (the app is zoneless), and keyboard a11y in templates. See [`AGENTS.md`](AGENTS.md) and [`docs/AI-PROCESS.md`](docs/AI-PROCESS.md).
+Quality gates (format, boundaries, house style, lint, tests, build and the real-browser e2e) run via [CI](.github/workflows/ci.yml) on every pull request and every push to `main`. The local git pre-commit hook, which `npm install` turns on, runs only the quick one, `lint:boundaries`: before pushing, run by hand the tests, the lint and the format of what you changed. Neither depends on your editor. ESLint enforces the invariants the repo preaches: `no-console` in the lib, `ChangeDetectionStrategy.OnPush` on every component (the app is zoneless), and keyboard a11y in templates. See [`AGENTS.md`](AGENTS.md) and [`docs/AI-PROCESS.md`](docs/AI-PROCESS.md).
 
 ## Language
 

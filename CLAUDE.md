@@ -51,8 +51,8 @@ que motivó este archivo, está contado en `scripts/lint/boundaries.mjs`):
   `guard-tests.mjs`): todo gate nuevo que pueda "pasar sin revisar nada"
   necesita su propio chequeo de que corrió de verdad.
 - **README con prueba real, no solo claim**: el conteo de tests que publica el
-  README sale de un script (`scripts/update-metrics.mjs`), nunca tipeado a mano,
-  y el CI falla si no coincide.
+  README sale de un script (`scripts/update-metrics.mjs`), nunca de contar a mano.
+  Lo corre el CI, que falla si no coincide y muestra el número que va.
 - **Referencias entre docs no rotas** (drift que este mismo archivo corrige):
   si un doc apunta a otro (`AGENTS.md` → `CLAUDE.md`, `CLAUDE.md` →
   `AI-PROCESS.md`), ese archivo tiene que existir. Los links del README los
