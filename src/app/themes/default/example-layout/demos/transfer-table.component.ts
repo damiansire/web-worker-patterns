@@ -181,6 +181,10 @@ const PAINTED: Name = { short: 'con bigotes', long: 'La foto que main pintó' };
         background: none;
         box-shadow: none;
       }
+      /* On the smallest phones, the longest name still in one line. */
+      @media (max-width: 350px) {
+        letter-spacing: -0.07em;
+      }
     }
     .t-thing {
       translate: var(--x) 0;
