@@ -78,11 +78,14 @@ export async function playLevel(
     await level.opening?.(play);
     await level.happens(play, false);
     await level.solved(play);
+    // Whoever never touched main has something to decide, too.
+    await level.chooses(play);
+    chose = true;
   }
   while (!chose || !play.has('saw')) {
     if (!play.has('saw')) {
       play.show('main', level.missing);
-      await play.ask({ ...AGAIN, star: true });
+      await play.ask({ ...AGAIN, star: true, byTouch: true });
       await level.happens(play, true);
       continue;
     }
@@ -109,8 +112,9 @@ async function playAgain(play: LevelPlay, encore: Encore, goodbye: string): Prom
 
 /**
  * The box hangs over main until you let it go, and then it is his. This is the only wait of the
- * level: `again` skips it, because the button that brought you here was already it. Resolves with
- * what was answered, too.
+ * level: `again` skips it, because what brought you here was already it. That can be the first of the
+ * touches: whoever is slow to get there is there by the time it falls. Resolves with what was
+ * answered, too.
  */
 export async function theBoxFalls(
   play: LevelPlay,
@@ -118,10 +122,10 @@ export async function theBoxFalls(
     job,
     ask,
     choices = [DROP],
-    ready = '¡Ahí va! Prepará el dedo.',
+    again,
+    ready = again ? '¡Ahí va! Seguí tocando.' : '¡Ahí va! Prepará el dedo.',
     note,
     before,
-    again,
     silent,
   }: {
     job: Job;

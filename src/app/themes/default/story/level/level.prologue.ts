@@ -32,7 +32,7 @@ export function prologue(): LevelScript {
     page: photo(0),
     mark: () => mainMs || null,
 
-    missing: 'Te falta la primera estrella: tocame con la caja puesta.',
+    missing: 'Te falta la primera estrella: empezá a tocarme, y suelto la caja.',
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
     // Every touch on him is a ball he catches: that says more than any explanation.
@@ -54,10 +54,9 @@ export function prologue(): LevelScript {
       await isBack(
         play,
         work,
-        n
-          ? `Volví. Me tocaste ${times(n)} y no te contesté.`
-          : 'Volví. Con la caja puesta no me tocaste.',
-        () => n && play.win('saw'),
+        n ? `Volví. Me tocaste ${times(n)} y no te contesté.` : `Volví. ${without(work, again)}`,
+        // Twice in front of it is having seen it: nobody has to be quick for a star.
+        () => (n || again) && play.win('saw'),
       );
       if (again) return;
       await play.say(
@@ -110,6 +109,14 @@ export function prologue(): LevelScript {
       },
     },
   };
+}
+
+/** What he says of not being touched. The ones that came before the box got their answer. */
+function without({ early }: MainWork, again: boolean): string {
+  if (again) return 'Ya lo viste dos veces: la estrella es tuya.';
+  return early
+    ? 'Me tocaste antes de la caja, y te contesté.'
+    : 'Con la caja puesta no me tocaste.';
 }
 
 /**
