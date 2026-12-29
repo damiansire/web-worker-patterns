@@ -6,6 +6,7 @@ import {
   callTheWorker,
   heDoesIt,
   heLeaves,
+  leavesYouWaiting,
   LevelScript,
   LOOK_MS,
   SHORT_MS,
@@ -88,17 +89,32 @@ export function prologue(): LevelScript {
 
     // On main it hurts again, for real; on a worker it doesn't.
     async chooses(play) {
-      let box = 1;
-      play.hang(photo(box));
+      play.hang(photo(1));
       play.show('main', 'Viene otra foto pesada. ¿Quién la arregla?');
       while ((await play.ask(...WHO)) === 'main') {
         await play.mainWorks({ ms: SHORT_MS, note: 'Main está ocupado otra vez.' });
+        play.miss();
         play.show('main', 'Uf, otra vez te dejé esperando. ¿Quién arregla la próxima?');
         await play.scene.thaw();
         await play.wait(LOOK_MS);
-        play.hang(photo(++box));
+        play.hang(photo(1 + play.misses));
       }
-      await heDoesIt(play, '¡Bien! Él la arregla y yo sigo libre.');
+      await heDoesIt(play, 'Él la arregla y yo sigo libre.');
+      await play.scene.workerLeave();
+    },
+
+    // What is heavy isn't always a photo.
+    async rematch(play, go) {
+      const list = go % 2 === 0;
+      play.hang(list ? 'list' : photo(go + 1));
+      play.show(
+        'main',
+        list
+          ? 'Ahora hay que ordenar una lista larguísima. ¿Quién?'
+          : 'Ahora viene otra foto pesada. ¿Quién la arregla?',
+      );
+      if ((await play.ask(...WHO)) === 'main') return leavesYouWaiting(play);
+      await heDoesIt(play, `Él la ${list ? 'ordena' : 'arregla'} y yo sigo libre.`);
       await play.scene.workerLeave();
     },
 

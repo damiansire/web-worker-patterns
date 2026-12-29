@@ -21,6 +21,9 @@ export interface LampSize {
   height: number;
 }
 
+/** Something of the page to be changed. Main does it; a worker who is asked to can only try. */
+export type PageChange = { type: 'retitle'; title: string } | { type: 'tint'; color: string };
+
 /** What the page asks the worker for. */
 export type LampsCommand =
   | {
@@ -40,7 +43,7 @@ export type LampsCommand =
   | { type: 'reset' }
   /** A heavy job, in one go: until it is done, his own clock waits. */
   | { type: 'work'; job: PhotoJob }
-  | { type: 'retitle'; title: string };
+  | PageChange;
 
 /** What the worker tells the page. `at` is on the clock of the date, the only one they share. */
 export type LampsReport =

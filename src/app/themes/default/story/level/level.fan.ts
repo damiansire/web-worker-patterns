@@ -9,7 +9,7 @@ import {
   theWorkerDoesIt,
 } from './level.beats';
 import { MARKS } from './level.marks';
-import type { Animated, Movers, Thing } from './level.page';
+import type { Animated, Movers, Restless, Thing } from './level.page';
 import { Choice, LevelPlay } from './level.play';
 
 /** Long enough to see whether the sign goes on or stops. */
@@ -54,6 +54,31 @@ const SWAPS: readonly { movers: Movers; ask: string; answer: Bet; right: string;
       wrong: 'Siguió la tira: no me necesita. Los otros dos, sí.',
     },
   ];
+/** What can't stop, and what main says of it. */
+interface Going {
+  what: Restless;
+  ask: string;
+  /** With main busy. */
+  note: string;
+  /** It was moved by him, and he was busy. */
+  stopped: string;
+  /** It wasn't. */
+  went: string;
+}
+const SIGN: Going = {
+  what: 'sign',
+  ask: 'Este «cargando» no puede frenarse. ¿Quién lo mueve?',
+  note: 'Main está ocupado. ¿Sigue girando?',
+  stopped: 'Se frenó conmigo.',
+  went: 'Siguió girando sin mí.',
+};
+const HEART: Going = {
+  what: 'heart',
+  ask: 'Este corazón no puede parar. ¿Quién lo hace latir?',
+  note: 'Main está ocupado. ¿Sigue latiendo?',
+  stopped: 'Se paró conmigo: lo hacía latir yo.',
+  went: 'Siguió latiendo sin mí.',
+};
 /** Two animations of CSS that look alike: one of them has to be painted again, by main. */
 const PAIRS: readonly { bars: readonly Animated[]; stops: Animated }[] = [
   { bars: ['width', 'transform'], stops: 'width' },
@@ -136,8 +161,22 @@ export function fan(): LevelScript {
     },
 
     async chooses(play) {
-      const mistakes = await sign(play, photo);
-      if (hits !== null && !mistakes) hits += 1;
+      play.show('main', SIGN.ask);
+      while (!(await goesOn(play, SIGN, photo(1 + play.misses)))) {
+        play.show('main', `${SIGN.stopped} ¿Quién lo mueve, entonces?`);
+        await play.scene.thaw();
+        await play.wait(LOOK_MS);
+      }
+      if (hits !== null && !play.misses) hits += 1;
+    },
+
+    async rematch(play, go) {
+      const going = go % 2 ? SIGN : HEART;
+      play.show('main', going.ask);
+      if (await goesOn(play, going, photo(go))) return;
+      const told = play.say('main', going.stopped);
+      await play.scene.thaw();
+      await told;
     },
 
     encore: {
@@ -205,42 +244,38 @@ function everythingIsKnown(play: LevelPlay): void {
   play.page.credit('strip', 'compositor');
 }
 
-/** The "cargando" sign, and the crank with it: it only turns for what is his. */
-function moves(play: LevelPlay, by: 'main' | 'css' | null): void {
-  play.page.spin(by);
-  play.cranks.set(by === 'css');
-}
-
 /**
- * Who has to move something that can't stop: main with JavaScript, or the compositor with CSS.
- * Resolves with how many times it was main.
+ * Who has to move something that can't stop: main with JavaScript, or the compositor with CSS. A box
+ * falls on main, and it is seen. Resolves with whether it went on: if it didn't, what he says of it
+ * is still to be said.
  */
-async function sign(play: LevelPlay, photo: (box: number) => Picture): Promise<number> {
-  play.show('main', 'Este «cargando» no puede frenarse. ¿Quién lo mueve?');
-  for (let box = 1; ; box++) {
-    moves(play, null);
-    const by = await play.ask(
-      { id: 'main', label: 'Main, con JavaScript', who: 'main' },
-      { id: 'css', label: 'El compositor, con CSS', who: 'compositor' },
-    );
-    moves(play, by === 'css' ? 'css' : 'main');
-    play.show('main', 'A ver: me cae otra caja…');
-    await play.wait(1300);
-    await play.mainWorks({
-      job: photo(box),
-      ms: SIGN_MS,
-      note: 'Main está ocupado. ¿Sigue girando?',
-    });
-    if (by === 'css') {
-      const told = play.say('main', 'Siguió girando sin mí: esa era.');
-      await play.scene.thaw();
-      play.win('knows');
-      play.scene.celebrate('main');
-      await told;
-      return box - 1;
-    }
-    play.show('main', 'Se frenó conmigo. ¿Quién lo mueve, entonces?');
-    await play.scene.thaw();
-    await play.wait(LOOK_MS);
+async function goesOn(
+  play: LevelPlay,
+  { what, note, went }: Going,
+  job: Picture,
+): Promise<boolean> {
+  /** The crank goes with it: it only turns for what is his. */
+  const moves = (by: 'main' | 'css' | null) => {
+    play.page.spin(by, what);
+    play.cranks.set(by === 'css');
+  };
+  moves(null);
+  const by = await play.ask(
+    { id: 'main', label: 'Main, con JavaScript', who: 'main' },
+    { id: 'css', label: 'El compositor, con CSS', who: 'compositor' },
+  );
+  moves(by === 'css' ? 'css' : 'main');
+  play.show('main', 'A ver: me cae otra caja…');
+  await play.wait(1300);
+  await play.mainWorks({ job, ms: SIGN_MS, note });
+  if (by === 'main') {
+    play.miss();
+    return false;
   }
+  const told = play.say('main', play.bravo(went));
+  await play.scene.thaw();
+  play.hit();
+  play.scene.celebrate('main');
+  await told;
+  return true;
 }

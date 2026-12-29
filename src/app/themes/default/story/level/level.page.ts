@@ -1,3 +1,4 @@
+import type { PageChange } from '../../../../core/domain/workers/lamps.worker.logic';
 import type { PhotoJob, Strip } from '../../../../core/domain/workers/photo.worker.logic';
 
 /** What moves in the page of "Lo que no se congela". One of them is main's. */
@@ -11,6 +12,9 @@ export type Movers = Readonly<Record<'clock' | 'fan', 'JavaScript' | 'CSS'>>;
  * and the compositor does it; the other two are laid out and painted again, by main.
  */
 export type Animated = 'width' | 'left' | 'transform' | 'opacity';
+
+/** What can't stop: the "cargando" sign, that turns, or a heart, that beats. */
+export type Restless = 'sign' | 'heart';
 
 /**
  * What a script can do with the "tu página" window. The window is a component
@@ -38,12 +42,12 @@ export interface PageParts {
   readonly workerPaints: boolean;
   /** The one who has the clock does a heavy job too, on that same thread. False if he broke. */
   workerWorks(job: PhotoJob): Promise<boolean>;
-  /** Main writes the title of the page. */
-  retitle(title: string): void;
+  /** Main changes something of the page. */
+  change(what: PageChange): void;
   /** The worker is asked to do it, for real. Resolves with the error he runs into. */
-  workerRetitles(title: string): Promise<string>;
-  /** The "cargando" sign turns, moved by main with JavaScript or by the browser with CSS. */
-  spin(by: 'main' | 'css' | null): void;
+  workerChanges(what: PageChange): Promise<string>;
+  /** What can't stop is moved by main with JavaScript, or by the browser with CSS. */
+  spin(by: 'main' | 'css' | null, what?: Restless): void;
   /** The clock and the fan are moved like this, and it is written under them. */
   drive(movers: Movers): void;
   /** Two bars that fill up, both with CSS: what changes in each one is its name. */
