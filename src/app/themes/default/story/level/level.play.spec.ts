@@ -7,6 +7,7 @@ import {
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
 import { NUDGE_MS, THERE_IS_ANOTHER_GO, THINK_IT_OVER } from '../story.nudge';
+import { readingMs } from '../story.pace';
 import type { StarId } from '../story.stars';
 import { roundText } from '../story.taps';
 import { AGAIN, LevelPlay, Next, PlayHost } from './level.play';
@@ -20,6 +21,7 @@ const PASSES = 7;
 function playWith(
   during: (play: LevelPlay) => void = () => undefined,
   musicCuts: PlayHost['musicCuts'] = () => null,
+  screen: Partial<PlayHost> = {},
 ) {
   let listening = false;
   const won: StarId[] = [];
@@ -88,10 +90,12 @@ function playWith(
     musicCuts,
     iceBreaks: () => undefined,
     hatchOpens: () => undefined,
-    showCode: () => undefined,
+    codeIsOpen: () => false,
+    pointAtCode: () => undefined,
     last: null,
     leaveMark: () => undefined,
     restart: () => undefined,
+    ...screen,
   });
   /** Main does a heavy job, from the box hanging over him to the ice breaking. */
   const go = async () => {
@@ -521,6 +525,61 @@ describe('LevelPlay', () => {
 
     void play.goodbye('Listo.', ONCE_MORE);
     expect(waits()).toBe(false);
+  });
+
+  describe('la última línea', () => {
+    const LAST = 'Listo. Lo pesado, a un worker, y yo te atiendo.';
+    const CODE = '¿Querés ver cómo se corta? Tocá «Código».';
+    const endWith = (screen: Partial<PlayHost> = {}) => {
+      const pointAtCode = vi.fn();
+      // To play again is another go: this one is over.
+      const restart = vi.fn((): void => play.end());
+      const { play } = playWith(undefined, undefined, { pointAtCode, restart, ...screen });
+      void play.goodbye(LAST, 'Otra vez', CODE);
+      return { play, pointAtCode, restart };
+    };
+
+    it('deja seguir desde la primera palabra; dónde está el código se dice después de leerla', async () => {
+      const { play, pointAtCode } = endWith();
+      expect(play.told()).toBe(true);
+      expect(play.choices()).toMatchObject([{ id: AGAIN.id }]);
+      expect(play.line()?.text).toBe(LAST);
+      expect(pointAtCode).not.toHaveBeenCalled();
+
+      const buttons = play.choices();
+      await vi.advanceTimersByTimeAsync(readingMs(LAST));
+      expect(play.line()?.text).toBe(CODE);
+      expect(play.before()?.text).toBe(LAST);
+      expect(pointAtCode).toHaveBeenCalledOnce();
+      // And there it stays, with the very same buttons.
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(play.line()?.text).toBe(CODE);
+      expect(play.reading()).toBe(false);
+      expect(play.choices()).toBe(buttons);
+    });
+
+    it('quien ya leyó la adelanta con un toque, como a las demás', async () => {
+      const { play } = endWith();
+      await vi.advanceTimersByTimeAsync(400);
+      play.skip();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(play.line()?.text).toBe(CODE);
+    });
+
+    it('a quien ya abrió el código no se le dice dónde está', async () => {
+      const { play, pointAtCode } = endWith({ codeIsOpen: () => true });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(play.line()?.text).toBe(LAST);
+      expect(pointAtCode).not.toHaveBeenCalled();
+    });
+
+    it('quien toca «Otra vez» antes de eso no lo espera', async () => {
+      const { play, pointAtCode, restart } = endWith();
+      play.choose(AGAIN.id);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(restart).toHaveBeenCalledOnce();
+      expect(pointAtCode).not.toHaveBeenCalled();
+    });
   });
 
   it('los dos relojes y la caja que cae en el medio son la misma ronda', async () => {

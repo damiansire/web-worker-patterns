@@ -35,6 +35,7 @@ export function prologue(): LevelScript {
     mark: () => mainMs || null,
 
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
+    code: '¿Querés ver cómo le di la foto? Tocá «Código».',
 
     // Every touch on him is a ball he catches: in "Un minuto" they were cards, and it is the same.
     opening(play) {

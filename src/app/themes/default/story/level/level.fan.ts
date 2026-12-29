@@ -120,6 +120,7 @@ export function fan(): LevelScript {
     mark: () => hits,
 
     goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
+    code: '¿Vemos cómo se mueve cada cosa? Tocá «Código».',
 
     known: everythingIsKnown,
 

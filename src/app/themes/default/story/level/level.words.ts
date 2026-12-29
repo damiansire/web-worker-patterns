@@ -16,17 +16,22 @@ const WORDS: Readonly<Record<string, string>> = {
   tic: 'El aviso del reloj: pasó medio segundo.',
 };
 
+/** The panel with the code, as main calls it: there it is a button, like the one of the bar. */
+const CODE = '«Código»';
+
 export interface Piece {
   text: string;
   /** What it means, if it is one of the words. */
   meaning?: string;
+  /** Touching it opens the code. */
+  opens?: boolean;
   /** The punctuation right after the word: it can't be left alone on the next line. */
   after?: string;
 }
 
 // Whole words only, with \p{L} because \b doesn't know about accents.
 const FINDER = new RegExp(
-  `(?<!\\p{L})(${Object.keys(WORDS).join('|')})(?!\\p{L})([.,:;!?…»)]*)`,
+  `(?<!\\p{L})(${[...Object.keys(WORDS), CODE].join('|')})(?!\\p{L})([.,:;!?…»)]*)`,
   'gu',
 );
 
@@ -42,7 +47,8 @@ export function pieces(line: string): Piece[] {
     const [text, word, after] = parts.slice(i, i + 3);
     if (text) cut.push({ text });
     if (!word) continue;
-    if (seen.has(word)) cut.push({ text: word + after });
+    if (word === CODE) cut.push({ text: CODE.slice(1, -1), opens: true, after });
+    else if (seen.has(word)) cut.push({ text: word + after });
     else cut.push({ text: word, meaning: WORDS[word], after });
     seen.add(word);
   }

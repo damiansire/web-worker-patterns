@@ -6,9 +6,9 @@ import { AGAIN, Choice, Job, LevelPlay, MainWork, Next, Way, WorkerWork } from '
 
 /**
  * What the levels have in common: it happens to you, you see the way out, and then another box
- * comes and you decide. When it is over, the code of what happened stays beside it. The talk goes
- * on by itself until it is your turn: letting the box go, knocking at the door and choosing are
- * yours, and the level waits for as long as it takes.
+ * comes and you decide. When it is over main says where the code of what happened is, for whoever
+ * wants it. The talk goes on by itself until it is your turn: letting the box go, knocking at the
+ * door and choosing are yours, and the level waits for as long as it takes.
  *
  * No star is for looking on. Being wrong doesn't close anything: you see what comes of it and you are
  * asked again. But one of the stars is for the first answer, and whoever missed it has a rematch a
@@ -34,6 +34,8 @@ export interface LevelScript {
   rematch(play: LevelPlay, go: number): Promise<void>;
   /** What is left of the level. */
   goodbye: string;
+  /** Then, what there is to see in its code, that nobody opens for you. */
+  code: string;
   /** How everything is for whoever comes back once it was all found out. */
   known?(play: LevelPlay): void;
   /** How this first time went (`level.marks.ts`): the next one is compared with it. */
@@ -131,11 +133,10 @@ export async function playLevel(
   await isOver(play, level);
 }
 
-/** The level is over: its code comes, and what there is to play next. */
+/** The level is over: main says where the code is, and what there is to play next. */
 async function isOver(play: LevelPlay, level: LevelScript): Promise<void> {
   play.mood('won');
-  play.showCode();
-  await play.goodbye(level.goodbye, whatIsNext(play, level));
+  await play.goodbye(level.goodbye, whatIsNext(play, level), level.code);
 }
 
 /** One more box, and one answer. Whoever misses it again is as welcome to the next one. */
