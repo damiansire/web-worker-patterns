@@ -45,6 +45,8 @@ const FIRST_PHOTO = PICTURES.indexOf('cake');
 const PAGE_AIR = 10;
 /** Time to read that "Jugar" was heard late, before going. */
 const LATE_MS = 2200;
+/** How long he looks at each thing he tells whoever is new about. */
+const GLANCE_MS = 1500;
 
 /** Only the first time since the page was opened does main say "you're back". */
 let greeted = false;
@@ -242,6 +244,7 @@ export class StoryHomeComponent {
         this.hangBox();
         // And what the button opens comes while this is looked at.
         bring(this.go().id);
+        if (!this.back()) void this.glance();
       });
       scene.onTouch(({ who }) => {
         if (who === 'box' && this.phase() === 'idle') this.touchedBox();
@@ -299,6 +302,17 @@ export class StoryHomeComponent {
       this.says.set(line);
       if (i < lines.length - 1) await this.talk.read(line);
     }
+  }
+
+  /** The page has just named him: he looks at what it says, and then at the rope he tells about. */
+  private async glance(): Promise<void> {
+    for (const thing of ['.hm-about', '.hm-grip']) {
+      const box = this.stage().nativeElement.querySelector(thing)!.getBoundingClientRect();
+      this.scene?.look(this.scene.toScene(box.x + box.width / 2, box.y + box.height / 2));
+      await this.pace.wait(GLANCE_MS);
+      if (this.phase() !== 'idle') break;
+    }
+    this.scene?.look(null);
   }
 
   /** Main goes where the page and his words leave him room, and they go where he is. */
