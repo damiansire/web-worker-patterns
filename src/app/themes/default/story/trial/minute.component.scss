@@ -395,6 +395,30 @@
     justify-content: center;
   }
 }
+/* A low phone: he is on the left, his words at his side and the buttons under both. */
+[data-side='right'] {
+  .min-talk {
+    align-content: end;
+    justify-items: start;
+    font-size: 16px;
+  }
+  .min-says {
+    padding: 0.7em 0.95em 0.75em;
+  }
+  .min-tail {
+    top: auto;
+    right: calc(100% - 0.12em);
+    bottom: calc(var(--s) * 104);
+    left: auto;
+    transform: rotate(90deg);
+  }
+  .min-go {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    left: calc(8px - var(--talk-x));
+  }
+}
 [data-shape='low'] {
   .min-talk {
     font-size: 15px;

@@ -92,8 +92,15 @@ function wide(w: number, h: number): DeskLayout {
   };
 }
 
+/** What the page needs, in px, for its photos to be told apart and for their button to fit on them. */
+const PAGE_H = 150;
+/** Two lines of the note, and what the huge one is high against its side. */
+const NOTE_H = 40;
+const HUGE_H = HUGE_SIZE * 0.782;
+
 function tall(w: number, h: number): DeskLayout {
   const k = Math.min(w / 380, h / 720);
+  if (194 * k < PAGE_H) return short(w, h);
   const middle = w / 2;
   const edge = 222 * k;
   const spare = h - 720 * k;
@@ -116,6 +123,33 @@ function tall(w: number, h: number): DeskLayout {
   };
 }
 
+/** Upright and low: the page keeps its height, and the desk is as close to it as it gets. */
+function short(w: number, h: number): DeskLayout {
+  const page = { x: 8, y: 8, w: w - 16, h: Math.min(PAGE_H, h * 0.35) };
+  const edge = page.y + page.h + 8;
+  const k = (h - edge) / 498;
+  const pad = 9 * k;
+  const rowSize = Math.max(44, 54 * k);
+  const row = { x: page.x + pad + rowSize / 2, y: edge + 8 + pad + rowSize / 2 };
+  const note = { x: w / 2, y: row.y + rowSize / 2 + pad + 2 + NOTE_H / 2, w: w - 24, h: NOTE_H };
+  const size = Math.max(80, 150 * k);
+  const card = { x: w / 2, y: note.y + NOTE_H / 2 + 4 + (size * HUGE_H) / 2 };
+  return {
+    shape: 'tall',
+    k,
+    around: k,
+    page,
+    edge,
+    card,
+    size,
+    row,
+    step: (page.w - pad * 2 - rowSize) / (IN_ROW - 1),
+    rowSize,
+    note,
+    hand: { x: card.x + 118 * k, y: card.y + 132 * k },
+  };
+}
+
 function low(w: number, h: number): DeskLayout {
   const k = Math.min(h / 330, w / 760);
   const page = { x: 10, y: 10, w: Math.min(w * 0.4, 330 * k), h: h - 20 };
@@ -127,7 +161,7 @@ function low(w: number, h: number): DeskLayout {
   const under = row.y + rowSize / 2 + pad;
   const card = {
     x: from + (w - from) * 0.36,
-    y: under + 6 * k + (size * HUGE_SIZE * 0.782) / 2,
+    y: under + 6 * k + (size * HUGE_H) / 2,
   };
   const noteX = card.x + 116 * k;
   return {
@@ -150,6 +184,8 @@ function low(w: number, h: number): DeskLayout {
 export const HANGS_AT = 118;
 
 export interface RoomLayout {
+  /** On which side of main is what he says. */
+  side: 'left' | 'below' | 'right';
   page: Rect;
   /** Where main stands. */
   spot: Spot;
@@ -159,15 +195,33 @@ export interface RoomLayout {
   box: Rect;
 }
 
+/** What the buttons take at the bottom of a low phone. */
+const BUTTONS_H = 60;
+
 /** When main shows up: the page makes room for him, and what he says goes next to him. */
 export function roomFor(w: number, h: number): RoomLayout {
   const desk = layoutFor(w, h);
   const { page } = desk;
+  if (desk.shape === 'tall' && page.h <= PAGE_H) {
+    // Below him there is no room for his words: he goes to one side, and they go to the other.
+    const from = page.y + page.h;
+    const k = (h - from - BUTTONS_H) / 524;
+    const spot = { k, x: page.x + 126 * k, y: h - BUTTONS_H - 30 * k };
+    const x = spot.x + 126 * k + 18;
+    return {
+      side: 'right',
+      page,
+      spot,
+      talk: { x, y: from + 14, w: w - 8 - x, h: h - BUTTONS_H - from - 18 },
+      box: boxAt(spot),
+    };
+  }
   if (desk.shape === 'tall') {
     const above = page.y + page.h;
     const below = Math.max(168, 182 * desk.k);
     const spot = homeSpot(w, h, above, below);
     return {
+      side: 'below',
       page,
       spot,
       talk: { x: 10, y: h - below, w: w - 20, h: below - 8 },
@@ -184,6 +238,7 @@ export function roomFor(w: number, h: number): RoomLayout {
   const y = Math.max(10, (h - pageH - talkH) * (low ? 0.2 : 0.36));
   const x = pad + (column - pageW) / 2;
   return {
+    side: 'left',
     page: { x, y, w: pageW, h: pageH },
     spot,
     talk: { x, y: y + pageH + h * 0.05, w: pad + column - x, h: talkH },
