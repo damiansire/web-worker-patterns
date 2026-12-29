@@ -106,11 +106,51 @@ describe('where main stands', () => {
     }
   });
 
+  /** Half of the sign of the rope, that never has letters too small to read. */
+  const sign = (k: number) => Math.max(70 * k, 55);
+
   it('leaves room for the rope on his right, and upright for what goes above and below', () => {
-    const narrow = homeSpot(720, 700, 0, 0);
-    expect(720 - narrow.x).toBeGreaterThanOrEqual(262 * narrow.k - 0.01);
+    for (const [w, h] of [
+      [720, 700],
+      [616, 286],
+      [374, 774],
+      [304, 498],
+    ]) {
+      const { k, x, rope } = homeSpot(w, h, 200, 110);
+      expect(rope - x).toBeGreaterThanOrEqual(192 * k - 0.01);
+      expect(w - rope).toBeGreaterThanOrEqual(sign(k));
+      // Upright it goes over him: not even on a small phone does it hang over his crown.
+      if (h > w) expect(rope - sign(k) - x).toBeGreaterThanOrEqual(100 * k + 18);
+    }
     const phone = homeSpot(370, 765, 250, 130);
     expect(phone.y).toBeLessThan(765 - 130);
     expect(phone.k).toBeGreaterThan(0.7);
+  });
+
+  it('is in the middle with the page and the rope: the rest of a very wide screen is air', () => {
+    for (const [w, h] of [
+      [3372, 1267],
+      [1639, 797],
+      [1256, 644],
+      [1000, 696],
+      [820, 322],
+      [616, 286],
+    ]) {
+      const { k, x, left, page, rope } = homeSpot(w, h, 0, 0);
+      expect(left).toBeGreaterThanOrEqual(14);
+      expect(Math.abs(left - (w - rope - sign(k)))).toBeLessThan(2);
+      // Next to him, and not over him.
+      expect(x - left - page).toBeCloseTo(128 * k);
+    }
+    expect(homeSpot(3372, 1267, 0, 0).left).toBeGreaterThan(3372 / 7);
+  });
+
+  it('has a page with room for its title in one line, unless the window is almost a square', () => {
+    /** The title is as big as a twelfth of its page. */
+    const letters = (w: number, h: number) => homeSpot(w, h, 0, 0).page * 0.082;
+    expect(letters(3372, 1267)).toBeGreaterThan(110);
+    expect(letters(1639, 797)).toBeGreaterThan(70);
+    expect(letters(1256, 644)).toBeGreaterThan(56);
+    expect(letters(820, 322)).toBeGreaterThan(36);
   });
 });

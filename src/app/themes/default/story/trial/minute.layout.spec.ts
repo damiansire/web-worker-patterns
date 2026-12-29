@@ -1,6 +1,8 @@
 import {
   At,
   DeskLayout,
+  GO_PX,
+  GO_UNITS,
   HUGE_SIZE,
   layoutFor,
   Rect,
@@ -91,6 +93,24 @@ describe.each(STAGES)('un minuto: dónde va cada cosa en %i x %i', (w, h) => {
   it('las tarjetas se tocan con el dedo', () => {
     expect(at.rowSize).toBeGreaterThanOrEqual(44);
     expect(at.size).toBeGreaterThanOrEqual(80);
+  });
+});
+
+describe('un minuto: los botones del final', () => {
+  it('en un teléfono acostado, entran enteros al otro lado de main', () => {
+    for (const [w, h] of [
+      [820, 306],
+      [820, 265],
+      [643, 251],
+      [650, 290],
+      [544, 196],
+    ]) {
+      expect(shapeFor(w, h)).toBe('low');
+      const { spot, talk } = roomFor(w, h);
+      expect(spot.x + GO_UNITS * spot.k + GO_PX).toBeLessThanOrEqual(w);
+      // And what he says still has room on this one.
+      expect(talk.w).toBeGreaterThan(w * 0.4);
+    }
   });
 });
 

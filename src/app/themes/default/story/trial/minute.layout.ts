@@ -183,6 +183,12 @@ function low(w: number, h: number): DeskLayout {
 
 /** Where the foot of the box hangs over main, in units of his drawing. */
 export const HANGS_AT = 118;
+/**
+ * On a phone on its side there is no room below, and his buttons go on his other side (`.min-go`):
+ * how far from him they start, in units, and how wide they are with some air after them, in px.
+ */
+export const GO_UNITS = 142;
+export const GO_PX = 164 + 12;
 
 export interface RoomLayout {
   /** On which side of main is what he says. */
@@ -227,7 +233,7 @@ export function roomFor(w: number, h: number): RoomLayout {
   if (desk.shape === 'tall') {
     const above = page.y + page.h;
     const below = Math.max(168, 182 * desk.k);
-    const spot = homeSpot(w, h, above, below);
+    const spot = { ...homeSpot(w, h, above, below), x: w * 0.44 };
     return {
       side: 'below',
       page,
@@ -238,10 +244,13 @@ export function roomFor(w: number, h: number): RoomLayout {
       his: true,
     };
   }
-  const spot = homeSpot(w, h, 0, 0);
+  const low = desk.shape === 'low';
+  // As big as at the home, but not where he stands there: that depends on its page and on its rope.
+  const { k, y: feet } = homeSpot(w, h, 0, 0);
+  const side = low ? GO_UNITS * k + GO_PX : 0;
+  const spot = { k, x: Math.min(w * 0.62, w - side), y: feet };
   const pad = Math.min(96, Math.max(14, w * 0.034));
   const column = spot.x - 128 * spot.k - pad;
-  const low = desk.shape === 'low';
   const pageW = Math.min(column, h * (low ? 1.35 : 0.92));
   const pageH = low ? h * 0.54 : Math.min(pageW * 0.48, h * 0.46);
   const talkH = h * 0.32;

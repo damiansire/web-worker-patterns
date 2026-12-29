@@ -25,6 +25,8 @@
 //   --  «Un minuto» y «Seis cajas» no se podían jugar enteras con el teclado: el foco se iba con cada
 //       tarjeta, y con la caja que se cortaba
 //   --  con la conexión lenta, la primera visita pasaba segundos en blanco
+//   --  la portada: en una tableta parada no encontraba su tamaño y parpadeaba sin parar, y en una
+//       ventana baja se le cortaba el título
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
 //   12  un solo worker sumaba y nadie pisaba a nadie: ahora son dos sobre la misma memoria
@@ -313,6 +315,56 @@ await check('portada · la página se traba de verdad, y sólo si tirás de la s
   await page.locator('.hm-play').click();
   await page.waitForURL(/un-minuto/, { timeout: 10_000 });
   return `traba de ${pulled}ms`;
+});
+
+/** Upright tablets and low windows: there the page of the home had no size that fitted. */
+const TIGHT_HOMES = [
+  [820, 1180],
+  [744, 1133],
+  [800, 1280],
+  [1280, 577],
+  [1366, 625],
+  [1024, 768],
+  [800, 600],
+  [768, 560],
+  [844, 390],
+];
+
+await check('portada · entra entera y se queda quieta, diga lo que diga el botón', async (page) => {
+  await page.addInitScript(() => {
+    const save = { version: 1, paths: { 'conoce-a-main': ['seen'] }, challenges: [] };
+    localStorage.setItem('wwp-story', JSON.stringify(save));
+  });
+  await page.goto(site.url(), { waitUntil: 'load', timeout: 60_000 });
+  await page.waitForSelector('.hm-card.is-back', { timeout: 10_000 });
+  const wrong = [];
+  for (const [width, height] of TIGHT_HOMES) {
+    await page.setViewportSize({ width, height });
+    for (const label of [
+      'Seguir: Main y su malabar',
+      'Te falta una estrella: Lo que no se congela',
+    ]) {
+      const { cut, sizes } = await page.evaluate(async (words) => {
+        const frame = () => new Promise(requestAnimationFrame);
+        const card = document.querySelector('.hm-page');
+        card.querySelector('.hm-play span').textContent = words;
+        for (let i = 0; i < 4; i++) await frame(); // it takes its size
+        const heights = new Set();
+        for (let i = 0; i < 10; i++) {
+          await frame();
+          heights.add(card.offsetHeight);
+        }
+        const stage = card.closest('.hm-stage').getBoundingClientRect();
+        const { top } = card.getBoundingClientRect();
+        return { cut: Math.round(stage.top - top), sizes: heights.size };
+      }, label);
+      const where = `con «${label}» en ${width}x${height}`;
+      if (cut > 0) wrong.push(`se corta ${cut}px ${where}`);
+      if (sizes > 1) wrong.push(`no se queda quieta ${where}`);
+    }
+  }
+  assert(wrong.length === 0, wrong.join(' · '));
+  return `${TIGHT_HOMES.length} ventanas`;
 });
 
 /** Plays "Un minuto": does the card in the hands, again and again, until something happens. */
@@ -1268,7 +1320,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 38;
+const EXPECTED_CHECKS = 39;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
