@@ -119,8 +119,10 @@ export function fan(): LevelScript {
   return {
     mark: () => hits,
 
-    goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
+    seal: ['Lo que no para,', 'al compositor'],
+    bravo: '¡Miralo: sigue girando!',
     code: '¿Vemos cómo se mueve cada cosa? Tocá «Código».',
+    goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
 
     known: everythingIsKnown,
 

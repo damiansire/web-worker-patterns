@@ -29,13 +29,19 @@ const WHOSE: readonly (Choice & { id: 'main' | 'both' | 'worker' })[] = [
 export function prologue(): LevelScript {
   const photo = album(0);
   let mainMs = 0;
+  /** The last photo was left as it came: the worker broke, and nobody called another one. */
+  let leftOld = false;
 
   return {
     page: photo(0),
     mark: () => mainMs || null,
 
-    goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
+    seal: ['Lo pesado,', 'a un worker'],
+    get bravo() {
+      return leftOld ? '¡Ya tenés las tres estrellas!' : '¡Quedó como nueva!';
+    },
     code: '¿Querés ver cómo le di la foto? Tocá «Código».',
+    goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
     known: (play) => play.keeps(photo(0), 'worker'),
 
@@ -100,7 +106,7 @@ export function prologue(): LevelScript {
         await play.wait(LOOK_MS);
         play.hang(photo(1 + play.misses));
       }
-      await heDoesIt(play, 'Él la arregla y yo sigo libre.');
+      leftOld = 'error' in (await heDoesIt(play, 'Él la arregla y yo sigo libre.'));
       await play.scene.workerLeave();
     },
 

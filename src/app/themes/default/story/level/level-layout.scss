@@ -255,6 +255,13 @@
   display: none;
 }
 
+/* ─── The stamp: what is left of a level that was won. Nothing has to be read around it: it falls where
+   each room has a free place. ─── */
+.lv-seal {
+  position: relative;
+  z-index: 2;
+}
+
 /* ─── The "?" ─── */
 .lv .lv-ask {
   font-size: var(--fs-body);
@@ -439,6 +446,28 @@
       height: calc(var(--u) * 316);
     }
   }
+  /* The stamp: on the floor, under "tu página" and a bit over its edge. */
+  .lv-seal {
+    --sx: 902;
+    --sy: 460;
+    --letter: 27;
+    position: absolute;
+    left: calc(var(--x0) + var(--u) * var(--sx));
+    top: calc(var(--y0) + var(--u) * var(--sy));
+    font-size: calc(var(--u) * var(--letter));
+    translate: -50% -50%;
+  }
+  /* Between the small box and the worker, who stays. */
+  &[data-scene='counter'] .lv-seal {
+    --sx: 876;
+    --sy: 462;
+  }
+  /* Past the compositor and his crank. */
+  &[data-scene='fan'] .lv-seal {
+    --sx: 1016;
+    --sy: 462;
+    --letter: 20.5;
+  }
   /* The worker's: above him, with the tail down. */
   .lv-talk[data-who='worker'] {
     .lv-stakes {
@@ -487,6 +516,20 @@
     }
     .lv-before {
       display: none;
+    }
+  }
+}
+
+/* What was fixed, bigger: it grows over the wall, from its foot. Not on a phone lying down: there the
+   title is over the wall. */
+@media (min-height: 461px) {
+  .lv[data-view='wide'][data-scene='prologue'] {
+    &.is-won .lv-page {
+      transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+    }
+    &.is-sealed .lv-page {
+      transform: translate(calc(var(--u) * 32), calc(var(--u) * 6)) scale(1.2);
+      transform-origin: 50% 100%;
     }
   }
 }
@@ -584,11 +627,37 @@
     }
   }
   .lv-page {
+    --tall: clamp(9.4em, 100dvh - 375px - 100cqw * 482 / 564, 12.5em);
     flex: none;
     /* Taller if there is room left, once the scene is whole and the rest (375px) has its own. */
-    height: clamp(9.4em, 100dvh - 375px - 100cqw * 482 / 564, 12.5em);
+    height: var(--tall);
     font-size: clamp(14px, 4.1cqw, 21px);
     scroll-margin-bottom: 80px; /* the buttons */
+  }
+  /* The stamp: between the room and "tu página", on the edge of both. The bubble is up there, and what
+     is under the page is out of sight on a low phone. It takes no room. */
+  .lv-seal {
+    z-index: 3;
+    flex: none;
+    height: 0;
+    margin-top: -6px;
+    font-size: clamp(14px, 4.4cqw, 26px);
+
+    > .stamp {
+      position: absolute;
+      right: 0.6em;
+      bottom: -1.5em;
+    }
+  }
+  /* The compositor is there: it goes on the door, that nobody needs any more. A bit smaller, clear of
+     the hand main shows the code with. */
+  &[data-scene='fan'] .lv-seal {
+    font-size: clamp(13px, 3.75cqw, 24px);
+
+    > .stamp {
+      right: 0.4em;
+      bottom: calc(var(--u) * 172);
+    }
   }
   .lv-bars {
     flex: none;
@@ -652,6 +721,30 @@
   }
 }
 
+/* And upright it grows over the bars, that have nothing new to say: the buttons stay where they are. */
+@media (min-height: 721px) {
+  .lv[data-view='tall'][data-scene='prologue'] {
+    .lv-page {
+      --more: calc(var(--fs-body) * 5.9);
+    }
+    &.is-won .lv-page {
+      transition: 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+      transition-property: height, margin-bottom;
+    }
+    &.is-sealed .lv-page {
+      position: relative;
+      z-index: 2;
+      height: calc(var(--tall) + var(--more));
+      margin-bottom: calc(var(--more) * -1);
+    }
+    /* Not even at its round corners. */
+    &.is-sealed .lv-bars {
+      visibility: hidden;
+      transition: visibility 0s 0.2s;
+    }
+  }
+}
+
 /* ═══ What the "?" opens, in both ═══ */
 /* The signs go over everything but what main tells and the way out. */
 .lv-signs {
@@ -683,7 +776,15 @@
 }
 /* The room goes quiet: what is read now are the signs, and what he tells. */
 .lv.is-asking
-  :is(.jh-scene, default-level-confetti, .lv-page, .lv-compositor, .lv-bars, .lv-stage > .in-slow) {
+  :is(
+    .jh-scene,
+    default-level-confetti,
+    .lv-page,
+    .lv-seal,
+    .lv-compositor,
+    .lv-bars,
+    .lv-stage > .in-slow
+  ) {
   filter: brightness(0.87);
 }
 
@@ -701,6 +802,9 @@
   .lv[data-view='tall'] {
     .lv-set {
       gap: 4px;
+    }
+    .lv-seal {
+      margin-top: -4px;
     }
     .lv-bubble {
       min-height: 3.9em;
@@ -745,5 +849,8 @@
   .lv-stakes,
   .lv-stakes.is-paid {
     animation: none;
+  }
+  .lv[data-view][data-scene='prologue']:is(.is-won, .is-sealed) :is(.lv-page, .lv-bars) {
+    transition: none;
   }
 }

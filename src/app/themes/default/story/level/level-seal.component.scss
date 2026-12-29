@@ -1,0 +1,48 @@
+/* Everything in `em`: whoever places it decides its size (`level-layout.scss`). */
+:host {
+  display: block;
+  pointer-events: none;
+}
+/* The same green of the stamp of "Conocé a main", with its lighter ring inside. */
+.stamp {
+  position: relative;
+  width: max-content;
+  padding: 0.24em;
+  border: max(2px, 0.13em) solid var(--ink);
+  border-radius: 0.62em;
+  background: var(--pp-green-2);
+  color: var(--ink);
+  transform: rotate(-5deg);
+}
+p {
+  margin: 0;
+  padding: 0.2em 0.85em 0.24em;
+  border: max(1.5px, 0.075em) solid var(--ink);
+  border-radius: 0.38em;
+  background: var(--pp-green);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+span {
+  display: block;
+}
+/* Done, as on the corner of every finished box. */
+svg {
+  position: absolute;
+  top: -0.85em;
+  left: -0.85em;
+  width: 1.9em;
+  fill: var(--pp-green-2);
+  stroke: var(--ink);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+path {
+  fill: none;
+  stroke-width: 6;
+}
