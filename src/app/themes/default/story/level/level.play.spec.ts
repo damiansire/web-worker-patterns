@@ -394,6 +394,22 @@ describe('LevelPlay', () => {
     expect(play.before()?.text).toBe('Golpeá la puerta.');
   });
 
+  it('empezar a tocar es la misma respuesta que el botón, y ese toque main lo contesta', async () => {
+    const { play, go } = playWith((p) => p.touch(performance.now() - 300));
+    let answer = '';
+    void play.ask({ ...AGAIN, byTouch: true }).then((id) => (answer = id));
+    play.touch(performance.now());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(answer).toBe(AGAIN.id);
+    play.touch(performance.now());
+    const { taps, early } = await go();
+    expect([early, taps.length]).toEqual([2, 1]);
+    // With any other question, touching him is just touching him.
+    void play.ask(AGAIN);
+    play.touch(performance.now());
+    expect(play.choices()).toHaveLength(1);
+  });
+
   it('main te espera cuando pregunta y mientras el worker trabaja; después de la última línea, no', async () => {
     const { play, waits } = playWith();
     play.show('main', '¿Quién la hace?');

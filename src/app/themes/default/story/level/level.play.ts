@@ -49,6 +49,8 @@ export interface Choice {
   star?: boolean;
   /** What main says if it is the only thing to do and it takes long. */
   nudges?: Nudges;
+  /** Touching main, or the button of the page, is this same answer: the finger is already there. */
+  byTouch?: boolean;
 }
 
 export const AGAIN: Choice = { id: 'again', label: 'Otra vez', icon: 'again' };
@@ -109,6 +111,8 @@ export interface MainWork {
   to: number;
   /** What was touched meanwhile. */
   taps: Tap[];
+  /** How many touches came too soon, with the box still on its way: those he did answer. */
+  early: number;
   music: Music;
 }
 
@@ -185,6 +189,8 @@ export class LevelPlay {
   /** Main has the box: touches wait. */
   private taken = false;
   private waiting: Tap[] = [];
+  /** The touches he answered since the last thing that was asked. */
+  private answered = 0;
   /** He has it in pieces: he gets to them in between. */
   private slicing = false;
   private pausedAt = 0;
@@ -289,6 +295,7 @@ export class LevelPlay {
     if (!answer || !this.choices().some((c) => c.id === id)) return;
     this.resume();
     this.answer = null;
+    this.answered = 0;
     this.choices.set([]);
     answer(id);
   }
@@ -410,6 +417,7 @@ export class LevelPlay {
     // From here on nobody answers. Until now he could, and he did.
     this.taken = true;
     this.waiting = [];
+    const early = this.answered;
     await this.wait(0); // on pause the page doesn't get stuck
     this.begin();
     this.takes('main');
@@ -439,7 +447,7 @@ export class LevelPlay {
     if (!this.rounds().at(-1)?.ticks) {
       this.add({ start: Math.min(from, ...taps.map((tap) => tap.at)) - LEAD_MS });
     }
-    return { from, to, ms: to - from, taps, music: music() };
+    return { from, to, ms: to - from, taps, early, music: music() };
   }
 
   /** Main does what is in the box, in one go. He paints each strip: it can't be seen until later. */
@@ -733,6 +741,9 @@ export class LevelPlay {
       this.waiting.push(tap);
       return;
     }
+    const same = this.choices().find((choice) => choice.byTouch);
+    if (same) this.choose(same.id);
+    this.answered++;
     if (!this.rounds().length) this.open();
     const { jobs, taps, ticks } = this.rounds()[this.rounds().length - 1];
     // Once the box is done the round is over, and what it left on the screen is being told.
