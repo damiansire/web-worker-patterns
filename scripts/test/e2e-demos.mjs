@@ -22,6 +22,7 @@
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
 //   --  en un teléfono bajo, "tu página" tapaba los botones de tres niveles y se quedaba con el toque
 //   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
+//   --  con la conexión lenta, la primera visita pasaba segundos en blanco
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
 //   12  un solo worker sumaba y nadie pisaba a nadie: ahora son dos sobre la misma memoria
@@ -245,6 +246,33 @@ await check(
     return `${lessons} lecciones en ${windows.length} tamaños`;
   },
   { viewport: PHONES[0] },
+);
+
+await check(
+  'app · mientras baja, se ve el nombre del juego; cuando hay una pantalla, se va',
+  async (page) => {
+    // Every piece of the game takes a while: first the frame, then the home, then what it needs.
+    await page.route(/\/chunk-[^/]+\.js$/, async (route) => {
+      await new Promise((later) => setTimeout(later, 500));
+      await route.continue();
+    });
+    await page.goto(site.url(), { waitUntil: 'load', timeout: 60_000 });
+    const name = page.locator('.boot');
+    let looks = 0;
+    while (!(await page.locator('main h1').count())) {
+      assert(looks < 200, 'la portada no llegó nunca');
+      // One look for both: between two, the home could arrive.
+      const blank = await page.evaluate(
+        () => !document.querySelector('main h1') && !document.querySelector('.boot'),
+      );
+      assert(!blank, 'la pantalla quedó en blanco antes de la portada');
+      looks += 1;
+      await page.waitForTimeout(50);
+    }
+    assert(looks > 5, 'la portada llegó enseguida: el caso no probó nada');
+    await name.waitFor({ state: 'detached', timeout: 2_000 });
+  },
+  SIN_SERVICE_WORKER,
 );
 
 await check('portada · la página se traba de verdad, y sólo si tirás de la soga', async (page) => {
@@ -1104,7 +1132,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 35;
+const EXPECTED_CHECKS = 36;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

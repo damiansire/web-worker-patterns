@@ -67,3 +67,16 @@ body {
   color: var(--ink);
   font-family: var(--font-body);
 }
+
+/* The name of the game, while its code is on its way. */
+.boot {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  font-size: var(--fs-title);
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+}
