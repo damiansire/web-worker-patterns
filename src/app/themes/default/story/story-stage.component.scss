@@ -58,6 +58,18 @@
     transform: scale(1.7) rotate(-20deg);
   }
 }
+/* The level is over: they jump too, one after the other. */
+.lv-stars.is-cheering default-level-star svg {
+  animation: lv-star-hop 0.55s calc(var(--i) * 0.13s) 2 ease-in-out;
+}
+@keyframes lv-star-hop {
+  35% {
+    transform: translateY(-26%) rotate(-14deg) scale(1.2);
+  }
+  70% {
+    transform: translateY(0) rotate(6deg) scale(0.96);
+  }
+}
 /* With the signs up, they are one more: an edge and a hard shadow, and peach if main tells of them. */
 .lv.is-asking .lv-stars {
   border: 2px solid var(--ink);

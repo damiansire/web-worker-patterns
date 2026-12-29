@@ -6,8 +6,9 @@ import { AGAIN, Choice, Job, LevelPlay, MainWork, WorkerWork } from './level.pla
 
 /**
  * What the levels have in common: it happens to you, you see the way out, and then another box
- * comes and you decide. When it is over main says where the code of what happened is, for whoever
- * wants it. The talk goes on by itself: on the way it only waits for you to let the box go.
+ * comes and you decide. When it is over everybody is happy, and main says where the code of what
+ * happened is, for whoever wants it. The talk goes on by itself: on the way it only waits for you to
+ * let the box go.
  */
 export interface LevelScript {
   /** The photo that is on the page before anything happens, also for whoever comes back. */
@@ -75,6 +76,8 @@ export async function playLevel(
   if (level.page) play.lay(level.page);
   const known = way === 'missing' && play.has('fixed');
   let chose = known && play.has('knows');
+  /** Whoever comes back with nothing missing finds it as it was left: there is nothing to win. */
+  const back = chose && play.has('saw');
   if (known && play.has('saw')) level.known?.(play);
   if (!known) {
     await level.opening?.(play);
@@ -94,6 +97,7 @@ export async function playLevel(
   const mark = level.mark();
   if (mark !== null) play.leaveMark(mark);
   play.mood('won');
+  if (!back) play.cheer();
   await play.goodbye(level.goodbye, level.encore.label, level.code);
 }
 

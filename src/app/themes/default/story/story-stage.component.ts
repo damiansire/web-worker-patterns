@@ -27,6 +27,7 @@ import { AskButton } from './ask-button.component';
 import { LevelBars } from './level/level-bars.component';
 import { LevelCode } from './level/level-code.component';
 import { LevelCompositor } from './level/level-compositor.component';
+import { CONFETTI_MS, LevelConfetti } from './level/level-confetti.component';
 import { LevelFace } from './level/level-face.component';
 import { whoActs } from './level/level.light';
 import { LevelPage } from './level/level-page.component';
@@ -98,6 +99,7 @@ const NAMES = 3;
     LevelBars,
     LevelCode,
     LevelCompositor,
+    LevelConfetti,
     LevelFace,
     LevelPage,
     LevelStar,
@@ -120,6 +122,7 @@ const NAMES = 3;
         <button
           type="button"
           class="lv-stars"
+          [class.is-cheering]="cheering()"
           [attr.aria-label]="'Tenés ' + starCount() + ' de 3 estrellas. Ver cómo se ganan'"
           [attr.aria-pressed]="asking() && asked() === 'stars'"
           (click)="askStars($event)"
@@ -128,6 +131,7 @@ const NAMES = 3;
             <default-level-star
               [on]="star.earned && !flying().has(star.id)"
               [class.is-new]="landed().has(star.id)"
+              [style.--i]="$index"
             />
           }
         </button>
@@ -260,6 +264,9 @@ const NAMES = 3;
               <div #drawing class="jh-scene" aria-hidden="true"></div>
             </div>
           </div>
+          @if (cheering()) {
+            <default-level-confetti />
+          }
           @if (scene() === 'fan') {
             <default-level-compositor
               class="lv-compositor"
@@ -444,6 +451,7 @@ export class StoryStageComponent {
   private readonly codeEl = viewChild.required<ElementRef<HTMLElement>>('codeButton');
   private readonly sideEl = viewChild<ElementRef<HTMLElement>>('side');
   private readonly page = viewChild.required(LevelPage);
+  private readonly compositor = viewChild(LevelCompositor);
   private readonly askButton = viewChild(AskButton);
   private readonly starEls = viewChildren(LevelStar, { read: ElementRef<HTMLElement> });
 
@@ -533,6 +541,8 @@ export class StoryStageComponent {
   /** On their way to the title, and just arrived. */
   protected readonly flying = signal<ReadonlySet<StarId>>(new Set());
   protected readonly landed = signal<ReadonlySet<StarId>>(new Set());
+  /** The level has just been won. */
+  protected readonly cheering = signal(false);
   protected readonly stars = computed(() =>
     (this.progress.starsOf(this.level()) ?? []).map((star) => ({
       ...star,
@@ -627,6 +637,11 @@ export class StoryStageComponent {
       if (!this.play()?.paused()) untracked(() => this.away.set(false));
     });
     effect(() => this.hush());
+    effect((onCleanup) => {
+      if (!this.cheering()) return;
+      const timer = setTimeout(() => this.cheering.set(false), CONFETTI_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     // Main shows where the code is until somebody opens it. Asked about something else, he tells that.
     effect(() => {
       const shows = this.codeIsNew() && !this.asking();
@@ -662,6 +677,7 @@ export class StoryStageComponent {
     this.play()?.end();
     this.word.set(null);
     this.asking.set(false);
+    this.cheering.set(false);
     this.codeIsNew.set(false);
     this.showCode(false); // nothing at the side while it is played
     scene.pause(false);
@@ -681,6 +697,7 @@ export class StoryStageComponent {
       musicCuts: () => this.audio?.cuts() ?? null,
       iceBreaks: () => this.audio?.cue({ kind: 'ice' }),
       hatchOpens: () => this.audio?.cue({ kind: 'hatch' }),
+      cheer: () => this.cheer(),
       codeIsOpen: () => this.code(),
       pointAtCode: () => this.codeIsNew.set(true),
       last,
@@ -830,6 +847,14 @@ export class StoryStageComponent {
     // Read first: the effect has to depend on them although there is no audio yet.
     const quiet = !!this.play()?.paused() || this.hidden();
     this.audio?.hold(quiet);
+  }
+
+  /** It was won: everybody jumps, the stars of the title too, and for a moment it rains paper. */
+  private cheer(): void {
+    this.stage?.celebrate('all');
+    if (this.calm) return;
+    this.compositor()?.hop();
+    this.cheering.set(true);
   }
 
   /** Saves the star. It is born where it was won, and flies to its place in the title. */

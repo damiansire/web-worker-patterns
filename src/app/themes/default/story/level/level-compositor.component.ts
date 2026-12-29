@@ -112,8 +112,8 @@ export class LevelCompositor {
   protected readonly visor = COMPOSITOR_VISOR;
   private readonly him = viewChild.required<ElementRef<HTMLElement>>('him');
 
-  /** Touched, he jumps a little. Just for fun: there is nothing to miss with the keyboard. */
-  protected hop(): void {
+  /** Touched, or happy, he jumps a little. Just for fun: there is nothing to miss with the keyboard. */
+  hop(): void {
     this.him().nativeElement.animate({ translate: ['0 0', '0 -7%', '0 0'] }, 300);
   }
 }
