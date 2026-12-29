@@ -9,7 +9,7 @@ import type { WorkerLike } from './worker-like.js';
  *
  * El pool es un scheduler del lado del consumidor (el worker no sabe que esta
  * en un pool: solo computa). No depende de Angular ni de ningun otro
- * framework: solo de `WorkerLike` y de `setTimeout`/`setInterval` globales.
+ * framework: solo de `WorkerLike` y del `setTimeout` global.
  */
 export interface WorkerPoolTask<TPayload = unknown> {
   id: number;

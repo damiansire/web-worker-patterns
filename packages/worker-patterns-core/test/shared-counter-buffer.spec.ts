@@ -136,8 +136,8 @@ describe('SharedCounterBuffer (con worker real, camino no-simulado)', () => {
 
       vi.advanceTimersByTime(200);
 
-      // El lector leyó (Atomics.load) de la MISMA memoria que el worker escribió,
-      // sin un solo postMessage de vuelta: esa es la tesis del ejemplo 12.
+      // The reader read (Atomics.load) the SAME memory the worker wrote, without a
+      // single postMessage back: that is the point of this class.
       expect(finishedAt).toBe(5);
       expect(Math.max(...values)).toBe(5);
       expect(worker.terminated).toBe(true); // al llegar al target se termina el worker

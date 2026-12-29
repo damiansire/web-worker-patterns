@@ -2,20 +2,21 @@ import type { WorkerLike } from './worker-like.js';
 import { readShared, reachedTarget } from './shared-counter.logic.js';
 
 /**
- * Wrapper agnostico de framework alrededor de un contador en `SharedArrayBuffer`
- * (ejemplo 12 de web-worker-patterns). Encapsula:
+ * Framework-agnostic wrapper around a counter in a `SharedArrayBuffer`. It was
+ * example 12 of web-worker-patterns until December 2026: that lesson is now two
+ * painters on one wall, and its code lives in the app. It takes care of:
  *
- *  - la deteccion de soporte real (no alcanza con `typeof SharedArrayBuffer`: el
- *    gate fiable es `crossOriginIsolated`, que solo es true si el documento/proceso
- *    sirvio COOP/COEP),
- *  - la creacion del `SharedArrayBuffer` y el arranque del productor (un
- *    `WorkerLike`) via `postMessage`,
- *  - un fallback SIMULADO (buffer local que sube por timer) cuando no hay
- *    aislamiento cross-origin, para poder seguir mostrando el concepto,
- *  - el polling del lado lector (Atomics.load, sin recibir mensajes).
+ *  - whether memory can really be shared (`typeof SharedArrayBuffer` is not enough:
+ *    what can be trusted is `crossOriginIsolated`, true only if the document was
+ *    served with COOP/COEP),
+ *  - making the `SharedArrayBuffer` and starting the producer (a `WorkerLike`) with
+ *    `postMessage`,
+ *  - a SIMULATED fallback (a local buffer that a timer takes up) when there is no
+ *    cross-origin isolation, to go on showing the idea,
+ *  - the polling of the reader (Atomics.load, with no messages).
  *
- * Sin ningun import de Angular ni de ningun otro framework: consume `setInterval`
- * global y el contrato `WorkerLike`, nada mas.
+ * It imports nothing from Angular nor from any other framework: just the global
+ * `setInterval` and the `WorkerLike` contract.
  */
 export interface SharedCounterOptions {
   /** A cuanto tiene que llegar el contador para considerarse terminado. */

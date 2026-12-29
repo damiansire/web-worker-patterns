@@ -1,7 +1,7 @@
 /**
- * Mini-RPC tipado sobre `postMessage` (patrón comlink, destilado en la skill
- * off-main-thread). En vez de un `switch (msg.type)` a mano, `wrap<T>()` devuelve
- * un Proxy donde llamar al worker SE SIENTE local:
+ * Mini-RPC tipado sobre `postMessage` (patrón comlink). En vez de un
+ * `switch (msg.type)` a mano, `wrap<T>()` devuelve un Proxy donde llamar al worker
+ * SE SIENTE local:
  *
  *   // worker
  *   expose({ add: (a, b) => a + b }, self);

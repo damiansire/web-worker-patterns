@@ -15,4 +15,4 @@ buffer.start(
   },
 );
 output.value = String(buffer.value); // valor actual
-buffer.stop(); // frena timers y termina el worker
+buffer.stop(); // frena timers, termina el worker y deja value en 0

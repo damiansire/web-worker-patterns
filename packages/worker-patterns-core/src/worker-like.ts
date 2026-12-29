@@ -1,10 +1,8 @@
 /**
- * Contrato minimo de un Worker, agnostico de entorno (DOM `Worker`, un mock de
- * test, o cualquier implementacion que hable el mismo protocolo).
- *
- * Fuente canonica: nacio en `web-worker-patterns` (core/domain/workers/worker-like.ts)
- * para no duplicar 14 copias divergentes del mismo contrato entre servicios Angular.
- * Esta version es la misma interfaz, sin ninguna dependencia de framework.
+ * The least that is asked of a Worker, wherever it comes from: the one of the DOM,
+ * a mock in a test, or anything that speaks the same protocol. This is its only
+ * definition: the app of this repo re-exports it from
+ * `core/domain/workers/worker-like.ts`.
  */
 export interface WorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void;
