@@ -296,7 +296,7 @@
   .has-two {
     grid-template:
       'sky sky sky sky' 0.8fr 'photo photo2 list total' 1fr 'photo photo2 list act' 1fr
-      / 1fr 1fr 1.15fr 1fr;
+      / 0.9fr 0.9fr 1.3fr 1fr;
   }
   .has-two:not(:has(.list)) {
     grid-template: 'sky sky sky' 0.8fr 'photo photo2 total' 1fr 'photo photo2 act' 1fr / 1fr 1fr 1fr;
@@ -355,7 +355,7 @@
   bottom: 18%;
   width: 5.4em;
   overflow: visible;
-  visibility: hidden;
+  animation: fly 1.9s cubic-bezier(0.4, 0.1, 0.5, 1) both;
 
   path {
     fill: #fffdf8;
@@ -367,10 +367,6 @@
     stroke-linecap: round;
     stroke-dasharray: 10 9;
   }
-}
-.is-flying .plane {
-  visibility: visible;
-  animation: fly 1.9s cubic-bezier(0.4, 0.1, 0.5, 1) both;
 }
 @keyframes fly {
   from {
@@ -387,7 +383,7 @@
   .go.is-ready {
     animation: none;
   }
-  .is-flying .plane {
+  .plane {
     animation: none;
     transform: translate(38cqw, -40cqh) rotate(-12deg);
   }

@@ -13,8 +13,8 @@ import type { Job, Slot } from './six.deal';
 import type { Sky, Star } from './six.stars';
 import type { PageDesk } from './six.works';
 
-/** The list before anybody sorts it. */
-const MESSY = ['Zárate', 'Acosta', 'Méndez'];
+/** The list before anybody sorts it: the same three that come first once it is sorted. */
+const MESSY = ['Benítez', 'Acosta', 'Álvarez'];
 
 /**
  * "Tu página", the one being built in "Seis cajas": every box fills one of its holes. It is a
@@ -24,7 +24,7 @@ const MESSY = ['Zárate', 'Acosta', 'Méndez'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-six-page',
   template: `
-    <div class="pg" [class.pp-iced]="iced()" [class.is-flying]="flying()">
+    <div class="pg" [class.pp-iced]="iced()">
       <p class="top"><i></i><i></i><i></i><b>tu página</b></p>
       <div class="body" [class.has-two]="photos().length > 1">
         <div
@@ -93,12 +93,15 @@ const MESSY = ['Zárate', 'Acosta', 'Méndez'];
           </button>
         </div>
       </div>
-      <svg class="plane" viewBox="-30 -20 60 40" aria-hidden="true">
-        <path class="trail" d="M-30 6H-110M-26 -2H-84" />
-        <path
-          d="M-24 -8L-16 2H-2L-12 16H-4L10 2H20Q28 0 28 -4Q28 -8 20 -8H8L-2 -18H-8L-4 -8H-16L-20 -14H-26Z"
-        />
-      </svg>
+      <!-- Each flight is another plane: the button can be pressed again. -->
+      @for (flight of flights() ? [flights()] : []; track flight) {
+        <svg class="plane" viewBox="-30 -20 60 40" aria-hidden="true">
+          <path class="trail" d="M-30 6H-110M-26 -2H-84" />
+          <path
+            d="M-24 -8L-16 2H-2L-12 16H-4L10 2H20Q28 0 28 -4Q28 -8 20 -8H8L-2 -18H-8L-4 -8H-16L-20 -14H-26Z"
+          />
+        </svg>
+      }
     </div>
   `,
   styleUrl: './six-page.component.scss',
@@ -113,7 +116,8 @@ export class SixPageComponent implements PageDesk {
   readonly iced = input(false);
   /** Everything is in its place: the button can be pressed. */
   readonly ready = input(false);
-  readonly flying = input(false);
+  /** How many times the plane went by. */
+  readonly flights = input(0);
   readonly pressed = output();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

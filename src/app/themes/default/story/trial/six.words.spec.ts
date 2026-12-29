@@ -1,4 +1,4 @@
-import { dealFor, Given, Job, Place, PLACES } from './six.deal';
+import { dealFor, fateOf, Given, Job, Place, PLACES } from './six.deal';
 import * as words from './six.words';
 
 const round = dealFor(1);
@@ -15,6 +15,7 @@ const everything = [
   words.NEXT_ROUND,
   words.BUSY_NOTE,
   words.WAIT_FOR_IT,
+  words.NOT_YET,
   words.READY,
   words.THE_RULE,
   words.WORKER_BROKE,
@@ -30,7 +31,9 @@ const everything = [
   words.afterTrip(sum, 5, trip),
   words.afterTrip(sum, 5, { ...trip, queued: true, totalMs: 1430 }),
   words.afterTrip(again, 0, trip),
-  ...Object.values(words.COMES_BACK).map((back) => back.text),
+  ...round.flatMap((job) =>
+    PLACES.flatMap((place) => words.comesBackFor(job, fateOf(job, place))?.text ?? []),
+  ),
   words.closing({ well: 6, of: 6, stuckMs: 0 }),
   words.closing({ well: 4, of: 6, stuckMs: 1700 }),
   words.closing({ well: 4, of: 6, stuckMs: 0 }),
@@ -66,6 +69,18 @@ describe('what is said in "Seis cajas"', () => {
     );
     expect(words.lesson(given(stars, 'main', 1712))).toContain('en pedazos');
     expect(words.lesson(given(again, 'main', 1712))).toContain('ya estaba hecha');
+  });
+
+  it('nobody is told to do what they ended up doing, however slow their device is', () => {
+    const late: Given = { job: stars, places: ['worker', 'scissors'], stuckMs: 310 };
+    expect(words.lesson(late)).toBe(words.lesson(given(stars, 'scissors')));
+    expect(words.lesson(given(stars, 'scissors', 310))).not.toContain('trabaron');
+    expect(words.lesson({ ...late, places: ['scissors', 'main'] })).toContain('trabaron');
+  });
+
+  it('what the worker says when he can not does not send the big one whole to main', () => {
+    expect(words.comesBackFor(stars, 'no-page')?.text).toContain('de a poco');
+    expect(words.comesBackFor(button, 'no-page')?.text).toBe('No veo la página. Eso es de main.');
   });
 
   it('whoever cut the photo is not told to give it to the worker', () => {
