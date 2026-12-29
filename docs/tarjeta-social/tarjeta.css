@@ -1,6 +1,7 @@
-/* Only to capture the social card (see capturar.mjs). In a thumbnail 500 px wide, the bar at the
-   top, what main says and who it is for are noise: what stays is the title, the button, main and the
-   box that hangs, with its sign. The title goes bigger than on screen so that it can be read. */
+/* Only to capture the social card (see capturar.mjs). In a thumbnail 500 px wide, the bar at the top,
+   the small door and what main says are noise: what stays is the title, what it is about, the button,
+   main and the box that hangs, with its sign. The letters go bigger than on screen so that they can
+   be read. */
 .sh {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr) !important;
 }
@@ -9,8 +10,8 @@
 .sh-scrim,
 .hm-top,
 .hm-list,
-.hm-talk,
-.hm-for {
+.hm-door,
+.hm-talk {
   display: none !important;
 }
 .sh-main {
@@ -21,19 +22,27 @@
   grid-template-rows: 100% !important;
 }
 .hm-left {
-  inset: 0 auto 0 0 !important;
+  bottom: 0 !important;
+  left: 36px !important;
   align-content: center !important;
-  padding-left: 40px !important;
+  width: 696px !important;
 }
-.hm-card {
-  gap: 26px !important;
-  padding: 26px 34px 34px !important;
+.hm .hm-card {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 20px !important;
+  padding: 24px 36px 36px !important;
 }
 .hm-title {
-  font-size: 76px !important;
+  font-size: 98px !important;
+  line-height: 0.98 !important;
+  white-space: normal !important;
 }
-.hm a.hm-play {
-  min-height: 66px !important;
-  padding-inline: 32px !important;
-  font-size: 26px !important;
+.hm-about {
+  font-size: 30px !important;
+}
+.hm .hm-card a.hm-play {
+  justify-self: start;
+  min-height: 82px !important;
+  margin-top: 6px;
+  font-size: 42px !important;
 }
