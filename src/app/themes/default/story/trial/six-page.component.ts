@@ -83,6 +83,7 @@ const MESSY = ['Benítez', 'Acosta', 'Álvarez'];
           [class.is-filled]="filled().has('button')"
         >
           <button
+            #go
             type="button"
             class="go"
             [class.is-painted]="filled().has('button')"
@@ -124,6 +125,7 @@ export class SixPageComponent implements PageDesk {
   private readonly skyEl = viewChild.required<ElementRef<HTMLElement>>('sky');
   private readonly titleEl = viewChild.required<ElementRef<HTMLElement>>('title');
   private readonly starsEl = viewChild.required<ElementRef<HTMLElement>>('stars');
+  private readonly goEl = viewChild.required<ElementRef<HTMLElement>>('go');
 
   private readonly slots = computed(() => new Set(this.jobs().map((job) => job.slot)));
   protected readonly photos = computed(() =>
@@ -198,5 +200,9 @@ export class SixPageComponent implements PageDesk {
 
   rect(): DOMRect {
     return this.host.getBoundingClientRect();
+  }
+
+  focusButton(): void {
+    this.goEl().nativeElement.focus({ preventScroll: true });
   }
 }

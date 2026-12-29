@@ -1,6 +1,14 @@
 import { bestFor, comesBack, fateOf, Job, Place, PLACES, wellPlaced } from './six.deal';
 import { Phase, SixBook, SixHands, SixPlay, SixScene } from './six.play';
-import { FIRST_LINE, NEXT_ROUND, NOT_YET, SHOW_ME, THE_RULE, WAIT_FOR_IT } from './six.words';
+import {
+  FIRST_LINE,
+  NEXT_ROUND,
+  NOT_YET,
+  READY,
+  SHOW_ME,
+  THE_RULE,
+  WAIT_FOR_IT,
+} from './six.words';
 
 const after = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -26,6 +34,7 @@ function rehearse({ workMs = 1600, breaks = false } = {}) {
     bin: seen('bin', 500),
     refuse: seen('refuse', 700),
     land: seen('land', 400),
+    yourTurn: vi.fn(),
     cheer: vi.fn(),
     dress: vi.fn(),
   } satisfies SixScene;
@@ -68,12 +77,20 @@ function rehearse({ workMs = 1600, breaks = false } = {}) {
   } satisfies SixBook;
   const play = new SixPlay(scene, hands, book, () => 0.37);
 
-  /** Plays the whole round: `answer` says where each box goes, and how many tries it had. */
-  const playRound = async (answer: (job: Job, tries: number) => Place, round = 1) => {
+  /**
+   * Plays the whole round: `answer` says where each box goes, and how many tries it had. At the end
+   * the button of the page is pressed, unless `until` says to stop before.
+   */
+  const playRound = async (
+    answer: (job: Job, tries: number) => Place,
+    round = 1,
+    until: Phase = 'over',
+  ) => {
     const tries = new Map<number, number>();
     void play.start(round);
-    for (let i = 0; i < 400 && play.phase() !== 'over'; i++) {
+    for (let i = 0; i < 400 && play.phase() !== until; i++) {
       await vi.advanceTimersByTimeAsync(200);
+      if (play.phase() === 'ready' && until !== 'ready') play.press();
       const job = play.job();
       if (play.phase() !== 'choose' || !job) continue;
       const tried = tries.get(job.id) ?? 0;
@@ -231,34 +248,9 @@ describe('a round of "Seis cajas"', () => {
     play.stop();
   });
 
-  it('nobody has to press the button to see how it went', async () => {
-    const { play, scene, playRound } = rehearse();
-    const phases = new Set<Phase>();
-    await playRound((job) => {
-      phases.add(play.phase());
-      return bestFor(job)[0];
-    });
-    expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(1, true);
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(play.line()?.text).toBe(THE_RULE);
-  });
-
-  it('under the list of levels the party waits, and so does what main says', async () => {
-    const { play, scene } = rehearse();
-    void play.start();
-    for (let i = 0; i < 400 && play.phase() !== 'ready'; i++) {
-      await vi.advanceTimersByTimeAsync(200);
-      const job = play.job();
-      if (play.phase() === 'choose' && job) play.give(bestFor(job)[0]);
-    }
-    play.pause();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(play.phase()).toBe('ready');
-    expect(scene.cheer).not.toHaveBeenCalled();
-    play.resume(true);
-    await vi.advanceTimersByTimeAsync(11_000);
-    expect(scene.cheer).toHaveBeenCalledOnce();
-    expect(play.phase()).toBe('over');
+  it('under the list of levels, what main says waits', async () => {
+    const { play, playRound } = rehearse();
+    await playRound((job) => bestFor(job)[0]);
     const { text } = play.line()!;
     play.pause();
     await vi.advanceTimersByTimeAsync(60_000);
@@ -266,6 +258,37 @@ describe('a round of "Seis cajas"', () => {
     play.resume(true);
     await vi.advanceTimersByTimeAsync(20_000);
     expect(play.line()?.text).toBe(THE_RULE);
+  });
+
+  it('the prize waits for whoever won it: nobody presses the button for them', async () => {
+    const { play, scene, playRound } = rehearse();
+    await playRound((job) => bestFor(job)[0], 1, 'ready');
+    expect(scene.yourTurn).toHaveBeenLastCalledWith(true);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(play.phase()).toBe('ready');
+    expect(play.line()?.text).toBe(READY);
+    expect(scene.cheer).not.toHaveBeenCalled();
+
+    play.press();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(scene.yourTurn).toHaveBeenLastCalledWith(false);
+    expect(scene.cheer).toHaveBeenCalledExactlyOnceWith(1, true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(play.phase()).toBe('over');
+    expect(play.line()?.text).toBe(THE_RULE);
+  });
+
+  it('pressed too soon, main says what is missing; with the box in his arms, he can’t', async () => {
+    const { play } = rehearse();
+    void play.start(2); // here the button looks ready from the start
+    await vi.advanceTimersByTimeAsync(500);
+    play.press();
+    expect(play.line()).toMatchObject({ who: 'main', text: NOT_YET });
+    play.give('main');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(play.stuck()).toBe(true);
+    play.press();
+    expect(play.line()).toBeNull();
   });
 
   it('with none in its place there is no party, and main tells what to do next time', async () => {

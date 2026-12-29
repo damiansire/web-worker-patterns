@@ -92,7 +92,7 @@ export class SixStage implements SixScene {
   mount(parts: StageParts, calm: boolean, view: View): void {
     this.parts = parts;
     this.calm = calm;
-    this.main = createScene(parts.mainRoom, calm, { juggles: false });
+    this.main = createScene(parts.mainRoom, calm, { juggles: false, talksAbove: true });
     this.main.onCue((cue) => this.cues?.(cue));
     this.arrange(view);
     gsap.ticker.add(this.tick);
@@ -716,6 +716,11 @@ export class SixStage implements SixScene {
         .to(g, { y: Math.min(from.y, to.y) - 46, scale: 1, duration: 0.23, ease: 'power1.out' }, 0)
         .to(g, { y: to.y, scale: 0.6, duration: 0.23, ease: 'power1.in' }, 0.23);
     });
+  }
+
+  yourTurn(on: boolean): void {
+    if (on) this.main.listen('ear', this.holeOf('button'));
+    else this.main.listen(null);
   }
 
   /** Whoever has something else to do at the party. */

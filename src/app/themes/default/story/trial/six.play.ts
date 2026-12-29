@@ -39,8 +39,10 @@ export interface SixScene {
   refuse(job: Job, place: Place): Promise<void>;
   /** The answer gets to the page. */
   land(job: Job): Promise<void>;
+  /** The page is ready: main waits for the player to try it. */
+  yourTurn(on: boolean): void;
   /**
-   * The page is ready. How many went well, from 0 to 1: that is how big the party is. Main `jumps`
+   * Somebody did. How many boxes went well, from 0 to 1: that is how big the party is. Main `jumps`
    * only if he is not saying anything: his words are right over his crown.
    */
   cheer(share: number, jumps: boolean): void;
@@ -76,10 +78,10 @@ export type Phase =
   | 'waiting'
   /** The page is ready to be tried. */
   | 'ready'
+  /** Somebody tried it, and it works. */
+  | 'party'
   | 'over';
 
-/** Nobody has to press the button to see how it went. */
-const PRESS_MS = 9000;
 /** The party, before the numbers. */
 const PARTY_MS = 1700;
 
@@ -100,7 +102,7 @@ export class SixPlay {
   readonly score = computed(() => scoreOf(this.given()));
   /** The best one before this round. */
   readonly best = signal<Round | null>(null);
-  /** Nobody can see it: what main says waits, and so does the party that comes by itself. */
+  /** Nobody can see it: what main says waits, and so do the numbers after the party. */
   readonly paused = signal(false);
 
   private pace = createPace();
@@ -146,6 +148,7 @@ export class SixPlay {
     switch (this.phase()) {
       case 'ready':
         return this.pressed?.();
+      case 'party':
       case 'over':
         return this.cheer();
       case 'waiting':
@@ -222,11 +225,12 @@ export class SixPlay {
     this.job.set(null);
     this.phase.set('ready');
     this.say(words.READY);
-    await Promise.race([
-      new Promise<void>((done) => (this.pressed = done)),
-      this.pace.wait(PRESS_MS),
-    ]);
+    this.scene.yourTurn(true);
+    // It is the prize, and it is the player's: nobody presses it for them.
+    await new Promise<void>((done) => (this.pressed = done));
     if (gone()) return;
+    this.phase.set('party');
+    this.scene.yourTurn(false);
     this.line.set(null);
     this.cheer();
     this.best.set(this.book.leaveRound(this.score()));
