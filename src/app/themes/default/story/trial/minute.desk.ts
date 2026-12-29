@@ -93,5 +93,10 @@ export function donePage(page: PageView, card: NewCard): PageView {
   }
 }
 
+/** What fits in the field of the smallest page. */
+const FIELD = 16;
+/** As any field, with more than what fits it shows the end. */
+export const lastTyped = (typed: string): string => [...typed].slice(-FIELD).join('');
+
 /** After how many taps on the huge one does the visitor touch again, for the time number `n`. */
 export const tapsBefore = (n: number): number => 1 + Math.floor(n * 2.5);

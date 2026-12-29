@@ -18,7 +18,8 @@ import { ThemeService } from '../../../../theming/theme.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
 import { MinuteCardComponent } from './minute-card.component';
 import { MinutePageComponent, PageTouch } from './minute-page.component';
-import { Card } from './minute.desk';
+import { Card, Part, PHOTOS } from './minute.desk';
+import type { At } from './minute.layout';
 import { MinutePlay } from './minute.play';
 import { MinuteStage } from './minute.stage';
 import { GIVE_IT_TO_ME, labelOf } from './minute.words';
@@ -45,7 +46,10 @@ const IDLE_MS = 2600;
   encapsulation: ViewEncapsulation.None,
   selector: 'default-minute',
   imports: [MinuteCardComponent, MinutePageComponent, RouterLink],
-  host: { '(document:visibilitychange)': 'hush()' },
+  host: {
+    '(document:keydown)': 'type($event)',
+    '(document:visibilitychange)': 'hush()',
+  },
   template: `
     <article
       class="min"
@@ -270,12 +274,32 @@ export class MinuteComponent {
   protected touchPage({ part, event }: PageTouch): void {
     const { left, top } = this.stageEl().nativeElement.getBoundingClientRect();
     // From the keyboard there is no point: it comes out of the middle of what was pressed.
-    const middle = this.page().rectOf(part);
     const from = event.detail
       ? { x: event.clientX - left, y: event.clientY - top }
-      : { x: middle.x + middle.width / 2 - left, y: middle.y + middle.height / 2 - top };
+      : this.middleOf(part);
     if (part === 'photo') this.play.press(from);
     else this.play.touch({ kind: part === 'heart' ? 'heart' : 'poke' }, from);
+  }
+
+  private middleOf(part: Part | null): At {
+    const { left, top } = this.stageEl().nativeElement.getBoundingClientRect();
+    const { x, y, width, height } = this.page().rectOf(part);
+    return { x: x + width / 2 - left, y: y + height / 2 - top };
+  }
+
+  /** There is a field on the page, with its cursor: whatever is typed goes there, as any touch. */
+  protected type(event: KeyboardEvent): void {
+    const { key, target, repeat, ctrlKey, metaKey, altKey } = event;
+    // With the list of levels over the screen, no key is for what is under it.
+    if (this.stageEl().nativeElement.closest('[inert]')) return;
+    if (key === 'Enter' || (key === ' ' && !repeat)) {
+      // On a button of the page it is a touch, and main also has to know when it was made.
+      if ((target as Element).closest('.min-page')) this.works.noteTouch(event);
+      return;
+    }
+    if (key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey) return;
+    this.works.noteTouch(event);
+    this.play.touch({ kind: 'key', label: key, letters: key }, this.middleOf('field'));
   }
 
   protected again(): void {
@@ -289,8 +313,12 @@ export class MinuteComponent {
       if (document.activeElement !== document.body && stage.contains(document.activeElement)) {
         return;
       }
+      // Main has the photo: what he asks for now is to touch the page.
+      const { asked, fixed } = this.play.page();
+      const his = this.play.withMain() && (asked || fixed === PHOTOS.length);
       const next =
-        this.goEl()?.nativeElement ?? stage.querySelector<HTMLElement>('.min-box, .min-card');
+        this.goEl()?.nativeElement ??
+        stage.querySelector<HTMLElement>(his ? '.min-heart' : '.min-box, .min-card');
       next?.focus();
     });
   }
