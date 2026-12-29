@@ -5,4 +5,9 @@ with multi-package repos, or single-package repos to help you version and publis
 find the full documentation for it [in our repository](https://github.com/changesets/changesets).
 
 We have a quick list of common questions to get you started engaging with this project in
-[our documentation](https://github.com/changesets/changesets/blob/main/docs/common-questions.md).
+[our documentation](https://changesets.dev/faq).
+
+In this repo the only package with versions is `@worker-patterns/core` (`packages/worker-patterns-core`);
+the app is private. When whoever uses the package would notice a change in it, run `npm run changeset`
+and commit the file it writes: `.github/workflows/release.yml` takes it from there. Nothing has been
+published yet, and what it takes is in the [README of the package](../packages/worker-patterns-core/README.md).

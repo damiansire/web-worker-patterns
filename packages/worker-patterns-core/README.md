@@ -1,30 +1,39 @@
 # @worker-patterns/core
 
-Motor **agnostico de framework** de dos patrones de Web Workers, extraidos de
-[web-worker-patterns](../../README.md) (ejemplos 10 y 12): un pool de workers
-reusable y un wrapper de `SharedArrayBuffer` + `Atomics` con fallback simulado.
+Motor **agnostico de framework** para Web Workers, con tres piezas: un pool de
+workers reusable y un contador sobre `SharedArrayBuffer` + `Atomics` con
+fallback simulado (los dos extraidos de [web-worker-patterns](../../README.md),
+ejemplos 10 y 12), y un RPC tipado sobre `postMessage` (`wrap`/`expose`).
 Cero dependencias de Angular (ni de ningun otro framework): solo TypeScript
 estandar, `WorkerLike` (el contrato minimo de un Worker) y timers globales.
 
-Se distribuye como paquete npm (`@worker-patterns/core`, `access: public`) y
-ademas vive como paquete de workspace que la app Angular de este repo consume.
+Esta preparado para publicarse en npm (`@worker-patterns/core`,
+`access: public`), pero todavia no se publico: por ahora vive como paquete de
+workspace que la app Angular de este repo consume.
 
 ## Instalacion
 
+Todavia no esta publicado en npm, asi que `npm install @worker-patterns/core` no
+sirve. Para usarlo en otro proyecto se arma desde la raiz de este repo:
+
 ```bash
-npm install @worker-patterns/core
+npm install
+npm run build --workspace packages/worker-patterns-core
+npm pack --workspace packages/worker-patterns-core
 ```
+
+y alla se instala el `.tgz` que deja: `npm install <ruta>/worker-patterns-core-<version>.tgz`.
 
 ESM puro (`"type": "module"`), tipos incluidos, sin dependencias de runtime.
 
 ## Por que existe
 
 La app educativa (`web-worker-patterns`) es una demo Angular, no una libreria
-publicable. Pero la logica real de los ejemplos 10 (pool) y 12 (SharedArrayBuffer)
-no tiene nada de Angular adentro: vivia mezclada con `signal()`/`Injectable`
-en los servicios de la app. Este paquete la extrae para que sirva como
-referencia standalone (cualquier stack, no solo Angular) y se testea sola,
-sin `TestBed`.
+publicable. Pero la logica de los ejemplos 10 (pool) y 12 (un contador sobre
+SharedArrayBuffer, como era hasta diciembre de 2026) no tiene nada de Angular
+adentro: vivia mezclada con `signal()`/`Injectable` en los servicios de la app.
+Este paquete la extrae para que sirva como referencia standalone (cualquier
+stack, no solo Angular) y se testea sola, sin `TestBed`.
 
 ## API publica
 
@@ -74,9 +83,17 @@ Mantiene un pool FIJO de `poolSize` workers y los reusa para drenar
   404, deja al worker descartando todo mensaje posterior): el pool lo termina,
   liquida la tarea en vuelo como `'error'` y crea uno nuevo con `workerFactory`
   para ese slot antes de despachar la siguiente. Con una factory rota, todas las
-  tareas terminan en `'error'` y `onFinish` llega una vez: nunca queda colgado.
+  tareas terminan en `'error'` y `onFinish` llega una vez.
 - Si `buildMessage`, `workerFactory` o `postMessage` tiran (por ejemplo un payload
   no clonable), esa tarea termina en `'error'` y el slot sigue drenando.
+- El limite de los dos puntos de arriba son miles de tareas seguidas que fallan en el
+  acto, porque tira cualquiera de esas tres funciones: con `stepDelayMs` en 0 se agota
+  la pila, sale un `RangeError` (de `start()`, si fallan desde la primera) y `onFinish`
+  no llega.
+- `stepDelayMs` (0 por defecto) demora a proposito cada tarea y escalona el
+  arranque, para que en una demo se vea el reparto. En uso real, dejalo en 0.
+- No llames a `reset()` desde `onSlotIdle` ni desde `onDispatch`: en el primero
+  `onFinish` llega igual, y en el segundo queda un worker sin terminar.
 
 ### `SharedCounterBuffer`
 
@@ -98,7 +115,7 @@ buffer.start(
   },
 );
 output.value = String(buffer.value); // valor actual
-buffer.stop(); // frena timers y termina el worker
+buffer.stop(); // frena timers, termina el worker y deja value en 0
 ```
 
 Si hay soporte real (`SharedArrayBuffer` + `crossOriginIsolated === true`) y
@@ -107,7 +124,8 @@ se pasa una factory, comparte memoria de verdad: crea el worker, que recibe
 `Atomics.add` (ver `shared-counter.logic.ts`); el lector hace poll con
 `Atomics.load`, sin recibir un solo `postMessage`. Sin soporte, cae a un
 backend simulado (mismo comportamiento observable, sin memoria compartida
-real) para seguir mostrando el concepto, y la factory ni se llama.
+real) para seguir mostrando el concepto, y la factory ni se llama. `intervalMs` y
+`pollIntervalMs` son opcionales: 60 y 30 ms.
 
 Ownership: la clase es duena del worker que crea con la factory. Lo termina al
 llegar al target, en `stop()`, si dispara `error` y al volver a llamar
@@ -117,16 +135,19 @@ worker productor dispara `error`, el poll se corta y llega `onError` en vez de
 
 ### `incrementShared` / `readShared` / `reachedTarget`
 
-Las funciones puras de Atomics que usa `SharedCounterBuffer` por dentro (y que
-el worker productor usa del otro lado). Exportadas sueltas porque son el punto
-mas testeable del patron: Atomics sobre un `Int32Array`, sin IO.
+Las funciones puras de Atomics del patron. `SharedCounterBuffer` lee con
+`readShared` y corta con `reachedTarget`; `incrementShared` es para el worker
+productor, que escribis vos (el `./counter.worker.js` del ejemplo). Exportadas
+sueltas porque son el punto mas testeable: Atomics sobre un `Int32Array`, sin IO.
 
 ### `WorkerLike`
 
 El contrato minimo de Worker que consume todo lo de arriba: `postMessage`,
 `terminate`, `onmessage`, `onerror`, `onmessageerror?`. Lo implementa el
 `Worker` real del DOM (asignable a `WorkerLike` sin cast bajo `strict`) y
-cualquier mock de test.
+cualquier mock de test. `onmessageerror` es opcional y hoy no lo escucha ninguna de
+las clases de arriba: en el pool, una respuesta que no se puede deserializar deja
+esa tarea abierta.
 
 ### `wrap` / `expose` (RPC tipado, patron comlink)
 
@@ -159,11 +180,14 @@ como `this`, asi funciona una instancia de `class`) y responde.
 
 Contrato en los bordes:
 
-- Una llamada nunca queda colgada por algo que el RPC pueda ver:
+- Una llamada pendiente no queda colgada por algo que el RPC pueda ver:
   `remote[releaseRemote]()` rechaza todo lo pendiente y toda llamada posterior, y
   un evento `error` o `messageerror` del endpoint rechaza todo lo pendiente. Si
   terminás el worker con `terminate()` no se emite ningun evento: llamá a
   `remote[releaseRemote]()` para rechazar lo que quedaba en vuelo. No hay timeouts.
+  Eso vale para lo que estaba en vuelo: si el worker no llegó a cargar (una URL
+  404), una llamada hecha después del `error` sí queda colgada. Escuchá `error` en
+  el worker y armá otro `wrap` sobre uno nuevo.
 - Si un argumento no se puede clonar (`DataCloneError`), la llamada rechaza en el
   acto.
 - Varios `wrap` sobre el mismo endpoint son independientes: cada uno marca sus
@@ -188,18 +212,20 @@ vivos/callbacks por MessagePort ni paths anidados (para eso, la comlink completa
 ## Build y test
 
 ```bash
-npm run build --workspace packages/worker-patterns-core      # borra dist/ y compila con tsc
+npm run build --workspace packages/worker-patterns-core      # compila con tsc y borra de dist/ lo que ya no se emite
 npm test --workspace packages/worker-patterns-core           # vitest
 npm run typecheck --workspace packages/worker-patterns-core  # tipos de src, test y ejemplos del README
 ```
 
 Los bloques de codigo `ts` de este README estan copiados tal cual en
-`test/readme-examples/` y los chequea `npm run typecheck` (lo corre
-`prepublishOnly`); un test de vitest falla si el README y esas copias divergen.
+`test/readme-examples/` y los chequea `npm run typecheck` (hoy lo corre solo
+`prepublishOnly`: ni `npm test` ni el CI); un test de vitest falla si el README y
+esas copias divergen.
 
-Se corren automaticamente antes de `npm run build`/`npm test` en la raiz del
-repo (hooks `prebuild`/`pretest` del `package.json` raiz), asi la app Angular
-siempre consume una version fresca.
+En la raiz del repo, `npm start` y `npm run build` compilan antes este paquete, y
+`npm test` lo compila y corre sus tests (hooks `prestart`, `prebuild` y `pretest`
+del `package.json` raiz). `npm run watch`, `test:raw` y `test:e2e` no: usan el
+`dist/` que haya.
 
 ## Alcance real (honesto)
 
@@ -207,15 +233,19 @@ siempre consume una version fresca.
   propios (`vitest`, sin `TestBed`, sin DOM), mas un type-check
   de los tests y de los ejemplos de este README.
 - La app Angular consume este paquete (workspace `packages/*`, resuelto via
-  `node_modules/@worker-patterns/core`) desde `WorkerPoolDemoService` y
-  `SharedMemoryDemoService`: la logica de pool/SharedArrayBuffer ya NO vive
-  duplicada en la app, esos servicios son un adaptador delgado (`WorkerPool`
-  → signals, `SharedCounterBuffer` → signals).
-- **Distribucion**: `access: public` + pipeline de Changesets (`.changeset/`,
-  `.github/workflows/release.yml`): un push a `main` con un changeset abre el PR
-  "Version Packages" y, al mergearlo, publica la version nueva + tag + GitHub
-  Release. La primera publicacion (`0.1.0`) queda a criterio del owner del repo
-  (requiere cargar el secret `NPM_TOKEN`).
+  `node_modules/@worker-patterns/core`) en tres puntos: `WorkerPoolDemoService` usa
+  `WorkerPool` (un adaptador delgado a signals), `SharedMemoryDemoService` usa solo
+  `isSharedMemorySupported`, y `core/domain/workers/worker-like.ts` re-exporta
+  `WorkerLike`. `SharedCounterBuffer` y el RPC hoy no los usa la app: los cubren sus
+  tests.
+- **Distribucion**: todavia no se publico nada en npm. El pipeline de Changesets
+  esta armado (`.changeset/`, `.github/workflows/release.yml`) y pide tres cosas:
+  la organizacion `worker-patterns` en npm, el secret `NPM_TOKEN` y la opcion
+  "Allow GitHub Actions to create and approve pull requests" del repo. La primera
+  vez es distinta: con la organizacion y el token, el siguiente push a `main` publica
+  la version de `package.json` directo, sin changeset ni PR. Despues, un push con un
+  changeset abre el PR "Version Packages" y, al mergearlo, sale la version nueva +
+  tag + GitHub Release.
 - **Lo que NO cubre todavia**: un solo entry point (`.`), sin subpaths; el
   fallback simulado del `SharedCounterBuffer` es didactico, no un backend de
   produccion.
