@@ -391,8 +391,19 @@
     margin: 0;
     transform: rotate(180deg);
   }
+  // Side by side, whatever the next one is called: under them there is nothing left.
   .min-go {
+    flex-wrap: nowrap;
     justify-content: center;
+    font-size: 0.82em;
+
+    .pp-btn {
+      padding-inline: 0.8em;
+      line-height: 1.15;
+    }
+    button {
+      flex: none;
+    }
   }
 }
 /* A low phone: he is on the left, his words at his side and the buttons under both. */
