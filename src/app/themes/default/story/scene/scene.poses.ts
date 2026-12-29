@@ -65,6 +65,9 @@ export const WAITING: Readonly<Record<Waiting, Pose>> = {
   reach: { ...TAKE, near: 1 },
 };
 
+/** Main shows where something is, up there at our right: his arm up, next to his face. */
+export const POINT: Pose = { arms: [mirror(MAIN_ARM), [34, -4, 42, -50, 34, -98]], lean: 3 };
+
 /** The middle of what he carries on his head. */
 export const CARRY_X = 4;
 
