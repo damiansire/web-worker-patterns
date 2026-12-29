@@ -306,6 +306,21 @@ await check('final · «Una cosa más» traba la página copiando, y pregunta po
   return `copiar trabó ${copy}ms`;
 });
 
+await check('final · «Armalo vos» se abre desde arriba, aunque hubiera que bajar', async (page) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await openFinale(page);
+  await page.getByRole('button', { name: 'Armalo vos' }).click();
+  await page.locator('default-story-build').waitFor({ timeout: 10_000 });
+  await page.waitForFunction(
+    () => {
+      const [stage, screen] = ['.fi', '.sh-main'].map((s) => document.querySelector(s));
+      return stage.getBoundingClientRect().top >= screen.getBoundingClientRect().top - 1;
+    },
+    null,
+    { timeout: 5_000 },
+  );
+});
+
 await check('final · el worker que te llevás anda al abrirlo con doble clic', async (page) => {
   await openFinale(page);
   const file = path.join(tmpdir(), `mi-primer-worker-${process.pid}.html`);
@@ -986,7 +1001,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 30;
+const EXPECTED_CHECKS = 31;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
