@@ -52,6 +52,8 @@ interface Player {
   workerBreaks: boolean | number;
   /** Another touch comes when main has just finished. */
   late: boolean;
+  /** And one with the box still on its way. */
+  early: boolean;
   /** Stops the level once, with a worker at the box. */
   rests: boolean;
   /** What is going to stop in "Lo que no se congela", or `drop` for "No sé". */
@@ -74,7 +76,7 @@ const MUSIC_AHEAD_MS = 160;
 
 /** Plays a level until its goodbye, with everything around it made of paper. */
 async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
-  const { stars = [], workerBreaks = false, late = false } = player;
+  const { stars = [], workerBreaks = false, late = false, early = true } = player;
   const taps = [...(player.taps ?? [3])];
   const cuts = [...(player.cuts ?? ['25'])];
   const marks: number[] = [];
@@ -162,7 +164,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       return () => {
         events.push(name);
         // While the box comes down he still answers: these don't count as waiting.
-        if (name === 'dropOnMain') play.touch(performance.now(), { x: 470, y: 300 });
+        if (name === 'dropOnMain' && early) play.touch(performance.now(), { x: 470, y: 300 });
         return Promise.resolve();
       };
     },
@@ -405,16 +407,27 @@ describe('los guiones de los niveles', () => {
     },
   );
 
-  it('sin tocar a main no hay primera estrella: la pide al final y se prueba con un toque', async () => {
-    const { won, texts, missing } = await playThrough('prologue', { taps: [0, 2] });
+  it('sin tocar a main te pregunta igual, y la primera estrella la pide al final', async () => {
+    const { won, texts, missing } = await playThrough('prologue', { taps: [0, 2], early: false });
     expect(texts).toContain('Volví. Con la caja puesta no me tocaste.');
     expect(texts).toContain(missing);
-    expect(won).toEqual(['fixed', 'saw', 'knows']);
+    expect(won).toEqual(['fixed', 'knows', 'saw']);
+  });
+
+  it('quien no llega a tocarlo tampoco la segunda vez se la lleva: ya lo vio', async () => {
+    const { won, texts } = await playThrough('prologue', { taps: [0] });
+    expect(texts).toContain('Volví. Ya lo viste dos veces: la estrella es tuya.');
+    expect(won).toEqual(['fixed', 'knows', 'saw']);
+  });
+
+  it('a quien lo tocó antes de que cayera la caja no le dice que no lo tocó', async () => {
+    const { texts } = await playThrough('prologue', { taps: [0, 2] });
+    expect(texts).toContain('Volví. Me tocaste antes de la caja, y te contesté.');
   });
 
   it('en la fila, sin tocar nada no hay de qué hablar: se prueba otra vez', async () => {
     const { won, texts } = await playThrough('queue', { taps: [0, 0, 5] });
-    expect(texts.filter((t) => t.startsWith('No llegaste a tocarlo'))).toHaveLength(2);
+    expect(texts.filter((t) => t.startsWith('No llegaste'))).toHaveLength(2);
     expect(texts).toContain('Volví. Tus 5 toques me esperaron en la bandeja, en orden.');
     expect(won).toEqual(['saw', 'fixed', 'knows']);
   });
@@ -426,7 +439,7 @@ describe('los guiones de los niveles', () => {
       tapsInPieces: 0,
     });
     expect(asked.slice(0, 3)).toEqual([['drop'], ['again', 'skip'], ['4', '25', '100']]);
-    expect(won).toEqual(['fixed', 'saw', 'knows']);
+    expect(won).toEqual(['fixed', 'knows', 'saw']);
   });
 
   it('si los pedazos son muy largos la raya se pasa, y quedan los cortes más finos', async () => {
@@ -482,7 +495,7 @@ describe('los guiones de los niveles', () => {
   });
 
   it('un toque de cuando main ya terminó no se cuenta como si lo hubiera hecho esperar', async () => {
-    const { texts } = await playThrough('prologue', { taps: [0, 2], late: true });
+    const { texts } = await playThrough('prologue', { taps: [0, 2], late: true, early: false });
     expect(texts).toContain('Volví. Con la caja puesta no me tocaste.');
     expect(texts).toContain('Volví. Me tocaste 2 veces y no te contesté.');
   });

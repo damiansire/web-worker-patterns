@@ -36,7 +36,7 @@ export function queue(): LevelScript {
     page: photo(box),
     mark: () => held,
 
-    missing: 'Te falta la primera estrella: tocá mientras tengo la caja.',
+    missing: 'Te falta la primera estrella: empezá a tocar, y suelto la caja.',
     goodbye: 'Listo. Si se puede cortar, puedo yo. Si no, un worker.',
 
     async happens(play, again) {
@@ -47,7 +47,7 @@ export function queue(): LevelScript {
           job: photo(box++),
           ask: 'Soltá la caja y tocá «Tocame» varias veces.',
           nudges: BOX_NUDGES.queue,
-          ready: '¡Ahí viene! Prepará el dedo…',
+          ready: retry ? undefined : '¡Ahí viene! Prepará el dedo…',
           note: 'Main está ocupado. ¡Tocá el botón de tu página!',
           again: retry,
         });
@@ -70,10 +70,11 @@ export function queue(): LevelScript {
           await taking;
           return;
         }
-        play.show('main', 'No llegaste a tocarlo con la caja puesta. ¿Probamos otra vez?');
+        play.show('main', 'No llegaste con la caja puesta. Empezá a tocar, y la suelto.');
         await play.scene.thaw();
         // Whoever doesn't want to touch isn't locked in here: the rest can be seen without it.
-        if ((await play.ask(AGAIN, { id: 'skip', label: 'Seguir sin tocar' })) === 'skip') return;
+        const skip: Choice = { id: 'skip', label: 'Seguir sin tocar' };
+        if ((await play.ask({ ...AGAIN, byTouch: true }, skip)) === 'skip') return;
         retry = true;
       }
     },
