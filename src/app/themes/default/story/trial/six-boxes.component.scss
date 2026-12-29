@@ -12,6 +12,7 @@
   gap: 8px;
   height: 100%;
   color: var(--ink);
+  font-size: var(--fs-body);
 }
 
 /* ─── Above: the six boxes, that fill up as they are given ─── */
@@ -600,6 +601,34 @@
     background: var(--pp-sand);
   }
 }
+/* The round to beat. A new one is a prize. */
+.six-best {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 700;
+
+  svg {
+    width: 1.35em;
+    fill: #fffdf8;
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  &.is-new {
+    padding: 0.1em 0.9em 0.1em 0.6em;
+    border: 2px solid var(--ink);
+    border-radius: 2em;
+    background: #f3c24f;
+    animation: six-prize 0.5s 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+  }
+}
+@keyframes six-prize {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-6deg);
+  }
+}
 .six-given {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -683,11 +712,24 @@
 .six-go {
   display: flex;
   gap: 0.8em;
+  justify-content: center;
 
   .pp-btn {
+    flex: none;
     min-height: 44px;
     padding-inline: 1.3em;
     font-size: 1.1em;
+  }
+  // Its name can be long: it takes two lines before the other one does.
+  .six-next {
+    flex: 0 1 auto;
+    background: var(--pp-well);
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .six-next:hover:not(:disabled) {
+    background: #fff;
   }
 }
 
@@ -916,6 +958,7 @@
 @media (prefers-reduced-motion: reduce) {
   .six-hand,
   .six-says,
+  .six-best.is-new,
   .six-board {
     animation: none;
   }

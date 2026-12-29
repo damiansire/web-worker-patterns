@@ -77,6 +77,12 @@ const STAR =
                       />
                     }
                   </svg>
+                } @else if (lv.best; as best) {
+                  <span
+                    class="ls-time"
+                    [attr.aria-label]="'Tu mejor vuelta: ' + best.well + ' de 6'"
+                    >{{ best.well }} de 6</span
+                  >
                 } @else if (lv.state !== 'done') {
                   <span class="ls-time">{{ lv.minutes }} min</span>
                 }

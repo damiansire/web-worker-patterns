@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { goalsOf, StoryProgress } from './story-progress.service';
-import { INTRO_ID, INTRO_STEP_IDS, LEVELS, PROLOGUE_ID } from './story.levels';
+import { INTRO_ID, INTRO_STEP_IDS, LEVELS, MINUTE_ID, PROLOGUE_ID, SIX_ID } from './story.levels';
 import { FINALE_ID } from './story.next-step';
 
 /** The service as it starts on a page load, with whatever is in the browser. */
@@ -22,11 +22,43 @@ describe('StoryProgress', () => {
   it('arranca en el primer nivel, sin nada jugado y con todo abierto', () => {
     const progress = load();
     expect(progress.started()).toBe(false);
-    expect(progress.next()).toEqual({ id: INTRO_ID, label: 'Seguir: Conocé a main' });
+    expect(progress.next()).toEqual({ id: MINUTE_ID, label: 'Seguir: Un minuto' });
     const rows = progress.chapters().flatMap((chapter) => chapter.levels);
     expect(rows.map((row) => row.id).sort()).toEqual(LEVELS.map((l) => l.id).sort());
     expect(rows.every((row) => row.state === 'todo')).toBe(true);
-    expect(rows.filter((row) => row.isNext).map((row) => row.id)).toEqual([INTRO_ID]);
+    expect(rows.filter((row) => row.isNext).map((row) => row.id)).toEqual([MINUTE_ID]);
+  });
+
+  it('quien ya conocía a main de antes no vuelve a la puerta de entrada', () => {
+    localStorage.setItem(
+      'wwp-story',
+      JSON.stringify({ version: 1, paths: { [INTRO_ID]: ['seen'] }, challenges: [] }),
+    );
+    const progress = load();
+    expect(progress.next().id).toBe(PROLOGUE_ID);
+    // It is there, as something not played yet.
+    expect(rowOf(progress, MINUTE_ID)).toMatchObject({ state: 'todo', isNext: false });
+  });
+
+  it('con el guardado del juego solo, un nivel ganado sigue ganado', () => {
+    localStorage.setItem(
+      'wwp-story',
+      JSON.stringify({ version: 1, paths: { '02-main-thread': ['block'] }, challenges: [] }),
+    );
+    expect(load().stateOf('02-main-thread')).toBe('done');
+  });
+
+  it('la mejor vuelta queda guardada, y se devuelve la de antes para comparar', () => {
+    const progress = load();
+    expect(progress.leaveRound({ well: 4, stuckMs: 3200.4 })).toBeNull();
+    expect(progress.isDone(SIX_ID)).toBe(true);
+    expect(load().best()).toEqual({ well: 4, stuckMs: 3200 });
+    expect(rowOf(progress, SIX_ID).best?.well).toBe(4);
+
+    const today = load();
+    expect(today.leaveRound({ well: 6, stuckMs: 0 })).toEqual({ well: 4, stuckMs: 3200 });
+    expect(today.leaveRound({ well: 5, stuckMs: 0 })).toEqual({ well: 6, stuckMs: 0 });
+    expect(load().best()).toEqual({ well: 6, stuckMs: 0 });
   });
 
   it('el nivel de entrada queda hecho al hacer todos sus pasos, no al llegar al último', () => {
@@ -120,8 +152,9 @@ describe('StoryProgress', () => {
   it('con las 12 estrellas toca el final, una vez', () => {
     const progress = load();
     for (const step of INTRO_STEP_IDS) progress.completePath(INTRO_ID, step);
+    progress.leaveRound({ well: 6, stuckMs: 0 });
     for (const level of LEVELS) {
-      if (!level.scene || level.id === INTRO_ID) continue;
+      if (!goalsOf(level)) continue;
       for (const path of ['main', 'worker', 'block']) progress.completePath(level.id, path);
       progress.completeChallenge(level.id);
     }

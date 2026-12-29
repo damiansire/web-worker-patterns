@@ -15,7 +15,9 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../../../theming/theme.service';
+import { StoryProgress } from '../story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
+import { MINUTE_ID } from '../story.levels';
 import { MinuteCardComponent } from './minute-card.component';
 import { MinutePageComponent, PageTouch } from './minute-page.component';
 import { Card, Part, PHOTOS } from './minute.desk';
@@ -37,9 +39,9 @@ const readSound = () => {
 const IDLE_MS = 2600;
 
 /**
- * "Un minuto", a trial on a screen of its own: the player does by hand what main does all day,
- * and only at the end finds out who main is. Not encapsulated: the scene of main draws its SVG by
- * code and its styles hang from `.jh`; the ones of this screen, from `.min`.
+ * "Un minuto", the way into the game, on a screen of its own: the player does by hand what main does
+ * all day, and only at the end finds out who main is. Not encapsulated: the scene of main draws its
+ * SVG by code and its styles hang from `.jh`; the ones of this screen, from `.min`.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -138,12 +140,7 @@ const IDLE_MS = 2600;
             }
             @if (play.phase() === 'over') {
               <p class="min-go">
-                <a
-                  #go
-                  class="pp-btn pp-btn--pop"
-                  [routerLink]="['/t', themeId(), 'example', 'conoce-a-main']"
-                  >Seguir: Conocé a main</a
-                >
+                <a #go class="pp-btn pp-btn--pop" [routerLink]="nextLink()">{{ next().label }}</a>
                 <button type="button" class="pp-btn" (click)="again()">Otra vez</button>
               </p>
             }
@@ -163,7 +160,8 @@ const IDLE_MS = 2600;
   styleUrls: ['../scene/scene.scss', './minute.component.scss'],
 })
 export class MinuteComponent {
-  protected readonly themeId = inject(ThemeService).activeId;
+  private readonly themeId = inject(ThemeService).activeId;
+  private readonly progress = inject(StoryProgress);
   private readonly injector = inject(Injector);
 
   private readonly stageEl = viewChild.required<ElementRef<HTMLElement>>('stage');
@@ -184,6 +182,12 @@ export class MinuteComponent {
   private readonly stage = new MinuteStage();
   protected readonly play = new MinutePlay(this.stage, this.works);
 
+  protected readonly next = computed(() => this.progress.nextStep(MINUTE_ID));
+  protected readonly nextLink = computed(() => {
+    const { id } = this.next();
+    return id ? ['/t', this.themeId(), 'example', id] : ['/t', this.themeId()];
+  });
+
   /** Whoever plays with the keyboard keeps the focus on the card that is next. */
   private byKeyboard = false;
   /** The hand shows what to do. */
@@ -203,6 +207,11 @@ export class MinuteComponent {
     const destroyRef = inject(DestroyRef);
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     effect(() => this.audio?.mood(this.mood()));
+    effect(() => {
+      if (this.play.phase() === 'over') {
+        untracked(() => this.progress.completePath(MINUTE_ID, 'seen'));
+      }
+    });
     // A card waits in the hands of the player, and nothing happens.
     effect((onCleanup) => {
       const [first] = this.play.cards();

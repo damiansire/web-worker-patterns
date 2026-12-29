@@ -8,23 +8,28 @@ import {
   LEVELS,
   LESSON_COUNT,
   levelsOf,
+  MINUTE_ID,
   nextLevel,
   PLAYABLE_COUNT,
   previousLesson,
   PROLOGUE_ID,
+  SIX_ID,
 } from './story.levels';
 
 const ids = (levels: readonly { id: string }[]) => levels.map((l) => l.id);
 
 describe('story levels', () => {
-  it('están los dos propios y cada ejemplo del registry, una sola vez', () => {
-    expect(ids(LEVELS).sort()).toEqual([INTRO_ID, PROLOGUE_ID, ...ids(EXAMPLES)].sort());
+  it('están los cuatro propios y cada ejemplo del registry, una sola vez', () => {
+    expect(ids(LEVELS).sort()).toEqual(
+      [MINUTE_ID, INTRO_ID, PROLOGUE_ID, SIX_ID, ...ids(EXAMPLES)].sort(),
+    );
   });
 
   it('la lista va por grupos: los niveles, las cuatro que alcanzan, el resto y las de consulta', () => {
     expect(CHAPTERS.flatMap((chapter) => ids(levelsOf(chapter.key)))).toEqual(ids(LEVELS));
     expect(levelsOf('play').every((l) => l.scene)).toBe(true);
-    expect(ids(levelsOf('play')).slice(0, 2)).toEqual([INTRO_ID, PROLOGUE_ID]);
+    expect(ids(levelsOf('play')).slice(0, 3)).toEqual([MINUTE_ID, INTRO_ID, PROLOGUE_ID]);
+    expect(ids(levelsOf('play')).at(-1)).toBe(SIX_ID);
     expect(ids(levelsOf('enough'))).toEqual([
       '03-basic-communication',
       '04-offloading-computation',
@@ -47,8 +52,8 @@ describe('story levels', () => {
   });
 
   it('la miga dice el grupo y la posición adentro', () => {
-    expect(levelCrumb(findLevel(INTRO_ID)!)).toBe('Los niveles / Nivel 1 de 5');
-    expect(levelCrumb(findLevel('02-main-thread')!)).toBe('Los niveles / Nivel 4 de 5');
+    expect(levelCrumb(findLevel(MINUTE_ID)!)).toBe('Los niveles / Nivel 1 de 7');
+    expect(levelCrumb(findLevel('02-main-thread')!)).toBe('Los niveles / Nivel 5 de 7');
     expect(levelCrumb(findLevel('04-offloading-computation')!)).toBe(
       'Las cuatro que alcanzan / Lección 2 de 4',
     );
@@ -75,7 +80,7 @@ describe('story levels', () => {
 
   it('el siguiente del último no existe', () => {
     expect(nextLevel(INTRO_ID)?.id).toBe(PROLOGUE_ID);
-    expect(nextLevel('16-compositor-vs-main')?.id).toBe('03-basic-communication');
+    expect(nextLevel(SIX_ID)?.id).toBe('03-basic-communication');
     expect(nextLevel(LEVELS[LEVELS.length - 1].id)).toBeNull();
   });
 });

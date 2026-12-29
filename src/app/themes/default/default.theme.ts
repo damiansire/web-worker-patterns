@@ -22,5 +22,4 @@ export const DEFAULT_THEME: ThemePack = {
     ]).then(([m]) => m.StoryHomeComponent),
   exampleLayout: () => import('./story/story-level.component').then((m) => m.StoryLevelComponent),
   example: (id) => import('./story/story.screens').then((m) => m.exampleFor(id)),
-  trial: () => import('./story/trial/story-trial.component').then((m) => m.StoryTrialComponent),
 };

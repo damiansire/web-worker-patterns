@@ -5,9 +5,9 @@
  * A level with a `scene` is played on its own screen. The ones without a scene are lessons:
  * a demo to use, with its code. Nothing is locked: the order is a suggestion.
  */
-export type SceneId = 'intro' | 'prologue' | 'counter' | 'queue' | 'fan';
-/** The scenes played with a script (`LEVEL_SCRIPTS`); the intro has its own screen. */
-export type ScriptedScene = Exclude<SceneId, 'intro'>;
+export type SceneId = 'minute' | 'intro' | 'prologue' | 'counter' | 'queue' | 'fan' | 'six';
+/** The scenes played with a script (`LEVEL_SCRIPTS`); each of the others has its own screen. */
+export type ScriptedScene = Exclude<SceneId, 'minute' | 'intro' | 'six'>;
 
 export type ChapterKey = 'play' | 'enough' | 'more' | 'lookup';
 
@@ -19,7 +19,7 @@ export interface Chapter {
 }
 
 export interface Level {
-  /** Id de ruta: el del ejemplo del registry, `conoce-a-main` o `prologo`. */
+  /** Id de ruta: el del ejemplo del registry, o uno de los propios de acá abajo. */
   id: string;
   chapter: ChapterKey;
   /** What you do in it: a verb or a question, never the name of an API. */
@@ -34,9 +34,13 @@ export interface Level {
   minutes: number;
 }
 
-export const PROLOGUE_ID = 'prologo';
-/** El nivel de entrada: qué es main y de qué se encarga. */
+/** The way in: the player does by hand what main does all day. */
+export const MINUTE_ID = 'un-minuto';
+/** Qué es main y de qué se encarga, contado por él. */
 export const INTRO_ID = 'conoce-a-main';
+export const PROLOGUE_ID = 'prologo';
+/** The last one: six jobs, and who does each. */
+export const SIX_ID = 'seis-cajas';
 
 export const CHAPTERS: readonly Chapter[] = [
   { key: 'play', title: 'Los niveles', note: 'Se juegan, con estrellas' },
@@ -46,6 +50,14 @@ export const CHAPTERS: readonly Chapter[] = [
 ];
 
 export const LEVELS: readonly Level[] = [
+  {
+    id: MINUTE_ID,
+    chapter: 'play',
+    title: 'Un minuto',
+    scene: 'minute',
+    idea: 'con algo pesado en las manos, no te contesto',
+    minutes: 1,
+  },
   {
     id: INTRO_ID,
     chapter: 'play',
@@ -85,6 +97,14 @@ export const LEVELS: readonly Level[] = [
     scene: 'fan',
     idea: 'lo que no puede frenarse, con CSS',
     minutes: 2,
+  },
+  {
+    id: SIX_ID,
+    chapter: 'play',
+    title: 'Seis cajas',
+    scene: 'six',
+    idea: 'lo pesado, al worker; lo de la página, yo',
+    minutes: 1,
   },
 
   {
@@ -195,7 +215,7 @@ export const LEVELS: readonly Level[] = [
   },
 ];
 
-/** The steps of the entry level, in order. What happens in them: `intro/intro.script.ts`. */
+/** The steps of "Conocé a main", in order. What happens in them: `intro/intro.script.ts`. */
 export const INTRO_STEP_IDS = ['hello', 'code', 'tray', 'busy', 'recap'] as const;
 export type IntroStepId = (typeof INTRO_STEP_IDS)[number];
 
