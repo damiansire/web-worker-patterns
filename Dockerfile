@@ -18,11 +18,9 @@ FROM nginx:alpine
 COPY --from=build /app/dist/web-worker-patterns/browser /usr/share/nginx/html
 
 # SPA: serve index.html for all routes.
-# Las cabeceras COOP/COEP son OBLIGATORIAS: sin ellas el documento NO queda
-# cross-origin-isolated y SharedArrayBuffer/Atomics no comparten memoria (la demo 12
-# cae al backend simulado). Las demás son hardening de base (hay sinks [innerHTML] en
-# los code-block): nosniff, anti-clickjacking, referrer y una CSP restrictiva que igual
-# permite blob: para los workers.
+# COOP/COEP leave the document cross-origin isolated from the first load, which SharedArrayBuffer
+# needs (example 12). Without them the app falls back to public/coi-serviceworker.js, which has to
+# reload the page. The rest is basic hardening: nosniff, anti-clickjacking, referrer and a CSP.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80

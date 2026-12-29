@@ -2,6 +2,14 @@
 
 This guide explains in detail how to use Docker to run this project.
 
+> **🌐 This guide is also available in other languages:**
+> [Español](docs/DOCKER.es.md) | [Português](docs/DOCKER.pt.md)
+
+> **Today the image does not build**, so the app does not start with these commands. The
+> `Dockerfile` runs `npm ci` before it copies `scripts/` and `packages/`, and the install needs both;
+> and its Node 20 is older than the one Angular 22 asks for. Until that is fixed, run the app with
+> `npm run dev` (see [Quick Start](README.md#quick-start)).
+
 ## Table of Contents
 
 - [Why Docker?](#why-docker)
@@ -9,12 +17,17 @@ This guide explains in detail how to use Docker to run this project.
 - [Quick Usage](#quick-usage)
 - [Troubleshooting](#troubleshooting)
 - [Useful Commands](#useful-commands)
+- [Project Architecture](#project-architecture)
+- [Configuration Files](#configuration-files)
+- [Tips and Best Practices](#tips-and-best-practices)
+- [FAQ](#faq)
+- [Need Help?](#need-help)
 
 ## Why Docker?
 
 Docker provides:
 
-- **Zero configuration**: No need to install Python, Node.js, PHP, or any web server
+- **Zero configuration**: No need to install Node.js or any web server
 - **Portability**: Works the same on macOS, Windows, and Linux
 - **Isolation**: Does not interfere with other services on your system
 - **Reproducibility**: Everyone uses exactly the same environment
@@ -38,41 +51,24 @@ Docker provides:
 4. Open Docker Desktop from the Start menu
 5. Wait for the Docker icon to appear in the system tray
 
-**Note for Windows**: You need WSL 2 (Windows Subsystem for Linux) installed.
+**Note for Windows**: Docker Desktop uses WSL 2 (Windows Subsystem for Linux) by default; it also works with Hyper-V.
 
 ### Linux (Ubuntu/Debian)
 
-```bash
-# Update packages
-sudo apt-get update
-
-# Install dependencies
-sudo apt-get install ca-certificates curl gnupg lsb-release
-
-# Add Docker's GPG key
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
-
-# Add the repository
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-
-# Install Docker
-sudo apt-get update
-sudo apt-get install docker-ce docker-ce-cli containerd.io docker-compose-plugin
-
-# Verify installation
-docker --version
-```
+Follow Docker's own steps for [Ubuntu](https://docs.docker.com/engine/install/ubuntu/) or [Debian](https://docs.docker.com/engine/install/debian/); they include Compose. Check it with `docker compose version`.
 
 ## Quick Usage
 
 Docker builds the Angular app and serves it with nginx (no Node.js on the host). After code changes, rebuild the image.
+
+Run these from the folder of the repo (to clone it, see [Quick Start](README.md#quick-start)):
 
 ```bash
 # 1. Verify Docker is running
 docker ps
 
 # 2. Build and start
-docker-compose up -d --build
+docker compose up -d --build
 
 # 3. Open in the browser
 # http://localhost:9000
@@ -110,13 +106,17 @@ sudo systemctl start docker
 
 ### "Port is already allocated"
 
-**Problem**: The port is being used by another service.
+**Problem**: The port is being used by another container or service.
 
-**Solution 1** - Stop existing containers:
+**Solution 1** - Stop the container that has it:
 
 ```bash
-docker-compose down
-docker-compose up -d
+# Which container has the port
+docker ps --filter publish=9000
+
+# Stop it by its name, and try again
+docker stop <name>
+docker compose up -d
 ```
 
 **Solution 2** - See what's using the port:
@@ -140,8 +140,8 @@ ports:
 Then restart:
 
 ```bash
-docker-compose down
-docker-compose up -d
+docker compose down
+docker compose up -d
 ```
 
 ### "Error response from daemon: Conflict"
@@ -151,11 +151,11 @@ docker-compose up -d
 **Solution**:
 
 ```bash
-# Stop and remove the existing container
-docker-compose down
+# It was created from another folder, or by hand: remove it by name
+docker rm -f web-worker-patterns
 
 # Recreate
-docker-compose up -d
+docker compose up -d
 ```
 
 ### Changes are not reflected in the browser
@@ -165,8 +165,8 @@ docker-compose up -d
 ```bash
 # 1. Clear browser cache (Ctrl+Shift+R or Cmd+Shift+R)
 
-# 2. Or restart the container
-docker-compose restart
+# 2. Or rebuild the container (there is no hot-reload in Docker, see Tips below)
+docker compose up -d --build
 ```
 
 ### Permission denied on Linux
@@ -199,32 +199,32 @@ docker ps
 docker ps -a
 
 # View logs in real time
-docker-compose logs -f
+docker compose logs -f
 
 # View logs for a specific service
-docker-compose logs -f web-worker-patterns
+docker compose logs -f web-worker-patterns
 ```
 
 ### Container management
 
 ```bash
 # Start
-docker-compose up -d
+docker compose up -d
 
 # Stop
-docker-compose down
+docker compose down
 
 # Restart
-docker-compose restart
+docker compose restart
 
-# Rebuild (after Dockerfile changes)
-docker-compose up -d --build
+# Rebuild (after Dockerfile or code changes)
+docker compose up -d --build
 
 # Stop without removing
-docker-compose stop
+docker compose stop
 
 # Start again
-docker-compose start
+docker compose start
 ```
 
 ### View information
@@ -256,13 +256,14 @@ docker exec web-worker-patterns cat /etc/nginx/conf.d/default.conf
 ### Cleanup
 
 ```bash
-# Remove the container and its volumes
-docker-compose down -v
+# Remove the container and the image built for it
+docker compose down --rmi local
 
-# Clean unused images
+# Clean the unnamed images that earlier builds leave
 docker image prune
 
 # Clean everything (containers, networks, images, volumes)
+# Careful: it cleans the whole machine, not just this project
 docker system prune -a --volumes
 ```
 
@@ -301,7 +302,7 @@ docker system prune -a --volumes
 
 Multi-stage build:
 
-- **Stage 1 (build)**: Node 20 runs `npm ci` and `npm run build` to produce the Angular app in `dist/`
+- **Stage 1 (build)**: Node runs `npm ci` and `npm run build` to produce the Angular app in `dist/` (today it fails here: see the note at the top)
 - **Stage 2 (serve)**: nginx:alpine serves only the built static files from `dist/web-worker-patterns/browser/`
 - Nginx is configured for SPA routing (`try_files` to `index.html`)
 
@@ -309,9 +310,13 @@ Multi-stage build:
 
 Defines the service:
 
-- Ports (9000:80 by default; change if needed)
-- No volume: the image contains the built app; run `docker-compose up -d --build` after code changes
-- Healthcheck and container name
+- Ports (9000:80 by default; change if needed). Other devices on your network can open it too; `127.0.0.1:9000:80` keeps it on this machine.
+- No volume: the image contains the built app; run `docker compose up -d --build` after code changes
+- Healthcheck, container name and restart policy (`unless-stopped`: the container comes back when Docker starts, until you stop it)
+
+### `nginx.conf`
+
+Server config inside the image: SPA routing, browser cache for JavaScript and CSS, and the [security headers](#security-headers).
 
 ### `.dockerignore`
 
@@ -319,15 +324,15 @@ Files that are NOT copied to the container:
 
 - .git
 - node_modules
-- Development scripts
+- `scripts/start/` (the launcher of the local dev server)
 
 ## Tips and Best Practices
 
 ### Development
 
 - **No hot-reload in Docker**: The image serves a built snapshot. For live reload, use `npm start` or the scripts in `scripts/start/` on the host.
-- **Rebuild after changes**: `docker-compose up -d --build`
-- **Check the logs**: `docker-compose logs -f` is your friend
+- **Rebuild after changes**: `docker compose up -d --build`
+- **Check the logs**: `docker compose logs -f` is your friend
 
 ### Production
 
@@ -342,40 +347,39 @@ For production, consider:
 
 The container uses:
 
-- Nginx Alpine (only ~5MB)
-- Optimized cache configuration
+- Nginx Alpine
+- Browser cache for JavaScript and CSS (`Cache-Control` in `nginx.conf`)
 
 ### Security headers
 
-The nginx config (`nginx.conf`) emits, on every response:
+The nginx config (`nginx.conf`) sends these headers. The `.js` and `.css` files only carry the first two and `nosniff`:
 
 - `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp`: these make the document **cross-origin isolated** (`crossOriginIsolated === true`), which is the real prerequisite for `SharedArrayBuffer` / `Atomics`. The shared-memory demo (example 12) only takes the real path when this is true; otherwise it falls back to the simulated backend.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`
 - A restrictive `Content-Security-Policy` (`default-src 'self'`, `worker-src 'self' blob:`, `object-src 'none'`, `frame-ancestors 'none'`)
 
-You can verify them on a running container with `curl -I http://localhost:9000`.
+You can verify them on a running container with `curl -I http://localhost:9000` (in Windows PowerShell, `curl.exe -I http://localhost:9000`).
 
 ## FAQ
 
 ### Do I need to know Docker to use this?
 
-Not much: the two commands in [Quick Usage](#quick-usage) (`docker-compose up -d --build`,
-then open `http://localhost:9000`) are all you need. There is no separate script that starts
-Docker for you; `scripts/start/` starts the local dev server (`npm start`), not the container.
+Not much: once the image builds (see the note at the top), the two commands in
+[Quick Usage](#quick-usage) (`docker compose up -d --build`, then open `http://localhost:9000`) are
+all you need. There is no separate script that starts Docker for you; `scripts/start/` starts the
+local dev server (`npm start`), not the container.
 
 ### Can I change the port?
 
-Yes. Edit `docker-compose.yml` and change `"9000:80"` to `"YOUR_PORT:80"`, then run `docker-compose down && docker-compose up -d`.
+Yes. Edit `docker-compose.yml` and change `"9000:80"` to `"YOUR_PORT:80"`, then run `docker compose up -d`.
 
 ### Are changes saved after stopping the container?
 
-Yes. The files are on your machine; the container only serves them.
+Yes, your source files stay on your machine. The container serves a copy made when the image was built: to see a change, run `docker compose up -d --build`.
 
 ### How much space does it take?
 
-- Base image (nginx:alpine): ~5MB
-- Built image: ~5.5MB
-- Running container: ~10MB RAM
+Almost all of it is the base image (`nginx:alpine`); the built app is small. `docker image ls` shows the size, and `docker stats` how much memory the container uses.
 
 ### Can I use Docker Desktop UI?
 
@@ -388,9 +392,9 @@ Yes. You can manage everything from the Docker Desktop graphical interface.
 If you have problems:
 
 1. Check this troubleshooting guide
-2. Run `docker-compose logs -f` to see errors
+2. Run `docker compose logs -f` to see errors
 3. Verify Docker is running: `docker ps`
-4. Try rebuilding: `docker-compose up -d --build`
+4. Try rebuilding: `docker compose up -d --build`
 
 ---
 
