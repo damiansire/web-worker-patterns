@@ -33,6 +33,9 @@ const PIECES = 8;
 /** The box is grabbed after moving this much, in px: less is a tap. */
 const DRAG_PX = 7;
 const CONFETTI = ['#f3c24f', '#fcdcbd', '#c9b8ec', '#cfe3b2', '#d6e5f6', '#e5534b'];
+/** How many bits fall when every box is in its place, and in how many turns they do. */
+const BITS = 46;
+const TURNS = 12;
 
 interface Pos {
   x: number;
@@ -72,6 +75,8 @@ export class SixStage implements SixScene {
   /** The worker sent a letter, and somebody waits for it at the wall. How high it comes. */
   private atWall: ((y: number) => void) | null = null;
   private readonly piles = new Map<number, SVGGElement[]>();
+  /** What is still to come in the party. */
+  private party: gsap.core.Timeline | null = null;
   private lookedAt = 0;
   private cues: ((cue: SceneCue) => void) | null = null;
 
@@ -89,6 +94,7 @@ export class SixStage implements SixScene {
   destroy(): void {
     gsap.ticker.remove(this.tick);
     gsap.killTweensOf(this.pos);
+    this.party?.kill();
     for (const svg of [this.parts?.back, this.parts?.front]) {
       if (svg) gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
     }
@@ -690,34 +696,41 @@ export class SixStage implements SixScene {
     this.onCheer();
     if (!share) return;
     this.main.celebrate('main');
-    this.worker.celebrate('worker');
     if (this.calm) return;
-    const { content, top } = this.at;
-    for (let i = 0; i < 46 * share; i++) {
-      const x = content.x + ((i * 0.618) % 1) * content.w;
-      const bit = svgEl(this.parts.front, 'rect', {
-        class: 'six-confetti',
-        x: -6,
-        y: -4,
-        width: 13,
-        height: 8,
-        rx: 2,
-        fill: CONFETTI[i % CONFETTI.length],
-      });
-      gsap.fromTo(
-        bit,
-        { x, y: top - 30, rotation: i * 40 },
-        {
-          x: x + ((i * 53) % 90) - 45,
-          y: content.y + content.h + 40,
-          rotation: i * 40 + 420,
-          duration: 1.5 + ((i * 29) % 10) / 10,
-          delay: ((i * 17) % 12) / 20,
-          ease: 'power1.in',
-          onComplete: () => bit.remove(),
-        },
-      );
+    // One thing after the other, and each bit when it falls: all at once held the page for 50 ms.
+    this.party = gsap.timeline().call(() => this.worker.celebrate('worker'), [], 0.08);
+    for (let turn = 0; turn < TURNS; turn++) {
+      const falls = () => {
+        for (let i = 0; i < BITS * share; i++) if ((i * 17) % TURNS === turn) this.letFall(i);
+      };
+      this.party.call(falls, [], 0.2 + turn / 20);
     }
+  }
+
+  private letFall(i: number): void {
+    const { content, top } = this.at;
+    const x = content.x + ((i * 0.618) % 1) * content.w;
+    const bit = svgEl(this.parts.front, 'rect', {
+      class: 'six-confetti',
+      x: -6,
+      y: -4,
+      width: 13,
+      height: 8,
+      rx: 2,
+      fill: CONFETTI[i % CONFETTI.length],
+    });
+    gsap.fromTo(
+      bit,
+      { x, y: top - 30, rotation: i * 40 },
+      {
+        x: x + ((i * 53) % 90) - 45,
+        y: content.y + content.h + 40,
+        rotation: i * 40 + 420,
+        duration: 1.5 + ((i * 29) % 10) / 10,
+        ease: 'power1.in',
+        onComplete: () => bit.remove(),
+      },
+    );
   }
 
   private sparks({ x, y }: Spot, n = 6): void {
