@@ -2,10 +2,11 @@ import { signal } from '@angular/core';
 import type { Scene } from '../scene/scene';
 import { INTRO_STEP_IDS, IntroStepId } from '../story.levels';
 import { Desk, EMPTY_DESK } from './intro.desk';
-import { IntroHost, IntroPlay, Line } from './intro.play';
+import { IntroHost, IntroPlay, Line, Reply } from './intro.play';
 import type { IntroProps } from './intro.props';
 import { tellIntro } from './intro.script';
 
+const SECOND = 1000;
 const MINUTE = 60_000;
 const NOWHERE = { x: 0, y: 0 };
 const after = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -18,6 +19,7 @@ function rehearse({ from = 0, missing = null as string | null, desk = signal(EMP
   const scene = {
     hang: vi.fn(),
     invite: vi.fn(),
+    listen: vi.fn((_how: string | null) => undefined),
     pause: vi.fn(),
     dropOnMain: vi.fn(async () => {
       await after(700);
@@ -59,7 +61,28 @@ function rehearse({ from = 0, missing = null as string | null, desk = signal(EMP
     if (lines.at(-1) !== line) lines.push(line);
   };
   void play.run((p) => tellIntro(p, from));
-  return { play, lines, finished, scene, props, desk, says: () => play.line()?.text ?? '' };
+  /** Whose turn it is: the answer that waits, or the heart. */
+  const waits = () => play.reply()?.id ?? (play.pointing() ? 'heart' : null);
+  /** Goes on until it is the player's turn, and does what there is to do. */
+  const answer = async () => {
+    for (let s = 0; s < 60 && !waits(); s++) await pass(SECOND);
+    const id = waits();
+    if (id === 'heart') void play.drop({ kind: 'heart' });
+    else if (id) play.choose(id as Reply['id']);
+    await pass(0);
+    return id;
+  };
+  return {
+    play,
+    lines,
+    finished,
+    scene,
+    props,
+    desk,
+    waits,
+    answer,
+    says: () => play.line()?.text ?? '',
+  };
 }
 
 const step = (id: IntroStepId) => INTRO_STEP_IDS.indexOf(id);
@@ -68,30 +91,47 @@ describe('la charla de «Conocé a main»', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('sigue sola hasta la caja, y ahí espera el primer toque todo lo que haga falta', async () => {
-    const { play, finished, scene } = rehearse();
-    await pass(2 * MINUTE);
-    expect(finished).toEqual(['hello', 'code', 'tray']);
-    expect(play.step()).toBe('busy');
-    expect(play.iced()).toBe(true);
-    expect(play.pointing()).toBe(true);
-
-    await pass(10 * MINUTE);
-    expect(play.step()).toBe('busy');
-    expect(scene.thaw).not.toHaveBeenCalled();
-
-    void play.drop({ kind: 'heart' });
-    await pass(MINUTE);
+  it('sigue sola hasta que te toca, y ahí te espera todo lo que haga falta', async () => {
+    const { play, finished, waits, answer, lines } = rehearse();
+    const turns: (string | null)[] = [];
+    while (!play.told() && turns.length < 10) {
+      await pass(MINUTE);
+      if (play.told()) break;
+      // Ten minutes later nobody did it for you, and nobody said anything else.
+      const [turn, said] = [waits(), lines.length];
+      expect(turn).not.toBeNull();
+      await pass(10 * MINUTE);
+      expect(waits()).toBe(turn);
+      expect(lines).toHaveLength(said);
+      turns.push(await answer());
+    }
+    expect(turns).toEqual(['greet', 'code', 'heart', 'five', 'box', 'heart']);
     expect(finished).toEqual([...INTRO_STEP_IDS]);
-    expect(play.told()).toBe(true);
+  });
+
+  it('main te espera en cada turno, estirando la mano si te pide algo, y cuando contestás ya no', async () => {
+    const { scene, answer } = rehearse();
+    for (let turn = 0; turn < 6; turn++) await answer();
+    const calls = scene.listen.mock.calls.map(([how]) => how);
+    const changes = calls.filter((how, i) => how !== calls[i - 1]);
+    const waits = ['close', 'reach', 'close', 'close', 'close', 'close'];
+    expect(changes).toEqual(waits.flatMap((how) => [how, null]));
+  });
+
+  it('en tu turno no hay nada que perderse, salvo que main esté con lo que tocaste', async () => {
+    const { play } = rehearse({ from: step('tray') });
+    await pass(SECOND);
+    expect(play.idle).toBe(true);
+    void play.drop({ kind: 'heart' });
+    await pass(SECOND);
+    expect(play.idle).toBe(false);
   });
 
   it('cada línea entra de una mirada, y en dos renglones de un celular', async () => {
     const all = new Set<string>();
     for (const missing of [null, 'Con algo pesado']) {
-      const { play, lines } = rehearse({ missing });
-      play.choose('greet');
-      await pass(2 * MINUTE);
+      const { play, lines, answer } = rehearse({ missing });
+      for (let turn = 0; turn < 6; turn++) await answer();
       for (let i = 0; i < 12; i++) void play.drop({ kind: 'heart' });
       await pass(MINUTE);
       expect(play.told()).toBe(true);
@@ -106,9 +146,8 @@ describe('la charla de «Conocé a main»', () => {
   });
 
   it('en el primer minuto no dice nada que haya que saber de antes', async () => {
-    const { play, lines } = rehearse();
-    await pass(2 * MINUTE); // sin tocar nada, hasta la caja
-    expect(play.step()).toBe('busy');
+    const { play, lines, answer } = rehearse();
+    while (play.step() !== 'busy') await answer(); // hasta la caja
     for (const { text } of lines) {
       expect(text, text).not.toMatch(/javascript|css|worker|principal|event loop/i);
       // Un hilo y el código, sí: los explica ahí mismo.
@@ -117,7 +156,7 @@ describe('la charla de «Conocé a main»', () => {
     }
   });
 
-  it('contestarle corta lo que estaba diciendo', async () => {
+  it('contestarle sirve enseguida, sin esperar a que termine de hablar', async () => {
     const { play, says, props } = rehearse();
     await pass(300);
     expect(play.reply()?.id).toBe('greet');
@@ -126,7 +165,6 @@ describe('la charla de «Conocé a main»', () => {
     expect(says()).toContain('¡Jiji!');
     expect(props.tug).toHaveBeenCalled();
     expect(play.reply()).toBeNull();
-    // It was already answered: it isn't offered again.
     await pass(9000);
     expect(play.step()).toBe('code');
   });
@@ -215,9 +253,47 @@ describe('la charla de «Conocé a main»', () => {
     expect(desk()).toMatchObject({ likes: 2, typed: 'hola', tray: [] });
   });
 
+  it('varias juntas también se pueden mandar a mano, y entonces no van las del botón', async () => {
+    const { play, desk, says, answer, waits } = rehearse({ from: step('tray') });
+    await answer();
+    for (let s = 0; s < 60 && waits() !== 'five'; s++) await pass(SECOND);
+    // One by one main gets to them, and that isn't what he asked about.
+    for (let i = 0; i < 3; i++) {
+      void play.drop({ kind: 'heart' });
+      await pass(3 * SECOND);
+    }
+    expect(waits()).toBe('five');
+    for (let i = 0; i < 4; i++) {
+      void play.drop({ kind: 'heart' });
+      await pass(150);
+    }
+    expect(waits()).toBeNull();
+    expect(says()).toBe('De a una. Las demás esperan en la bandeja.');
+    await pass(20 * SECOND);
+    expect(desk()).toMatchObject({ likes: 8, typed: '' });
+  });
+
+  it('las que ya venían cayendo no contestan por vos antes de que se lea la pregunta', async () => {
+    const { play, says, waits, answer } = rehearse({ from: step('tray') });
+    await answer();
+    for (let s = 0; s < 60 && !says().startsWith('¡Hecho!'); s++) await pass(SECOND);
+    for (let i = 0; i < 60 && waits() !== 'five'; i++) {
+      void play.drop({ kind: 'heart' });
+      await pass(100);
+    }
+    void play.drop({ kind: 'heart' });
+    await pass(SECOND);
+    expect(waits()).toBe('five');
+    await pass(SECOND);
+    void play.drop({ kind: 'heart' });
+    expect(waits()).toBeNull();
+  });
+
   it('no te saca el corazón mientras lo estás tocando', async () => {
-    const { play } = rehearse({ from: step('tray') });
-    await pass(60_000 / 2);
+    const { play, answer } = rehearse({ from: step('tray') });
+    await answer();
+    await answer();
+    await pass(SECOND);
     for (let i = 0; i < 40; i++) {
       void play.drop({ kind: 'heart' });
       await pass(1400);
@@ -229,6 +305,7 @@ describe('la charla de «Conocé a main»', () => {
 
   it('en pausa no sigue nada', async () => {
     const { play, says, scene } = rehearse();
+    play.choose('greet');
     await pass(500);
     play.pause();
     const said = says();
@@ -242,6 +319,7 @@ describe('la charla de «Conocé a main»', () => {
 
   it('salir del paso corta todo lo que iba a pasar', async () => {
     const { play, lines, finished } = rehearse();
+    play.choose('greet');
     await pass(1000);
     play.end();
     const said = lines.length;

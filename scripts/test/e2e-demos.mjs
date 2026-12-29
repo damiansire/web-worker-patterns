@@ -11,6 +11,7 @@
 //   --  un doble clic en «Empezar de cero» caía en «Sí, borrar» y se perdía todo lo jugado
 //   --  en un teléfono chico, o acostado, «Seguir» quedaba abajo de todo
 //   --  para adelantar la charla solo servía una flechita que casi no se veía, y no el globo entero
+//   --  si tardabas, los botones se apretaban solos y el juego hacía tu parte
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
 //   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
@@ -448,14 +449,19 @@ await check(
 );
 
 await check(
-  'intro · la charla sigue sola y espera una sola vez, con main ocupado',
+  'intro · la charla sigue sola, y cuando te toca te espera sin contestar por vos',
   async (page) => {
     await openExample(page, 'conoce-a-main');
     const step = (id) => page.waitForSelector(`.in[data-step="${id}"]`, { timeout: 40_000 });
     const answer = (name) => page.getByRole('button', { name }).click({ timeout: 40_000 });
     const heart = page.locator('.heart');
     await step('hello');
-    await step('code'); // without answering anything
+    const line = () => page.locator('.lv-talk [aria-live]').textContent();
+    const greets = await line();
+    // The buttons used to press themselves from the 7 s on; this one, at 10.
+    await page.waitForTimeout(12_000);
+    assert((await line()) === greets, `siguió sin vos: «${await line()}»`);
+    await answer('¡Hola, main!');
     await answer('Tomá, leé este código');
     await step('tray');
     await heart.click();
@@ -465,7 +471,6 @@ await check(
     await answer('Tomá esta caja');
     await page.waitForSelector('text=Main está ocupado', { timeout: 20_000 });
 
-    await page.waitForTimeout(6_000);
     await heart.click();
     await page.waitForSelector('text=Tu toque espera en la bandeja', { timeout: 5_000 });
     assert((await heart.innerText()) === likes, 'la página cambió con main ocupado');
@@ -477,6 +482,31 @@ await check(
     );
     await step('recap');
     await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 40_000 });
+  },
+);
+
+await check(
+  'intro · con el teclado, cada turno espera con el foco en lo que hay que hacer',
+  async (page) => {
+    await openExample(page, 'conoce-a-main');
+    const hello = page.getByRole('button', { name: '¡Hola, main!' });
+    await hello.waitFor({ timeout: 40_000 });
+    for (let i = 0; i < 40; i++) {
+      if (await hello.evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    // One Enter in each turn, and nothing else, until the way on has the focus.
+    const turns = [];
+    const onIt = (thing) => page.waitForSelector(`${thing}:focus`, { timeout: 60_000 });
+    for (const thing of ['.lv-act', '.lv-act', '.heart', '.lv-act', '.lv-act', '.heart']) {
+      const focused = await onIt(thing);
+      turns.push((await focused.innerText()).trim());
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+    }
+    const last = await onIt('a.lv-act');
+    assert((await last.innerText()).startsWith('Seguir'), 'el foco no llegó a «Seguir»');
+    return turns.join(' · ');
   },
 );
 
@@ -766,8 +796,9 @@ await check(
   'niveles · una palabra subrayada se explica, y mientras tanto el globo espera',
   async (page) => {
     await openExample(page, 'conoce-a-main');
-    await page.locator('.lv-read').waitFor({ timeout: 20_000 });
-    await page.locator('.lv-word').first().click({ timeout: 5_000 });
+    // On your turn the talk waits anyway: it has to be a line that goes on by itself.
+    await page.getByRole('button', { name: '¡Hola, main!' }).click({ timeout: 20_000 });
+    await page.locator('.lv-bubble:has(.lv-read) .lv-word').first().click({ timeout: 20_000 });
     await page.locator('.lv-meaning').waitFor({ timeout: 2_000 });
     assert(
       !(await page.locator('.lv-read').count()),
@@ -1334,7 +1365,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 40;
+const EXPECTED_CHECKS = 41;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
