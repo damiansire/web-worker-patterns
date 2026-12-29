@@ -7,9 +7,9 @@ import { ScriptedScene } from './story.levels';
  *  - `fixed`: you saw the way out work.
  *  - `knows`: another box came and you gave it to the right one.
  *
- * None of them asks to be fast. Pure logic (tested without TestBed). The first two are paths in
- * the save, so the ones won before these three existed still count: whoever had a star keeps it
- * (the spec goes through every old save).
+ * None of them asks to be fast. Pure logic (tested without TestBed). They are saved by name. The
+ * saves from before that kept paths instead, and whoever had a star there keeps it
+ * (`starsBefore`: the spec goes through every old save).
  */
 export type StarId = 'saw' | 'fixed' | 'knows';
 
@@ -19,8 +19,8 @@ export interface LevelGoals {
   /** Every path the level saves. */
   paths: readonly string[];
   /**
-   * The paths that give each of the first two stars: any of them does, and the first one is the
-   * one that is saved from now on.
+   * The paths that go with each of the first two stars. The first one is walked when it is won; in a
+   * save from before the stars had a name, any of them gives it.
    */
   saw: readonly string[];
   fixed: readonly string[];
@@ -71,10 +71,8 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
   },
 };
 
-/** What is known about a level to count its stars. */
+/** What a save from before the stars had a name knows about a level. */
 export interface StarFacts {
-  /** The level is cleared. */
-  solved: boolean;
   walked: (pathId: string) => boolean;
   /** The last question was answered right. */
   challenge: boolean;
@@ -87,17 +85,18 @@ export interface Star {
   text: string;
 }
 
-export function starsOf(goals: LevelGoals, facts: StarFacts): Star[] {
+/** The stars that a save from before they had a name had won. */
+export function starsBefore(goals: LevelGoals, facts: StarFacts): StarId[] {
   const earned: Record<StarId, boolean> = {
     saw: goals.saw.some(facts.walked),
-    fixed: facts.solved || goals.fixed.some(facts.walked),
+    fixed: goals.fixed.some(facts.walked),
     knows: facts.challenge,
   };
-  return STAR_IDS.map((id) => ({
-    id,
-    earned: earned[id],
-    text: goals.asks[id],
-  }));
+  return STAR_IDS.filter((id) => earned[id]);
+}
+
+export function starsOf(goals: LevelGoals, won: readonly string[]): Star[] {
+  return STAR_IDS.map((id) => ({ id, earned: won.includes(id), text: goals.asks[id] }));
 }
 
 export function countStars(stars: readonly Star[]): number {

@@ -6,13 +6,13 @@ import {
   parseSave,
   SaveShape,
   serializeSave,
-  withChallenge,
   withFreeze,
   withLearned,
   withLesson,
   withMark,
   withPath,
   withRound,
+  withStar,
   withTold,
   withTouch,
   withVisit,
@@ -20,32 +20,47 @@ import {
 
 const SHAPE: SaveShape = {
   paths: { prologo: ['main', 'worker'], 'conoce-a-main': ['seen'] },
+  stars: ['saw', 'fixed', 'knows'],
   challenges: ['prologo', '01-setinterval-counter'],
   lessons: ['03-basic-communication'],
   places: ['conoce-a-main', 'prologo', '01-setinterval-counter', '03-basic-communication'],
 };
 
 describe('story save', () => {
-  it('registra caminos y retos sin tocar el valor anterior ni repetir', () => {
+  it('registra caminos y estrellas sin tocar el valor anterior ni repetir', () => {
     const one = withPath(EMPTY_SAVE, 'prologo', 'main');
     expect(EMPTY_SAVE.paths).toEqual({});
     expect(hasPath(one, 'prologo', 'main')).toBe(true);
     expect(hasPath(one, 'prologo', 'worker')).toBe(false);
     expect(withPath(one, 'prologo', 'main')).toBe(one);
 
-    const two = withChallenge(one, 'prologo');
-    expect(two.challenges).toEqual(['prologo']);
-    expect(withChallenge(two, 'prologo')).toBe(two);
+    const two = withStar(one, 'prologo', 'saw');
+    expect(two.stars).toEqual({ prologo: ['saw'] });
+    expect(withStar(two, 'prologo', 'saw')).toBe(two);
+    expect(withStar(two, 'prologo', 'knows').stars).toEqual({ prologo: ['saw', 'knows'] });
     expect(isEmpty(EMPTY_SAVE)).toBe(true);
     expect(isEmpty(two)).toBe(false);
   });
 
   it('lo guardado se lee igual', () => {
-    const save = withChallenge(
+    const save = withStar(
       withPath(withPath(EMPTY_SAVE, 'prologo', 'worker'), 'conoce-a-main', 'seen'),
       '01-setinterval-counter',
+      'knows',
     );
     expect(parseSave(serializeSave(save), SHAPE)).toEqual(save);
+  });
+
+  it('uno de antes de que las estrellas tuvieran nombre lo dice, aunque sea vacío', () => {
+    const stars = (saved: object) =>
+      parseSave(JSON.stringify({ version: 1, ...saved }), SHAPE).stars;
+    expect(stars({ challenges: ['prologo'] })).toBeNull();
+    expect(stars({ stars: ['prologo'] })).toBeNull();
+    expect(stars({ stars: {} })).toEqual({});
+    expect(stars({ stars: { prologo: ['knows', 'otra', 'saw'], otro: ['saw'] } })).toEqual({
+      prologo: ['saw', 'knows'],
+    });
+    expect(isEmpty(parseSave('{"version":1,"stars":{"prologo":[]}}', SHAPE))).toBe(true);
   });
 
   it('un guardado roto, viejo o vacío arranca de cero sin tirar', () => {
@@ -71,6 +86,7 @@ describe('story save', () => {
     });
     expect(parseSave(raw, SHAPE)).toEqual({
       ...EMPTY_SAVE,
+      stars: null,
       paths: { prologo: ['worker'] },
       challenges: ['prologo'],
       visited: ['prologo'],
@@ -86,7 +102,11 @@ describe('story save', () => {
     expect(parseSave(serializeSave(one), SHAPE)).toEqual(one);
 
     const before = JSON.stringify({ version: 1, paths: {}, challenges: ['prologo'] });
-    expect(parseSave(before, SHAPE)).toEqual({ ...EMPTY_SAVE, challenges: ['prologo'] });
+    expect(parseSave(before, SHAPE)).toEqual({
+      ...EMPTY_SAVE,
+      stars: null,
+      challenges: ['prologo'],
+    });
   });
 
   it('se acuerda de dónde se estaba y de lo último que se terminó', () => {
