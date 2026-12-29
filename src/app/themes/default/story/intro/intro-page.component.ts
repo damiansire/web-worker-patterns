@@ -116,6 +116,12 @@ export class IntroPage implements PageParts {
     this[what]().nativeElement.focus({ preventScroll: true });
   }
 
+  /** Whoever plays with the keyboard is on the heart. */
+  isOnHeart(): boolean {
+    const heart = this.heart().nativeElement;
+    return document.activeElement === heart && heart.matches(':focus-visible');
+  }
+
   spot(what: 'heart' | 'field', letter = this.last.length): Point {
     const node = this[what]().nativeElement;
     const { left, top, width, height } = node.getBoundingClientRect();

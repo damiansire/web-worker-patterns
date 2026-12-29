@@ -424,10 +424,10 @@ export class StoryIntroComponent {
       this.arrange(true);
       const resized = new ResizeObserver(() => this.arrange());
       resized.observe(set);
-      // The talk doesn't go on by itself with nobody watching.
+      // The talk doesn't go on by itself with nobody watching. On the player's turn it was waiting.
       const onVisibility = () => {
         const play = this.play();
-        if (!document.hidden || !play || play.told()) return;
+        if (!document.hidden || !play || play.told() || play.idle) return;
         this.away.set(!play.paused() || this.away());
         play.pause();
       };
@@ -599,18 +599,26 @@ export class StoryIntroComponent {
   }
 
   private followFocus(): void {
-    if (!this.byKeyboard) return;
+    const toButton = () =>
+      this.actionsEl()
+        .nativeElement.querySelector<HTMLElement>('.lv-act')
+        ?.focus({ preventScroll: true });
     afterNextRender(
       () => {
+        const [play, page] = [this.play(), this.page()];
+        // The heart is still there after touching it, and what comes next is somewhere else. Not while
+        // they are at it: the key that was for the heart would answer without meaning to.
+        if (play?.reply() && page?.isOnHeart()) {
+          const go = () => play.reply() && page.isOnHeart() && toButton();
+          play.quiet(900).then(go, () => undefined);
+          return;
+        }
+        if (!this.byKeyboard) return;
         // On something else, it stays there. On the whole screen, it is as good as nowhere.
         const here = document.activeElement;
         if (here && !here.contains(this.setEl().nativeElement)) return;
-        if (this.play()?.pointing()) this.page()?.focus('heart');
-        else {
-          this.actionsEl()
-            .nativeElement.querySelector<HTMLElement>('.lv-act')
-            ?.focus({ preventScroll: true });
-        }
+        if (play?.pointing()) page?.focus('heart');
+        else toButton();
       },
       { injector: this.injector },
     );

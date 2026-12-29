@@ -3,39 +3,24 @@ import { burst } from './intro.desk';
 import type { IntroPlay } from './intro.play';
 
 /**
- * What main says and does in "Conocé a main". It goes on by itself: whatever the player can
- * answer happens anyway if they don't. There is one single wait, in `busy`: with main busy, the
- * tray has to be seen filling up with the player's own touches.
+ * What main says and does in "Conocé a main". It goes on by itself until it is the player's turn:
+ * there it waits for them, for as long as it takes. Nothing is done in their place.
  */
 type Step = (play: IntroPlay) => Promise<void>;
 
-/** How long an answer waits for the player, once main is done talking. */
-const PATIENCE_MS = 5000;
-
 const hello: Step = async (play) => {
   play.props.put('yarn');
-  const greeted = play.offer({ id: 'greet', label: '¡Hola, main!' });
-  let answered = false;
-  const giggle = async () => {
-    if (!greeted.taken || answered) return;
-    answered = true;
-    play.props.tug();
-    await play.say('¡Jiji! Ese toque también lo atendí yo.');
-  };
-  await play.say('¡Hola! Soy main. En una página, casi todo lo hago yo.', greeted);
-  await giggle();
-  await play.say('Soy un hilo: hago una cosa por vez, en orden.', answered ? undefined : greeted);
-  await giggle();
-  if (!answered) await play.wait(PATIENCE_MS / 2, greeted);
-  await giggle();
+  play.show('¡Hola! Soy main. En una página, casi todo lo hago yo.');
+  await play.ask({ id: 'greet', label: '¡Hola, main!' });
+  play.props.tug();
+  await play.say('¡Jiji! Ese toque también lo atendí yo.');
+  await play.say('Soy un hilo: hago una cosa por vez, en orden.');
 };
 
 const code: Step = async (play) => {
   play.props.put('sheet');
-  const given = play.offer({ id: 'code', label: 'Tomá, leé este código' });
-  await play.say('Ese papel es código: me dice qué hacer. Pasámelo y mirá.', given);
-  await play.wait(PATIENCE_MS, given);
-  play.withdraw();
+  play.show('Ese papel es código: me dice qué hacer. Pasámelo y mirá.');
+  await play.ask({ id: 'code', label: 'Tomá, leé este código' });
   play.show('Leo una línea, la termino y sigo con la otra…');
   await play.props.read();
   await play.say('¡Listo! Nunca leo dos líneas a la vez.');
@@ -45,22 +30,17 @@ const tray: Step = async (play) => {
   play.props.put('desk');
   play.page.set(true);
   play.slow.set(true);
-  const touched = play.touch();
-  play.pointing.set(true);
-  await play.say('Tus toques también los atiendo yo. Tocá el corazón.', touched);
-  await play.wait(PATIENCE_MS * 1.6, touched);
-  play.pointing.set(false);
-  if (!touched.taken) void play.drop({ kind: 'heart' });
+  play.show('Tus toques también los atiendo yo. Tocá el corazón.');
+  await play.touch();
   const told = play.say('Miro la bandeja, tomo la tarjeta, la hago y la sello.');
   await play.empty();
   await told;
   await play.say('¡Hecho! Voy en cámara lenta: de verdad tardo milésimas.');
 
-  const five = play.offer({ id: 'five', label: 'Ahí van cinco juntas' });
-  await play.say('¿Y si me llegan varias juntas?', five);
-  await play.wait(PATIENCE_MS, five);
-  play.withdraw();
-  void play.pour(burst(play.typed()));
+  play.show('¿Y si me llegan varias juntas?');
+  await play.ask({ id: 'five', label: 'Ahí van cinco juntas' });
+  // Or they are there already, one by one from the player's finger.
+  if (!play.crowded) void play.pour(burst(play.typed()));
   await play.say('De a una. Las demás esperan en la bandeja.');
   await play.empty();
   await play.say('¡Listas todas! En orden y de a una.');
@@ -72,17 +52,12 @@ const busy: Step = async (play) => {
   play.page.set(true);
   play.slow.set(true);
   play.hang();
-  const given = play.offer({ id: 'box', label: 'Tomá esta caja' });
-  await play.say('Lo malo: con algo pesado en las manos, no puedo parar.', given);
-  await play.wait(PATIENCE_MS, given);
-  play.withdraw();
+  play.show('Lo malo: con algo pesado en las manos, no puedo parar.');
+  await play.ask({ id: 'box', label: 'Tomá esta caja' });
   play.show('¡Uy! Esa es pesada…');
+  // With main busy, the tray has to be seen filling up with the player's own touches.
   await play.load('Main está ocupado. Tocá el corazón y mirá la bandeja.');
-
-  const touched = play.touch();
-  play.pointing.set(true);
-  await touched.when;
-  play.pointing.set(false);
+  await play.touch();
   await play.wait(4500);
 
   const back = play.unload();

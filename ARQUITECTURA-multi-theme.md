@@ -465,8 +465,8 @@ verdad. No lo apura ningún reloj, y se juega entero con el teclado. De ahí se 
 
 «Conocé a main» (`story-intro`) cuenta lo mismo más despacio. Está en la lista para quien lo busque, y
 «Seguir» no lleva nunca ahí (`aside`, en `story.levels.ts`). No tiene código ni estrellas: es una charla de cinco
-pasos. Cada respuesta hace algo en la escena y, si nadie contesta, la charla sigue sola; espera un solo
-toque, el que se hace con main ocupado. Si se corta, vuelve al paso donde quedó. «Tu página» muestra solo
+pasos. Cada respuesta se da con su botón o en la escena misma, donde la muestra la mano, y main la espera
+todo lo que haga falta. Si se corta, vuelve al paso donde quedó. «Tu página» muestra solo
 lo que main ya hizo: lo demás está en su bandeja, una tarjeta por toque. La traba de esta charla es
 actuada, y un cartel lo dice.
 

@@ -1,5 +1,5 @@
 import { signal, WritableSignal } from '@angular/core';
-import type { Scene, SceneCue, SceneTouch } from '../scene/scene';
+import type { Scene, SceneCue, SceneTouch, Waiting } from '../scene/scene';
 import type { Box } from '../scene/scene.box';
 import { IntroStepId } from '../story.levels';
 import { createPace } from '../story.pace';
@@ -29,12 +29,6 @@ export interface Reply {
   label: string;
 }
 
-/** Something the player may do while the talk goes on. */
-export interface Chance {
-  readonly taken: boolean;
-  readonly when: Promise<void>;
-}
-
 /** What the talk needs from the screen. */
 export interface IntroHost {
   scene: Scene;
@@ -53,12 +47,22 @@ export interface IntroHost {
 /** The step was left: whatever its script was about to do doesn't happen. */
 class Over extends Error {}
 
-const NEVER = new Promise<void>(() => undefined);
+/** How main waits for each answer. The thread is tied to his hand: greeting him, he can't move it. */
+const WAITS: Readonly<Record<Reply['id'], Waiting>> = {
+  greet: 'close',
+  code: 'reach',
+  five: 'close',
+  box: 'close',
+};
+/** This many waiting at once are "several", and not before there was time to read about it. */
+const SEVERAL = 3;
+const READ_MS = 1200;
 
 /**
  * The talk with main: what is on the screen (as signals), what its script can do, and main at
  * his tray, who takes whatever falls in it by himself. The script reads as a play. The talk goes
- * on without the player: what they can answer is a `Chance`, never a wait.
+ * on by itself until it is the player's turn, and then it waits for as long as it takes: nobody
+ * answers for them.
  */
 export class IntroPlay {
   readonly step = signal<IntroStepId>('hello');
@@ -82,6 +86,8 @@ export class IntroPlay {
   private over = false;
   private answer: (() => void) | null = null;
   private touched: (() => void) | null = null;
+  /** It is the player's turn, and how main waits for them. */
+  private waits: { how: Waiting; since: number } | null = null;
   private held: (() => void) | null = null;
   /** Everything that ever fell in the tray, and what is still in the air. */
   private arrivals = 0;
@@ -143,11 +149,11 @@ export class IntroPlay {
   }
 
   // ── The talk ──
-  /** Main says a line, and there is time to read it. It is over before if `until` happens. */
-  async say(text: string, until?: Chance): Promise<void> {
+  /** Main says a line, and there is time to read it. */
+  async say(text: string): Promise<void> {
     this.show(text);
     this.reading.set(true);
-    await Promise.race([this.pace.read(text), until?.when ?? NEVER]);
+    await this.pace.read(text);
     this.alive();
     this.reading.set(false);
   }
@@ -163,20 +169,51 @@ export class IntroPlay {
     this.line.set({ who, text });
   }
 
-  async wait(ms: number, until?: Chance): Promise<void> {
+  async wait(ms: number): Promise<void> {
     this.alive();
-    await Promise.race([this.pace.wait(ms), until?.when ?? NEVER]);
+    await this.pace.wait(ms);
     this.alive();
   }
 
-  /** Puts an answer on the screen. It stays there until it is given or `withdraw`n. */
-  offer(reply: Reply): Chance {
+  /**
+   * Waits for that answer, for as long as it takes: its button is on the screen, and a hand shows
+   * the same thing done in the room.
+   */
+  async ask(reply: Reply): Promise<void> {
     this.alive();
     this.reply.set(reply);
-    return this.chance((done) => (this.answer = done));
+    await this.turn(WAITS[reply.id], (done) => (this.answer = done));
   }
 
-  withdraw(): void {
+  /** Waits for the next thing that the player touches or types in the page: a hand shows where. */
+  async touch(): Promise<void> {
+    this.alive();
+    this.pointing.set(true);
+    await this.turn('close', (done) => (this.touched = done));
+    this.pointing.set(false);
+  }
+
+  private async turn(how: Waiting, arm: (done: () => void) => void): Promise<void> {
+    this.waits = { how, since: performance.now() };
+    this.listen();
+    await new Promise<void>(arm);
+    this.waits = null;
+    this.host.scene.listen(null);
+    this.alive();
+  }
+
+  /** Main waits for the player, unless he has a card in his hands: he does one thing at a time. */
+  private listen(): void {
+    const waits = this.working ? null : this.waits;
+    this.host.scene.listen(waits?.how ?? null);
+  }
+
+  /** It is the player's turn and nothing else goes on: whoever leaves the tab misses nothing. */
+  get idle(): boolean {
+    return !!this.waits && !this.working && !this.waiting;
+  }
+
+  private withdraw(): void {
     this.reply.set(null);
     this.answer = null;
   }
@@ -196,32 +233,20 @@ export class IntroPlay {
     this.pace.skip();
   }
 
-  private chance(arm: (done: () => void) => void): Chance {
-    let taken = false;
-    const when = new Promise<void>((resolve) =>
-      arm(() => {
-        taken = true;
-        resolve();
-      }),
-    );
-    return {
-      get taken() {
-        return taken;
-      },
-      when,
-    };
-  }
-
   // ── The tray ──
   /** What the field of the page says, whether main got to it or not. */
   typed(): string {
     return this.host.page()?.value() ?? this.desk().typed;
   }
 
-  /** The next thing that the player touches or types. */
-  touch(): Chance {
-    this.alive();
-    return this.chance((done) => (this.touched = done));
+  /** How many cards main hasn't got to: the ones in the tray, and the ones on their way there. */
+  private get waiting(): number {
+    return this.desk().tray.length + this.flying;
+  }
+
+  /** Several of them are waiting at once. */
+  get crowded(): boolean {
+    return this.waiting >= SEVERAL;
   }
 
   /** Something for main: it falls in his tray from wherever it was touched. */
@@ -232,7 +257,10 @@ export class IntroPlay {
     this.touched?.();
     this.touched = null;
     // With main busy, every touch is told as soon as it is done.
-    if (this.iced()) this.show(waitingLine(this.desk().tray.length + this.flying), 'note');
+    if (this.iced()) this.show(waitingLine(this.waiting), 'note');
+    // Several in a row, by hand, are as good as the button that sends them.
+    const read = !!this.waits && performance.now() - this.waits.since > READ_MS;
+    if (this.crowded && read) this.choose('five');
     const page = this.host.page();
     const at = card.kind === 'key' ? page?.spot('field', card.text?.length) : page?.spot('heart');
     await this.host.props.fall(card, from ?? at ?? null);
@@ -260,7 +288,7 @@ export class IntroPlay {
   /** Until main has done everything that was waiting. */
   async empty(): Promise<void> {
     this.alive();
-    while (this.working || this.flying || this.desk().tray.length) await this.news();
+    while (this.working || this.waiting) await this.news();
   }
 
   /** Until nobody has touched anything for a while: the toy isn't taken away from their hands. */
@@ -279,6 +307,7 @@ export class IntroPlay {
       while (this.loaded || !this.desk().tray.length) await this.news();
       const pace = paceFor(this.desk(), this.late);
       this.working = true;
+      this.listen();
       this.desk.update(take);
       const { doing, tray } = this.desk();
       await this.props.take(doing!, tray, pace);
@@ -288,6 +317,7 @@ export class IntroPlay {
       await this.props.putAway(pace);
       this.alive();
       this.working = false;
+      this.listen();
       if (!this.desk().tray.length) {
         this.late = false;
         this.props.rest();
