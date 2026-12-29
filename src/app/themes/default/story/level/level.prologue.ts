@@ -35,10 +35,10 @@ export function prologue(): LevelScript {
     missing: 'Te falta la primera estrella: tocame con la caja puesta.',
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
-    // Every touch on him is a ball he catches: that says more than any explanation.
+    // Every touch on him is a ball he catches: in "Un minuto" they were cards, and it is the same.
     opening(play) {
       play.scene.listen(true);
-      return play.say('main', 'Atiendo tus clics, corro el código y dibujo. ¡Tocame!');
+      return play.say('main', 'Tus toques son pelotitas: las atiendo de a una. ¡Tocame!');
     },
 
     async happens(play, again) {
