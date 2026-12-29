@@ -420,9 +420,14 @@ sin candados: los niveles, las cuatro lecciones que alcanzan para usar un worker
 y las de consulta. De cada cosa dice en qué está, de una sola manera: hecha, a medias o «te toca
 esta». Lo que falta dice cuánto dura (la que toca, «Jugar») y un nivel jugado, sus estrellas.
 
-Los cuatro niveles con guion son una charla en una escena que sigue sola, en tres partes
-(`level.beats.ts`). Primero te pasa: a main le cuelga una caja (un trabajo pesado de verdad), quien
-juega la suelta y la página se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede
+Los cuatro niveles con guion son una charla en una escena, en tres partes (`level.beats.ts`). Sigue sola
+hasta que te toca: ahí el nivel te espera sin límite, y nadie aprieta por vos. Si hay una sola cosa para
+hacer, una mano muestra el gesto sobre la cosa misma (`story.hand.ts`); si hay que elegir no está, porque
+estaría contestando. Mientras tanto main sigue vivo: mira lo que falta, silba, revolea la corona
+(`scene/scene.idle.ts`).
+
+Primero te pasa: a main le cuelga una caja (un trabajo pesado de verdad), quien juega la suelta y la página
+se traba. Se hiela solo «tu página», la ventana de al lado: main queda a color, ocupado, y como no puede
 hablar el que avisa es un cartel. Después se ve una salida, según el nivel: un worker hace la misma caja
 y main contesta al toque («Main y su malabar», «Lo que no se congela»), un reloj que ya iba en otro hilo
 («Tic, tac») o la misma caja cortada en pedazos («La fila de main», donde cada toque dice cuánto
@@ -571,8 +576,10 @@ Reglas del juego que son tests, no prosa:
   (`story-progress.service.spec.ts`).
 - Todos los niveles con guion dan las mismas tres estrellas: lo viste, lo arreglaste y sabés cuándo
   usarlo. Ninguna premia ser rápido. Un guardado viejo no pierde ninguna (`story.stars.spec.ts`).
-- Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): sólo esperan a quien juega
-  para soltar la caja y para elegir, ningún globo pasa de doce palabras y equivocarse no cierra nada.
+- Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): esperan a quien juega para
+  soltar la caja, para llamar al worker y para elegir, ningún globo pasa de doce palabras y equivocarse no
+  cierra nada. Lo que te toca no lo hace nadie más, tardes lo que tardes (`level.play.spec.ts`,
+  `intro.script.spec.ts` y `six.play.spec.ts`).
 - El guardado se lee sin confiar: uno roto, viejo o editado a mano arranca de cero y lo que no se
   reconoce se descarta (`story.save.spec.ts`), igual que el progreso neutral.
 

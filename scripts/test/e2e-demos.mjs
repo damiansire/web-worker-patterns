@@ -1027,6 +1027,7 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
   await level.says('Yo, el compositor');
   await his.waitFor({ state: 'attached', timeout: 5_000 });
 
+  await level.press('Golpear la puerta');
   await level.press('Main, con JavaScript');
   await level.says('Se frenó conmigo');
   await level.press('El compositor, con CSS');
