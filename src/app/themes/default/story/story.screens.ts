@@ -30,6 +30,11 @@ export interface Example {
   screen: Type<unknown>;
 }
 
+/** A screen can have something that takes main a while to make: this makes it ahead. */
+interface Prepared {
+  prepare?: () => void;
+}
+
 /** The one that opens with this id: an unknown one opens as a lesson. */
 export function screenOf(id: string): ScreenKind {
   if (id === FINALE_ID) return 'finale';
@@ -51,5 +56,7 @@ export async function exampleFor(id: string): Promise<Example> {
 export function bring(id: string | null): void {
   const { connection } = navigator as { connection?: { saveData?: boolean } };
   if (!id || connection?.saveData) return;
-  exampleFor(id).catch(() => undefined); // it will be asked for again with the touch
+  exampleFor(id)
+    .then(({ screen }) => (screen as Prepared).prepare?.())
+    .catch(() => undefined); // it will be asked for again with the touch
 }

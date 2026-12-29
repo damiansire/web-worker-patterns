@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../../../theming/theme.service';
+import { printAhead } from '../photo/photo.print';
 import { StoryProgress } from '../story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
 import { MINUTE_ID } from '../story.levels';
@@ -160,6 +161,9 @@ const IDLE_MS = 2600;
   styleUrls: ['../scene/scene.scss', './minute.component.scss'],
 })
 export class MinuteComponent {
+  /** Its photos, before anybody opens it (`bring`). */
+  static readonly prepare = () => printAhead(PHOTOS);
+
   private readonly themeId = inject(ThemeService).activeId;
   private readonly progress = inject(StoryProgress);
   private readonly injector = inject(Injector);

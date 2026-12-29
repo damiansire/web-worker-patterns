@@ -33,16 +33,46 @@ function print(points: Uint8ClampedArray<ArrayBuffer>): string {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
-const prints = new Map<Picture, Print>();
+type Side = keyof Print;
+const MAKES: Readonly<Record<Side, (picture: Picture) => string>> = {
+  old: (picture) => print(oldPhoto(picture, STEP)),
+  fixed: (picture) => print(newPhoto(picture)),
+};
+const prints = new Map<Picture, Partial<Print>>();
+
+function withSide(picture: Picture, side: Side): Partial<Print> {
+  const made = prints.get(picture) ?? {};
+  made[side] ??= MAKES[side](picture);
+  prints.set(picture, made);
+  return made;
+}
 
 /** The photo in small, old and fixed: for the box that brings it, or for whoever holds it up. */
 export function printsOf(picture: Picture): Print {
-  let both = prints.get(picture);
-  if (!both) {
-    both = { old: print(oldPhoto(picture, STEP)), fixed: print(newPhoto(picture)) };
-    prints.set(picture, both);
-  }
-  return both;
+  withSide(picture, 'old');
+  return withSide(picture, 'fixed') as Print;
+}
+
+const whenIdle = (act: () => void) =>
+  'requestIdleCallback' in window
+    ? requestIdleCallback(act, { timeout: 1500 })
+    : setTimeout(act, 60);
+
+/**
+ * The same, before they are needed: one side at a time, while main has nothing else to do. Whoever
+ * opens a screen with several of them doesn't wait for him.
+ */
+export function printAhead(pictures: readonly Picture[]): void {
+  const sides = pictures.flatMap((picture) =>
+    (['old', 'fixed'] as const).map((side) => ({ picture, side })),
+  );
+  const makeOne = () => {
+    const next = sides.shift();
+    if (!next) return;
+    withSide(next.picture, next.side);
+    whenIdle(makeOne);
+  };
+  whenIdle(makeOne);
 }
 
 /** The box that brings it. */
