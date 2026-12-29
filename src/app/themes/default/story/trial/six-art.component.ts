@@ -29,7 +29,8 @@ export class SixArtComponent {
       host.replaceChildren();
       // The same room for all of the boxes: the small ones look small.
       const viewBox = job ? '-100 -146 200 150' : '-56 -148 112 156';
-      const g = svgEl(svgEl(host, 'svg', { viewBox, 'aria-hidden': 'true' }), 'g');
+      // `jh`: the colors of the scene, that the strap of a box is painted with.
+      const g = svgEl(svgEl(host, 'svg', { class: 'jh', viewBox, 'aria-hidden': 'true' }), 'g');
       if (job) drawJob(g, job);
       else g.innerHTML = this.tool() === 'scissors' ? SCISSORS_SVG : TRASH_SVG;
     });
