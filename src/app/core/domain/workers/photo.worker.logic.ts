@@ -1,4 +1,4 @@
-import { colorAt, PHOTO, Picture } from './photo.pictures';
+import { colorsOf, PHOTO, Picture } from './photo.pictures';
 
 /**
  * The heavy job of the story: an old photo, faded and full of grain, to be fixed. It is done in
@@ -62,9 +62,12 @@ function read(picture: Picture, from: number, sums: Float64Array, pass: number, 
   const right = (0.5 + pass * 0.7549) % 1;
   const down = (0.5 + pass * 0.5698) % 1;
   const other = pass * 0.61803;
+  // Once, outside of the loop. Asked for at every point, Chromium 161 left the loop unoptimized in a
+  // worker, who took over three times as long as main for the same photo.
+  const colorOf = colorsOf(picture);
   for (let i = 0, row = from; i < sums.length; row += step) {
     for (let col = 0; col < width; col += step, i += 3) {
-      const color = colorAt(picture, col + right, row + down);
+      const color = colorOf(col + right, row + down);
       const grain = (((speck(col, row) + other) % 1) - 0.5) * GRAIN;
       for (let c = 0; c < 3; c++) sums[i + c] += PAPER[c] + (color[c] - PAPER[c]) * LEFT + grain;
     }
