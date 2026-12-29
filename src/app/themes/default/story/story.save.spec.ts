@@ -1,4 +1,5 @@
 import {
+  beats,
   EMPTY_SAVE,
   hasPath,
   isEmpty,
@@ -11,6 +12,7 @@ import {
   withLesson,
   withMark,
   withPath,
+  withRound,
   withTold,
   withTouch,
   withVisit,
@@ -140,6 +142,19 @@ describe('story save', () => {
     expect(marks({ prologo: { last: 1234.5, goes: 2, more: 1 } })).toEqual({
       prologo: { last: 1234.5, goes: 2 },
     });
+  });
+
+  it('de las vueltas queda la mejor: más cajas en su lugar o, con las mismas, menos tiempo trabada', () => {
+    const first = withRound(EMPTY_SAVE, { well: 4, stuckMs: 3200 });
+    expect(withRound(first, { well: 3, stuckMs: 0 })).toBe(first);
+    expect(withRound(first, { well: 4, stuckMs: 1600 }).best).toEqual({ well: 4, stuckMs: 1600 });
+    expect(withRound(first, { well: 6, stuckMs: 9000 }).best?.well).toBe(6);
+    // As long as the other one, give or take what a computer takes.
+    expect(beats({ well: 4, stuckMs: 3000 }, { well: 4, stuckMs: 3200 })).toBe(false);
+    expect(parseSave(serializeSave(first), SHAPE)).toEqual(first);
+    for (const best of [null, 7, { well: 4 }, { well: -1, stuckMs: 0 }]) {
+      expect(parseSave(JSON.stringify({ version: 1, best }), SHAPE).best).toBeNull();
+    }
   });
 
   it('lo que ya se festejó queda dicho', () => {
