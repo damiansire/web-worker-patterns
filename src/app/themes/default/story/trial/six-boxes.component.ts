@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -288,6 +288,8 @@ export class SixBoxesComponent {
   protected readonly oneMoreId = ONE_MORE_ID;
   private readonly progress = inject(StoryProgress);
   private readonly injector = inject(Injector);
+  /** They came through the small door of the home, that says so. */
+  private readonly dared = !!(inject(Location).getState() as { dared?: boolean } | null)?.dared;
 
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly stageEl = viewChild.required<ElementRef<HTMLElement>>('stage');
@@ -456,7 +458,7 @@ export class SixBoxesComponent {
       });
       resize.observe(stage);
       this.works.start();
-      void this.play.start();
+      void this.play.start(1, this.dared);
       afterNextPaint(() => {
         if (!destroyRef.destroyed) this.stage.openOther();
       });

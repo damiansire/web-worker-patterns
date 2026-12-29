@@ -25,6 +25,8 @@ export const BOX_WORDS: Readonly<Record<Job['kind'], string>> = {
 };
 
 export const FIRST_LINE = '¿A quién le das esta caja?';
+/** To whoever came through the small door of the home, that says "Ya sé qué es un worker". */
+export const SHOW_ME = 'A ver si es cierto.\n¿A quién le das esta?';
 export const NEXT_ROUND = 'Otra página. Mirá bien cada dibujo.';
 /** Nobody says it: with the box in his arms, main can't talk. */
 export const BUSY_NOTE = 'Main está ocupado. La página no contesta.';
