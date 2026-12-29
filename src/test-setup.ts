@@ -36,6 +36,14 @@ class MemoryStorage implements Storage {
   }
 }
 
+// jsdom has one single timer pending for all the frames, set with the `setTimeout` of that moment.
+// GSAP keeps the real `requestAnimationFrame`: when it asked for a frame while a test had fake timers,
+// that timer was a fake one, and none of the tests that came after ever got a frame. Here each frame
+// has a timer of its own, always a real one.
+const { setTimeout: later, clearTimeout: forget } = globalThis;
+globalThis.requestAnimationFrame = (paint) => Number(later(() => paint(performance.now()), 16));
+globalThis.cancelAnimationFrame = (frame) => forget(frame);
+
 beforeEach(() => {
   for (const name of ['localStorage', 'sessionStorage'] as const) {
     Object.defineProperty(globalThis, name, {
