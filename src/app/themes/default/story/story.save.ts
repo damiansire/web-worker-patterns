@@ -8,7 +8,8 @@
  *  - las lecciones hechas: se marcan al usar su demo, no por entrar;
  *  - lo que se abrió, dónde se estaba y lo último que se terminó, para volver ahí;
  *  - lo que ya se festejó y cuánto se jugó con main, para el final;
- *  - cómo salió cada nivel la última vez, para compararlo con la próxima.
+ *  - cómo salió cada nivel la última vez, para compararlo con la próxima;
+ *  - la mejor vuelta de «Seis cajas».
  *
  * Es un valor inmutable: cada operación devuelve uno nuevo. Lógica pura (se
  * testea sin TestBed); quien lee y escribe en el navegador es `StoryProgress`.
@@ -30,6 +31,16 @@ export interface StorySave {
   tally: Tally;
   /** The levels that were played to the end, by id. */
   marks: Readonly<Record<string, Mark>>;
+  /** The best round of "Seis cajas" so far. */
+  best: Round | null;
+}
+
+/** How a round of "Seis cajas" went. */
+export interface Round {
+  /** How many boxes went to a good place at the first try. */
+  well: number;
+  /** For how long the page didn't answer, in all. */
+  stuckMs: number;
 }
 
 /** How a level went the last time: a number, that each level reads its own way. */
@@ -74,6 +85,7 @@ export const EMPTY_SAVE: StorySave = {
   told: [],
   tally: NO_TALLY,
   marks: {},
+  best: null,
 };
 
 const VERSION = 1;
@@ -135,6 +147,21 @@ export function withMark(save: StorySave, levelId: string, last: number, before 
   return { ...save, marks: { ...save.marks, [levelId]: { last, goes } } };
 }
 
+/** Under this, one round is as long as the other: it is only how the computer was. */
+const AS_LONG_MS = 500;
+
+/** More boxes in their place; with as many, the page held for less. */
+export function beats(round: Round, other: Round): boolean {
+  if (round.well !== other.well) return round.well > other.well;
+  return round.stuckMs < other.stuckMs - AS_LONG_MS;
+}
+
+/** A round of "Seis cajas" is over: it stays if it is the best one. */
+export function withRound(save: StorySave, { well, stuckMs }: Round): StorySave {
+  const round = { well, stuckMs: Math.round(stuckMs) };
+  return save.best && !beats(round, save.best) ? save : { ...save, best: round };
+}
+
 export function hasPath(save: StorySave, levelId: string, pathId: string): boolean {
   return (save.paths[levelId] ?? []).includes(pathId);
 }
@@ -186,7 +213,14 @@ export function parseSave(raw: string | null, shape: SaveShape): StorySave {
     told: known(MILESTONES, data['told']),
     tally: parseTally(data['tally']),
     marks: parseMarks(data['marks'], shape.challenges),
+    best: parseRound(data['best']),
   };
+}
+
+function parseRound(saved: unknown): Round | null {
+  if (!isRecord(saved)) return null;
+  const { well, stuckMs } = saved;
+  return isCount(well) && isCount(stuckMs) ? { well: Math.round(well), stuckMs } : null;
 }
 
 function parseMarks(saved: unknown, levels: readonly string[]): Record<string, Mark> {
