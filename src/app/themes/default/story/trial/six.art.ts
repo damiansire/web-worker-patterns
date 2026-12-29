@@ -91,10 +91,10 @@ function faceOf({ kind, picture, numbers }: Pick<Job, 'kind' | 'picture' | 'numb
           .map(([x, y]) => `<circle class="six-rivet" cx="${x}" cy="${y}" r="3.200"/>`)
           .join('')}`;
     case 'sum':
-      return `${tile(String(numbers[0]), -27, -55, 26, 28)}${tile(String(numbers[1]), 27, -55, 26, 28)}
-        <path class="six-arrow" d="M-7 -55H7M0 -62V-48"/>`;
-    case 'button':
-      return windowOf(
+      return `${tile(String(numbers[0]), -27, -58, 26, 28)}${tile(String(numbers[1]), 27, -58, 26, 28)}
+        <path class="six-arrow" d="M-7 -58H7M0 -65V-51"/>`;
+    case 'button': {
+      const page = windowOf(
         -39,
         -72,
         78,
@@ -104,23 +104,26 @@ function faceOf({ kind, picture, numbers }: Pick<Job, 'kind' | 'picture' | 'numb
          <g transform="translate(4 -47) rotate(38)"><rect class="six-thin" fill="#f3c24f" x="-6" y="-7" width="12" height="9" rx="2"/><rect class="six-thin" fill="#c9d3da" x="-5" y="-12" width="10" height="5"/><rect class="six-thin" fill="#b05c34" x="-2.500" y="-29" width="5" height="17" rx="2"/></g>`,
         '#d6e5f6',
       );
+      // Up and smaller: under it there has to be room for the word, that has a "p" and a "t".
+      return `<g transform="translate(0 -10) scale(0.86)">${page}</g>`;
+    }
   }
 }
 
-/** Letters of this many units on a box, up to what fits. The small ones have the picture closer. */
-const LETTERS = 17;
-const SMALL_LETTERS = 15;
+/** Letters of this many units on a box, up to what fits, and how far from its foot they are. */
+const LETTERS = { size: 17, y: -30 };
+const SMALL_LETTERS = { size: 15, y: -27 };
 const LETTER = 0.61;
 
 /** Draws the job on a box that `drawBox` has just made. */
 export function paintJob(box: Element, job: Job): void {
   const { small } = boxOf(job);
   const words = BOX_WORDS[job.kind];
-  const room = (small ? 96 : 148) - 14;
-  const size = Math.min(small ? SMALL_LETTERS : LETTERS, room / (words.length * LETTER));
+  const letters = small ? SMALL_LETTERS : LETTERS;
+  const size = Math.min(letters.size, ((small ? 96 : 148) - 14) / (words.length * LETTER));
   const g = svgEl(box, 'g', { class: 'six-face' });
   g.innerHTML = `${faceOf(job)}
-    <text class="six-words" y="${small ? -23 : -30}" text-anchor="middle" font-size="${size.toFixed(1)}">${words}</text>`;
+    <text class="six-words" y="${letters.y}" text-anchor="middle" font-size="${size.toFixed(1)}">${words}</text>`;
   box.classList.toggle('six-solid', TRAITS[job.kind].solid);
 }
 
