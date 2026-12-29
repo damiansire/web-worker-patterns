@@ -133,6 +133,7 @@ export class SixStage implements SixScene {
     body.style.setProperty('--wall-at', px(rooms.wallAt));
     body.style.setProperty('--other-at', px(rooms.otherAt));
     body.style.setProperty('--above', px(stage.offsetTop));
+    body.style.setProperty('--stage-h', px(h));
     body.parentElement?.classList.toggle('is-small', at.small);
     body.parentElement?.classList.toggle('is-flat', at.flat);
     this.main.frame(rooms.main);

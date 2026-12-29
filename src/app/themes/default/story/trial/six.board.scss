@@ -1,0 +1,192 @@
+/* "Seis cajas", once the round is over. Its place on each kind of screen is in `six-boxes.component.scss`. */
+/* ─── How it went: a board that comes down from the ceiling ─── */
+.six-board {
+  position: absolute;
+  z-index: 7;
+  top: calc(var(--u) * 24);
+  left: calc(var(--x0) + var(--u) * 650);
+  display: grid;
+  gap: 0.7em;
+  justify-items: center;
+  width: calc(var(--u) * 530);
+  padding: 1em 1.2em 1.2em;
+  border: var(--line) solid var(--ink);
+  border-radius: 1em;
+  background: var(--pp-well);
+  box-shadow: calc(var(--u) * 5) calc(var(--u) * 6) 0 var(--ink);
+  font-size: max(15px, calc(var(--u) * 15));
+  text-align: center;
+  animation: six-board 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+
+  p {
+    margin: 0;
+  }
+}
+@keyframes six-board {
+  from {
+    transform: translateY(-120%);
+  }
+  // Until it is down, a tap that was for the page doesn't fall on it.
+  0%,
+  90% {
+    pointer-events: none;
+  }
+}
+.six-well {
+  font-size: 1.2em;
+  font-weight: 700;
+
+  b {
+    font-size: 1.9em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+}
+.six-stuck {
+  padding: 0.2em 0.8em;
+  border-radius: 0.6em;
+  background: #dcebfa;
+  font-weight: 700;
+
+  &.is-good {
+    background: var(--pp-sand);
+  }
+}
+/* The round to beat. A new one is a prize. */
+.six-best {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 700;
+
+  svg {
+    width: 1.35em;
+    fill: #fffdf8;
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  &.is-new {
+    padding: 0.1em 0.9em 0.1em 0.6em;
+    border: 2px solid var(--ink);
+    border-radius: 2em;
+    background: #f3c24f;
+    animation: six-prize 0.5s 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+  }
+}
+@keyframes six-prize {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-6deg);
+  }
+}
+.six-given {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5em;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+  }
+}
+/* Each box can be touched: main tells where it goes, and why. */
+.six-one {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  justify-items: center;
+  min-height: 44px;
+  padding: 0.35em 0.2em 0.4em;
+  border: 2px solid var(--ink);
+  border-radius: 0.6em;
+  box-shadow: 0 3px 0 var(--ink);
+  background: var(--pp-line);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    translate 0.14s,
+    scale 0.22s cubic-bezier(0.3, 1.9, 0.6, 1),
+    box-shadow 0.14s;
+
+  > default-six-art {
+    width: 100%;
+  }
+  // A finger leaves the hover behind, on whatever comes down under it.
+  @media (hover: hover) {
+    &:hover {
+      translate: 0 -2px;
+      box-shadow: 0 5px 0 var(--ink);
+    }
+  }
+  &:active {
+    translate: 0 3px;
+    box-shadow: 0 0 0 var(--ink);
+  }
+  &.is-told {
+    z-index: 1;
+    scale: 1.1;
+    transform-origin: 50% 88%; // the buttons are right below
+  }
+}
+.six-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqi;
+  min-height: 30cqi;
+
+  default-level-face {
+    width: 36cqi;
+  }
+  .six-tool {
+    width: 26cqi;
+  }
+}
+.six-tick,
+.six-to {
+  width: 20cqi;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.six-tick {
+  width: 24cqi;
+}
+.six-go {
+  display: flex;
+  gap: 0.8em;
+  justify-content: center;
+
+  .pp-btn {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 1.3em;
+    font-size: 1.1em;
+  }
+  // Its name can be long: it takes two lines before the other one does.
+  .six-next {
+    flex: 0 1 auto;
+    background: var(--pp-well);
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .six-next:hover:not(:disabled) {
+    background: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .six-best.is-new,
+  .six-board {
+    animation: none;
+  }
+}
