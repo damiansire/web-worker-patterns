@@ -214,7 +214,7 @@ const FINGER =
                 }
               </ol>
             } @else {
-              <default-photo [picture]="sheet.job" />
+              <default-photo [picture]="sheet.job" [fixed]="!!sheet.fixed" />
             }
             @if (sheet.by; as who) {
               <default-level-face [who]="who" />
