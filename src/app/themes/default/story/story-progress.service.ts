@@ -24,17 +24,26 @@ import {
   SaveShape,
   serializeSave,
   StorySave,
-  withChallenge,
   withFreeze,
   withLearned,
   withLesson,
   withMark,
   withPath,
+  withStar,
   withTold,
   withTouch,
   withVisit,
 } from './story.save';
-import { countStars, GOALS, LevelGoals, Star, STAR_IDS, starsOf } from './story.stars';
+import {
+  countStars,
+  GOALS,
+  LevelGoals,
+  Star,
+  STAR_IDS,
+  StarId,
+  starsBefore,
+  starsOf,
+} from './story.stars';
 
 export type { NextStep } from './story.next-step';
 
@@ -63,7 +72,7 @@ const OWN: Record<string, OwnLevel> = {
   [INTRO_ID]: { paths: [...INTRO_STEP_IDS, 'seen'], goal: 'seen', steps: INTRO_STEP_IDS },
 };
 
-/** The goals (paths and challenge) of a level, if it has a script; the entry one and lessons have none. */
+/** The goals (paths and stars) of a level, if it has a script; the entry one and lessons have none. */
 export function goalsOf(level: Level): LevelGoals | null {
   return level.scene && level.scene !== 'intro' ? GOALS[level.scene as ScriptedScene] : null;
 }
@@ -72,11 +81,12 @@ export function goalsOf(level: Level): LevelGoals | null {
 const SCORED = LEVELS.filter((l) => goalsOf(l));
 
 const SHAPE: SaveShape = {
-  // The stars of a level can ask for paths its mission doesn't know: those are kept here too.
+  // A level can save paths its mission doesn't know: those are kept here too.
   paths: {
     ...Object.fromEntries(SCORED.map((l) => [l.id, goalsOf(l)!.paths])),
     ...Object.fromEntries(Object.entries(OWN).map(([id, own]) => [id, own.paths])),
   },
+  stars: STAR_IDS,
   challenges: SCORED.map((l) => l.id),
   lessons: LEVELS.filter((l) => !l.scene).map((l) => l.id),
   places: LEVELS.map((l) => l.id),
@@ -105,9 +115,10 @@ export interface IndexChapter extends Chapter {
 function load(): StorySave {
   const raw = readStored(SAVE_KEY);
   if (raw) return parseSave(raw, SHAPE);
+  const before: StorySave = { ...EMPTY_SAVE, stars: null };
   return Object.keys(LEGACY_KEYS)
     .filter((id) => readStored(LEGACY_KEYS[id]) === '1')
-    .reduce((save, id) => withPath(save, id, OWN[id].goal), EMPTY_SAVE);
+    .reduce((save, id) => withPath(save, id, OWN[id].goal), before);
 }
 
 /**
@@ -124,7 +135,7 @@ function load(): StorySave {
 @Injectable({ providedIn: 'root' })
 export class StoryProgress {
   private readonly learning = inject(LearningProgressService);
-  private readonly save = signal<StorySave>(load());
+  private readonly save = signal<StorySave>(this.read());
 
   /** Estrellas ganadas en total y cuántas hay para ganar. */
   readonly stars = computed(() =>
@@ -175,8 +186,23 @@ export class StoryProgress {
   );
 
   constructor() {
-    const stop = onStoredElsewhere(SAVE_KEY, () => this.save.set(load()));
+    const stop = onStoredElsewhere(SAVE_KEY, () => this.save.set(this.read()));
     inject(DestroyRef).onDestroy(stop);
+  }
+
+  /** The save, with the stars by name: one from before kept what they were given for. */
+  private read(): StorySave {
+    const save = load();
+    if (save.stars) return save;
+    const won = SCORED.map((level) => {
+      const { id } = level;
+      const before = starsBefore(goalsOf(level)!, {
+        walked: (path) => hasPath(save, id, path) || this.learning.isPathDone(id, path),
+        challenge: save.challenges.includes(id),
+      });
+      return [id, before] as const;
+    });
+    return { ...save, stars: Object.fromEntries(won) };
   }
 
   /** Whether a level is cleared or a lesson is done. */
@@ -215,15 +241,9 @@ export class StoryProgress {
     if (!wasDone && this.isDone(levelId)) this.store(withLearned(this.save(), levelId));
   }
 
-  isChallengeDone(levelId: string): boolean {
-    return this.save().challenges.includes(levelId);
-  }
-
-  /** Registra el reto de un nivel. Devuelve si se cumplió recién ahora. */
-  completeChallenge(levelId: string): boolean {
-    if (!SHAPE.challenges.includes(levelId) || this.isChallengeDone(levelId)) return false;
-    this.store(withChallenge(this.save(), levelId));
-    return true;
+  /** A star of a level was won. */
+  winStar(levelId: string, star: StarId): void {
+    if (SHAPE.challenges.includes(levelId)) this.store(withStar(this.save(), levelId, star));
   }
 
   /** How a level went the last time it was played to the end, or null if nobody wrote it down. */
@@ -291,12 +311,7 @@ export class StoryProgress {
   /** Las tres estrellas de un nivel (ganadas o no), o null si el nivel no da estrellas. */
   starsOf(level: Level): Star[] | null {
     const goals = goalsOf(level);
-    if (!goals) return null;
-    return starsOf(goals, {
-      solved: this.isDone(level.id),
-      walked: (pathId) => this.isPathDone(level.id, pathId),
-      challenge: this.isChallengeDone(level.id),
-    });
+    return goals && starsOf(goals, this.save().stars?.[level.id] ?? []);
   }
 
   /** Empezar de cero: olvida todo lo jugado, acá y en el progreso neutral. */

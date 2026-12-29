@@ -4,7 +4,7 @@
  *
  *  - los caminos recorridos en los niveles que no son ejemplos del registry (el
  *    de entrada, paso a paso, y el prólogo);
- *  - los retos cumplidos, de cualquier nivel;
+ *  - las estrellas de cada nivel, por su nombre;
  *  - las lecciones hechas: se marcan al usar su demo, no por entrar;
  *  - lo que se abrió, dónde se estaba y lo último que se terminó, para volver ahí;
  *  - lo que ya se festejó y cuánto se jugó con main, para el final;
@@ -16,7 +16,12 @@
 export interface StorySave {
   /** Caminos recorridos por nivel propio: `{ prologo: ['main', 'worker'] }`. */
   paths: Readonly<Record<string, readonly string[]>>;
-  /** Ids de los niveles con el reto cumplido. */
+  /**
+   * The stars won in each level, by name. Null in a save from before they were kept like this: then
+   * they come out of the paths and the challenges (`starsBefore`).
+   */
+  stars: Readonly<Record<string, readonly string[]>> | null;
+  /** From before the stars had a name: the levels whose last question was answered right. */
   challenges: readonly string[];
   /** Ids de las lecciones con la misión cumplida. */
   lessons: readonly string[];
@@ -54,7 +59,9 @@ export interface Tally {
 export interface SaveShape {
   /** Los caminos válidos de cada nivel propio. */
   paths: Readonly<Record<string, readonly string[]>>;
-  /** Los niveles que tienen reto. */
+  /** The names of the stars. */
+  stars: readonly string[];
+  /** The levels that give them. */
   challenges: readonly string[];
   /** Las lecciones que existen. */
   lessons: readonly string[];
@@ -66,6 +73,7 @@ const NO_TALLY: Tally = { touches: 0, freezes: 0, frozenMs: 0 };
 
 export const EMPTY_SAVE: StorySave = {
   paths: {},
+  stars: {},
   challenges: [],
   lessons: [],
   visited: [],
@@ -85,9 +93,10 @@ export function withPath(save: StorySave, levelId: string, pathId: string): Stor
   return { ...save, paths: { ...save.paths, [levelId]: [...walked, pathId] } };
 }
 
-export function withChallenge(save: StorySave, levelId: string): StorySave {
-  if (save.challenges.includes(levelId)) return save;
-  return { ...save, challenges: [...save.challenges, levelId] };
+export function withStar(save: StorySave, levelId: string, star: string): StorySave {
+  const won = save.stars?.[levelId] ?? [];
+  if (won.includes(star)) return save;
+  return { ...save, stars: { ...save.stars, [levelId]: [...won, star] } };
 }
 
 export function withLesson(save: StorySave, lessonId: string): StorySave {
@@ -143,6 +152,7 @@ export function hasPath(save: StorySave, levelId: string, pathId: string): boole
 export function isEmpty(save: StorySave): boolean {
   return (
     !save.challenges.length &&
+    !Object.values(save.stars ?? {}).some((won) => won.length) &&
     !save.lessons.length &&
     !save.visited.length &&
     !Object.keys(save.paths).length
@@ -178,6 +188,7 @@ export function parseSave(raw: string | null, shape: SaveShape): StorySave {
   }
   return {
     paths,
+    stars: parseStars(data['stars'], shape),
     challenges: known(shape.challenges, data['challenges']),
     lessons: known(shape.lessons, data['lessons']),
     visited: known(shape.places, data['visited']),
@@ -187,6 +198,16 @@ export function parseSave(raw: string | null, shape: SaveShape): StorySave {
     tally: parseTally(data['tally']),
     marks: parseMarks(data['marks'], shape.challenges),
   };
+}
+
+function parseStars(saved: unknown, shape: SaveShape): StorySave['stars'] {
+  if (!isRecord(saved)) return null;
+  const stars: Record<string, string[]> = {};
+  for (const id of shape.challenges) {
+    const won = known(shape.stars, saved[id]);
+    if (won.length) stars[id] = won;
+  }
+  return stars;
 }
 
 function parseMarks(saved: unknown, levels: readonly string[]): Record<string, Mark> {
