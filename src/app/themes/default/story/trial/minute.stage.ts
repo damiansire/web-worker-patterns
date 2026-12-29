@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import { photoBox } from '../photo/photo.print';
 import { createScene, Scene, SceneCue } from '../scene/scene';
+import { MAIN_AT } from '../scene/scene.art';
 import { svgEl } from '../scene/scene.svg';
 import { frameFor } from '../story.home';
 import { Card, Part, partOf, PHOTOS, TAPS, Touch } from './minute.desk';
@@ -46,6 +47,13 @@ const REACH = 66;
 const LEAN = -13;
 /** Out of the stage, to the right. */
 const OUT = 170;
+/** The ball of thread, from the wrist of the hand that holds it, and its lines. */
+const BALL = { x: -8, y: -82, r: 27 };
+const BALL_LINES = 'M-23 -9C-7 -20 13 -20 23 -7M-25 5C-5 -7 16 -5 25 7M-16 20C0 9 14 11 20 18';
+const ALONG_THE_ARM =
+  'M-24 -72C-82 -78 -68 -20 -58 20S-78 100 -62 150S-80 240 -62 300S-80 390 -62 450S-80 540 -62 600S-80 700 -62 760S-80 850 -62 910';
+/** Main's, on the floor at his side: from his feet, in units of his room. */
+const HIS_BALL = { x: 226, y: -12 };
 /** The photo of the huge one, in parts of how wide the card is: from its middle, and how high it is. */
 const PRINT = { top: -0.31, h: 0.48 };
 
@@ -65,6 +73,8 @@ export class MinuteStage implements MinuteScene {
   private violet!: SVGGElement;
   private deskArt!: SVGGElement;
   private scene: Scene | null = null;
+  /** The two threads are out, and his is here. */
+  private threads: SVGGElement | null = null;
   /** The cards of the desk, in order. */
   private order: Card[] = [];
   /** When each one gets where it goes. */
@@ -82,6 +92,10 @@ export class MinuteStage implements MinuteScene {
     this.left = drawHand(hands, 'main');
     this.right = drawHand(hands, 'main');
     this.violet = drawHand(hands, 'worker');
+    // Its thread goes along the arm, under everything.
+    const { yarn, ball } = drawYarn(this.violet, 'worker', BALL, ALONG_THE_ARM);
+    this.violet.prepend(yarn);
+    ball.addEventListener('pointerdown', () => this.tug(ball, 'worker'));
     this.arrange();
   }
 
@@ -98,7 +112,8 @@ export class MinuteStage implements MinuteScene {
   reset(): void {
     this.clear();
     this.scene?.destroy();
-    this.scene = null;
+    this.scene = this.threads = null;
+    this.parts.stage.classList.remove('has-threads');
     this.parts.scene.replaceChildren();
     this.arrange();
   }
@@ -161,6 +176,7 @@ export class MinuteStage implements MinuteScene {
     gsap.set(this.violet, { x: w + OUT * at.k, y: at.card.y, rotation: -90, scale: HAND * at.k });
     for (const card of this.order) this.toPlace(card, 0);
     this.scene?.frame(frameFor(w, h, room.spot));
+    if (this.threads) this.placeThreads();
   }
 
   private drawDesk(): void {
@@ -454,6 +470,72 @@ export class MinuteStage implements MinuteScene {
     await this.scene?.thaw();
   }
 
+  /** The violet hand comes back, with its ball of thread. His was there all along: now it is seen. */
+  showThreads(): void {
+    const main = this.parts.scene.querySelector('.jh-main-pose');
+    if (!main) return;
+    const { x, y } = HIS_BALL;
+    const { yarn, ball } = drawYarn(
+      main.parentNode as SVGElement,
+      'main',
+      { ...HIS_BALL, r: BALL.r },
+      `M97 -60C147 -42 ${x - 70} ${y + 14} ${x - 20} ${y + 8}`,
+    );
+    yarn.setAttribute('transform', `translate(${MAIN_AT.x} ${MAIN_AT.y})`);
+    main.before(yarn);
+    ball.addEventListener('pointerdown', (event) => {
+      event.stopPropagation(); // the floor under it would answer too
+      this.tug(ball, 'main');
+    });
+    this.threads = yarn;
+    this.parts.stage.classList.add('has-threads');
+    this.placeThreads();
+    this.cues?.({ kind: 'catch' });
+    if (this.calm) return;
+    gsap.from(this.violet, {
+      x: this.size.w + OUT * this.at.k,
+      duration: 0.7,
+      ease: 'back.out(1.2)',
+      onComplete: () => this.sway(),
+    });
+    gsap.from(this.threads, { opacity: 0, duration: 0.4 });
+  }
+
+  private placeThreads(): void {
+    const { violet, room, at } = this;
+    gsap.killTweensOf(violet);
+    const scale = HAND * at.k;
+    // It comes lying down: what is up in the drawing goes to the left.
+    gsap.set(violet, {
+      x: room.yarn.x - BALL.y * scale,
+      y: room.yarn.y + BALL.x * scale,
+      rotation: -90,
+    });
+    this.threads?.setAttribute('visibility', room.his ? 'visible' : 'hidden');
+  }
+
+  /** It is alive: it doesn't hold still. */
+  private sway(): void {
+    const y = 5 * this.at.k;
+    gsap.to(this.violet, {
+      y: `+=${y}`,
+      duration: 1.5,
+      ease: 'sine.inOut',
+      yoyo: true,
+      repeat: -1,
+    });
+  }
+
+  /** One of the balls of thread was touched. */
+  private tug(ball: Element, who: 'main' | 'worker'): void {
+    this.cues?.({ kind: 'poke', who, angry: false });
+    if (this.calm) return;
+    const jump = [0, -16, 0, -5, 0].map((y, i) => ({
+      transform: `translateY(${y}px) rotate(${i * 65}deg)`,
+    }));
+    ball.animate(jump, { duration: 700, easing: 'ease-out' });
+  }
+
   // ── The hands ──
   /** Nobody does anything: the right hand shows what to do. */
   beckon(): void {
@@ -574,6 +656,24 @@ const FLAKES: readonly (readonly [number, number])[] = [
   [94, 12],
   [-30, 34],
 ];
+
+/** A ball of thread, with its thread along `d`. */
+function drawYarn(
+  parent: SVGElement,
+  who: 'main' | 'worker',
+  { x, y, r }: At & { r: number },
+  d: string,
+): { yarn: SVGGElement; ball: SVGGElement } {
+  const yarn = svgEl(parent, 'g', { class: `min-yarn min-yarn--${who}` });
+  svgEl(yarn, 'path', { class: 'min-thread-ink', d });
+  svgEl(yarn, 'path', { class: 'min-thread', d });
+  const ball = svgEl(svgEl(yarn, 'g', { transform: `translate(${x} ${y})` }), 'g', {
+    class: 'min-ball',
+  });
+  svgEl(ball, 'circle', { r });
+  svgEl(ball, 'path', { d: BALL_LINES });
+  return { yarn, ball };
+}
 
 /** Where each line of the wood starts, how long it is and how far down: in parts of the desk. */
 const GRAIN: readonly (readonly [number, number, number])[] = [

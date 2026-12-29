@@ -193,10 +193,15 @@ export interface RoomLayout {
   talk: Rect;
   /** The box that hangs over him. */
   box: Rect;
+  /** Where the violet hand holds its ball of thread, once it comes back. */
+  yarn: At;
+  /** There is room on the floor for his. */
+  his: boolean;
 }
 
-/** What the buttons take at the bottom of a low phone. */
+/** What the buttons take at the bottom of a low phone, and what the violet hand brings under the page. */
 const BUTTONS_H = 60;
+const YARN_H = 66;
 
 /** When main shows up: the page makes room for him, and what he says goes next to him. */
 export function roomFor(w: number, h: number): RoomLayout {
@@ -212,8 +217,10 @@ export function roomFor(w: number, h: number): RoomLayout {
       side: 'right',
       page,
       spot,
-      talk: { x, y: from + 14, w: w - 8 - x, h: h - BUTTONS_H - from - 18 },
+      talk: { x, y: from + YARN_H, w: w - 8 - x, h: h - BUTTONS_H - from - YARN_H - 4 },
       box: boxAt(spot),
+      yarn: { x: x + 88, y: from + YARN_H / 2 + 3 },
+      his: false,
     };
   }
   if (desk.shape === 'tall') {
@@ -226,6 +233,8 @@ export function roomFor(w: number, h: number): RoomLayout {
       spot,
       talk: { x: 10, y: h - below, w: w - 20, h: below - 8 },
       box: boxAt(spot),
+      yarn: { x: w - 100 * desk.k, y: spot.y - 236 * spot.k },
+      his: true,
     };
   }
   const spot = homeSpot(w, h, 0, 0);
@@ -243,6 +252,11 @@ export function roomFor(w: number, h: number): RoomLayout {
     spot,
     talk: { x, y: y + pageH + h * 0.05, w: pad + column - x, h: talkH },
     box: boxAt(spot),
+    // On a phone on its side, over the buttons.
+    yarn: low
+      ? { x: spot.x + 128 * spot.k + 62 * desk.k, y: h * 0.25 }
+      : { x: spot.x + 268 * spot.k, y: spot.y - 212 * spot.k },
+    his: !low,
   };
 }
 

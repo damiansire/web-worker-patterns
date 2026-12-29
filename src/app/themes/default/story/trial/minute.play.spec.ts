@@ -22,6 +22,7 @@ function rehearse({ helpMs = 3800, breaks = false } = {}) {
     attend: vi.fn(),
     onMain: vi.fn(() => after(900)),
     offMain: vi.fn(() => after(700)),
+    showThreads: vi.fn(),
   } satisfies MinuteScene;
   const hands = {
     fix: vi.fn(async () => {
@@ -79,6 +80,7 @@ describe('un minuto: la historia', () => {
     expect(play.page()).toMatchObject({ fixed: PHOTOS.length, asked: false });
     expect(play.page().typed).toMatch(/^hola\?\?/);
     expect(play.line()).toBe(words.THE_HAND);
+    expect(scene.showThreads).toHaveBeenCalledOnce();
     expect(scene.pat).toHaveBeenCalledTimes(TAPS);
     expect(hands.fix.mock.calls).toEqual([[PHOTOS[1]]]);
     expect(hands.block.mock.calls).toEqual([[PHOTOS[2]]]);
