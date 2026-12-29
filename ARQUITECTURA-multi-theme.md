@@ -444,12 +444,16 @@ Un nivel terminado se vuelve a jugar con «Otra vez…», y es otra versión, m�
 guion), que al final se compara con la vez pasada (`level.marks.ts`). Para rever la primera con todo
 ganado: pausa y «Empezar de nuevo».
 
-La portada (`story-home`) también se juega: main hace malabares debajo de una caja que cuelga de una soga
-con un cartel, «no tirar». Quien tira traba la página de verdad: poco más de un segundo la primera vez, y
-hasta dos y medio si después la tiene agarrada. Nada más la traba.
-La página, main y la soga son un solo grupo, en el medio (`homeSpot`): lo que sobra en un monitor muy
-ancho es aire, y en una ventana baja la página y lo que él dice se dibujan más chicos, sin cortarse
-(`--fit`). El botón lleva a lo último que se abrió, si quedó a medias; si no, a lo que falta.
+La portada (`story-home`) le habla a cualquiera: pregunta si viste trabarse una página y dice que es por
+main, que está al lado y contesta. Ni ella, ni «Un minuto», ni el primer minuto de «Conocé a main» nombran
+algo que haya que saber de antes sin explicarlo ahí mismo (lo cuidan `story.home.spec.ts`,
+`minute.words.spec.ts` e `intro.script.spec.ts`).
+También se juega: main hace malabares debajo de una caja que cuelga de una soga con un cartel, «no tirar».
+Quien tira traba la página de verdad: poco más de un segundo la primera vez, y hasta dos y medio si después
+la tiene agarrada. Nada más la traba. La página, main y la soga son un solo grupo, en el medio
+(`homeSpot`): lo que sobra en un monitor muy ancho es aire, y en una ventana baja la página y lo que él
+dice se dibujan más chicos, sin cortarse (`--fit`). El botón lleva a lo último que se abrió, si
+quedó a medias; si no, a lo que falta.
 
 Se entra por «Un minuto» (`trial/minute.*`): quien juega hace a mano lo que main hace todo el día. Lo que
 un visitante toca en la página le cae en la mesa como una tarjeta, las hace de a una y la página cambia
