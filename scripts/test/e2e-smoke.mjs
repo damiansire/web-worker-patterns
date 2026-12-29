@@ -27,7 +27,12 @@ const origin = site.origin;
 
 const routes = [
   { name: 'home', url: `${origin}${BASE}`, exampleId: null },
-  { name: 'final', url: `${origin}${BASE}t/default/example/final`, exampleId: null },
+  // The screens of the story that aren't an example.
+  ...['un-minuto', 'conoce-a-main', 'prologo', 'seis-cajas', 'final'].map((id) => ({
+    name: id,
+    url: `${origin}${BASE}t/default/example/${id}`,
+    exampleId: null,
+  })),
   ...exampleIds.map((id) => ({
     name: id,
     url: `${origin}${BASE}t/default/example/${id}`,

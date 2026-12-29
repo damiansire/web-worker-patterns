@@ -22,6 +22,8 @@
 //   16  el aro lo mueve el compositor, pero sólo si llegó a pintarse antes de la traba
 //   --  en un teléfono bajo, "tu página" tapaba los botones de tres niveles y se quedaba con el toque
 //   --  la pausa no callaba la música; y con main trabado tiene que oírse el tambor y nada más
+//   --  «Un minuto» y «Seis cajas» no se podían jugar enteras con el teclado: el foco se iba con cada
+//       tarjeta, y con la caja que se cortaba
 //   --  con la conexión lenta, la primera visita pasaba segundos en blanco
 //   07  "transferir" medía el arranque del worker, no el envío del buffer
 //   08  la otra pestaña era un dibujo: ahora es una de verdad, con el mismo worker
@@ -314,40 +316,112 @@ await check('portada · la página se traba de verdad, y sólo si tirás de la s
   const pulled = await longest();
   assert(pulled < 2_500, `la traba duró ${pulled}ms: más de lo que se puede esperar`);
   await page.locator('.hm-play').click();
-  await page.waitForURL(/conoce-a-main/, { timeout: 10_000 });
+  await page.waitForURL(/un-minuto/, { timeout: 10_000 });
   return `traba de ${pulled}ms`;
 });
 
-await check(
-  'intro · la charla sigue sola y espera una sola vez, con main ocupado',
-  async (page) => {
-    await openExample(page, 'conoce-a-main');
-    const step = (id) => page.waitForSelector(`.in[data-step="${id}"]`, { timeout: 40_000 });
-    const answer = (name) => page.getByRole('button', { name }).click({ timeout: 40_000 });
-    const heart = page.locator('.heart');
-    await step('hello');
-    await step('code'); // without answering anything
-    await answer('Tomá, leé este código');
-    await step('tray');
-    await heart.click();
-    await answer('Ahí van cinco juntas');
-    await step('busy');
-    const likes = await heart.innerText();
-    await answer('Tomá esta caja');
-    await page.waitForSelector('text=Main está ocupado', { timeout: 20_000 });
+/** Plays "Un minuto": does the card in the hands, again and again, until something happens. */
+async function doCardsUntil(page, what, happened) {
+  const card = page.locator('.min-card').first();
+  const end = Date.now() + 90_000;
+  while (!(await happened())) {
+    assert(Date.now() < end, `nunca llegó: ${what}`);
+    // The one that was just done is on its way to the page: the next turn finds the next one.
+    if (await card.count()) await card.click({ force: true, timeout: 500 }).catch(() => undefined);
+    await page.waitForTimeout(100);
+  }
+}
 
-    await page.waitForTimeout(6_000);
+await check(
+  'un minuto · con la foto en las manos la página espera, y la traba de main es de verdad',
+  async (page) => {
+    await openExample(page, 'un-minuto');
+    const heart = page.locator('.min-heart');
+    const likes = () => heart.locator('b').innerText();
+    await page.locator('.min-card').first().waitFor({ timeout: 20_000 });
+    assert((await likes()) === '0', 'la página cambió antes de que hicieras la tarjeta');
+    await doCardsUntil(page, 'el corazón', async () => (await likes()) !== '0');
+
+    // What is touched with the photo in the hands goes to the end of the row.
+    await doCardsUntil(page, 'la foto', () => page.locator('.min-page.pp-iced').isVisible());
+    const before = await likes();
     await heart.click();
-    await page.waitForSelector('text=Tu toque espera en la bandeja', { timeout: 5_000 });
-    assert((await heart.innerText()) === likes, 'la página cambió con main ocupado');
-    await page.waitForSelector('.pp-iced', { state: 'detached', timeout: 20_000 });
-    await page.waitForFunction(
-      (before) => document.querySelector('.heart')?.innerText !== before,
-      likes,
-      { timeout: 20_000 },
-    );
-    await step('recap');
-    await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(600);
+    assert((await likes()) === before, 'la página contestó con la foto en las manos');
+
+    const box = page.getByRole('button', { name: 'Soltarle la caja a main' });
+    await doCardsUntil(page, 'main', () => box.isVisible());
+    // Asked now: with main busy, the page wouldn't answer where it is.
+    const { x, y } = await heart.boundingBox();
+    const longest = await watchFreezes(page);
+    await box.click();
+    const cdp = await page.context().newCDPSession(page);
+    for (let i = 0; i < 10; i++) {
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        const at = { x: x + 20, y: y + 20, button: 'left', clickCount: 1 };
+        void cdp.send('Input.dispatchMouseEvent', { type, ...at });
+      }
+      await page.waitForTimeout(300);
+    }
+    const says = page.locator('.min-says', { hasText: 'Estuve' });
+    const told = (await says.innerText({ timeout: 20_000 })).trim();
+    const ms = await longest();
+    assert(ms > 1_500 && ms < 3_000, `la traba duró ${ms}ms`);
+    assert(/Tocaste \d+ veces/.test(told), `con la página trabada la toqué, y main dijo «${told}»`);
+    await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 30_000 });
+    return `traba de ${ms}ms · ${told}`;
+  },
+);
+
+await check('intro · la charla sigue sola, y main da la vuelta con lo que le das', async (page) => {
+  await openExample(page, 'conoce-a-main');
+  const step = (id) => page.waitForSelector(`.in[data-step="${id}"]`, { timeout: 40_000 });
+  const answer = (name) => page.getByRole('button', { name }).click({ timeout: 40_000 });
+  await step('hello');
+  await step('code'); // without answering anything
+  await answer('Tomá, leé este código');
+  await step('recap');
+  await answer('Tomá, un corazón');
+  await page.waitForSelector('text=Esa vuelta se llama', { timeout: 20_000 });
+  await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 40_000 });
+});
+
+/** Who should do each box of "Seis cajas", by what a screen reader says of it. */
+const WHO_DOES_IT = [
+  [/ya la tiene hecha/, 'Tirarla a la basura'],
+  [/achicar foto|ordenar lista/, 'Mandársela al worker'],
+  [/poner estrellas/, 'Cortarla en pedazos, para que main la haga de a poco'],
+  [/sumar|pintar/, 'Dársela a main'],
+];
+
+await check(
+  'seis cajas · con el teclado, y cada una a quien corresponde, la página no se traba nunca',
+  async (page) => {
+    await withAllStars(page);
+    await openExample(page, 'seis-cajas');
+    const screen = page.locator('.six');
+    const press = (name) => page.getByRole('button', { name }).press('Enter');
+    const end = Date.now() + 120_000;
+    for (;;) {
+      const phase = await screen.getAttribute('data-phase');
+      if (phase === 'over') break;
+      assert(Date.now() < end, `la vuelta no terminó: quedó en «${phase}»`);
+      if (phase === 'ready') await press('¡Viajar!');
+      if (phase === 'choose') {
+        const box = page.getByRole('button', { name: /^Caja:/ });
+        const label = await box.getAttribute('aria-label');
+        await box.press('Enter');
+        await press(WHO_DOES_IT.find(([what]) => what.test(label))[1]);
+      }
+      await page.waitForTimeout(150);
+    }
+    const board = await page.getByRole('region', { name: 'Cómo te fue' }).innerText();
+    assert(/6 de 6/.test(board), `el tablero dice «${board.replace(/\s+/g, ' ')}»`);
+    assert(/no se trabó nunca/.test(board), 'bien repartidas, la página se trabó igual');
+    const { best } = await page.evaluate(() => JSON.parse(localStorage.getItem('wwp-story')));
+    assert(best?.well === 6, 'la mejor vuelta no quedó guardada');
+    await page.getByRole('link', { name: 'Ver el final' }).press('Enter');
+    await page.waitForURL(/final/, { timeout: 10_000 });
   },
 );
 
@@ -1157,7 +1231,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 37;
+const EXPECTED_CHECKS = 39;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
