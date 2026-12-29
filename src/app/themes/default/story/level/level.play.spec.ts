@@ -7,11 +7,12 @@ import {
 import { WorkerLike } from '../../../../core/domain/workers/worker-like';
 import type { Scene } from '../scene/scene';
 import { NUDGE_MS, THINK_IT_OVER } from '../story.nudge';
+import type { StarId } from '../story.stars';
 import { roundText } from '../story.taps';
 import { AGAIN, LevelPlay, Next, PlayHost } from './level.play';
 
 const BOX = { words: ['foto'] };
-const ENCORE: Next = { label: 'Otra vez', way: 'encore' };
+const ONCE_MORE: Next = { label: 'Otra vez', way: 'hard' };
 /** How much main works on a photo of paper, that is all one strip. */
 const PASSES = 7;
 
@@ -21,6 +22,7 @@ function playWith(
   musicCuts: PlayHost['musicCuts'] = () => null,
 ) {
   let listening = false;
+  const won: StarId[] = [];
   /** What the worker was asked to do. */
   const orders: unknown[] = [];
   /** The pieces that were drawn, and the cards that were stamped. */
@@ -76,8 +78,12 @@ function playWith(
       return ['Acosta'];
     },
     newWorker: () => worker,
+    reached: () => false,
+    reach: () => undefined,
+    erred: () => false,
+    err: () => undefined,
     has: () => false,
-    win: () => undefined,
+    win: (star) => won.push(star),
     mood: () => undefined,
     musicCuts,
     iceBreaks: () => undefined,
@@ -94,7 +100,7 @@ function playWith(
     await vi.advanceTimersByTimeAsync(1000);
     return work;
   };
-  return { play, go, waits: () => listening, orders, drawn, stamped };
+  return { play, go, waits: () => listening, orders, drawn, stamped, won };
 }
 
 describe('LevelPlay', () => {
@@ -323,7 +329,7 @@ describe('LevelPlay', () => {
     expect(play.optional()).toBe(true);
     void play.ask(AGAIN); // here there is no star: the level still needs this
     expect(play.optional()).toBe(false);
-    void play.goodbye('Listo.', { ...ENCORE, star: true });
+    void play.goodbye('Listo.', { ...ONCE_MORE, star: true });
     expect(play.optional()).toBe(false); // the way on is already there
   });
 
@@ -397,7 +403,7 @@ describe('LevelPlay', () => {
 
   it('lo que queda por jugar lo cuenta después de la última línea, con los botones ya puestos', async () => {
     const { play } = playWith();
-    void play.goodbye('Listo.', { ...ENCORE, tells: '¿Vamos a la revancha?' });
+    void play.goodbye('Listo.', { ...ONCE_MORE, tells: '¿Vamos a la revancha?' });
     expect(play.choices()).toHaveLength(1);
     expect(play.line()?.text).toBe('Listo.');
     await vi.advanceTimersByTimeAsync(400);
@@ -405,6 +411,28 @@ describe('LevelPlay', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(play.line()?.text).toBe('¿Vamos a la revancha?');
     expect(play.choices()).toHaveLength(1);
+  });
+
+  it('una respuesta vale lo que está en juego: errar saca sólo lo de la primera vez', () => {
+    const { play, won } = playWith();
+    play.playsFor(['solved', 'first']);
+    expect(play.bravo('Esa era.')).toBe('¡A la primera! Esa era.');
+    play.miss();
+    expect(play.stakes()).toEqual(['solved']);
+    expect(play.bravo('Esa era.')).toBe('¡Ahora sí! Esa era.');
+    play.hit();
+    expect(won).toEqual(['solved']);
+    expect(play.stakes()).toEqual([]);
+
+    // The rematch starts from scratch.
+    play.playsFor(['first']);
+    play.hit();
+    expect(won).toEqual(['solved', 'first']);
+
+    // The same question with a wrong answer from another day: the first time is gone.
+    play.playsFor(['solved', 'first'], 1);
+    expect(play.stakes()).toEqual(['solved']);
+    expect(play.bravo('Esa era.')).toBe('¡Ahora sí! Esa era.');
   });
 
   it('empezar a tocar es la misma respuesta que el botón, y ese toque main lo contesta', async () => {
@@ -445,7 +473,7 @@ describe('LevelPlay', () => {
     await working;
     expect(waits()).toBe(false);
 
-    void play.goodbye('Listo.', ENCORE);
+    void play.goodbye('Listo.', ONCE_MORE);
     expect(waits()).toBe(false);
   });
 

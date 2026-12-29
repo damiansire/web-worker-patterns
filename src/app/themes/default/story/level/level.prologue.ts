@@ -34,7 +34,6 @@ export function prologue(): LevelScript {
     page: photo(0),
     mark: () => mainMs || null,
 
-    missing: 'Te falta la primera estrella: empezá a tocarme, y suelto la caja.',
     goodbye: 'Listo. Lo pesado, a un worker, y yo te atiendo.',
 
     // Every touch on him is a ball he catches: in "Un minuto" they were cards, and it is the same.
@@ -43,25 +42,25 @@ export function prologue(): LevelScript {
       return play.say('main', 'Tus toques son pelotitas: las atiendo de a una. ¡Tocame!');
     },
 
-    async happens(play, again) {
+    async happens(play) {
       const work = await theBoxFalls(play, {
         job: photo(0),
         ask: 'Arreglar esta foto es pesado. Soltame la caja y tocame.',
         nudges: BOX_NUDGES.prologue,
         note: 'Main está ocupado y la página no contesta. ¡Tocalo!',
-        silent: !again,
-        again,
+        silent: true,
       });
       mainMs = work.ms;
       const n = work.taps.length;
       await isBack(
         play,
         work,
-        n ? `Volví. Me tocaste ${times(n)} y no te contesté.` : `Volví. ${without(work, again)}`,
-        // Twice in front of it is having seen it: nobody has to be quick for a star.
-        () => (n || again) && play.win('saw'),
+        n
+          ? `Volví. Me tocaste ${times(n)} y no te contesté.`
+          : work.early // those got their answer
+            ? 'Volví. Me tocaste antes de la caja, y te contesté.'
+            : 'Volví. Con la caja puesta no me tocaste.',
       );
-      if (again) return;
       await play.say(
         'main',
         n ? 'Vos lo hiciste bien. Yo no estaba.' : `Estuve ${secs(mainMs)} sin atender a nadie.`,
@@ -78,7 +77,6 @@ export function prologue(): LevelScript {
       const work = await theWorkerDoesIt(play, 'Tocame ahora, mientras él la arregla.');
       await play.say('worker', `Listo. ${comparedToMain(work.ms, mainMs)}`);
       const n = work.taps.length;
-      play.win('fixed');
       await heLeaves(
         play,
         n
@@ -118,23 +116,16 @@ export function prologue(): LevelScript {
       await play.scene.workerLeave();
     },
 
-    encore: {
-      label: 'Otra vez, con dos fotos',
+    hard: {
+      label: 'con dos fotos',
+      teaser: 'vienen dos fotos juntas.',
       marks: MARKS.prologue,
-      plays: (play, last) => {
-        const goes = last?.goes ?? 1;
-        return twoPhotos(play, [photo(goes * 2), photo(goes * 2 + 1)]);
+      async plays(play, turn) {
+        const mark = await twoPhotos(play, [photo(2 * turn + 2), photo(2 * turn + 3)]);
+        return { mark, best: !mark };
       },
     },
   };
-}
-
-/** What he says of not being touched. The ones that came before the box got their answer. */
-function without({ early }: MainWork, again: boolean): string {
-  if (again) return 'Ya lo viste dos veces: la estrella es tuya.';
-  return early
-    ? 'Me tocaste antes de la caja, y te contesté.'
-    : 'Con la caja puesta no me tocaste.';
 }
 
 /**

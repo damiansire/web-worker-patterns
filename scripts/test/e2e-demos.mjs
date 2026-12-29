@@ -760,7 +760,8 @@ await check(
     await level.press('Un worker');
     const goOn = page.getByRole('link', { name: /^Seguir:/ });
     await goOn.first().waitFor({ timeout: 30_000 });
-    const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
+    // The third one is in the hard round.
+    const stars = page.getByRole('button', { name: /^Tenés 2 de 3 estrellas/ });
     assert(await stars.isVisible(), 'faltan estrellas al final');
     return `traba de ${freeze.duration.toFixed(0)}ms · ${told}`;
   },
@@ -924,7 +925,7 @@ await check('02 · con la caja en pedazos, main contesta entre uno y otro', asyn
     .getByRole('link', { name: /^Seguir:/ })
     .first()
     .waitFor({ timeout: 30_000 });
-  const stars = page.getByRole('button', { name: /^Tenés 3 de 3 estrellas/ });
+  const stars = page.getByRole('button', { name: /^Tenés 2 de 3 estrellas/ });
   assert(await stars.isVisible(), 'faltan estrellas al final');
   return `entera ${whole}ms · el pedazo más largo ${longest || 'menos de 50'}ms`;
 });
@@ -1043,7 +1044,7 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
 
   // The bet is on the page itself: its things are the buttons.
   await level.press('tira');
-  await level.says('Se frenó mi reloj y lo demás siguió');
+  await level.says('La tira siguió: se frenó mi reloj');
   const { drawnAt, longTasks } = await page.evaluate(() => window.__probe);
   const freeze = longTasks.reduce((a, b) => (b.duration > a.duration ? b : a));
   assert(freeze.duration > 1500, `la caja trabó a main solo ${freeze.duration}ms`);
@@ -1065,11 +1066,11 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
     page
       .getByRole('button', { name: new RegExp(`^Tenés ${n} de 3 estrellas`) })
       .waitFor({ timeout: 30_000 });
-  await stars(2); // it wasn't the first answer, and there is a rematch for that
+  await stars(1); // it wasn't the first answer, and there is a rematch for that
   await level.press('Revancha');
   await level.press('El compositor, con CSS');
   await level.says('Siguió latiendo sin mí');
-  await stars(3);
+  await stars(2);
 });
 
 await check('lista · un doble clic en «Empezar de cero» no borra nada', async (page) => {

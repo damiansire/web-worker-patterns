@@ -701,12 +701,25 @@ figcaption .mover {
 }
 .bar {
   display: grid;
-  grid-template-columns: 5.8em minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
+  gap: 0.9em;
   font-weight: 800;
 
+  > span {
+    display: grid;
+    /* As wide as the longest: the two bars start at the same place. */
+    width: 7.9em;
+    line-height: 1.25;
+  }
   code {
     font: inherit;
+  }
+  small {
+    color: var(--ink-muted);
+    font-size: 0.76em;
+    font-weight: 600;
+    white-space: nowrap;
   }
 }
 .fills {

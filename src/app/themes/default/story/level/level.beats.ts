@@ -1,7 +1,6 @@
 import { Picture, PICTURES } from '../../../../core/domain/workers/photo.pictures';
 import type { Helper } from '../scene/scene';
 import { DOOR_NUDGES, Nudges } from '../story.nudge';
-import type { Mark } from '../story.save';
 import type { Marks } from './level.marks';
 import { AGAIN, Choice, Job, LevelPlay, MainWork, Next, Way, WorkerWork } from './level.play';
 
@@ -11,51 +10,60 @@ import { AGAIN, Choice, Job, LevelPlay, MainWork, Next, Way, WorkerWork } from '
  * on by itself until it is your turn: letting the box go, knocking at the door and choosing are
  * yours, and the level waits for as long as it takes.
  *
- * Being wrong doesn't close anything: you see what comes of it and you are asked again. The last star
- * is for the first answer, though, and whoever missed it has a rematch a touch away: another box.
+ * No star is for looking on. Being wrong doesn't close anything: you see what comes of it and you are
+ * asked again. But one of the stars is for the first answer, and whoever missed it has a rematch a
+ * touch away: another box. The last one is in the hard round, that comes after.
  */
 export interface LevelScript {
   /** The photo that is on the page before anything happens, also for whoever comes back. */
   page?: Picture;
   /** What is there, before anything happens. */
   opening?(play: LevelPlay): Promise<void>;
-  /** The box falls on main. `again` goes straight to it. Gives the first star. */
-  happens(play: LevelPlay, again: boolean): Promise<void>;
-  /** The same box, and a way out of waiting for it. Gives the second star. */
+  /** The box falls on main. */
+  happens(play: LevelPlay): Promise<void>;
+  /** The same box, and a way out of waiting for it. */
   solved(play: LevelPlay): Promise<void>;
   /**
-   * Another box: who should have it? Resolves with the right answer. Gives the third star if it was
-   * the first one: that is told to the play (`hit` and `miss`), that knows what is at stake.
+   * Another box: who should have it? Resolves with the right answer. Each one is told to the play
+   * (`hit` and `miss`), that knows which stars are at stake.
    */
   chooses(play: LevelPlay): Promise<void>;
   /**
    * The rematch: one more box, that isn't the same one, and one answer. `go` counts them, from 0.
-   * Gives the third star, too.
    */
   rematch(play: LevelPlay, go: number): Promise<void>;
-  /** What main asks for when the first star is missing. */
-  missing: string;
   /** What is left of the level. */
   goodbye: string;
   /** How everything is for whoever comes back once it was all found out. */
   known?(play: LevelPlay): void;
   /** How this first time went (`level.marks.ts`): the next one is compared with it. */
   mark(): number | null;
-  encore: Encore;
+  hard: HardRound;
 }
 
 /**
- * The level for whoever has all of it: one try at something else, short, and with something that
- * can go better than the last time. None of it is about being quick.
+ * One try at something else, short, with the same idea in a place where it takes some thinking. For
+ * whoever has its star already it is still there, to be compared with the last time. None of it is
+ * about being quick.
  */
-export interface Encore {
-  /** The button that brings it says what is different. */
+export interface HardRound {
+  /** What there is in it, in a few words: they go in its button. */
   label: string;
+  /** And as main says it: "Queda la difícil: …". */
+  teaser: string;
   marks: Marks;
-  /** Resolves with how it went, or with null if there is nothing to write down. */
-  plays(play: LevelPlay, last: Mark | null): Promise<number | null>;
-  /** What main says when that is because it couldn't be measured. */
-  unmeasured?: string;
+  /** `turn` counts the ones that were ever played, from 0: each one brings something else. */
+  plays(play: LevelPlay, turn: number): Promise<Outcome>;
+}
+
+/** How a hard round went. */
+export interface Outcome {
+  /** There was nothing better to do: it is up to what was answered, and not to the clock. */
+  best: boolean;
+  /** What is written down, to be compared the next time. Null if there is nothing to compare. */
+  mark: number | null;
+  /** What main says of it, if it isn't just the mark. */
+  tells?: string;
 }
 
 /** The photos of a level, one per box. No two levels start with the same one. */
@@ -76,8 +84,20 @@ const REMATCH: Next = { label: 'Revancha', way: 'rematch', star: true };
 const KEPT = 'Te guardé una estrella: ¿vamos a la revancha?';
 const STILL_KEPT = 'Te la sigo guardando. ¿Va otra?';
 
+/** What there is to play next: whatever star is missing, or the same hard round once more. */
+function whatIsNext(play: LevelPlay, { hard }: LevelScript): Next {
+  if (!play.has('first')) return { ...REMATCH, tells: KEPT };
+  if (play.has('hard')) return { label: `Otra vez, ${hard.label}`, way: 'hard' };
+  return {
+    label: `La difícil: ${hard.label}`,
+    way: 'hard',
+    star: true,
+    tells: `Queda la difícil: ${hard.teaser}`,
+  };
+}
+
 /**
- * Plays a level. Whoever had already fixed it goes straight to what is missing. `go` counts the
+ * Plays a level. Whoever had already solved it goes straight to what is missing. `go` counts the
  * rematches that came before this one.
  */
 export async function playLevel(
@@ -86,65 +106,69 @@ export async function playLevel(
   way: Way = 'missing',
   go = 0,
 ): Promise<void> {
-  if (way === 'encore') return playAgain(play, level.encore, level.goodbye);
   if (level.page) play.lay(level.page);
-  if (way === 'rematch') return playRematch(play, level, go);
-  const known = way === 'missing' && play.has('fixed');
-  let chose = known && play.has('knows');
-  if (known && play.has('saw')) level.known?.(play);
-  if (!known) {
+  const back = way === 'missing' && play.has('solved');
+  if (way === 'rematch' || (back && !play.has('first'))) return playRematch(play, level, go);
+  if (way === 'hard' || (back && !play.has('hard'))) return playHard(play, level);
+  if (back) {
+    level.known?.(play);
+    return isOver(play, level);
+  }
+  // Whoever left once the way out was seen comes back to the question.
+  if (way === 'missing' && play.reached()) level.known?.(play);
+  else {
     await level.opening?.(play);
-    await level.happens(play, false);
+    await level.happens(play);
     await level.solved(play);
-    // Whoever never touched main has something to decide, too.
-    play.playsFor('knows');
-    await level.chooses(play);
-    chose = true;
+    play.reach();
   }
-  while (!chose || !play.has('saw')) {
-    if (!play.has('saw')) {
-      play.show('main', level.missing);
-      await play.ask({ ...AGAIN, star: true, byTouch: true });
-      await level.happens(play, true);
-      continue;
-    }
-    play.playsFor('knows');
-    await level.chooses(play);
-    chose = true;
-  }
+  // Leaving after a wrong answer doesn't make the next one the first.
+  const erred = !play.has('first') && play.erred();
+  play.playsFor(['solved', 'first'], erred ? 1 : 0);
+  await level.chooses(play);
   const mark = level.mark();
   if (mark !== null) play.leaveMark(mark);
+  await isOver(play, level);
+}
+
+/** The level is over: its code comes, and what there is to play next. */
+async function isOver(play: LevelPlay, level: LevelScript): Promise<void> {
   play.mood('won');
   play.showCode();
-  const all: Next = { label: level.encore.label, way: 'encore' };
-  await play.goodbye(level.goodbye, play.has('knows') ? all : { ...REMATCH, tells: KEPT });
+  await play.goodbye(level.goodbye, whatIsNext(play, level));
 }
 
 /** One more box, and one answer. Whoever misses it again is as welcome to the next one. */
 async function playRematch(play: LevelPlay, level: LevelScript, go: number): Promise<void> {
   level.known?.(play);
-  play.playsFor('knows');
+  play.playsFor(['first']);
   await level.rematch(play, go);
   play.mood('won');
-  if (play.has('knows')) {
-    await play.goodbye(level.goodbye, { label: level.encore.label, way: 'encore' });
-  } else await play.goodbye(STILL_KEPT, REMATCH);
+  if (play.has('first')) await play.goodbye(level.goodbye, whatIsNext(play, level));
+  else await play.goodbye(STILL_KEPT, REMATCH);
 }
 
-/** One more, and how it went beside the last one. */
-async function playAgain(play: LevelPlay, encore: Encore, goodbye: string): Promise<void> {
+/** The hard round, and how it went. With its star won, beside the last time. */
+async function playHard(play: LevelPlay, { hard, goodbye }: LevelScript): Promise<void> {
   const { last } = play;
-  const mark = await encore.plays(play, last);
+  const won = play.has('hard');
+  play.playsFor(['hard']);
+  const { best, mark, tells } = await hard.plays(play, (last?.goes ?? 1) - 1);
+  if (best) {
+    play.hit();
+    play.scene.celebrate('main');
+  } else play.miss();
   if (mark !== null) play.leaveMark(mark);
   play.mood('won');
-  await play.goodbye(
-    mark === null ? (encore.unmeasured ?? goodbye) : encore.marks.compare(mark, last?.last ?? null),
-    { label: AGAIN.label, way: 'encore' },
-  );
+  const before = won ? (last?.last ?? null) : null;
+  const text = tells ?? (mark === null ? goodbye : hard.marks.compare(mark, before));
+  // The last one of the level, and nobody had it until now.
+  const all = best && !won && play.has('first') ? '¡Las tres! ' : '';
+  await play.goodbye(all + text, { label: AGAIN.label, way: 'hard', star: !play.has('hard') });
 }
 
 /**
- * The box hangs over main until you let it go, and then it is his. `again` doesn't wait: what brought
+ * The box hangs over main until you let it go, and then it is his. `retry` doesn't wait: what brought
  * you here was already it. That can be the first of the touches: whoever is slow to get there is there
  * by the time it falls. Resolves with what was answered, too.
  */
@@ -155,8 +179,8 @@ export async function theBoxFalls(
     ask,
     nudges,
     choices = [{ ...DROP, nudges }],
-    again,
-    ready = again ? '¡Ahí va! Seguí tocando.' : '¡Ahí va! Prepará el dedo.',
+    retry = false,
+    ready = retry ? '¡Ahí va! Seguí tocando.' : '¡Ahí va! Prepará el dedo.',
     note,
     before,
     silent,
@@ -171,19 +195,19 @@ export async function theBoxFalls(
     note: string;
     /** What has to be going when it falls. */
     before?: () => Promise<void>;
-    again: boolean;
+    retry?: boolean;
     /** Nothing at all moves meanwhile. */
     silent?: boolean;
   },
 ): Promise<MainWork & { answer: string }> {
   play.hang(job);
   let answer = DROP.id;
-  if (!again) {
+  if (!retry) {
     play.show('main', ask);
     answer = await play.ask(...choices);
   }
   play.show('main', ready);
-  await (before?.() ?? play.wait(again ? 1400 : 1000));
+  await (before?.() ?? play.wait(retry ? 1400 : 1000));
   return { ...(await play.mainWorks({ ms: LONG_MS, note, silent })), answer };
 }
 

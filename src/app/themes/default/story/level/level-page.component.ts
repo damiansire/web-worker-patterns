@@ -46,6 +46,13 @@ const TURN_MS = 4000;
 const BEAT_MS = 1100;
 /** What the ring takes besides the job: the two frames before it, and what comes right after. */
 const AROUND_MS = 90;
+/** What each one changes, under its name: some work on what is painted, and some don't. */
+const DOES: Readonly<Record<Animated, string>> = {
+  width: 'cambia el ancho',
+  left: 'cambia el lugar',
+  transform: 'estira lo pintado',
+  opacity: 'aclara lo pintado',
+};
 /** How big it is `at` some point of a beat, from 0 to 1: it goes up twice, and rests. */
 function beating(at: number): number {
   const bump = (from: number, high: number) =>
@@ -100,7 +107,9 @@ const FINGER =
               <div class="bars">
                 @for (bar of bars; track bar) {
                   <div class="bar" [class.alive]="bar === 'transform' || bar === 'opacity'">
-                    <code>{{ bar }}</code>
+                    <span
+                      ><code>{{ bar }}</code> <small>{{ does[bar] }}</small></span
+                    >
                     <div class="fills" [attr.data-by]="bar"><i></i></div>
                   </div>
                 }
@@ -308,6 +317,7 @@ export class LevelPage implements PageParts {
   /** How the first two are moved, once it is told: the clock is main's until then. */
   private readonly movers = signal<Movers | null>(null);
   protected readonly bars = signal<readonly Animated[] | null>(null);
+  protected readonly does = DOES;
   /** The one you said was going to stop. */
   protected readonly bet = signal<Thing | null>(null);
   /** Who moves each one. Until it is found out, all there is under it is its name. */

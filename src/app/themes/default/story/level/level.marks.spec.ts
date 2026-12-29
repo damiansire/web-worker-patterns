@@ -59,5 +59,8 @@ describe('cómo salió un nivel, al lado de la vez pasada', () => {
     const { compare } = MARKS.fan;
     expect(compare(2, 1)).toBe('Acertaste las dos. La vez pasada, una.');
     expect(compare(0, 0)).toBe('No acertaste ninguna, como la vez pasada.');
+    // The first time there is nothing to compare with, but there is something left to do.
+    expect(compare(1, null)).toBe('Acertaste una. ¿Y las dos?');
+    expect(compare(2, null)).toBe('Acertaste las dos. Mejor no se puede.');
   });
 });

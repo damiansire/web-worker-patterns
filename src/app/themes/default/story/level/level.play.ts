@@ -57,9 +57,9 @@ export const AGAIN: Choice = { id: 'again', label: 'Otra vez', icon: 'again' };
 
 /**
  * How a level is played: from what is missing, whole again, one more box for whoever missed the last
- * one (the rematch), or the short one for whoever has it all.
+ * one (the rematch), or its hard round.
  */
-export type Way = 'missing' | 'whole' | 'rematch' | 'encore';
+export type Way = 'missing' | 'whole' | 'rematch' | 'hard';
 
 /** What there is to play once a level is over. */
 export interface Next {
@@ -97,6 +97,14 @@ export interface PlayHost {
   sort: (ms: number) => string[];
   /** A new worker that does that same job. */
   newWorker: (job: Job) => WorkerLike;
+  /** The way out was seen another day, and the question was left for later. */
+  reached: () => boolean;
+  /** It was seen now. */
+  reach: () => void;
+  /** The last question was answered wrong, today or another day. */
+  erred: () => boolean;
+  /** It was now. */
+  err: () => void;
   has: (star: StarId) => boolean;
   /** Saves the star and takes it to the title. */
   win: (star: StarId) => void;
@@ -182,7 +190,7 @@ export class LevelPlay {
   readonly paused = signal(false);
   /** The stars that go with what is being asked: the next answer can win them. */
   readonly stakes = signal<readonly StarId[]>([]);
-  /** How many answers to it were wrong so far. */
+  /** How many answers were wrong so far. */
   misses = 0;
   /** The script said all it had to say: what is left is going on, or playing again. */
   readonly told = signal(false);
@@ -303,7 +311,9 @@ export class LevelPlay {
       this.reading.set(true);
       void this.pace.read(text).then(() => this.show('main', tells));
     }
-    await this.ask({ ...AGAIN, label, star });
+    // Something new isn't "again".
+    const icon = way === 'hard' && tells ? undefined : AGAIN.icon;
+    await this.ask({ ...AGAIN, label, icon, star });
     this.host.restart(way);
   }
 
@@ -788,6 +798,19 @@ export class LevelPlay {
   }
 
   // ── The level ──
+  reached(): boolean {
+    return this.host.reached();
+  }
+
+  reach(): void {
+    this.alive();
+    this.host.reach();
+  }
+
+  erred(): boolean {
+    return this.host.erred();
+  }
+
   has(star: StarId): boolean {
     return this.host.has(star);
   }
@@ -806,15 +829,20 @@ export class LevelPlay {
     if (!this.has(star)) this.host.win(star);
   }
 
-  /** Something is about to be asked, for these stars. The ones that were won before are won. */
-  playsFor(...stars: StarId[]): void {
-    this.misses = 0;
-    this.stakes.set(stars.filter((star) => !this.has(star)));
+  /**
+   * Something is about to be asked, for these stars. The ones that were won before are won; and with
+   * `misses` from another day, the ones for the first answer aren't there.
+   */
+  playsFor(stars: readonly StarId[], misses = 0): void {
+    this.misses = misses;
+    const late = (star: StarId) => misses > 0 && FIRST_TIME.has(star);
+    this.stakes.set(stars.filter((star) => !this.has(star) && !late(star)));
   }
 
   /** It was wrong, and what came of it was seen. Nothing is lost: it just isn't the first time any more. */
   miss(): void {
     this.misses++;
+    this.host.err();
     this.stakes.update((stars) => stars.filter((star) => !FIRST_TIME.has(star)));
   }
 

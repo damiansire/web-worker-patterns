@@ -86,14 +86,21 @@ const PAIRS: readonly { bars: readonly Animated[]; stops: Animated }[] = [
 ];
 
 /**
- * Main is back, and he asks about what you noticed. Being wrong takes nothing away: it is just what
- * you came to see.
+ * Main is back, and he asks about what you noticed. He tells you how your bet went, but there was no
+ * star in it: it was a guess, and it is just what you came to see.
  */
 function back(bet: Bet, slid: boolean): string {
   if (bet === 'clock') {
     return slid
       ? '¡Le diste! Y la tira te siguió. ¿Quién la movía?'
       : '¡Le diste! Se frenó mi reloj. ¿Quién movía lo demás?';
+  }
+  if (bet === 'fan')
+    return '¡Casi! El ventilador siguió: se frenó mi reloj. ¿Quién movía lo demás?';
+  if (bet === 'strip') {
+    return slid
+      ? '¡Casi! La tira te siguió: se frenó mi reloj. ¿Quién la movía?'
+      : '¡Casi! La tira siguió: se frenó mi reloj. ¿Quién movía lo demás?';
   }
   return slid
     ? 'Se frenó mi reloj y la tira te siguió. ¿Quién la movía?'
@@ -112,14 +119,13 @@ export function fan(): LevelScript {
   return {
     mark: () => hits,
 
-    missing: 'Te falta la primera estrella: mirá qué se frena.',
     goodbye: 'Listo. Lo que no puede frenarse, al compositor.',
 
     known: everythingIsKnown,
 
     opening: (play) => play.say('main', 'En tu página se mueven tres cosas. Deslizá la tira.'),
 
-    async happens(play, again) {
+    async happens(play) {
       const work = await theBoxFalls(play, {
         job: photo(0),
         ask: '¿Qué se va a frenar cuando caiga la caja? Tocalo.',
@@ -127,13 +133,12 @@ export function fan(): LevelScript {
         ready: '¡Ahí va! Andá deslizando la tira.',
         note: 'Main está ocupado. ¡Deslizá la tira!',
         before: () => play.wait(1400),
-        again,
       });
       hits = work.answer === 'clock' ? 1 : 0;
       const told = play.say('main', back(work.answer as Bet, play.page.slid()));
       play.page.credit('clock', 'main');
       await play.scene.thaw();
-      play.win('saw');
+      if (work.answer === 'clock') play.scene.celebrate('main');
       await told;
       const drum = work.music === 'cut';
       if (drum) await play.say('main', '¿Oíste? Mi música se cortó y el tambor no.');
@@ -156,7 +161,6 @@ export function fan(): LevelScript {
     async solved(play) {
       await callTheWorker(play, 'Ahora la misma caja, con un worker. Golpeá su puerta.');
       await theWorkerDoesIt(play, 'Mirá tu página: no se frena nada.');
-      play.win('fixed');
       await heLeaves(play, 'Listo, y mi reloj no se frenó: yo estuve libre.');
     },
 
@@ -179,16 +183,15 @@ export function fan(): LevelScript {
       await told;
     },
 
-    encore: {
-      label: 'Otra vez, al revés',
+    hard: {
+      label: 'al revés',
+      teaser: 'cambio quién mueve cada cosa.',
       marks: MARKS.fan,
-      async plays(play, last) {
-        const go = (last?.goes ?? 1) - 1;
-        const again = { clock: photo(2 * go + 2), sign: photo(2 * go + 3) };
+      async plays(play, turn) {
         play.compositor.set('out');
-        const first = await swapped(play, SWAPS[go % SWAPS.length], again.clock);
-        const second = await alike(play, PAIRS[go % PAIRS.length], again.sign);
-        return Number(first) + Number(second);
+        const first = await swapped(play, SWAPS[turn % SWAPS.length], photo(2 * turn + 2));
+        const second = await alike(play, PAIRS[turn % PAIRS.length], photo(2 * turn + 3));
+        return { best: first && second, mark: Number(first) + Number(second) };
       },
     },
   };
@@ -212,11 +215,16 @@ async function swapped(play: LevelPlay, swap: (typeof SWAPS)[number], photo: Pic
   return right;
 }
 
-/** Not everything that goes with CSS is the compositor's: it depends on what it changes. */
+/**
+ * Not everything that goes with CSS is the compositor's: it depends on what it changes. He says so
+ * first, and what each one changes is written under its name: it can be found out. The question has
+ * all it takes, too: on a phone, what was said before it isn't there any more.
+ */
 async function alike(play: LevelPlay, { bars, stops }: (typeof PAIRS)[number], photo: Picture) {
   play.page.load(bars);
   play.hang(photo);
-  play.show('main', 'Estas dos van con CSS. ¿Cuál se frena?');
+  await play.say('compositor', 'Las dos van con CSS, pero yo sólo muevo lo ya pintado.');
+  play.show('main', 'Si hay que repintar, me toca a mí. ¿Cuál se frena?');
   const bet = await play.ask(...bars.map((id) => ({ id, label: id })), {
     id: 'none',
     label: 'Ninguna',
@@ -233,7 +241,7 @@ async function alike(play: LevelPlay, { bars, stops }: (typeof PAIRS)[number], p
   await play.scene.thaw();
   if (right) play.scene.celebrate('main');
   await told;
-  await play.say('compositor', 'Con transform y opacity, yo: muevo lo ya pintado.');
+  if (!right) await play.say('compositor', 'Con transform y opacity, yo: muevo lo ya pintado.');
   return right;
 }
 

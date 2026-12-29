@@ -29,7 +29,8 @@ const time =
     return `${is(now)}. La vez pasada${now && last ? `, ${secs(last)}` : was(last)}.`;
   };
 
-const FEWEST = fewestFor(LONG_MS);
+/** The fewest pieces that hold the line, with a photo that takes as long as these. */
+export const FEWEST = fewestFor(LONG_MS);
 const HITS = ['ninguna', 'una', 'las dos'];
 
 export const MARKS: Readonly<Record<ScriptedScene, Marks>> = {
@@ -65,7 +66,8 @@ export const MARKS: Readonly<Record<ScriptedScene, Marks>> = {
     text: (hits) => `acertaste ${HITS[hits]}`,
     compare(hits, last) {
       const is = `${hits ? 'Acertaste' : 'No acertaste'} ${HITS[hits]}`;
-      if (last === null) return `${is}.`;
+      const next = ['¿Va otra?', '¿Y las dos?', 'Mejor no se puede.'][hits];
+      if (last === null) return `${is}. ${next}`;
       if (hits === last) return `${is}, como la vez pasada.`;
       return `${is}. La vez pasada, ${HITS[last]}.`;
     },

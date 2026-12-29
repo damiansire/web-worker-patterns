@@ -1,7 +1,7 @@
 import type { PageChange } from '../../../../core/domain/workers/lamps.worker.logic';
 import type { Picture } from '../../../../core/domain/workers/photo.pictures';
 import { BOX_NUDGES } from '../story.nudge';
-import { album, LevelScript, LONG_MS, theBoxFalls, tryAnother } from './level.beats';
+import { album, LevelScript, LONG_MS, Outcome, theBoxFalls, tryAnother } from './level.beats';
 import { MARKS } from './level.marks';
 import type { Choice, LevelPlay } from './level.play';
 
@@ -40,12 +40,11 @@ export function counter(): LevelScript {
   return {
     mark: () => silent,
 
-    missing: 'Te falta la primera estrella: mirá qué luces se frenan.',
     goodbye: 'Listo. Un reloj parejo, en un worker.',
 
     opening: (play) => play.say('main', 'Cada uno prende una luz cada medio segundo.'),
 
-    async happens(play, again) {
+    async happens(play) {
       // One clock alone has nothing to be compared with.
       while (!(await play.page.workerReady())) await tryAnother(play);
       const work = await theBoxFalls(play, {
@@ -58,16 +57,14 @@ export function counter(): LevelScript {
           play.startClocks();
           await play.wait(TOGETHER_MS);
         },
-        again,
       });
       // What the two clocks really did: where main stopped, and what the worker ticked meanwhile.
       const lit = play.ticksBetween('main', 0, work.from);
       const due = play.ticksBetween('worker', work.from, work.to);
       const told = play.say('main', `Volví. Mis luces se habían quedado en ${lit}.`);
       await play.scene.thaw();
-      play.win('saw');
       await told;
-      if (work.music === 'cut' && !again) {
+      if (work.music === 'cut') {
         await play.say('main', 'Mi música también se cortó: va con un reloj mío.');
       }
       play.scene.tray.show(true);
@@ -81,7 +78,6 @@ export function counter(): LevelScript {
     async solved(play) {
       await play.clocksDone();
       silent = play.silence();
-      play.win('fixed');
       await play.say(
         'worker',
         play.page.workerPaints
@@ -98,17 +94,17 @@ export function counter(): LevelScript {
       await isChanged(play, go % 2 ? TITLE : BACKGROUND);
     },
 
-    encore: {
-      label: 'Otra vez, sin frenar relojes',
+    hard: {
+      label: 'sin frenar relojes',
+      teaser: 'que no pare ningún reloj.',
       marks: MARKS.counter,
-      unmeasured: 'Con la pausa en el medio, no pude medir los relojes.',
-      plays: (play, last) => withoutStopping(play, photo(last?.goes ?? 1)),
+      plays: (play, turn) => withoutStopping(play, photo(turn + 1)),
     },
   };
 }
 
-/** A box, and two clocks that can't stop. Resolves with how long one of them did. */
-async function withoutStopping(play: LevelPlay, photo: Picture): Promise<number | null> {
+/** A box, and two clocks that can't stop. With another worker none of them has to. */
+async function withoutStopping(play: LevelPlay, photo: Picture): Promise<Outcome> {
   for (;;) {
     while (!(await play.page.workerReady())) await tryAnother(play);
     play.hang(photo);
@@ -138,7 +134,14 @@ async function withoutStopping(play: LevelPlay, photo: Picture): Promise<number 
       } else await play.say('main', 'Somos tres hilos: tres cosas a la vez.');
     }
     await play.clocksDone();
-    return play.silence();
+    const mark = play.silence();
+    const best = who === 'other';
+    if (mark === null) {
+      return { best, mark, tells: 'Con la pausa, no pude medir los relojes.' };
+    }
+    // A computer with a lot to do is late for a tick, too. That isn't up to who had the box.
+    if (best && mark) return { best, mark: null, tells: 'Esa era: con otro worker no se frenan.' };
+    return { best, mark };
   }
 }
 

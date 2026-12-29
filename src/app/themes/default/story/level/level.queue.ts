@@ -12,9 +12,9 @@ import {
   theBoxFalls,
   WHO,
 } from './level.beats';
-import { MARKS } from './level.marks';
+import { FEWEST, MARKS } from './level.marks';
 import { AGAIN, Choice, LevelPlay } from './level.play';
-import { CUTS, cutsAfter, holdsTheLine, LINE_MS, verdict } from './level.slices';
+import { CLOSE_CUTS, CUTS, holdsTheLine, LINE_MS, passesTheLine, verdict } from './level.slices';
 
 const cutInto = (pieces: number): Choice => ({
   id: String(pieces),
@@ -36,12 +36,10 @@ export function queue(): LevelScript {
     page: photo(box),
     mark: () => held,
 
-    missing: 'Te falta la primera estrella: empezá a tocar, y suelto la caja.',
     goodbye: 'Listo. Si se puede cortar, puedo yo. Si no, un worker.',
 
-    async happens(play, again) {
-      let retry = again;
-      for (;;) {
+    async happens(play) {
+      for (let retry = false; ; retry = true) {
         play.scene.tray.show(true);
         const work = await theBoxFalls(play, {
           job: photo(box++),
@@ -49,7 +47,7 @@ export function queue(): LevelScript {
           nudges: BOX_NUDGES.queue,
           ready: retry ? undefined : '¡Ahí viene! Prepará el dedo…',
           note: 'Main está ocupado. ¡Tocá el botón de tu página!',
-          again: retry,
+          retry,
         });
         const n = work.taps.length;
         play.scene.tray.fill(n);
@@ -61,12 +59,9 @@ export function queue(): LevelScript {
               : `Volví. Tus ${n} toques me esperaron en la bandeja, en orden.`,
           );
           await play.scene.thaw();
-          play.win('saw');
           await told;
           const taking = takeThem(play, n);
-          if (!again) {
-            await play.say('main', 'Tomo uno, termino y voy al siguiente: eso es el event loop.');
-          }
+          await play.say('main', 'Tomo uno, termino y voy al siguiente: eso es el event loop.');
           await taking;
           return;
         }
@@ -75,7 +70,6 @@ export function queue(): LevelScript {
         // Whoever doesn't want to touch isn't locked in here: the rest can be seen without it.
         const skip: Choice = { id: 'skip', label: 'Seguir sin tocar' };
         if ((await play.ask({ ...AGAIN, byTouch: true }, skip)) === 'skip') return;
-        retry = true;
       }
     },
 
@@ -104,47 +98,55 @@ export function queue(): LevelScript {
     },
 
     // Each cut costs: with how few can it be done? How long the photo takes is all there is to know.
-    encore: {
-      label: 'Otra vez, con menos cortes',
+    hard: {
+      label: 'con menos cortes',
+      teaser: 'cortar lo menos posible.',
       marks: MARKS.queue,
-      async plays(play, last) {
-        box = 3 * (last?.goes ?? 1); // each time it starts with another photo
+      async plays(play, turn) {
         play.scene.tray.show(true);
         play.show(
           'main',
-          `La foto lleva ${secs(LONG_MS)}. ¿Con cuántos pedazos alcanza, como mínimo?`,
+          `La foto: ${secs(LONG_MS)}. ¿Cuántos pedazos, mínimo, para no pasar la raya?`,
         );
-        const work = await cutIt(play, cutsAfter(last?.last ?? null), () => photo(box++));
-        return holdsTheLine(work) ? work.pieces : null;
+        const work = await cutOnce(play, CLOSE_CUTS, photo(3 * turn + 3));
+        await play.scene.thaw();
+        const { pieces, waits } = work;
+        if (pieces < FEWEST) return { best: false, mark: null, tells: verdict(work) };
+        // It is up to the cut. A computer with a lot to do can take its time with one of them.
+        const tells = waits.some(passesTheLine)
+          ? `Con ${pieces} alcanza, aunque alguno esperó de más.`
+          : undefined;
+        return { best: pieces === FEWEST, mark: pieces, tells };
       },
     },
   };
 }
 
-/**
- * Cut into as many pieces as you say, until one cut holds the line or there is no finer one. The
- * question is on the screen already.
- */
+/** Cut into as many pieces as you say, and done like that. The question is on the screen already. */
+async function cutOnce(play: LevelPlay, cuts: readonly number[], photo: Picture) {
+  play.hang(photo, { keeps: true }); // the touches that waited stay there
+  play.goal.set(LINE_MS);
+  play.scene.scissors(true);
+  const pieces = Number(await play.ask(...cuts.map(cutInto)));
+  play.show('main', '¡Ahí va! Tocá «Tocame» todo el tiempo.');
+  await play.scene.cut(pieces);
+  await play.wait(900);
+  return play.mainWorksInPieces({
+    ms: LONG_MS,
+    pieces,
+    meanwhile: 'Un pedazo, un vistazo a la bandeja. ¡Tocá!',
+  });
+}
+
+/** Until one cut holds the line, or there is no finer one. */
 async function cutIt(play: LevelPlay, cuts: readonly number[], photo: () => Picture) {
   for (;;) {
-    play.hang(photo(), { keeps: true }); // the touches that waited stay there
-    play.goal.set(LINE_MS);
-    play.scene.scissors(true);
-    const pieces = Number(await play.ask(...cuts.map(cutInto)));
-    play.show('main', '¡Ahí va! Tocá «Tocame» todo el tiempo.');
-    await play.scene.cut(pieces);
-    await play.wait(900);
-    const work = await play.mainWorksInPieces({
-      ms: LONG_MS,
-      pieces,
-      meanwhile: 'Un pedazo, un vistazo a la bandeja. ¡Tocá!',
-    });
+    const work = await cutOnce(play, cuts, photo());
     // After one that falls short, only the finer ones are worth a try.
-    cuts = cuts.filter((n) => n > pieces);
+    cuts = cuts.filter((n) => n > work.pieces);
     if (holdsTheLine(work) || !cuts.length) {
       const told = play.say('main', verdict(work));
       await play.scene.thaw();
-      play.win('fixed');
       await told;
       return work;
     }

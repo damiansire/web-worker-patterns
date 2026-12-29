@@ -72,7 +72,7 @@ interface OwnLevel {
  * con la que lo guardaban las versiones de antes).
  */
 const OWN: Record<string, OwnLevel> = {
-  [PROLOGUE_ID]: { paths: GOALS.prologue.paths, goal: 'worker' },
+  [PROLOGUE_ID]: { paths: GOALS.prologue.paths, goal: GOALS.prologue.goal },
   [INTRO_ID]: { paths: [...INTRO_STEP_IDS, 'seen'], goal: 'seen', steps: INTRO_STEP_IDS },
   [MINUTE_ID]: { paths: ['seen'], goal: 'seen' },
   [SIX_ID]: { paths: ['played'], goal: 'played' },
@@ -236,7 +236,7 @@ export class StoryProgress {
     if (this.isLessonDone(id) || this.learning.isMissionDone(id)) return true;
     // The two saves say the same of a level. If only the one of this game is left, it is enough.
     const goals = SCORED.some((l) => l.id === id) && goalsOf(findLevel(id)!);
-    return !!goals && goals.fixed.some((pathId) => hasPath(this.save(), id, pathId));
+    return !!goals && hasPath(this.save(), id, goals.goal);
   }
 
   stateOf(id: string): LevelState {
