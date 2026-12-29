@@ -151,15 +151,49 @@
     outline-offset: calc(var(--k) * 5 + 4px);
   }
 }
-/* Whoever comes back has more to read on it: it goes in a row of its own. */
-.hm .hm-card:where(.is-back) {
-  grid-template-columns: minmax(0, 1fr);
+/* Under the button, a small door for whoever already knows. */
+.hm-door {
+  grid-column: 1 / -1;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 2.4em;
+  color: var(--ink);
+  font-size: max(15px, 1.86cqi);
+  font-weight: 600;
+  text-decoration: none;
 
+  default-small-door {
+    font-size: 2.4em;
+  }
+  span {
+    text-decoration: underline;
+    text-decoration-color: var(--pp-line-strong);
+    text-decoration-thickness: max(1.5px, 0.08em);
+    text-underline-offset: 0.3em;
+  }
+  &:hover span {
+    text-decoration-color: currentColor;
+  }
+  &:focus-visible {
+    outline: max(3px, var(--line)) solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+/* Whoever comes back has more to read on it: it goes in a row of its own, with the door if it fits. */
+.hm .hm-card:where(.is-back) {
+  display: flex;
+  flex-wrap: wrap;
+
+  :is(.hm-title, .hm-about) {
+    flex: 1 0 100%;
+  }
   .hm-about b {
     display: inline;
   }
   a.hm-play {
-    justify-self: start;
     font-size: max(18px, 3cqi);
     white-space: normal;
     text-wrap: balance;
@@ -381,8 +415,15 @@
     font-size: max(20px, 6.2cqi);
   }
   .hm .hm-card:where(.is-back) a.hm-play {
+    flex: 1 0 100%;
     padding-inline: 0.8em;
     font-size: max(16px, 4.7cqi);
+  }
+  /* As tall as a thumb: part of it is the air that was there. */
+  .hm-door {
+    justify-self: center;
+    min-height: 44px;
+    margin: -1cqi auto -11px;
   }
 }
 
@@ -410,12 +451,17 @@
     margin-top: 0;
     font-size: max(18px, 4.3cqi);
   }
-  .hm .hm-card:where(.is-back) {
-    grid-template-columns: minmax(0, 1fr);
+  .hm .hm-card:where(.is-back) a.hm-play {
+    font-size: 16px;
+  }
+  .hm-door {
+    justify-self: end;
+    min-height: 34px;
+    margin: -3px 0 -7px;
+    font-size: 14px;
 
-    a.hm-play {
-      justify-self: start;
-      font-size: 16px;
+    default-small-door {
+      font-size: 2.1em;
     }
   }
   .hm-talk {

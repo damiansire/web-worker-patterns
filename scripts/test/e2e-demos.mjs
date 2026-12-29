@@ -434,6 +434,20 @@ await check(
 );
 
 await check(
+  'portada · la puerta chica lleva derecho a «Seis cajas», y main lo toma en serio',
+  async (page) => {
+    await page.goto(site.url(), { waitUntil: 'load', timeout: 60_000 });
+    await page.waitForTimeout(1_500);
+    await page.getByRole('link', { name: 'Ya sé qué es un worker' }).click({ timeout: 10_000 });
+    await page.waitForURL(/seis-cajas/, { timeout: 10_000 });
+    await page.locator('.six-says', { hasText: 'A ver si es cierto' }).waitFor({ timeout: 10_000 });
+    await page.locator('.six[data-phase="choose"]').waitFor({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Mandársela al worker' }).click();
+    await page.locator('.six-says', { hasText: 'La hace él' }).waitFor({ timeout: 20_000 });
+  },
+);
+
+await check(
   'intro · la charla sigue sola y espera una sola vez, con main ocupado',
   async (page) => {
     await openExample(page, 'conoce-a-main');
@@ -1320,7 +1334,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 39;
+const EXPECTED_CHECKS = 40;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
