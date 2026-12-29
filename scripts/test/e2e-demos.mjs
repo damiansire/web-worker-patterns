@@ -8,6 +8,7 @@
 //       hoy es el hielo sobre la demo, y tiene que verse antes de la traba
 //   04  corriendo el worker y después main, el resultado de main no se veía nunca
 //   --  la lección siguiente se abría con el scroll de la anterior
+//   --  un doble clic en «Empezar de cero» caía en «Sí, borrar» y se perdía todo lo jugado
 //   --  en un teléfono chico, o acostado, «Seguir» quedaba abajo de todo
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
 //   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
@@ -661,6 +662,33 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
   await stars.waitFor({ timeout: 30_000 });
 });
 
+await check('lista · un doble clic en «Empezar de cero» no borra nada', async (page) => {
+  await withAllStars(page);
+  const played = () => page.evaluate(() => localStorage.getItem('wwp-story') ?? '');
+  // The last one is a phone with the letters at 200 %: there, the buttons go one below the other.
+  for (const width of [1440, 320, 195]) {
+    await page.setViewportSize({ width, height: 700 });
+    await openExample(page, 'final');
+    await page.getByRole('button', { name: 'Niveles y lecciones' }).click();
+    const button = page.getByRole('button', { name: 'Empezar de cero' });
+    await page.waitForTimeout(400); // the list slides in
+    const { x, y, width: wide, height } = await button.boundingBox();
+    for (const share of [0.1, 0.5, 0.9]) {
+      await page.mouse.dblclick(x + wide * share, y + height / 2, { delay: 40 });
+      await page.waitForTimeout(200); // what answers takes a moment to change
+      assert((await played()).includes('prologo'), `a ${width} px, el segundo clic borró todo`);
+      const no = page.getByRole('button', { name: 'No', exact: true });
+      if (await no.count()) await no.click();
+      await button.waitFor(); // or the next first click would find nothing there
+    }
+  }
+  // And whoever does want to can still do it.
+  await page.getByRole('button', { name: 'Empezar de cero' }).click();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: 'Sí, borrar' }).click();
+  assert(!(await played()).includes('prologo'), 'no se pudo empezar de cero');
+});
+
 await check('sonido · la música se corta con main, y el tambor sigue sin él', async (page) => {
   await page.addInitScript(() => {
     const connect = AudioNode.prototype.connect;
@@ -934,7 +962,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 28;
+const EXPECTED_CHECKS = 29;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

@@ -25,6 +25,9 @@ import { StoryListComponent } from '../story/story-list.component';
 import { StoryProgress } from '../story/story-progress.service';
 import { StoryTally } from '../story/story-tally.service';
 
+/** Nobody reads the question and answers it this fast: it is the second click of a double one. */
+const DOUBLE_CLICK_MS = 600;
+
 /**
  * Shell: the screen of what is being played, and the list of levels and lessons in a drawer that
  * opens over it only when it is asked for. With room, its button goes in the bar of the screen,
@@ -83,8 +86,8 @@ import { StoryTally } from '../story/story-tally.service';
             <div class="sh-reset">
               @if (confirming()) {
                 <p>¿Borrar todo lo jugado?</p>
-                <button type="button" class="pp-btn" (click)="reset()">Sí, borrar</button>
                 <button type="button" class="pp-btn" (click)="ask(false)">No</button>
+                <button type="button" class="pp-btn" (click)="reset()">Sí, borrar</button>
               } @else {
                 <button type="button" class="sh-reset-ask" (click)="ask(true)">
                   Empezar de cero
@@ -115,6 +118,7 @@ export class DefaultShellComponent {
   protected readonly drawerOpen = signal(false);
   /** "Empezar de cero" pide confirmar: borra todo lo jugado. */
   protected readonly confirming = signal(false);
+  private askedAt = 0;
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -169,17 +173,24 @@ export class DefaultShellComponent {
   /** The button that had the focus is gone: it goes to the one that takes its place. */
   protected ask(open: boolean): void {
     this.confirming.set(open);
+    this.askedAt = performance.now();
     afterNextRender(
       () => {
-        const buttons = this.side().nativeElement.querySelectorAll<HTMLElement>('.sh-reset button');
+        const button = this.side().nativeElement.querySelector<HTMLElement>('.sh-reset button');
         // It is always in sight: the list stays where it was.
-        buttons[buttons.length - 1]?.focus({ preventScroll: true });
+        button?.focus({ preventScroll: true });
       },
       { injector: this.injector },
     );
   }
 
   protected reset(): void {
+    // With the letters very large, there is no room to put it anywhere else.
+    const now = performance.now();
+    if (now - this.askedAt < DOUBLE_CLICK_MS) {
+      this.askedAt = now; // and there may be one more
+      return;
+    }
     this.progress.reset();
     this.confirming.set(false);
     this.drawerOpen.set(false);

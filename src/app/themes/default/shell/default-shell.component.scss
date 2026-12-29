@@ -225,6 +225,11 @@
   min-height: 44px;
   font-size: 1em;
 }
+/* The two of them, to the right, with the one that erases it all at the end: where "Empezar de cero"
+   was falls the second click of whoever clicks twice. */
+.sh-reset .pp-btn:first-of-type {
+  margin-left: auto;
+}
 .sh-reset-ask {
   min-height: 2.2em;
   padding: 0;
