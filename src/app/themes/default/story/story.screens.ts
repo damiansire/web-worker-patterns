@@ -53,10 +53,10 @@ export async function exampleFor(id: string): Promise<Example> {
  * The same, before anybody asks for it: with a slow connection, the button that goes there would
  * take seconds to answer. Not for whoever asked the browser to save data.
  */
-export function bring(id: string | null): void {
+export async function bring(id: string | null): Promise<void> {
   const { connection } = navigator as { connection?: { saveData?: boolean } };
   if (!id || connection?.saveData) return;
-  exampleFor(id)
+  await exampleFor(id)
     .then(({ screen }) => (screen as Prepared).prepare?.())
     .catch(() => undefined); // it will be asked for again with the touch
 }

@@ -13,7 +13,7 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { afterNextPaint } from '../../../core/domain/thread-demo';
 import { PICTURES } from '../../../core/domain/workers/photo.pictures';
 import { fixPhoto, STRIPS } from '../../../core/domain/workers/photo.worker.logic';
@@ -22,6 +22,7 @@ import { AskButton } from './ask-button.component';
 import { photoBox } from './photo/photo.print';
 import { createScene, Scene } from './scene/scene';
 import { boxSize } from './scene/scene.box';
+import { SmallDoor } from './small-door.component';
 import { StoryListComponent } from './story-list.component';
 import { StoryProgress } from './story-progress.service';
 import { StorySigns } from './story-signs.component';
@@ -65,7 +66,7 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   selector: 'default-story-home',
-  imports: [AskButton, NgTemplateOutlet, RouterLink, StoryListComponent, StorySigns],
+  imports: [AskButton, NgTemplateOutlet, RouterLink, SmallDoor, StoryListComponent, StorySigns],
   host: { '(document:keydown.escape)': 'closeAsk()' },
   template: `
     <ng-template #ask>
@@ -104,6 +105,12 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
                 </svg>
                 <span>{{ go().label }}</span>
               </a>
+              @if (go().id !== sixId) {
+                <a class="hm-door" [routerLink]="link(sixId)" [state]="{ dared: true }">
+                  <default-small-door />
+                  <span>Ya sé qué es un worker</span>
+                </a>
+              }
             </div>
           </header>
           <div #words class="hm-talk" aria-live="polite">
@@ -140,7 +147,7 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
         @if (asking()) {
           <default-story-signs
             class="hm-signs"
-            clear=".hm-play, .hm-says, .hm-ask"
+            clear=".hm-play, .hm-door span, .hm-says, .hm-ask"
             rather="
               .hm-title, .hm-sign, .hm-grip, .jh-block-box,
               .jh-crown, .jh-main-head, .jh-badge
@@ -163,9 +170,10 @@ const painted = () => new Promise<void>((done) => afterNextPaint(done));
   styleUrls: ['./scene/scene.scss', './story-home.component.scss'],
 })
 export class StoryHomeComponent {
-  private readonly themeId = inject(ThemeService).activeId;
+  protected readonly themeId = inject(ThemeService).activeId;
+  /** Where the small door goes. It isn't there when the button already goes to the same place. */
+  protected readonly sixId = SIX_ID;
   private readonly progress = inject(StoryProgress);
-  private readonly router = inject(Router);
 
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly sceneHost = viewChild.required<ElementRef<HTMLElement>>('scene');
@@ -207,8 +215,8 @@ export class StoryHomeComponent {
   /** The last time the page was blocked, and the touches made meanwhile. */
   private blocked = { from: 0, to: 0 };
   private touches = 0;
-  /** "Jugar" was touched with the page blocked: it goes, but late, as it would in any page. */
-  private late = false;
+  /** The link that was touched with the page blocked: it goes, but late, as in any page. */
+  private late: HTMLElement | null = null;
   private left = false;
   private calm = false;
   private upright = false;
@@ -243,8 +251,8 @@ export class StoryHomeComponent {
       // His photo takes a moment to make: main is seen first.
       void painted().then(() => {
         this.hangBox();
-        // And what the button opens comes while this is looked at.
-        bring(this.go().id);
+        // And what the button opens comes while this is looked at, and then what the door does.
+        void bring(this.go().id).then(() => bring(SIX_ID));
         if (!this.back()) void this.glance();
       });
       scene.onTouch(({ who }) => {
@@ -254,10 +262,11 @@ export class StoryHomeComponent {
         if (this.wasBlocked(event)) this.touches++;
       };
       const onClick = (event: MouseEvent) => {
-        if (!this.wasBlocked(event) || !(event.target as Element).closest('.hm-play')) return;
+        const link = (event.target as Element).closest<HTMLElement>('.hm-card a');
+        if (!link || !this.wasBlocked(event)) return;
         event.preventDefault();
         event.stopPropagation();
-        this.late = true;
+        this.late = link;
         // On a busy device it can get here when he has already counted the others.
         if (this.phase() !== 'stuck') void this.goLate();
       };
@@ -483,9 +492,9 @@ export class StoryHomeComponent {
   private async goLate(): Promise<void> {
     void this.say(['Ese toque recién me llega. ¡Vamos!']);
     await this.pace.wait(LATE_MS);
-    if (!this.late) return; // one more touch, and they are already on their way
-    this.late = false;
-    await this.router.navigate(this.link(this.go().id));
+    const { late } = this;
+    this.late = null; // one more touch, and they are already on their way
+    late?.click();
   }
 
   /** The event carries when it was made, even if the page got to it later. */

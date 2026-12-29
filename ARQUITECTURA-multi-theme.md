@@ -453,7 +453,8 @@ Quien tira traba la página de verdad: poco más de un segundo la primera vez, y
 la tiene agarrada. Nada más la traba. La página, main y la soga son un solo grupo, en el medio
 (`homeSpot`): lo que sobra en un monitor muy ancho es aire, y en una ventana baja la página y lo que él
 dice se dibujan más chicos, sin cortarse (`--fit`). El botón lleva a lo último que se abrió, si
-quedó a medias; si no, a lo que falta.
+quedó a medias; si no, a lo que falta. Debajo hay una puerta chica para quien ya sabe (`small-door`): «Ya sé
+qué es un worker» va derecho a «Seis cajas», donde main lo pone a prueba.
 
 Se entra por «Un minuto» (`trial/minute.*`): quien juega hace a mano lo que main hace todo el día. Lo que
 un visitante toca en la página le cae en la mesa como una tarjeta, las hace de a una y la página cambia
