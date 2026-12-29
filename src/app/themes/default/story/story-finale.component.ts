@@ -4,15 +4,15 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   ElementRef,
   inject,
   Injector,
+  input,
+  linkedSignal,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { createPileWorker } from '../../../core/domain/workers/pile';
 import {
   COPY_LIMIT_MS,
@@ -24,19 +24,14 @@ import {
 import { ThemeService } from '../../../theming/theme.service';
 import { StoryBuildComponent } from './story-build.component';
 import { MainPose, StoryFigureComponent, WorkerPose } from './story-figure.component';
-import { StoryProgress } from './story-progress.service';
-import { howMany, mainRemembers, seconds } from './story.finale';
-import { FINALE_ID } from './story.next-step';
+import { howMany, seconds } from './story.finale';
 
-/**
- * What is on stage: the twelve stars; main copying his pile, and what he asks afterwards; and the
- * five strips, for whoever wants to build a worker.
- */
-type Act = 'end' | 'pile' | 'why' | 'build';
+/** What is on stage: main copying his pile, what he asks afterwards, and the five strips. */
+type Act = 'pile' | 'why' | 'build';
 
 /** The lesson that answers why the page blocked although the worker did the job. */
 const ANSWER_ID = '07-transferable-objects';
-/** The file whoever says "enough for today" takes home. It is in `public/`. */
+/** The file that whoever builds a worker takes home. It is in `public/`. */
 const TAKE_HOME = 'mi-primer-worker.html';
 /** How long main gathers his pile: time to look around and touch the page while it answers. */
 const GATHER_MS = 2200;
@@ -44,98 +39,25 @@ const GATHER_MS = 2200;
 const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
 
 /**
- * The end of the five levels. It is a real end: you can leave from here with a worker that
- * works. And for whoever stays, one more thing: main hands thousands of little things to the
- * worker and the page blocks all the same, for real, because copying them is his job.
+ * What comes after the last level, for whoever wants more. One more thing: main hands thousands of
+ * little things to the worker and the page blocks all the same, for real, because copying them is
+ * his job. And, from there or from the list, five strips of paper to build a worker that works.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'default-story-finale',
   imports: [RouterLink, StoryBuildComponent, StoryFigureComponent],
   template: `
-    <section
-      #stage
-      class="fi"
-      tabindex="-1"
-      aria-labelledby="fi-title"
-      [class.is-day]="act() !== 'end'"
-    >
+    <section #stage class="fi" tabindex="-1" aria-labelledby="fi-title">
       <div class="fi-light" aria-hidden="true"></div>
 
-      @if (act() === 'end') {
-        <header class="fi-head">
-          <h1 id="fi-title" class="fi-title">{{ title() }}</h1>
-          <p class="fi-stars" role="img" [attr.aria-label]="starsLabel()">
-            @for (won of starRow(); track $index) {
-              <svg viewBox="-12 -12 24 24" [class.is-won]="won" [style.--i]="$index">
-                <path
-                  d="M0 -10.4L3 -4L10.1 -3.2L4.9 1.6L6.2 8.6L0 5.1L-6.2 8.6L-4.9 1.6L-10.1 -3.2L-3 -4Z"
-                />
-              </svg>
-            }
-          </p>
-        </header>
-
-        <div class="fi-cast">
-          <p class="pp-bubble fi-says" aria-live="polite">
-            {{ says() }}
-            <svg class="pp-bubble-tail fi-tail" viewBox="0 0 34 36" aria-hidden="true">
-              <path d="M3 -3L17 33L31 -3" />
-            </svg>
-          </p>
-          <default-story-figure who="main" data-main [pose]="nothingLeft() ? 'whistle' : 'sit'" />
-          <default-story-figure who="worker" pose="sit" />
-        </div>
-
-        <footer class="fi-go">
-          @if (starsLeft()) {
-            <a
-              class="pp-btn pp-btn--pop fi-btn"
-              [routerLink]="['/t', themeId(), 'example', next().id]"
-            >
-              {{ next().label }}
-            </a>
-          } @else {
-            @if (!nothingLeft()) {
-              <button type="button" class="pp-btn pp-btn--pop fi-btn" (click)="oneMoreThing()">
-                Una cosa más…
-              </button>
-              <a
-                class="pp-btn pp-btn--pop fi-btn fi-btn--plain"
-                [routerLink]="['/t', themeId(), 'example', next().id]"
-              >
-                {{ lessonsLabel() }}
-                <small>son extra</small>
-              </a>
-            }
-            <button
-              type="button"
-              class="pp-btn pp-btn--pop fi-btn fi-btn--plain"
-              (click)="show('build')"
-            >
-              Armalo vos
-              <small>tu primer worker</small>
-            </button>
-            <a
-              class="pp-btn pp-btn--pop fi-btn"
-              [class.fi-btn--plain]="!nothingLeft()"
-              [href]="takeHome"
-              [download]="takeHome"
-              (click)="taken.set(true)"
-            >
-              Por hoy, listo
-              <small>{{ taken() ? 'está en tus descargas' : 'me llevo un worker' }}</small>
-            </a>
-          }
-        </footer>
-      } @else if (act() === 'build') {
+      @if (act() === 'build') {
         @defer (on immediate) {
           <default-story-build
             class="fi-build"
             titleId="fi-title"
             [file]="takeHome"
-            (taken)="taken.set(true)"
-            (back)="show('end')"
+            (back)="leaveStrips()"
           />
         }
       } @else {
@@ -184,6 +106,14 @@ const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done
             >
               Averiguar
             </a>
+            <button
+              type="button"
+              class="pp-btn pp-btn--pop fi-btn fi-btn--plain"
+              (click)="show('build')"
+            >
+              Armalo vos
+              <small>tu primer worker</small>
+            </button>
           }
         </footer>
       }
@@ -192,47 +122,17 @@ const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done
   styleUrl: './story-finale.component.scss',
 })
 export class StoryFinaleComponent {
+  /** It opens with the strips. */
+  readonly building = input(false);
+
   protected readonly themeId = inject(ThemeService).activeId;
-  private readonly progress = inject(StoryProgress);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   protected readonly answerId = ANSWER_ID;
   protected readonly takeHome = TAKE_HOME;
   private readonly isPhone = !matchMedia('(pointer: fine)').matches;
 
-  protected readonly act = signal<Act>('end');
-  protected readonly taken = signal(false);
-  /** What is missing: the stars, or the lessons once they are all won. */
-  protected readonly next = computed(() => this.progress.nextStep(FINALE_ID));
-
-  protected readonly starsLeft = computed(() => this.progress.maxStars - this.progress.stars());
-  protected readonly nothingLeft = computed(
-    () => this.starsLeft() === 0 && this.progress.lessonsLeft() === 0,
-  );
-  protected readonly starRow = computed(() =>
-    Array.from({ length: this.progress.maxStars }, (_, i) => i < this.progress.stars()),
-  );
-  protected readonly starsLabel = computed(
-    () => `${this.progress.stars()} de ${this.progress.maxStars} estrellas`,
-  );
-  protected readonly title = computed(() => {
-    const left = this.starsLeft();
-    if (left) return left === 1 ? 'Te falta una estrella' : `Te faltan ${left} estrellas`;
-    return this.nothingLeft()
-      ? '¡Terminaste todo!'
-      : `¡Juntaste las ${this.progress.maxStars} estrellas!`;
-  });
-  protected readonly lessonsLabel = computed(() => {
-    const left = this.progress.lessonsLeft();
-    return left === 1 ? 'Queda una lección' : `Quedan ${left} lecciones`;
-  });
-  protected readonly says = computed(() => {
-    if (this.starsLeft()) return 'Juntalas todas y volvé: tengo algo para mostrarte.';
-    if (this.taken()) {
-      return `Te dejé un worker que anda. Abrilo ${this.isPhone ? 'en una compu' : 'con doble clic'}.`;
-    }
-    if (this.nothingLeft()) return 'La página contesta y yo no tengo nada que hacer.';
-    return mainRemembers(this.progress.tally());
-  });
+  protected readonly act = linkedSignal<Act>(() => (this.building() ? 'build' : 'pile'));
 
   // ── Una cosa más ──
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
@@ -258,9 +158,8 @@ export class StoryFinaleComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.gone = true));
-    // Whoever sees the twelve stars has been told: from here on, "Seguir" goes to the lessons.
-    effect(() => {
-      if (!this.starsLeft()) untracked(() => this.progress.tell('finale'));
+    afterNextRender(() => {
+      if (!this.building()) void this.oneMoreThing();
     });
   }
 
@@ -273,8 +172,13 @@ export class StoryFinaleComponent {
     afterNextRender(() => stage.closest('main')?.scrollTo(0, 0), { injector: this.injector });
   }
 
-  protected async oneMoreThing(): Promise<void> {
-    this.show('pile');
+  /** Back to what main was asking or, for whoever came straight to the strips, to the start. */
+  protected leaveStrips(): void {
+    if (this.building()) void this.router.navigate(['/t', this.themeId()]);
+    else this.show('why');
+  }
+
+  private async oneMoreThing(): Promise<void> {
     void this.roll();
     const worker = createPileWorker();
     try {

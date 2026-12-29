@@ -66,7 +66,7 @@ describe('story save', () => {
       visited: ['prologo', 'otro'],
       at: 'otro',
       learned: 9,
-      told: ['finale', 'algo'],
+      told: ['enough', 'finale'],
       tally: { touches: 3.4, freezes: -2, frozenMs: 'mucho' },
     });
     expect(parseSave(raw, SHAPE)).toEqual({
@@ -74,7 +74,7 @@ describe('story save', () => {
       paths: { prologo: ['worker'] },
       challenges: ['prologo'],
       visited: ['prologo'],
-      told: ['finale'],
+      told: ['enough'],
       tally: { touches: 3, freezes: 0, frozenMs: 0 },
     });
   });
@@ -158,8 +158,8 @@ describe('story save', () => {
   });
 
   it('lo que ya se festejó queda dicho', () => {
-    const told = withTold(EMPTY_SAVE, 'finale');
-    expect(withTold(told, 'finale')).toBe(told);
-    expect(parseSave(serializeSave(told), SHAPE).told).toEqual(['finale']);
+    const told = withTold(EMPTY_SAVE, 'enough');
+    expect(withTold(told, 'enough')).toBe(told);
+    expect(parseSave(serializeSave(told), SHAPE).told).toEqual(['enough']);
   });
 });

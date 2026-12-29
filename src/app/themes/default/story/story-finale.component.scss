@@ -1,6 +1,6 @@
 /*
- * The end of the levels: a stage with the lights on. Everything is measured from the screen it
- * has (`cqw`, `cqh`), and the characters from `--unit`, one unit of their drawing.
+ * What comes after the last level: a stage with the lights on. Everything is measured from the screen
+ * it has (`cqw`, `cqh`), and the characters from `--unit`, one unit of their drawing.
  */
 :host {
   display: block;
@@ -20,17 +20,15 @@
   }
 }
 .fi {
-  --wall: #6b5b86;
-  --light: #8c78a6;
-  --floor: #a893bf;
-  --pool: #fbe6b4;
+  --wall: #d9a486;
+  --light: #e7bfa5;
+  --floor: #f7ecdd;
   --gap: clamp(12px, 2.4cqh, 34px);
   --btn: max(var(--fs-body), 2.1cqh);
   --talk: max(var(--fs-talk), 2.5cqh);
-  --unit: min(0.193cqh, 0.12cqw);
   position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--gap);
   height: 100%;
   padding: calc(var(--gap) * 1.4) var(--gap) calc(var(--gap) * 1.2);
@@ -42,12 +40,6 @@
 }
 .fi:focus {
   outline: none;
-}
-.fi.is-day {
-  --wall: #d9a486;
-  --light: #e7bfa5;
-  --floor: #f7ecdd;
-  grid-template-rows: minmax(0, 1fr) auto;
 }
 .fi-light {
   position: absolute;
@@ -65,106 +57,16 @@
   white-space: nowrap;
 }
 
-/* ─── The title and the stars ─── */
-.fi-head {
-  display: grid;
-  gap: calc(var(--gap) * 0.7);
-  justify-items: center;
-  text-align: center;
-}
-.fi-title {
-  color: #fffdf8;
-  font-size: min(5.6cqw, 9.4cqh);
-  font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.fi-stars {
-  display: flex;
-  gap: min(1cqw, 1.2cqh);
-}
-.fi-stars svg {
-  width: min(4.4cqw, 5.4cqh);
-  overflow: visible;
-  animation: star 0.42s cubic-bezier(0.3, 1.6, 0.6, 1) calc(var(--i) * 60ms) backwards;
-}
-.fi-stars path {
-  fill: rgba(29, 27, 24, 0.22);
-  stroke: var(--ink);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-.fi-stars .is-won path {
-  fill: #f3c24f;
-}
-@keyframes star {
-  from {
-    opacity: 0;
-    transform: scale(0.2) rotate(-40deg);
-  }
-}
-
-/* ─── The two of them, on the floor ─── */
-.fi-cast {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
-  grid-template-areas: 'main says' 'main worker';
-  gap: 0 calc(var(--unit) * 46);
-  align-content: end;
-  justify-content: center;
-  align-items: end;
-}
-/* The floor starts behind them and goes on to the edges of the stage. */
-.fi-cast::before,
-.fi-set::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: calc(100% - var(--unit) * 74) -100cqw -100cqh;
-  border-top: max(2px, calc(var(--unit) * 3)) solid var(--ink);
-  background: var(--floor);
-}
-.fi-cast::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  right: calc(var(--unit) * -40);
-  bottom: calc(var(--unit) * -20);
-  left: calc(var(--unit) * -40);
-  height: calc(var(--unit) * 52);
-  border-radius: 50%;
-  background: var(--pool);
-}
-.fi-cast [data-main] {
-  grid-area: main;
-}
-.fi-cast default-story-figure:not([data-main]) {
-  grid-area: worker;
-  justify-self: center;
-}
+/* ─── What main says ─── */
 .fi-says {
   font-size: var(--talk);
   font-weight: 700;
   line-height: 1.32;
   text-wrap: balance;
 }
-.fi-cast .fi-says {
-  grid-area: says;
-  max-width: 21em;
-  margin-bottom: calc(var(--unit) * 26);
-}
 .fi-tail {
   width: 1.5em;
   height: 1.6em;
-}
-/* Next to him: the tail comes out of the left side and points at his face. */
-.fi-cast .fi-tail {
-  right: calc(100% - 0.12em);
-  bottom: 0.7em;
-  transform: rotate(90deg);
 }
 
 /* ─── One more thing: the page, main with his box, the worker ─── */
@@ -178,6 +80,15 @@
   align-content: end;
   justify-content: center;
   align-items: end;
+}
+/* The floor starts behind them and goes on to the edges of the stage. */
+.fi-set::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(100% - var(--unit) * 74) -100cqw -100cqh;
+  border-top: max(2px, calc(var(--unit) * 3)) solid var(--ink);
+  background: var(--floor);
 }
 .fi-main {
   grid-area: main;
@@ -311,31 +222,8 @@
   background: var(--pp-well);
 }
 
-/* Upright: what he says goes above them. */
+/* Upright: one over the other. */
 @container (max-aspect-ratio: 1/1) {
-  .fi {
-    --unit: min(0.12cqh, 0.2cqw);
-  }
-  .fi-title {
-    font-size: min(10.6cqw, 7cqh);
-  }
-  .fi-stars svg {
-    width: 6cqw;
-  }
-  .fi-cast {
-    grid-template-areas: 'says says' 'main worker';
-    gap: calc(var(--unit) * 40) calc(var(--unit) * 20);
-  }
-  .fi-cast .fi-says {
-    margin-bottom: 0;
-  }
-  .fi-cast .fi-tail {
-    top: calc(100% - 0.12em);
-    right: auto;
-    bottom: auto;
-    left: 26%;
-    transform: none;
-  }
   .fi-set {
     --unit: min(0.115cqh, 0.166cqw);
     grid-template-columns: auto auto;
@@ -362,9 +250,6 @@
 }
 /* A phone: the buttons, two by two. */
 @container (max-aspect-ratio: 1/1) and (max-width: 560px) {
-  .fi {
-    --unit: min(0.092cqh, 0.2cqw);
-  }
   .fi-go {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -388,7 +273,6 @@
 @container (max-height: 520px) and (min-aspect-ratio: 1/1) {
   .fi {
     --gap: clamp(8px, 2.4cqh, 12px);
-    --unit: min(0.165cqh, 0.1cqw);
   }
   .fi .fi-btn {
     min-height: 44px;
@@ -398,20 +282,6 @@
   }
   .fi-go {
     min-height: 44px;
-  }
-  .fi-cast {
-    grid-template-areas: 'says main worker';
-    grid-template-columns: minmax(0, 17em) auto auto;
-    grid-template-rows: auto;
-  }
-  .fi-cast .fi-says {
-    align-self: center;
-    margin-bottom: 0;
-  }
-  .fi-cast .fi-tail {
-    right: auto;
-    left: calc(100% - 0.12em);
-    transform: rotate(-90deg);
   }
   .fi-set {
     --unit: min(0.15cqh, 0.105cqw);
@@ -434,11 +304,5 @@
   }
   .fi-says {
     padding-block: 0.5em;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fi-stars svg {
-    animation: none;
   }
 }

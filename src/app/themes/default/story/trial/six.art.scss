@@ -84,6 +84,16 @@
   stroke: var(--ink);
   stroke-width: 1.4;
 }
+.six-flags path {
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+
+  &:not([fill]) {
+    fill: none;
+    stroke-width: 3;
+  }
+}
 
 /* ─── The drawing on a box ─── */
 .six-paper {

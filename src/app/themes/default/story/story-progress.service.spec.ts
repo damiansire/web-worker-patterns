@@ -1,7 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { goalsOf, StoryProgress } from './story-progress.service';
-import { INTRO_ID, INTRO_STEP_IDS, LEVELS, MINUTE_ID, PROLOGUE_ID, SIX_ID } from './story.levels';
-import { FINALE_ID } from './story.next-step';
+import {
+  findLevel,
+  INTRO_ID,
+  INTRO_STEP_IDS,
+  LEVELS,
+  MINUTE_ID,
+  PROLOGUE_ID,
+  SIX_ID,
+} from './story.levels';
 
 /** The service as it starts on a page load, with whatever is in the browser. */
 const load = () => {
@@ -149,20 +156,21 @@ describe('StoryProgress', () => {
     expect(later.isLessonDone('12-shared-array-buffer')).toBe(true);
   });
 
-  it('con las 12 estrellas toca el final, una vez', () => {
+  it('los niveles están todos jugados aunque falte el que quedó al costado', () => {
     const progress = load();
-    for (const step of INTRO_STEP_IDS) progress.completePath(INTRO_ID, step);
-    progress.leaveRound({ well: 6, stuckMs: 0 });
-    for (const level of LEVELS) {
-      if (!goalsOf(level)) continue;
-      for (const path of ['main', 'worker', 'block']) progress.completePath(level.id, path);
-      progress.completeChallenge(level.id);
+    for (const { id, aside } of LEVELS) {
+      if (aside || !progress.starsOf(findLevel(id)!)) continue;
+      for (const path of ['main', 'worker', 'block']) progress.completePath(id, path);
+      progress.completeChallenge(id);
     }
     expect(progress.stars()).toBe(progress.maxStars);
-    expect(progress.nextStep('16-compositor-vs-main').id).toBe(FINALE_ID);
-    progress.tell('finale');
-    expect(progress.nextStep('16-compositor-vs-main').id).toBe('03-basic-communication');
-    expect(load().isTold('finale')).toBe(true);
+    expect(progress.nextStep('16-compositor-vs-main').id).toBe(SIX_ID);
+    progress.completePath(MINUTE_ID, 'seen');
+    expect(progress.levelsDone()).toBe(false);
+    progress.leaveRound({ well: 2, stuckMs: 4000 });
+    expect(progress.levelsDone()).toBe(true);
+    expect(progress.isDone(INTRO_ID)).toBe(false);
+    expect(progress.nextStep(SIX_ID).id).toBe('03-basic-communication');
   });
 
   it('cuenta lo que se le hizo a main, y empezar de cero lo borra todo', () => {

@@ -1,6 +1,6 @@
 import { Type } from '@angular/core';
 import { findLevel } from './story.levels';
-import { FINALE_ID } from './story.next-step';
+import { BUILD_ID, ONE_MORE_ID } from './story.next-step';
 
 /** Main and his stage: asked for with whoever plays there, and not after. */
 const scene = () => import('./scene/scene');
@@ -37,7 +37,7 @@ interface Prepared {
 
 /** The one that opens with this id: an unknown one opens as a lesson. */
 export function screenOf(id: string): ScreenKind {
-  if (id === FINALE_ID) return 'finale';
+  if (id === ONE_MORE_ID || id === BUILD_ID) return 'finale';
   const scene = findLevel(id)?.scene;
   if (!scene) return 'lesson';
   return scene === 'minute' || scene === 'intro' || scene === 'six' ? scene : 'stage';

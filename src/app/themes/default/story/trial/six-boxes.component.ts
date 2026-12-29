@@ -20,7 +20,8 @@ import type { View } from '../level/level.layout';
 import { LevelFace } from '../level/level-face.component';
 import { StoryProgress } from '../story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
-import { SIX_ID } from '../story.levels';
+import { farewell } from '../story.finale';
+import { ONE_MORE_ID } from '../story.next-step';
 import { SixArtComponent } from './six-art.component';
 import { SixPageComponent } from './six-page.component';
 import { bestFor, Given, Place, PLACES, wellPlaced } from './six.deal';
@@ -253,9 +254,11 @@ const readSound = () => {
                 <button #again type="button" class="pp-btn pp-btn--pop" (click)="newRound()">
                   Otra vuelta
                 </button>
-                <a class="pp-btn pp-btn--pop six-next" [routerLink]="nextLink()">{{
-                  next().label
-                }}</a>
+                <a
+                  class="pp-btn pp-btn--pop six-next"
+                  [routerLink]="['/t', themeId(), 'example', oneMoreId]"
+                  >Una cosa más…</a
+                >
               </p>
             </section>
           }
@@ -279,7 +282,8 @@ const readSound = () => {
   ],
 })
 export class SixBoxesComponent {
-  private readonly themeId = inject(ThemeService).activeId;
+  protected readonly themeId = inject(ThemeService).activeId;
+  protected readonly oneMoreId = ONE_MORE_ID;
   private readonly progress = inject(StoryProgress);
   private readonly injector = inject(Injector);
 
@@ -311,12 +315,9 @@ export class SixBoxesComponent {
     addStars: (stars) => this.page().addStars(stars),
   });
   private readonly stage = new SixStage();
-  protected readonly play = new SixPlay(this.stage, this.works, this.progress);
-
-  protected readonly next = computed(() => this.progress.nextStep(SIX_ID));
-  protected readonly nextLink = computed(() => {
-    const { id } = this.next();
-    return id ? ['/t', this.themeId(), 'example', id] : ['/t', this.themeId()];
+  protected readonly play = new SixPlay(this.stage, this.works, {
+    leaveRound: (round) => this.progress.leaveRound(round),
+    farewell: () => farewell(this.progress.tally(), this.progress.levelsDone()),
   });
 
   protected readonly view = signal<View>(sixViewFor(innerWidth, innerHeight));

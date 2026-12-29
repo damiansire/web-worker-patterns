@@ -77,7 +77,7 @@ const LOOSE: readonly (readonly [number, number])[] = [
       <button
         type="button"
         class="pp-btn pp-btn--pop bu-back"
-        aria-label="Volver al final"
+        aria-label="Volver"
         (click)="back.emit()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5L7.5 12L14.5 19" /></svg>
@@ -174,7 +174,7 @@ const LOOSE: readonly (readonly [number, number])[] = [
             class="pp-btn pp-btn--pop bu-btn bu-btn--plain"
             (click)="back.emit()"
           >
-            Volver al final
+            Volver
           </button>
         </footer>
       } @else {
@@ -210,7 +210,6 @@ export class StoryBuildComponent {
   /** The name of its title, for whoever has it inside. */
   readonly titleId = input.required<string>();
   readonly back = output<void>();
-  readonly taken = output<void>();
 
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -335,7 +334,6 @@ export class StoryBuildComponent {
   }
 
   protected takeIt(): void {
-    this.taken.emit();
     this.say(matchMedia('(pointer: fine)').matches ? TAKEN : TAKEN_ON_A_PHONE, 'sit');
   }
 }

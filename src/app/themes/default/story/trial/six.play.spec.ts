@@ -27,6 +27,7 @@ function rehearse({ workMs = 1600, breaks = false } = {}) {
     refuse: seen('refuse', 700),
     land: seen('land', 400),
     cheer: vi.fn(),
+    dress: vi.fn(),
   } satisfies SixScene;
   let orders = 0;
   // As a real worker: one job after the other.
@@ -61,7 +62,10 @@ function rehearse({ workMs = 1600, breaks = false } = {}) {
       return done;
     }),
   } satisfies SixHands;
-  const book = { leaveRound: vi.fn<SixBook['leaveRound']>(() => null) } satisfies SixBook;
+  const book = {
+    leaveRound: vi.fn<SixBook['leaveRound']>(() => null),
+    farewell: vi.fn<SixBook['farewell']>(() => null),
+  } satisfies SixBook;
   const play = new SixPlay(scene, hands, book, () => 0.37);
 
   /** Plays the whole round: `answer` says where each box goes, and how many tries it had. */
@@ -229,6 +233,19 @@ describe('a round of "Seis cajas"', () => {
     await playRound((job) => bestFor(job)[0], 2);
     expect(book.leaveRound).toHaveBeenCalledTimes(2);
     expect(play.line()?.text).toContain('Antes, 3 de 6');
+  });
+
+  it('after the first round main tells all that was played, and not after the next ones', async () => {
+    const { play, scene, book, playRound } = rehearse();
+    book.farewell.mockReturnValue('¡Llegaste al final!');
+    await playRound((job) => bestFor(job)[0]);
+    expect(play.line()?.text).toBe('¡Llegaste al final!');
+    expect(scene.dress).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(play.line()?.text).toBe(THE_RULE);
+    await playRound((job) => bestFor(job)[0], 2);
+    expect(play.line()?.text).not.toBe('¡Llegaste al final!');
+    expect(scene.dress).toHaveBeenCalledOnce();
   });
 
   it('starting another round leaves the previous one behind', async () => {

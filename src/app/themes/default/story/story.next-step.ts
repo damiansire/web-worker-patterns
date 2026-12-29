@@ -1,8 +1,9 @@
 import { CHAPTERS, Level, LEVELS, levelsOf } from './story.levels';
 import { Milestone } from './story.save';
 
-/** The ending has its own screen, at the same kind of address as a level. */
-export const FINALE_ID = 'final';
+/** What comes after the last level, for whoever wants more: at the same kind of address as a level. */
+export const ONE_MORE_ID = 'final';
+export const BUILD_ID = 'armalo-vos';
 
 /** Adónde lleva «Seguir». Con `id` en null, a la portada. */
 export interface NextStep {
@@ -36,9 +37,9 @@ function inOrder(here: Level | undefined, levels: readonly Level[]): Level[] {
  * something that is missing.
  *
  *  1. From the home, the last thing that was opened, if it was left half done.
- *  2. What is new: levels first. Whoever is on a lesson keeps going with lessons, and the
- *     four that suffice come before the rest.
- *  3. The levels with a star left, and the ending once there is none.
+ *  2. What is new: levels first, but for the ones that are off the way. Whoever is on a lesson keeps
+ *     going with lessons, and the four that suffice come before the rest.
+ *  3. The levels with a star left.
  *  4. With nothing missing, home.
  */
 export function nextStep(
@@ -57,7 +58,7 @@ export function nextStep(
   }
 
   // "Seguir" never leads to the screen it is on.
-  const others = inOrder(here, levels).filter((l) => l.id !== from);
+  const others = inOrder(here, levels).filter((l) => l.id !== from && !l.aside);
   const lesson = others.find((l) => !l.scene && !facts.isDone(l.id));
   if (lesson && here && !here.scene) return goTo(lesson);
 
@@ -69,11 +70,6 @@ export function nextStep(
     const left = facts.starsLeft(starred.id);
     const missing = left === 1 ? 'Te falta una estrella' : `Te faltan ${left} estrellas`;
     return { id: starred.id, label: `${missing}: ${starred.title}` };
-  }
-
-  const allStars = levels.every((l) => facts.starsLeft(l.id) === 0);
-  if (allStars && from !== FINALE_ID && !facts.isTold('finale')) {
-    return { id: FINALE_ID, label: 'Ver el final' };
   }
 
   return lesson ? goTo(lesson) : { id: null, label: 'Volver al inicio' };

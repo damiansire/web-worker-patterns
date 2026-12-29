@@ -28,6 +28,11 @@ export interface Level {
   /** What you take with you, as main says it when he closes it and when you come back another day. */
   idea: string;
   /**
+   * It is off the way: in the list for whoever looks for it, with these few words, and "Seguir" never
+   * goes there by itself.
+   */
+  aside?: string;
+  /**
    * How long it takes, in whole minutes: played with the talk at its own pace, and everything there
    * is to read in it, code included, read once at that same pace (`story.pace.ts`).
    */
@@ -36,7 +41,7 @@ export interface Level {
 
 /** The way in: the player does by hand what main does all day. */
 export const MINUTE_ID = 'un-minuto';
-/** Qué es main y de qué se encarga, contado por él. */
+/** The same, told by main in his own time: it was the way in before. */
 export const INTRO_ID = 'conoce-a-main';
 export const PROLOGUE_ID = 'prologo';
 /** The last one: six jobs, and who does each. */
@@ -64,6 +69,7 @@ export const LEVELS: readonly Level[] = [
     title: 'Conocé a main',
     scene: 'intro',
     idea: 'hago una cosa por vez; el resto espera',
+    aside: 'Lo mismo, más despacio',
     minutes: 1,
   },
   {

@@ -41,6 +41,8 @@ export interface SixScene {
   land(job: Job): Promise<void>;
   /** The page is ready. How many went well, from 0 to 1: that is how big the party is. */
   cheer(share: number): void;
+  /** It was the last level: the rooms are dressed for it. */
+  dress(): void;
 }
 
 /** The ones who work (`SixWorks`). */
@@ -52,10 +54,12 @@ export interface SixHands {
   away(job: Job): Promise<Away>;
 }
 
-/** Whoever remembers the best round. */
+/** Whoever remembers what was played. */
 export interface SixBook {
   /** A round is over. Returns the best one there was before it. */
   leaveRound(round: Round): Round | null;
+  /** What main says of all that was played, after the first round. */
+  farewell(): string | null;
 }
 
 export type Phase =
@@ -204,9 +208,12 @@ export class SixPlay {
     this.line.set(null);
     this.cheer();
     this.best.set(this.book.leaveRound(this.score()));
+    const farewell = round === 1 ? this.book.farewell() : null;
+    if (farewell) this.scene.dress();
     await this.pace.wait(PARTY_MS);
     this.phase.set('over');
-    await this.tell(words.ending(this.score(), this.given(), this.best()));
+    const ending = words.ending(this.score(), this.given(), this.best());
+    await this.tell(farewell ? [{ text: farewell }, ...ending] : ending);
   }
 
   private cheer(): void {

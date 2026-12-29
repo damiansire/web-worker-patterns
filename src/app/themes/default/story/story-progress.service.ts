@@ -103,6 +103,8 @@ export interface IndexLevel {
   stars: number | null;
   /** The best round, where what is played are rounds. */
   best: Round | null;
+  /** Why it is off the way, if it is. */
+  aside: string | null;
 }
 
 /** A group of the list, with what is in it. */
@@ -149,6 +151,11 @@ export class StoryProgress {
   readonly tally = computed(() => this.save().tally);
   /** The best round of "Seis cajas" so far. */
   readonly best = computed(() => this.save().best);
+  /** Every level was played, but for the ones that are off the way. */
+  readonly levelsDone = computed(() => {
+    const { isDone } = this.facts();
+    return LEVELS.every((l) => !l.scene || !!l.aside || isDone(l.id));
+  });
   /** How many lessons are not done yet. */
   readonly lessonsLeft = computed(
     () => LEVELS.filter((l) => !l.scene && !this.isDone(l.id)).length,
@@ -180,6 +187,7 @@ export class StoryProgress {
           isNext: l.id === this.next().id,
           stars: stars ? countStars(stars) : null,
           best: l.id === SIX_ID ? this.best() : null,
+          aside: l.aside ?? null,
         };
       }),
     })),

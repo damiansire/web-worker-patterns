@@ -5,6 +5,8 @@
   font-size: var(--fs-label);
 }
 .ls-head {
+  display: flex;
+  justify-content: space-between;
   padding: 0 8px;
   font-size: 1em;
   font-weight: 800;
