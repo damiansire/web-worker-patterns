@@ -1,9 +1,8 @@
 # Mastering Web Workers
 
-| Field            | Value                                                          |
-| ---------------- | -------------------------------------------------------------- |
-| **Status**       | Stable, with one caveat (see the note on **example 12** below) |
-| **Last updated** | Tuesday, 29 September 2026                                     |
+| Field      | Value                                                          |
+| ---------- | -------------------------------------------------------------- |
+| **Status** | Stable, with one caveat (see the note on **example 12** below) |
 
 > **Note on example 12 (SharedArrayBuffer).** It needs cross-origin isolation
 > (`COOP`/`COEP`), and GitHub Pages can't send custom response headers. The app
@@ -17,7 +16,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0.3-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Interactive educational platform about **Web Workers** built with **Angular 22**. It ships **16 progressive examples** with live demos and real thread visualization, told as a **story in levels**: `main` (the main thread, a living character) and the workers act each pattern out in an animated scene, and you clear a level by playing it. The UI is in **Spanish**, and the presentation is a **swappable theme layer**: today a single theme (`default`), with the engine kept generic so more themes (and languages) can be added without touching the domain.
+Interactive educational platform about **Web Workers** built with **Angular 22**. It ships **16 progressive examples** with live demos and real thread visualization, told as a **story**: in the **levels**, `main` (the main thread, a living character) and the workers act the pattern out in an animated scene, and you clear them by playing; in the **lessons**, they sit on the edge of a demo you use. The UI is in **Spanish**, and the presentation is a **swappable theme layer**: today a single theme (`default`), with the engine kept generic so more themes can be added without touching the domain.
 
 **▶ Live demo: [damiansire.github.io/web-worker-patterns](https://damiansire.github.io/web-worker-patterns/)**
 
@@ -31,34 +30,36 @@ cd web-worker-patterns
 npm run dev
 ```
 
-`npm run dev` checks Node.js (≥18) and npm (≥9), installs dependencies if needed, and starts the server at `http://localhost:4200`.
+You need a [Node.js version that Angular 22 supports](https://angular.dev/reference/versions). `npm run dev` checks Node.js and npm, installs dependencies if needed, and starts the server at `http://localhost:4200`. If your npm is newer than the one in `packageManager` ([`package.json`](package.json)), the install may also rewrite `package-lock.json`: leave it out of your commit. `git restore package-lock.json` undoes it, but the next `npm run dev` would install and rewrite it again: once restored, start with `npm start`.
 
 Alternatives:
 
 - **Just start** (if you already ran `npm install`): `npm start`
-- **Windows:** double-click `scripts/start/start.bat`, or in a terminal: `npm run dev`
+- **Windows:** double-click `scripts/start/start.bat`, or in a terminal: `npm run dev` (if PowerShell says that running scripts is disabled, `npm.cmd run dev`)
 - **macOS/Linux:** in a terminal: `./scripts/start/start.sh` or `npm run dev`
+- **Port 4200 taken?** `npm start -- --port 4300` (`npm run dev` always uses 4200)
+- **On your phone** (same network): set the environment variable `WWP_HOST=0.0.0.0`, run `npm run dev` and open `http://<your-ip>:4200`
 
 Open `http://localhost:4200` in your browser.
 
 ## Included Examples
 
-The 16 examples are organized into 5 categories by concept. The grouping below mirrors `src/app/core/domain/examples/examples.registry.ts`, the single source of truth.
+The 16 examples are organized into 5 categories by concept. The grouping below mirrors `src/app/core/domain/examples/examples.registry.ts`. The game has its own order, groups and titles (`LEVELS`, in [`story.levels.ts`](src/app/themes/default/story/story.levels.ts)): on screen an example goes by its title, and its number is only in the address, for example `/t/default/example/12-shared-array-buffer`.
 
 ### Understanding
 
-| #   | Example                          | Description                                                                                               |
-| --- | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 01  | **Counter with setInterval**     | How `setInterval` and the event loop work: the baseline to grasp before workers.                          |
-| 02  | **The main thread & event loop** | One thread runs JS, layout, paint and input; a 50 ms task freezes everything.                             |
-| 16  | **Compositor vs main**           | The compositor thread keeps `transform`/`opacity` animations smooth even while the main thread is frozen. |
+| #   | Example                          | Description                                                                                                                                                                      |
+| --- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01  | **Counter with setInterval**     | Two clocks, one on `main` and one on a worker: a heavy job stops only the first. And only `main` can touch the page.                                                             |
+| 02  | **The main thread & event loop** | What you touch while `main` is busy waits in a queue, and the event loop takes one at a time. Cut the job in pieces and no touch waits long; what can't be cut goes to a worker. |
+| 16  | **Compositor vs main**           | The compositor thread keeps `transform`/`opacity` animations smooth even while the main thread is frozen.                                                                        |
 
 ### Communication
 
-| #   | Example                 | Description                                                               |
-| --- | ----------------------- | ------------------------------------------------------------------------- |
-| 03  | **Basic communication** | The "Hello World" of workers: `postMessage` in both directions.           |
-| 08  | **SharedWorker**        | One worker instance shared across tabs/panels, all seeing the same state. |
+| #   | Example                 | Description                                                        |
+| --- | ----------------------- | ------------------------------------------------------------------ |
+| 03  | **Basic communication** | The "Hello World" of workers: `postMessage` in both directions.    |
+| 08  | **SharedWorker**        | One worker instance shared across tabs, all seeing the same state. |
 
 ### Optimization
 
@@ -88,15 +89,15 @@ The 16 examples are organized into 5 categories by concept. The grouping below m
 
 ## The story in levels
 
-The app reads like a course you play. The home page is already a scene: `main` juggles under a heavy box, next to a rope with a sign that says not to pull it (pull it, and the page really stops for a bit over a second), and one button takes you to what comes next, at the very step where you left it. One button away, in a drawer that opens over the screen so that the scene has all the room, the **list** of everything there is to play: the levels, the four lessons that are enough to use a worker, the ones that go further, and the ones to look up the day you need them. Each says how long it takes and how it is going: done, half done, or "this one is next". Nothing is locked. The first level, _Meet main_, is a conversation: `main` talks in a bubble, your answers are actions in the scene, and the talk goes on by itself; it only waits for the one touch you make while he is busy. Each of the other levels is a short play you take part in, on a **stage** (an SVG + GSAP scene where `main` and the workers are characters) with a little window next to them called **your page**. A heavy box hangs over `main` and you let it go: the work is real, so the page really stops for a couple of seconds. The window ices over, `main` stays beside it, busy, and your taps wait; when he is back, each one shows how long it waited (measured from `event.timeStamp`). Then a real worker walks in and does the same job, up to the same number, while `main` answers you at once. Under the stage, two bars draw what each thread did. The talk goes on by itself and the **code** of what happened comes in at the end, whole and still. Progress is saved locally, and two open tabs share it. Every scripted level gives the same **three stars**: it happened to you, you saw it fixed, and you gave the next box to the right one. None of them asks you to be fast, and `main` himself asks for the one you are missing, one tap away. With the twelve stars comes a real **end**: what you did, in numbers; one more thing (`main` gets stuck for real copying lots of little objects for a worker, within a limit of time and memory that is measured on your device); and a file to take home, [`mi-primer-worker.html`](public/mi-primer-worker.html), with a worker that runs when you double-click it. Whoever wants to can build it first, out of five shuffled strips of paper: each one that is placed happens in the room, so what is still missing shows.
+The app reads like a course you play. The home page is already a scene: `main` juggles under a heavy box, next to a rope with a sign that says not to pull it (pull it, and the page really stops for a bit over a second), and one button takes you back to the last thing you opened, if you left it half done, or on to what comes next. One button away, in a drawer that opens over the screen so that the scene has all the room, the **list** of everything there is to play: the levels, the four lessons that are enough to use a worker, the ones that go further, and the ones to look up the day you need them. Each says how it is going: done, half done, or "this one is next"; the rest say how long they take. Nothing is locked. The first level, _Conocé a main_ (Meet main), is a conversation: `main` talks in a bubble, your answers are actions in the scene, and the talk goes on by itself; it only waits for the one touch you make while he is busy. Each of the other levels is a short play you take part in, on a **stage** (an SVG + GSAP scene where `main` and the workers are characters) with a little window next to them called **your page**. A heavy box hangs over `main` and you let it go: the work is real (an old photo to fix), so the page really stops for a couple of seconds. The window ices over, `main` stays beside it, busy, and your taps wait; in _La fila de main_ each one then shows how long it waited (measured from `event.timeStamp`). Then comes the way out, which depends on the level: a real worker fixes that same photo while `main` answers you at once, or keeps a clock that never stops, or you cut the box in pieces so that `main` can look up in between. Under the stage, two bars draw what each thread did. The talk goes on by itself and the **code** of what happened comes in at the end, whole and still. Progress is saved locally, and two open tabs share it. Every scripted level gives the same **three stars**: it happened to you, you saw it fixed, and you gave the next job to the right one. None of them asks you to be fast, and `main` himself asks for the one you are missing, one tap away. At the home and in every level, a "?" ties signs to the things in sight. When a level with stars is over, its "again" button brings something else to try (two photos, clocks that must not stop, fewer cuts), and `main` compares how it went with the last time. With the twelve stars comes a real **end**: what you did, in numbers; one more thing (`main` gets stuck for real copying lots of little objects for a worker, within a limit of time and memory that is measured on your device); and a file to take home, [`mi-primer-worker.html`](public/mi-primer-worker.html), with a worker that runs when you double-click it. Whoever wants to can build it first, out of five shuffled strips of paper: each one that is placed happens in the room, so what is still missing shows.
 
-Chapter 1 (_Understanding_: 01, 02, 16) plus a prologue are the **levels** you play. The other 13 examples are **lessons**: always open from the index, in any order. Each one starts with something to try, with `main` sitting on its edge and a mission of about five words that ticks itself when you do it; the explanation, the code and the words it uses are one tap away.
+The **levels** are two that exist only in the story (_Conocé a main_ and _Main y su malabar_) and examples 01, 02 and 16. The other examples are **lessons**: always open from the list, in any order, and four of them (03, 04, 05 and 06) are enough to use a worker. Each one starts with something to try, with `main` sitting on its edge and a mission of about five words that ticks itself when you do it; the explanation, the code and the words it uses are one tap away.
 
-**JavaScript or Angular.** All the code on screen, in levels and lessons, is plain JavaScript with no framework, and a switch turns it into Angular: a standalone component or service with signals that creates the worker and closes it when it is destroyed. The files that do not change (the workers) are marked as such, and the choice is remembered. The Angular version of each lesson lives next to its snippets, in `core/domain/examples/snippets/*.angular.ts`. The list of levels lives in [`story.levels.ts`](src/app/themes/default/story/story.levels.ts), where "next" goes in [`story.next-step.ts`](src/app/themes/default/story/story.next-step.ts), the star rules in [`story.stars.ts`](src/app/themes/default/story/story.stars.ts) and the save format in [`story.save.ts`](src/app/themes/default/story/story.save.ts) (all pure, unit-tested); what happens in each level, and the engine that plays it, in [`story/level/`](src/app/themes/default/story/level/).
+**JavaScript or Angular.** All the code on screen, in levels and lessons, is plain JavaScript with no framework, and a switch turns it into Angular: a standalone component or a service, with signals, that creates the worker and closes it when it is done or destroyed (a pool and a `SharedWorker` stay open for the whole app). The files that do not change (most of the workers) are marked as such, and the choice is remembered. The Angular version of each lesson lives next to its snippets, in `core/domain/examples/snippets/*.angular.ts`. The list of levels lives in [`story.levels.ts`](src/app/themes/default/story/story.levels.ts), where "next" goes in [`story.next-step.ts`](src/app/themes/default/story/story.next-step.ts), the star rules in [`story.stars.ts`](src/app/themes/default/story/story.stars.ts) and the save format in [`story.save.ts`](src/app/themes/default/story/story.save.ts) (all pure, unit-tested); what happens in each level, and the engine that plays it, in [`story/level/`](src/app/themes/default/story/level/) (the first one has its own, in [`story/intro/`](src/app/themes/default/story/intro/)).
 
 ## Visual Themes
 
-The domain is skinned by a theme layer. Today there is **one theme**, `default`: "paper and ink" (cream paper, JetBrains Mono everywhere, hairline cards, ink-outlined pieces with a hard drop shadow, flat pastel fills), drawn from the semantic token contract plus its own `--pp-*` palette and a small kit of global pieces (`pp-card`, `pp-btn`, `pp-tag`...). The `midnight` (dark palette) and `rpg` (the journey as a game) themes were retired on 2026-11-08 to focus on a single experience; what the game proved (missions with a path that hurts, progress saved locally) lives on in the neutral `core/domain/learning` layer. The theming engine is still generic: a theme provides a shell, home, example layout, UI primitives and a thread visualizer, and is registered as a data-driven `ThemePack`. Adding a theme is adding entries to the registry, **without the domain ever knowing a theme exists**.
+The domain is skinned by a theme layer. Today there is **one theme**, `default`: "paper and ink" (cream paper, JetBrains Mono everywhere, hairline cards, ink-outlined pieces with a hard drop shadow, flat pastel fills), drawn from the semantic token contract plus its own `--pp-*` palette and a small kit of global pieces (`pp-card`, `pp-btn`, `pp-bubble`...). The `midnight` (dark palette) and `rpg` (the journey as a game) themes were retired on 2026-11-08 to focus on a single experience; what the game proved (missions with a path that hurts, progress saved locally) lives on in the neutral `core/domain/learning` layer. The theming engine is still generic: a theme provides a shell, a home and an example layout, with its own UI primitives, and is registered as a data-driven `ThemePack`. Adding one is an entry in the registry and its tokens and styles in `src/styles.scss`, **without the domain ever knowing a theme exists**. Before the second one, the routes and a shared chart have to be fixed: §9 and §6 of [`ARQUITECTURA-multi-theme.md`](ARQUITECTURA-multi-theme.md) say why.
 
 ## Project Architecture
 
@@ -110,44 +111,52 @@ src/app/
 │   │   ├── examples/           # examples.registry.ts (source of truth) + code snippets
 │   │   └── learning/           # The journey as a game: vocabulary, missions, progress (pure)
 │   ├── services/               # Per-example demo services (signals-based)
+│   ├── presentation/           # Which example is open, with its texts and its code
+│   ├── analytics/              # Page views of the published demo (see Privacy)
 │   ├── i18n/                   # Transloco loader
-│   ├── styles/                 # Shared SCSS (_buttons, _containers, _example-layout)
-│   └── utils/                  # Helpers (code-snippet.helper)
+│   └── utils/                  # Small helpers (storage, numbers and times, animation frames)
 ├── theming/                    # Theme registry, service, guard, token contract
 ├── ui-contracts/               # Interfaces every theme primitive must satisfy
 ├── ui-primitives/              # Theme-agnostic primitives (charts, language switcher)
 ├── themes/                     # Presentation: one folder per theme
 │   └── default/                # The only theme (full token-driven presentation)
 │       ├── shell/  story/  example-layout/  primitives/  styles/
-├── app.routes.ts              # Routes generated from the examples registry
+├── agent-tools/                # WebMCP (experimental): an AI agent in the browser can list, read and open the examples
+├── app.routes.ts              # Routes by theme: /t/:theme, example/:id, prueba/:id
 └── app.ts                     # Root component
 
-public/i18n/                    # es.json (UI + per-example content)
+public/i18n/                    # es.json (the text of each lesson)
+packages/worker-patterns-core/  # @worker-patterns/core: a worker pool, a shared counter and an RPC, with no framework
 ```
+
+The app imports `@worker-patterns/core` already compiled: `npm start`, `npm run build` and `npm test` compile it first. On a fresh clone, run one of them before `npm run watch` or `npm run test:e2e`.
 
 ### Adding a New Example
 
-A new example is **one neutral domain definition** rendered by the active theme. In short:
+A new example is **one neutral domain definition** plus its place in the active theme. The registry alone is not enough, and `npm test` names most of what is missing. In short:
 
-1. Add the worker in `core/domain/workers/` (+ a pure `*.logic.ts` with a unit test) and its code under `core/domain/examples/snippets/`: plain JavaScript in `*.snippets.ts`, and how each file reads in Angular in `*.angular.ts` (listed in `angular-code.ts`).
-2. Register it in `core/domain/examples/examples.registry.ts` (`id`, `order`, `category`, `demo`, `workerFactory`).
-3. Add the educational content (title, mission, summary, glossary, takeaways) to `public/i18n/es.json`.
-4. Draw its demo in a component of its own (`example-layout/demos/` in the theme) and add it to the `@switch` of the example layout.
+1. Add the worker in `core/domain/workers/` (+ a pure `*.logic.ts` with a unit test) and the service that its demo reads, in `core/services/` (state in signals, with its spec). The code on screen goes under `core/domain/examples/snippets/`: plain JavaScript in `*.snippets.ts`, and how each file reads in Angular in `*.angular.ts` (listed in `angular-code.ts`).
+2. Register it in `core/domain/examples/examples.registry.ts`. Its fields are the ones of `WorkerExample` (`example.model.ts`); a new kind of demo also adds its name to `DemoKind`, in that same file.
+3. Add its texts to `public/i18n/es.json`, under `examples.<id>` (`title`, `mission`, `summary`, `terms`, `takeaways`).
+4. Draw its demo in a component of its own (`example-layout/demos/` in the theme) and add it to the `@switch` of the example layout. What `main` says goes in `example-layout/lesson-lines.ts`, and the comic that is seen before the code, in `example-layout/lesson-comics.ts`.
+5. Give it its place in the game: its entry in `LEVELS` (`story/story.levels.ts`) and its drawing in `story/story.pictures.ts`. The list, the home and what comes next are built from `LEVELS`; without it, the lesson only opens by its address (`/t/default/example/<id>`).
+6. Add its mission to `core/domain/learning/missions.ts`, and the texts of that mission to `es.json`, under `learning.missions.<id>`: no screen shows them today, but the tests ask for one per example.
 
-Routes, navigation and the home page update automatically from the registry.
+No test notices a missing demo or a missing drawing: look at the lesson on screen. Two specs count the examples by hand and have to be raised: `lesson-texts.spec.ts` and `learning-progress.service.spec.ts`. With new tests, run `node scripts/update-metrics.mjs`: CI compares the count in this README.
 
 ## Tech Stack
 
-- **Angular 22**: Standalone components, Signals, zoneless change detection (opt-in via `provideZonelessChangeDetection()`), esbuild-based build
+- **Angular 22**: Standalone components, Signals, zoneless change detection, esbuild-based build
 - **TypeScript 6.0.3**
 - **SCSS**: Semantic design tokens (`--surface`, `--ink`, `--accent`, `--thread-*`) per theme
-- **@jsverse/transloco**: Runtime i18n (ES; engine ready for more languages)
+- **GSAP**: Moves the SVG scenes of the game
+- **@jsverse/transloco**: Runtime i18n for the text of the lessons (ES)
 - **highlight.js**: Syntax highlighting for code blocks
 - **Vitest**: Unit tests (<!-- METRICS:TESTS -->899<!-- /METRICS:TESTS --> tests across the pure domain logic, the services and the themes)
 - **dependency-cruiser**: Enforces the `core/ ⇏ themes/` boundary
 - **Web Workers API**: Dedicated Workers, SharedWorker, Transferable Objects, SharedArrayBuffer + Atomics, OffscreenCanvas
 
-This project uses Angular's built-in worker support (`@angular/build` / esbuild). Other setups use [worker-plugin](https://github.com/GoogleChromeLabs/worker-plugin) (webpack), [rollup-plugin-off-main-thread](https://github.com/surma/rollup-plugin-off-main-thread), or Parcel's native worker support.
+This project uses Angular's built-in worker support (`@angular/build` / esbuild). Other bundlers read the same line, with no plugin: `new Worker(new URL('./my.worker.js', import.meta.url), { type: 'module' })` works in webpack 5, Vite and Parcel.
 
 ## Performance benchmark
 
@@ -161,7 +170,7 @@ yourself with the platform's own `structuredClone` (the same algorithm
 npm run bench
 ```
 
-Sample run (illustrative: numbers depend on your machine and Node version):
+Sample run, translated and without its last two lines (the script prints in Spanish; the numbers depend on your machine and Node version):
 
 ```
 structured clone cost: median of 7 runs (Node v26.2.0)
@@ -189,7 +198,7 @@ ng update @angular/core @angular/cli
 
 Then:
 
-- **Zoneless (opt-in)**: Angular is not zoneless by default; this app enables it with `provideZonelessChangeDetection()` in `app.config.ts` (which is why it ships no zone.js in polyfills). It relies on Signals and `computed()` for change detection.
+- **Zoneless**: the default since Angular 21, so there is nothing to turn on. `provideZonelessChangeDetection()` in `app.config.ts` only says it out loud, and zone.js is not installed. The app relies on Signals and `computed()` for change detection.
 - **Tests**: `tsconfig.spec.json` excludes `**/*.worker.ts`, so worker files are not compiled with the DOM `Window` type.
 - **Build**: `@angular/build` is the standard builder and bundles the app with esbuild.
 
@@ -199,25 +208,30 @@ Then:
 npm run dev            # Checks Node/npm, installs deps if needed and starts the server (all platforms)
 npm start              # Dev server at localhost:4200 (requires a prior npm install)
 npm run build          # Production build
-npm test               # Gate: ESLint + ng build + unit tests (Vitest)
-npm run test:e2e       # Real-browser gate: the production build served under a sub-path, as on Pages
+npm test               # Gate: tests of the core package, ESLint, ng build and unit tests (Vitest)
+npm run test:e2e       # Real-browser gate: the production build served under a sub-path, as on Pages (first time: npx playwright install chromium)
+npm run preview:pages  # Serves the build that test:e2e leaves, as Pages does, to look at it by hand
 npm run lint           # ESLint: no-console, mandatory OnPush, keyboard a11y
 npm run format         # Format the code with Prettier
 npm run format:check   # Check formatting without writing (CI gate)
-npm run lint:boundaries# Enforce the golden rule (core/ ⇏ themes/)
+npm run lint:boundaries # Enforce the golden rule (core/ ⇏ themes/)
 npm run lint:style     # House style: no em dashes anywhere in the repo
 npm run bench          # Reproducible structured-clone cost benchmark (example 15)
 ```
 
-Quality gates (lint, build, format, tests, boundaries, house style and the real-browser e2e) run on every push/PR via [CI](.github/workflows/ci.yml) and as a local git pre-commit hook, independent of your editor. ESLint enforces the invariants the repo preaches: `no-console` in the lib, `ChangeDetectionStrategy.OnPush` on every component (the app is zoneless), and keyboard a11y in templates. See [`AGENTS.md`](AGENTS.md) and [`docs/AI-PROCESS.md`](docs/AI-PROCESS.md).
+Quality gates (format, boundaries, house style, lint, tests, build and the real-browser e2e) run via [CI](.github/workflows/ci.yml) on every pull request and every push to `main`. The local git pre-commit hook, which `npm install` turns on, runs only the quick one, `lint:boundaries`: run the rest by hand before pushing. Neither depends on your editor. ESLint enforces the invariants the repo preaches: `no-console` in the lib, `ChangeDetectionStrategy.OnPush` on every component (the app is zoneless), and keyboard a11y in templates. See [`AGENTS.md`](AGENTS.md) and [`docs/AI-PROCESS.md`](docs/AI-PROCESS.md).
 
 ## Language
 
-The application UI is in **Spanish**, served via [Transloco](https://jsverse.github.io/transloco/). Content lives in:
+The application is in **Spanish**. What is read on screen lives in:
 
-- `public/i18n/es.json`: UI text **and** the educational content for every example
+- `public/i18n/es.json`, served via [Transloco](https://jsverse.github.io/transloco/): the text of each lesson (mission, summary, words and takeaways)
+- `src/app/themes/default/`: what the game says (home, list, levels, ending, and the lines of `main` and the workers), next to the screen that says it
+- `src/app/core/`: the code of the lessons, with its comments and notes (`domain/examples/snippets/`), and a few more things, such as what is said when a worker does not start (`domain/workers/worker-host.ts`) or the words of the search of example 11 (`domain/workers/search.worker.logic.ts`)
+- `src/app/ui-primitives/`: the chart of example 15
+- `src/index.html` and `public/mi-primer-worker.html`: the title of the page, and the file to take home
 
-The i18n engine is kept generic: adding a language is adding its JSON in `public/i18n/`, its entry in `LanguageService`, and its code to `availableLangs` in `app.config.ts`. The neutral `LanguageSwitcherComponent` is ready to re-mount once there is more than one.
+For another language, the text of the lessons needs its JSON in `public/i18n/`, its entry in `LanguageService`, and its code in `availableLangs` in `app.config.ts`. The rest is Spanish written in the code: it has to be moved to i18n first. The neutral `LanguageSwitcherComponent` is ready to re-mount once there is more than one.
 
 ## Privacy
 
@@ -229,6 +243,7 @@ The published demo sends one page view per screen to [GoatCounter](https://www.g
 - [Docker Guide (ES)](docs/DOCKER.es.md) | [Docker Guide (PT)](docs/DOCKER.pt.md)
 - [Multi-theme architecture](ARQUITECTURA-multi-theme.md): The design source of truth
 - [AI process](docs/AI-PROCESS.md): Gates, design-review loop, tooling
+- [`@worker-patterns/core`](packages/worker-patterns-core/README.md): The worker pool, a shared counter and a typed RPC, as a package with no framework (in Spanish; not on npm yet)
 
 ### Further reading
 
