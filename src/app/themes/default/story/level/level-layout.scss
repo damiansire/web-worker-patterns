@@ -61,10 +61,17 @@
   padding: 0.75em 1.1em;
 }
 .lv-line {
+  /* Over the button that takes the whole bubble. */
+  position: relative;
+  z-index: 1;
   font-weight: 700;
   line-height: 1.36;
   text-wrap: balance;
   animation: lv-line-in 0.25s ease-out;
+}
+/* While it is there, only the words that can be explained are touched. */
+.lv-bubble:has(.lv-read) .lv-line {
+  pointer-events: none;
 }
 @keyframes lv-line-in {
   from {
@@ -91,6 +98,7 @@
   white-space: nowrap;
 }
 .lv-word {
+  pointer-events: auto;
   display: inline;
   padding: 0.15em 0;
   border: 0;
@@ -102,23 +110,23 @@
   text-underline-offset: 0.2em;
   cursor: help;
 }
-/* The line stays the time it takes to read it; whoever is done can go on. */
+/* The line stays the time it takes to read it; whoever is done can go on by touching the bubble,
+   anywhere. The arrow says so. */
 .lv-read {
   position: absolute;
-  right: 0.3em;
-  bottom: 0.25em;
+  inset: 0;
   display: grid;
-  place-items: center;
-  width: 1.5em;
-  height: 1.5em;
+  place-content: end;
+  padding: 0.5em 0.55em;
   border: 0;
+  border-radius: 1em;
   background: none;
+  font: inherit;
   cursor: pointer;
 
-  &::after {
-    content: '';
-    position: absolute;
-    inset: min(0px, (1.5em - 44px) / 2);
+  /* Inside the bubble: over its border it couldn't be told apart. */
+  &:focus-visible {
+    outline-offset: -0.4em;
   }
   svg {
     width: 0.95em;
@@ -497,7 +505,8 @@
   }
   .lv-stopped {
     align-content: start;
-    padding-top: 12dvh;
+    /* Under the longest line, as long as its buttons (290px, with what is above) are in sight. */
+    padding-top: max(12dvh, min(var(--talk) * 7, 100dvh - 290px));
   }
   /* What a word means takes more room than a button: better to hide the phrase than half of it. */
   &:has(.lv-meaning) .lv-bars .sum {
@@ -523,6 +532,19 @@
 }
 .lv.is-asking :is(.lv-talk, .lv-actions, .lv-ask) {
   z-index: 9;
+}
+/* On pause, over the veil: whoever stopped it to read can read. It doesn't show what can't be touched
+   now, nor its tail, that on a phone would be over the title of the pause. */
+.lv .lv-talk[inert] {
+  z-index: 9;
+
+  .lv-tail,
+  .lv-read {
+    visibility: hidden;
+  }
+  .lv-word {
+    text-decoration: none;
+  }
 }
 /* The room goes quiet: what is read now are the signs, and what he tells. */
 .lv.is-asking :is(.jh-scene, .lv-page, .lv-compositor, .lv-bars, .lv-stage > .in-slow) {

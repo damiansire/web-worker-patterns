@@ -10,6 +10,7 @@
 //   --  la lección siguiente se abría con el scroll de la anterior
 //   --  un doble clic en «Empezar de cero» caía en «Sí, borrar» y se perdía todo lo jugado
 //   --  en un teléfono chico, o acostado, «Seguir» quedaba abajo de todo
+//   --  para adelantar la charla solo servía una flechita que casi no se veía, y no el globo entero
 //   01  salir a mitad de corrida dejaba el botón deshabilitado para siempre
 //   02  con la caja en pedazos, que el navegador llegue de verdad a atender entre uno y otro
 //   --  el hielo de los niveles aparecía recién cuando main ya estaba libre
@@ -502,6 +503,76 @@ await check(
       assert(kept, 'la foto del worker no quedó en la página');
     }
     return told.join(' · ');
+  },
+);
+
+await check('niveles · tocar el globo adelanta la charla', async (page) => {
+  await openExample(page, '01-setinterval-counter');
+  await page
+    .locator('.lv-actions button', { hasText: 'Soltar la caja' })
+    .click({ timeout: 30_000 });
+  const line = page.locator('.lv-talk .lv-line');
+  // On its own the line stays over 3 s. Far from the arrow, that is in the other corner.
+  const touchBubble = () =>
+    page.locator('.lv-bubble').click({ position: { x: 12, y: 12 }, timeout: 5_000 });
+  await page.locator('.lv-read').waitFor({ timeout: 20_000 });
+  const before = await line.innerText();
+  await page.waitForTimeout(400); // too soon, it is the second click of a double one
+  const start = Date.now();
+  await touchBubble();
+  await page.waitForFunction(
+    (text) => document.querySelector('.lv-talk .lv-line')?.innerText !== text,
+    before,
+    { timeout: 10_000 },
+  );
+  const ms = Date.now() - start;
+  assert(ms < 2_000, `la frase siguió ${ms} ms después del toque`);
+  return `la siguiente llegó a los ${ms} ms`;
+});
+
+await check(
+  'niveles · una palabra subrayada se explica, y mientras tanto el globo espera',
+  async (page) => {
+    await openExample(page, 'conoce-a-main');
+    await page.locator('.lv-read').waitFor({ timeout: 20_000 });
+    await page.locator('.lv-word').first().click({ timeout: 5_000 });
+    await page.locator('.lv-meaning').waitFor({ timeout: 2_000 });
+    assert(
+      !(await page.locator('.lv-read').count()),
+      'el globo seguía la charla con la explicación encima',
+    );
+    await page.locator('.lv-meaning button').click();
+    await page.locator('.lv-read').waitFor({ timeout: 2_000 });
+  },
+);
+
+await check(
+  'niveles · en pausa se lee lo que decía, y el globo no tapa los botones',
+  async (page) => {
+    const sizes = [
+      [1440, 900],
+      [375, 553],
+      [640, 360],
+    ];
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await openExample(page, 'prologo');
+      await page.locator('.lv-line').first().waitFor({ timeout: 20_000 });
+      await page.getByRole('button', { name: 'Pausa' }).click();
+      await page.locator('.lv-stopped').waitFor({ timeout: 2_000 });
+      const [over, covered] = await page.evaluate(() => {
+        const [talk, veil] = ['.lv-talk', '.lv-stopped'].map((s) => document.querySelector(s));
+        const at = talk.querySelector('.lv-bubble').getBoundingClientRect();
+        const covers = ({ left, right, top, bottom }) =>
+          left < at.right && right > at.left && top < at.bottom && bottom > at.top;
+        return [
+          Number(getComputedStyle(talk).zIndex) > Number(getComputedStyle(veil).zIndex),
+          [...veil.querySelectorAll('button')].some((b) => covers(b.getBoundingClientRect())),
+        ];
+      });
+      assert(over, `a ${width}x${height}, el velo tapa lo que se quería leer`);
+      assert(!covered, `a ${width}x${height}, el globo tapa un botón de la pausa`);
+    }
   },
 );
 
@@ -1001,7 +1072,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 31;
+const EXPECTED_CHECKS = 34;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

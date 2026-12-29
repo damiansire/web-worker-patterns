@@ -14,7 +14,7 @@ export interface Pace {
   wait(ms: number): Promise<void>;
   /** Resolves when `text` had time to be read, or before, if the player says so (`skip`). */
   read(text: string): Promise<void>;
-  /** The line was already read: go on. */
+  /** The line was already read: go on. Not one that nobody could have seen yet. */
   skip(): void;
   pause(): void;
   /** Goes on where it was. With `again`, the line that was being read gets all its time back. */
@@ -23,7 +23,11 @@ export interface Pace {
   stop(): void;
 }
 
+/** The second click of a double one comes sooner than this: it was for the line before. */
+const SEEN_MS = 300;
+
 interface Waiting {
+  born: number;
   all: number;
   left: number;
   since: number;
@@ -46,7 +50,8 @@ export function createPace(now: () => number = () => performance.now()): Pace {
   };
   const hold = (ms: number, reading: boolean) =>
     new Promise<void>((done) => {
-      const w: Waiting = { all: ms, left: ms, since: now(), timer: 0, reading, done };
+      const at = now();
+      const w: Waiting = { born: at, all: ms, left: ms, since: at, timer: 0, reading, done };
       waiting.add(w);
       if (!paused) run(w);
     });
@@ -55,7 +60,7 @@ export function createPace(now: () => number = () => performance.now()): Pace {
     wait: (ms) => hold(ms, false),
     read: (text) => hold(readingMs(text), true),
     skip() {
-      for (const w of [...waiting]) if (w.reading) finish(w);
+      for (const w of [...waiting]) if (w.reading && now() - w.born >= SEEN_MS) finish(w);
     },
     pause() {
       if (paused) return;
