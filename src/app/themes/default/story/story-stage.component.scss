@@ -146,6 +146,11 @@
 /* On a phone, the drawing of the code says it: there is no room for the word. */
 .lv-code-btn svg {
   display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 @media (max-width: 620px) {
   .lv .lv-code-btn {
