@@ -258,6 +258,8 @@ export class StoryHomeComponent {
         event.preventDefault();
         event.stopPropagation();
         this.late = true;
+        // On a busy device it can get here when he has already counted the others.
+        if (this.phase() !== 'stuck') void this.goLate();
       };
       addEventListener('pointerdown', onTouch, true);
       stage.addEventListener('click', onClick, true);
@@ -479,9 +481,10 @@ export class StoryHomeComponent {
   }
 
   private async goLate(): Promise<void> {
-    this.late = false;
     void this.say(['Ese toque recién me llega. ¡Vamos!']);
     await this.pace.wait(LATE_MS);
+    if (!this.late) return; // one more touch, and they are already on their way
+    this.late = false;
     await this.router.navigate(this.link(this.go().id));
   }
 
