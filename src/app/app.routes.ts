@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 import { ThemeService } from './theming/theme.service';
 import { themeGuard, rootThemeRedirect } from './theming/theme.guard';
 
@@ -16,7 +16,16 @@ export const routes: Routes = [
     canActivate: [themeGuard],
     children: [
       { path: '', loadComponent: () => inject(ThemeService).active().home() },
-      { path: 'example/:id', loadComponent: () => inject(ThemeService).active().exampleLayout() },
+      {
+        path: 'example/:id',
+        resolve: {
+          example: ({ paramMap }: ActivatedRouteSnapshot) =>
+            inject(ThemeService)
+              .active()
+              .example?.(paramMap.get('id') ?? ''),
+        },
+        loadComponent: () => inject(ThemeService).active().exampleLayout(),
+      },
       {
         path: 'prueba/:id',
         loadComponent: () => {

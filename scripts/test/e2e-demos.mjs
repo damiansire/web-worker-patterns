@@ -275,6 +275,31 @@ await check(
   SIN_SERVICE_WORKER,
 );
 
+await check(
+  'app · si una pantalla no llega, la de antes sigue ahí, y se puede probar otra vez',
+  async (page) => {
+    let offline = false;
+    await page.route(/\/chunk-[^/]+\.js$/, (route) => (offline ? route.abort() : route.continue()));
+    await page.goto(site.url(), { waitUntil: 'load', timeout: 60_000 });
+    const home = page.getByRole('heading', { name: 'La historia de main' });
+    await home.waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(1_000); // what the home brings ahead isn't a lesson
+    offline = true;
+    const open = async () => {
+      await page.getByRole('button', { name: 'Niveles y lecciones' }).click();
+      await page.locator('#sh-side a', { hasText: 'Pasale lo pesado' }).click();
+    };
+    await open();
+    await page.waitForTimeout(1_500);
+    assert(await home.count(), 'sin la pantalla nueva, la de antes ya no estaba');
+    offline = false;
+    if (await page.locator('.is-side-open').count()) await page.keyboard.press('Escape');
+    await open();
+    await page.getByRole('button', { name: 'Que la arregle main' }).waitFor({ timeout: 10_000 });
+  },
+  SIN_SERVICE_WORKER,
+);
+
 await check('portada · la página se traba de verdad, y sólo si tirás de la soga', async (page) => {
   await page.goto(site.url(), { waitUntil: 'load', timeout: 60_000 });
   await page.waitForTimeout(1_500);
@@ -1132,7 +1157,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 36;
+const EXPECTED_CHECKS = 37;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);

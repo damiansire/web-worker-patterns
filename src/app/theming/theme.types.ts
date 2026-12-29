@@ -18,6 +18,9 @@ export interface ThemePack {
   shell: () => Promise<Type<unknown>>;
   home: () => Promise<Type<unknown>>;
   exampleLayout: () => Promise<Type<unknown>>;
+  // What `exampleLayout` needs for that example, as `example` in the data of its route. The screen
+  // before stays until it is here; if it can't come, nobody moves and it can be tried again.
+  example?: (id: string) => Promise<unknown>;
   // Screens being tried out (`prueba/:id`): they have an address and no link to them.
   trial?: () => Promise<Type<unknown>>;
 

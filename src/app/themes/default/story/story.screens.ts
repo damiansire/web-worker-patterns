@@ -1,0 +1,49 @@
+import { Type } from '@angular/core';
+import { findLevel } from './story.levels';
+import { FINALE_ID } from './story.next-step';
+
+/** Main and his stage: asked for with whoever plays there, and not after. */
+const scene = () => import('./scene/scene');
+/** Each kind of screen comes in its own file: whoever plays a level doesn't download the lessons. */
+const SCREENS: Readonly<Record<ScreenKind, () => Promise<Type<unknown>>>> = {
+  intro: () =>
+    Promise.all([import('./story-intro.component'), scene()]).then(([m]) => m.StoryIntroComponent),
+  stage: () =>
+    Promise.all([import('./story-stage.component'), scene()]).then(([m]) => m.StoryStageComponent),
+  finale: () => import('./story-finale.component').then((m) => m.StoryFinaleComponent),
+  lesson: () =>
+    import('../example-layout/default-example-layout.component').then(
+      (m) => m.DefaultExampleLayoutComponent,
+    ),
+};
+export type ScreenKind = 'intro' | 'stage' | 'finale' | 'lesson';
+
+/** An example, with the screen it opens on already here. */
+export interface Example {
+  id: string;
+  screen: Type<unknown>;
+}
+
+/** The one that opens with this id: an unknown one opens as a lesson. */
+export function screenOf(id: string): ScreenKind {
+  if (id === FINALE_ID) return 'finale';
+  const scene = findLevel(id)?.scene;
+  if (!scene) return 'lesson';
+  return scene === 'intro' ? 'intro' : 'stage';
+}
+
+/** Its screen, and what shows it: the route asks for that one afterwards. */
+export async function exampleFor(id: string): Promise<Example> {
+  const [screen] = await Promise.all([SCREENS[screenOf(id)](), import('./story-level.component')]);
+  return { id, screen };
+}
+
+/**
+ * The same, before anybody asks for it: with a slow connection, the button that goes there would
+ * take seconds to answer. Not for whoever asked the browser to save data.
+ */
+export function bring(id: string | null): void {
+  const { connection } = navigator as { connection?: { saveData?: boolean } };
+  if (!id || connection?.saveData) return;
+  exampleFor(id).catch(() => undefined); // it will be asked for again with the touch
+}
