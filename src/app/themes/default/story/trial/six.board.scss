@@ -174,12 +174,14 @@
   // Its name can be long: it takes two lines before the other one does.
   .six-next {
     flex: 0 1 auto;
-    background: var(--pp-well);
     line-height: 1.2;
     text-align: center;
     text-wrap: balance;
   }
-  .six-next:hover:not(:disabled) {
+  .six-again {
+    background: var(--pp-well);
+  }
+  .six-again:hover:not(:disabled) {
     background: #fff;
   }
 }

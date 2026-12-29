@@ -250,12 +250,12 @@ const readSound = () => {
                 }
               </ol>
               <p class="six-go">
-                <button #again type="button" class="pp-btn pp-btn--pop" (click)="newRound()">
-                  Otra vuelta
-                </button>
-                <a class="pp-btn pp-btn--pop six-next" [routerLink]="nextLink()">{{
+                <a #onward class="pp-btn pp-btn--pop six-next" [routerLink]="nextLink()">{{
                   next().label
                 }}</a>
+                <button type="button" class="pp-btn pp-btn--pop six-again" (click)="newRound()">
+                  Otra vuelta
+                </button>
               </p>
             </section>
           }
@@ -290,7 +290,7 @@ export class SixBoxesComponent {
   private readonly boxEl = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly back = viewChild.required<ElementRef<SVGSVGElement>>('back');
   private readonly front = viewChild.required<ElementRef<SVGSVGElement>>('front');
-  private readonly again = viewChild<ElementRef<HTMLElement>>('again');
+  private readonly onward = viewChild<ElementRef<HTMLElement>>('onward');
   private readonly page = viewChild.required<SixPageComponent>('page');
 
   protected readonly words = BOX_WORDS;
@@ -384,7 +384,7 @@ export class SixBoxesComponent {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     effect(() => {
       if (this.play.phase() === 'over' && this.byKeyboard) {
-        afterNextRender(() => this.again()?.nativeElement.focus(), { injector: this.injector });
+        afterNextRender(() => this.onward()?.nativeElement.focus(), { injector: this.injector });
       }
     });
     effect(() => this.audio?.mood(this.mood()));
