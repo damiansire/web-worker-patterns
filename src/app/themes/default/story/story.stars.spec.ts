@@ -2,6 +2,7 @@ import {
   countStars,
   GOALS,
   LevelGoals,
+  MISSED,
   nextStar,
   STAR_IDS,
   StarFacts,
@@ -52,9 +53,9 @@ describe('story stars', () => {
     expect(starsTell(starsOf(GOALS.fan, STAR_IDS))).toContain('otra vez');
   });
 
-  it('las dos primeras van con caminos que el nivel guarda', () => {
+  it('las dos primeras van con caminos que el nivel guarda, y errar es otro', () => {
     for (const goals of Object.values<LevelGoals>(GOALS)) {
-      expect(goals.paths).toEqual(expect.arrayContaining([...goals.saw, ...goals.fixed]));
+      expect(goals.paths).toEqual(expect.arrayContaining([...goals.saw, ...goals.fixed, MISSED]));
     }
   });
 

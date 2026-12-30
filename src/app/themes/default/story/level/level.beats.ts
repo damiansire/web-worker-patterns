@@ -105,8 +105,10 @@ export async function playLevel(
   }
   const back = way === 'missing' && play.has('fixed');
   const asks = !back || !play.has('knows');
-  // Whoever had got to the end knows what that box was: the last star is for another one.
-  if (back && asks && play.last) return playRematch(play, level, go);
+  /** Leaving after a wrong answer doesn't make the next one the first. */
+  const erred = !play.has('knows') && play.erred();
+  // Whoever comes back after one knows what that box was: the star is for another one.
+  if (back && erred) return playRematch(play, level, go);
   if (back && play.has('saw')) level.known?.(play);
   if (!back) {
     await level.opening?.(play);
@@ -119,7 +121,7 @@ export async function playLevel(
     await level.happens(play, true);
   }
   if (asks) {
-    play.playsFor('knows');
+    play.playsFor(['knows'], erred ? 1 : 0);
     await level.chooses(play);
   }
   const mark = level.mark();
@@ -132,7 +134,7 @@ export async function playLevel(
 /** One more box, and one answer. Whoever misses it again is as welcome to the next one. */
 async function playRematch(play: LevelPlay, level: LevelScript, go: number): Promise<void> {
   level.known?.(play);
-  play.playsFor('knows');
+  play.playsFor(['knows']);
   await level.rematch(play, go);
   play.mood('won');
   if (play.has('knows')) await play.goodbye(level.goodbye, whatIsNext(play, level));

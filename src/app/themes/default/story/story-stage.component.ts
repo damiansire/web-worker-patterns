@@ -48,7 +48,7 @@ import type { Mark } from './story.save';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { Level, ScriptedScene } from './story.levels';
 import { LEVEL_THINGS, tells, ThingId } from './story.signs';
-import { GOALS, countStars, StarId, starsTell } from './story.stars';
+import { countStars, GOALS, MISSED, StarId, starsTell } from './story.stars';
 import { underList, waitsUnseen } from './story.wait';
 
 /** What no sign should cover, if there is room for it somewhere else. */
@@ -650,6 +650,8 @@ export class StoryStageComponent {
       fix: (job) => fixPhoto(job),
       sort: (ms) => firstOnes(sortFor(ms), NAMES),
       newWorker: (job) => (job === 'list' ? createChoresWorker() : createPhotoWorker()),
+      erred: () => this.progress.isPathDone(id, MISSED),
+      err: () => this.progress.completePath(id, MISSED),
       has: (star) => this.stars().some((s) => s.id === star && s.earned),
       win: (star) => this.win(star),
       mood: (mood) => this.audio?.mood(mood),

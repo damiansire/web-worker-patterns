@@ -97,6 +97,10 @@ export interface PlayHost {
   sort: (ms: number) => string[];
   /** A new worker that does that same job. */
   newWorker: (job: Job) => WorkerLike;
+  /** The last question was answered wrong, today or another day. */
+  erred: () => boolean;
+  /** It was now. */
+  err: () => void;
   has: (star: StarId) => boolean;
   /** Saves the star and takes it to the title. */
   win: (star: StarId) => void;
@@ -776,6 +780,10 @@ export class LevelPlay {
   }
 
   // ── The level ──
+  erred(): boolean {
+    return this.host.erred();
+  }
+
   has(star: StarId): boolean {
     return this.host.has(star);
   }
@@ -794,15 +802,20 @@ export class LevelPlay {
     if (!this.has(star)) this.host.win(star);
   }
 
-  /** Something is about to be asked, for these stars. The ones that were won before are won. */
-  playsFor(...stars: StarId[]): void {
-    this.misses = 0;
-    this.stakes.set(stars.filter((star) => !this.has(star)));
+  /**
+   * Something is about to be asked, for these stars. The ones that were won before are won; and with
+   * `misses` from another day, the ones for the first answer aren't there.
+   */
+  playsFor(stars: readonly StarId[], misses = 0): void {
+    this.misses = misses;
+    const late = (star: StarId) => misses > 0 && FIRST_TIME.has(star);
+    this.stakes.set(stars.filter((star) => !this.has(star) && !late(star)));
   }
 
   /** It was wrong, and what came of it was seen. Nothing is lost: it just isn't the first time any more. */
   miss(): void {
     this.misses++;
+    this.host.err();
     this.stakes.update((stars) => stars.filter((star) => !FIRST_TIME.has(star)));
   }
 

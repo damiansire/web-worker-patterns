@@ -31,9 +31,12 @@ export interface LevelGoals {
   asks: Readonly<Record<StarId, string>>;
 }
 
+/** The last question was answered wrong: it is written down, or leaving and coming back would make the next answer the first. */
+export const MISSED = 'missed';
+
 export const GOALS: Record<ScriptedScene, LevelGoals> = {
   prologue: {
-    paths: ['main', 'worker'],
+    paths: ['main', 'worker', MISSED],
     saw: ['main'],
     fixed: ['worker'],
     asks: {
@@ -43,7 +46,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     },
   },
   counter: {
-    paths: ['main', 'worker'],
+    paths: ['main', 'worker', MISSED],
     saw: ['main'],
     fixed: ['worker'],
     asks: {
@@ -53,7 +56,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     },
   },
   queue: {
-    paths: ['seen', 'block'],
+    paths: ['seen', 'block', MISSED],
     saw: ['seen', 'block'],
     fixed: ['block'],
     asks: {
@@ -63,7 +66,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     },
   },
   fan: {
-    paths: ['main', 'worker'],
+    paths: ['main', 'worker', MISSED],
     saw: ['main'],
     fixed: ['worker'],
     asks: {

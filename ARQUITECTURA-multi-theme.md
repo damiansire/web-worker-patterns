@@ -555,6 +555,8 @@ Reglas del juego que son tests, no prosa:
   usarlo, a la primera o en la revancha. Ninguna premia ser rápido: donde hay que tocar, la segunda vez la
   caja cae cuando se empieza a tocar. Se guardan por su nombre, y un guardado de antes no pierde ninguna
   (`story.stars.spec.ts`).
+- Errar queda guardado: irse y volver no hace que la respuesta siguiente sea la primera
+  (`level.scripts.spec.ts`).
 - Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): sólo esperan a quien juega
   para soltar la caja y para elegir, ningún globo pasa de doce palabras y equivocarse no cierra nada.
 - El guardado se lee sin confiar: uno roto, viejo o editado a mano arranca de cero y lo que no se

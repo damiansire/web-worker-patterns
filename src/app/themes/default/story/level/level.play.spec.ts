@@ -75,6 +75,8 @@ function playWith(
       return ['Acosta'];
     },
     newWorker: () => worker,
+    erred: () => false,
+    err: () => undefined,
     has: () => false,
     win: () => undefined,
     mood: () => undefined,

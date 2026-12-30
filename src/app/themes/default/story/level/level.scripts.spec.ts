@@ -50,6 +50,8 @@ interface Player {
   knocks: boolean;
   /** Stars from other days. */
   stars: StarId[];
+  /** And the last question answered wrong. */
+  erred: boolean;
   /** Reads all there is to read at the end before pressing anything. */
   patient: boolean;
   /** The first worker breaks: from the start, or with the order of this number. */
@@ -243,6 +245,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
       busy(ms);
       return SORTED;
     },
+    erred: () => player.erred ?? false,
+    err: () => events.push('wrong'),
     has: (star) => stars.includes(star) || won.includes(star),
     win: (star) => won.push(star),
     mood: () => undefined,
@@ -398,11 +402,21 @@ describe('los guiones de los niveles', () => {
       await question(1);
     });
 
-    it.each(SCENES)('%s: a quien había terminado y vuelve por ella, también', async (id) => {
-      const last = { last: 1, goes: 1 };
-      const { won, texts } = await playThrough(id, { stars: ['saw', 'fixed'], last });
+    it.each(SCENES)('%s: quien se fue después de errar vuelve a otra caja', async (id) => {
+      expect((await playThrough(id)).events).not.toContain('wrong');
+      expect((await playThrough(id, { mistakes: 1 })).events).toContain('wrong');
+      // Wherever it was left: the level may not have got to its end.
+      const { won, texts } = await playThrough(id, { stars: ['saw', 'fixed'], erred: true });
       expect(texts[0]).toBe((await rematch(id)).texts[0]);
       expect(won).toEqual(['knows']);
+    });
+
+    it.each(SCENES)('%s: empezar el nivel de nuevo no la vuelve a hacer la primera', async (id) => {
+      const stars: StarId[] = ['saw', 'fixed'];
+      const { won, texts, again } = await playThrough(id, { stars, erred: true, way: 'whole' });
+      expect(won).toEqual([]);
+      expect(texts.some((text) => text.startsWith('¡Ahora sí!'))).toBe(true);
+      expect(again).toBe('Revancha');
     });
 
     it.each(SCENES)('%s: si no sale se ve qué pasó, y la estrella sigue guardada', async (id) => {
