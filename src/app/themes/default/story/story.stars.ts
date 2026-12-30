@@ -27,7 +27,7 @@ export interface LevelGoals {
    */
   saw: readonly string[];
   fixed: readonly string[];
-  /** What to do for each star, as main asks for it. */
+  /** What to do for each star, as main asks for it. The last one, in the rematch as well: it is another box. */
   asks: Readonly<Record<StarId, string>>;
 }
 
@@ -39,7 +39,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     asks: {
       saw: 'tocame mientras tengo la caja.',
       fixed: 'mirá la misma caja en manos de un worker.',
-      knows: 'acertá a la primera quién arregla la foto.',
+      knows: 'acertá a la primera quién hace lo pesado.',
     },
   },
   counter: {
@@ -69,7 +69,7 @@ export const GOALS: Record<ScriptedScene, LevelGoals> = {
     asks: {
       saw: 'mirá qué se frena mientras tengo la caja.',
       fixed: 'mirá la misma caja en manos de un worker.',
-      knows: 'acertá a la primera quién mueve el «cargando».',
+      knows: 'acertá a la primera quién mueve lo que no para.',
     },
   },
 };
