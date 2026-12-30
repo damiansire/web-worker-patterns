@@ -183,7 +183,10 @@ describe('LevelPlay', () => {
     play.keeps('beach', 'worker');
     expect(play.sheets()).toMatchObject([{ job: 'beach', by: 'worker', fixed: true }]);
     await vi.advanceTimersByTimeAsync(1000);
-    expect((orders as PhotoOrder[]).map(({ job }) => job.picture)).toEqual(['beach']);
+    // With only a few readings of it there would still be grain, more than when it was left.
+    expect((orders as PhotoOrder[]).map(({ job }) => job)).toEqual([
+      { picture: 'beach', strips: STRIPS, ms: expect.any(Number) },
+    ]);
     // It is just to be seen: nobody is at anything, and the bars don't tell about it.
     expect(play.rounds()).toEqual([]);
   });
