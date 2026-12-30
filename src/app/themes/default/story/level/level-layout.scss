@@ -454,7 +454,8 @@
     position: absolute;
     left: calc(var(--x0) + var(--u) * var(--sx));
     top: calc(var(--y0) + var(--u) * var(--sy));
-    font-size: calc(var(--u) * var(--letter));
+    /* On a phone lying down, no smaller than any other sign of the room. */
+    font-size: max(12.5px, var(--u) * var(--letter));
     translate: -50% -50%;
   }
   /* Between the small box and the worker, who stays. */
@@ -462,11 +463,13 @@
     --sx: 876;
     --sy: 462;
   }
-  /* Past the compositor and his crank. */
+  /* It starts past the compositor and his crank: with bigger letters it goes over the door, that
+     nobody needs. */
   &[data-scene='fan'] .lv-seal {
-    --sx: 1016;
+    --sx: 900;
     --sy: 462;
     --letter: 20.5;
+    translate: 0 -50%;
   }
   /* The worker's: above him, with the tail down. */
   .lv-talk[data-who='worker'] {
