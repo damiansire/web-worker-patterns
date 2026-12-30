@@ -561,6 +561,36 @@ await check(
   },
 );
 
+await check(
+  'niveles · un doble toque en «Revancha» no contesta la pregunta que trae',
+  async (page) => {
+    // Somebody who missed the last question.
+    await page.addInitScript(() => {
+      const id = '01-setinterval-counter';
+      const paths = { 'conoce-a-main': ['seen'], prologo: ['worker'], [id]: ['worker', 'missed'] };
+      const stars = { [id]: ['saw', 'fixed'] };
+      localStorage.setItem('wwp-story', JSON.stringify({ version: 1, paths, stars }));
+    });
+    await openExample(page, '01-setinterval-counter');
+    const level = await playerOf(page);
+    await level.press('El worker'); // it isn't for him: main keeps the star for another one
+    const rematch = page.getByRole('button', { name: 'Revancha', exact: true });
+    await rematch.waitFor({ timeout: 30_000 });
+    await rematch.dblclick({ delay: 40 });
+    await page.waitForTimeout(1_200);
+    const answers = await page.locator('.lv-actions button').count();
+    assert(answers === 2, 'el segundo toque contestó sin que se leyera la pregunta');
+    // With the keyboard, Enter goes on with the talk: it doesn't choose for whoever keeps pressing it.
+    await level.press('El worker');
+    await rematch.waitFor({ timeout: 30_000 });
+    await rematch.press('Enter');
+    await page.waitForTimeout(600);
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Enter', { delay: 60 });
+    await page.waitForTimeout(300);
+    assert((await page.locator('.lv-actions button').count()) === 2, 'contestó el Enter de más');
+  },
+);
+
 await check('niveles · tocar el globo adelanta la charla', async (page) => {
   await openExample(page, '01-setinterval-counter');
   await page

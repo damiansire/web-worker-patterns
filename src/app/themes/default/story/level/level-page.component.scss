@@ -13,6 +13,12 @@
   border-radius: 0.9em;
   overflow: hidden;
   background: var(--pp-well);
+
+  /* The answers are in it: from here, the keyboard goes to each of them. */
+  &:focus-visible {
+    outline: 3px dashed var(--ink);
+    outline-offset: 3px;
+  }
 }
 .top {
   flex: none;

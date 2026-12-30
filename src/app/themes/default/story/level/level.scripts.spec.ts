@@ -270,7 +270,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     const ids = play.choices().map((c) => c.id);
     if (play.told()) again = play.choices()[0]?.label ?? again;
     const reads = player.patient && play.told() && play.reading();
-    if (ids.length && !reads && (knocks || ids[0] !== 'knock')) {
+    if (ids.length && !play.unread() && !reads && (knocks || ids[0] !== 'knock')) {
       asked.push(ids);
       events.push(`ask ${ids.join('/')}`);
       if (ids.length === 1) play.choose(ids[0]);

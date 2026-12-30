@@ -281,7 +281,13 @@ const NAMES = 3;
         />
 
         <!-- What you can do now: always in the same place. -->
-        <div class="lv-actions" role="group" aria-label="Qué podés hacer" [attr.inert]="behind()">
+        <div
+          class="lv-actions"
+          role="group"
+          tabindex="-1"
+          aria-label="Qué podés hacer"
+          [attr.inert]="behind()"
+        >
           @if (asking()) {
             <button type="button" class="pp-btn pp-btn--pop lv-act" (click)="closeAsk()">
               Listo
@@ -305,6 +311,7 @@ const NAMES = 3;
                 [class.pp-btn--worker]="c.who === 'worker' || c.who === 'other'"
                 [class.is-compositor]="c.who === 'compositor'"
                 [class.is-plain]="!c.who"
+                [attr.aria-disabled]="play()?.unread() || null"
                 (click)="choose(c, $event)"
               >
                 @if (c.pieces) {
@@ -466,7 +473,9 @@ export class StoryStageComponent {
   /** What can be answered: with a button, or by touching a thing of the page. */
   private readonly choices = computed(() => this.play()?.choices() ?? []);
   protected readonly buttons = computed(() => this.choices().filter((c) => !c.thing));
-  protected readonly picks = computed(() => this.choices().filter((c) => c.thing));
+  protected readonly picks = computed(() =>
+    this.play()?.unread() ? [] : this.choices().filter((c) => c.thing),
+  );
 
   /** The word being explained: the talk waits for it. */
   protected readonly word = signal<Piece | null>(null);
@@ -671,15 +680,13 @@ export class StoryStageComponent {
   // ── What the player does ──
   protected choose(choice: Choice, event: MouseEvent): void {
     this.byKeyboard = event.detail === 0;
-    const play = this.play();
-    if (!play) return;
+    if (!this.play()?.choose(choice.id)) return;
     this.audio?.cue({ kind: 'choose' });
     // Ready for the block: once main is busy, the focus can't move.
     if (this.byKeyboard) {
       if (this.scene() === 'queue') this.page().focusButton();
       else this.mainKeyEl().nativeElement.focus({ preventScroll: true });
     }
-    play.choose(choice.id);
   }
 
   protected touchMain(event: MouseEvent): void {
@@ -881,6 +888,21 @@ export class StoryStageComponent {
     this.stage?.frame(INSETS[view], { set: this.sceneSet() });
   }
 
+  /**
+   * With several answers, the place where they are and not one of them: whoever goes on pressing Enter
+   * to move the talk along hasn't read the question.
+   */
+  private whereToAnswer(): string {
+    const choices = this.choices();
+    if (this.play()?.told()) return '.lv-act';
+    // Main asks for a touch: that is an answer, and the next ones have to come from there too.
+    if (choices.some((c) => c.byTouch)) {
+      return this.scene() === 'queue' ? '.lv-page .touch' : '.lv-main-key';
+    }
+    if (choices.length < 2) return '.lv-act';
+    return choices.some((c) => c.thing) ? '.lv-page .pg' : '.lv-actions';
+  }
+
   private focusAnswer(): void {
     if (!this.byKeyboard) return;
     afterNextRender(
@@ -890,9 +912,7 @@ export class StoryStageComponent {
         const here = document.activeElement;
         const set = this.setEl().nativeElement;
         if (here && !here.contains(set) && !set.contains(here)) return;
-        set
-          .querySelector<HTMLElement>('.thing.is-pick button, .lv-act')
-          ?.focus({ preventScroll: true });
+        set.querySelector<HTMLElement>(this.whereToAnswer())?.focus({ preventScroll: true });
       },
       { injector: this.injector },
     );

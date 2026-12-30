@@ -555,6 +555,8 @@ Reglas del juego que son tests, no prosa:
   usarlo, a la primera o en la revancha. Ninguna premia ser rápido: donde hay que tocar, la segunda vez la
   caja cae cuando se empieza a tocar. Se guardan por su nombre, y un guardado de antes no pierde ninguna
   (`story.stars.spec.ts`).
+- Una pregunta no se contesta sin querer: con más de una respuesta, los botones toman el toque recién
+  cuando se la pudo leer, y con el teclado el foco va al grupo y no a la primera (`level.play.spec.ts`).
 - Errar queda guardado: irse y volver no hace que la respuesta siguiente sea la primera
   (`level.scripts.spec.ts`).
 - Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): sólo esperan a quien juega

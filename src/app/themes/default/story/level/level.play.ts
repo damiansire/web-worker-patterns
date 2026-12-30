@@ -147,6 +147,8 @@ const BROKEN = { error: 'no terminó' };
  */
 let sheetsSoFar = 0;
 
+/** A question that has just come up wasn't read by anybody: a tap that soon was for what was there. */
+const UNREAD_MS = 450;
 /** The touches made while main was busy come right after, before anything else that waits. */
 const FLUSH_MS = 60;
 /** The bars start a little before the job. */
@@ -170,6 +172,8 @@ export class LevelPlay {
   /** The line is up just for the time it takes to read it: a tap moves on. */
   readonly reading = signal(false);
   readonly choices = signal<readonly Choice[]>([]);
+  /** They have just come up: there is a question that nobody could have read yet, and it can't be answered. */
+  readonly unread = signal(false);
   /** The page doesn't answer: main has the box. */
   readonly iced = signal(false);
   /** Meanwhile, how long he is going to be away, in ms: a ring in the corner empties in that time. */
@@ -266,6 +270,11 @@ export class LevelPlay {
   async ask(...choices: Choice[]): Promise<string> {
     this.alive();
     this.choices.set(choices);
+    // With only one there is nothing to be wrong about: it can be pressed right away.
+    if (choices.length > 1) {
+      this.unread.set(true);
+      void this.pace.wait(UNREAD_MS).then(() => this.unread.set(false));
+    }
     // Whoever asks waits for you. After the last line, nobody does.
     const his = this.line()?.who === 'main' && !this.told();
     if (his) this.scene.listen(true);
@@ -308,15 +317,16 @@ export class LevelPlay {
     return this.answer !== null && !this.inviting;
   }
 
-  /** The player pressed a button of the talk, or did the same thing in the scene. */
-  choose(id: string): void {
+  /** The player pressed a button of the talk, or did the same thing in the scene. False if it doesn't count. */
+  choose(id: string): boolean {
     const answer = this.answer;
-    if (!answer || !this.choices().some((c) => c.id === id)) return;
+    if (!answer || this.unread() || !this.choices().some((c) => c.id === id)) return false;
     this.resume();
     this.answer = null;
     this.answered = 0;
     this.choices.set([]);
     answer(id);
+    return true;
   }
 
   /** The line was read already. */

@@ -174,6 +174,16 @@
 .lv .lv-act.is-compositor:hover {
   background: #a9dcd6;
 }
+/* A question has just come up: its answers light up once it could have been read. */
+.lv .lv-actions .lv-act[aria-disabled='true'] {
+  background: var(--pp-card);
+}
+/* With the keyboard, first the answers and then each of them. */
+.lv-actions:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 5px;
+  border-radius: 0.7em;
+}
 .lv-act default-level-face {
   width: 1.9em;
   margin-block: -0.2em;
@@ -588,13 +598,13 @@
 
 /* Touching leaves the last button "hovered": an answer already given would look chosen. */
 @media (hover: none) {
-  .lv .lv-act.pp-btn--main:hover:not(:disabled) {
+  .lv .lv-act.pp-btn--main:hover:not(:disabled, [aria-disabled]) {
     background: var(--pp-peach);
   }
-  .lv .lv-act.pp-btn--worker:hover:not(:disabled) {
+  .lv .lv-act.pp-btn--worker:hover:not(:disabled, [aria-disabled]) {
     background: var(--pp-violet);
   }
-  .lv .lv-act.is-plain:hover:not(:disabled) {
+  .lv .lv-act.is-plain:hover:not(:disabled, [aria-disabled]) {
     background: var(--pp-well);
   }
 }
