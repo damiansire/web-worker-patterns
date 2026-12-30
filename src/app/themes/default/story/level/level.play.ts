@@ -168,6 +168,8 @@ const UNREAD_MS = 450;
 const FLUSH_MS = 60;
 /** The bars start a little before the job. */
 const LEAD_MS = 150;
+/** Whoever goes on with the talk by touching the bubble does it more often than this. */
+const STILL_TAPPING_MS = 1300;
 
 const painted = () => new Promise<void>((done) => afterNextPaint(done));
 
@@ -339,6 +341,11 @@ export class LevelPlay {
     this.host.restart(way);
   }
 
+  /**
+   * The name of the code is a button too, and it comes up right under the finger of whoever was
+   * touching the bubble: it doesn't answer until they stop. By then they are looking, so main
+   * points at the other one.
+   */
   private async tellsAfter(last: string, tells?: string, code?: string): Promise<void> {
     await this.say('main', last);
     if (tells) {
@@ -351,7 +358,11 @@ export class LevelPlay {
     }
     if (!code || this.host.codeIsOpen()) return;
     this.show('main', code);
-    this.host.pointAtCode();
+    this.reading.set(true);
+    await this.pace.quiet(STILL_TAPPING_MS);
+    this.alive();
+    this.reading.set(false);
+    if (!this.host.codeIsOpen()) this.host.pointAtCode();
   }
 
   /** The player did something, even if it wasn't what he waits for: he doesn't call them yet. */

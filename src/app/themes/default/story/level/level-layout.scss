@@ -22,6 +22,12 @@
     white-space: nowrap;
   }
 }
+/* Like any button that waits for something: its edge and no more. */
+@mixin waits {
+  border-color: var(--pp-line-strong);
+  background: none;
+  box-shadow: none;
+}
 .lv-set {
   --talk: clamp(17px, calc(var(--u, 1px) * 17.5), 40px);
   position: relative;
@@ -73,6 +79,10 @@
 .lv-bubble:has(.lv-read) .lv-line {
   pointer-events: none;
 }
+/* After this line there is no other one. */
+.lv-bubble:has(.lv-opens) .lv-read svg {
+  visibility: hidden;
+}
 @keyframes lv-line-in {
   from {
     opacity: 0;
@@ -112,7 +122,8 @@
   text-underline-offset: 0.2em;
   cursor: help;
 }
-/* The code, by its name: it opens from here as well, like the button of the bar that he points at. */
+/* The code, by its name: it opens from here as well, like the button of the bar that he points at.
+   It waits for whoever is still touching the bubble: they don't want it. */
 .lv-opens {
   position: relative;
   margin: -0.12em 0.08em;
@@ -125,9 +136,16 @@
   font: inherit;
   line-height: 1.24;
   cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    box-shadow 0.2s;
 
   &:hover {
     background: #fff;
+  }
+  &:disabled {
+    @include waits;
   }
   &:active {
     box-shadow: none;
@@ -660,9 +678,7 @@
     text-decoration: none;
   }
   .lv-opens {
-    border-color: transparent;
-    background: none;
-    box-shadow: none;
+    @include waits;
   }
 }
 /* The room goes quiet: what is read now are the signs, and what he tells. */

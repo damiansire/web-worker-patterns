@@ -70,6 +70,25 @@ describe('story pace', () => {
     expect(log).toEqual(['frase', 'espera']);
   });
 
+  it('la calma llega recién cuando dejan de tocar, y en pausa no corre', async () => {
+    const { log, pace, note } = start();
+    note('calma', pace.quiet(1000));
+    for (let taps = 0; taps < 5; taps++) {
+      await vi.advanceTimersByTimeAsync(900);
+      pace.skip();
+    }
+    expect(log).toEqual([]);
+    await vi.advanceTimersByTimeAsync(600);
+    pace.pause();
+    await vi.advanceTimersByTimeAsync(60_000);
+    pace.skip(); // on pause too: it starts over when it goes on
+    pace.resume();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(log).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log).toEqual(['calma']);
+  });
+
   it('al parar, nada de lo que esperaba sigue', async () => {
     const { log, pace, note } = start();
     note('uno', pace.wait(500));
