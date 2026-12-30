@@ -404,8 +404,27 @@
   .go.is-ready {
     animation: none;
   }
+  // In the sky, next to the title.
   .plane {
+    top: 2.6em;
+    left: min(50cqw + 4em, 100cqw - 6.2em);
     animation: none;
-    transform: translate(38cqw, -40cqh) rotate(-12deg);
+    transform: rotate(-12deg);
+  }
+  .trail {
+    display: none;
+  }
+  @container (max-width: 230px) {
+    .plane {
+      left: calc(100cqw - 5em);
+      width: 4.4em;
+    }
+  }
+  @container (min-aspect-ratio: 8/5) and (max-height: 130px) {
+    .plane {
+      top: 1.6em;
+      left: 0.8em;
+      width: 4.2em;
+    }
   }
 }
