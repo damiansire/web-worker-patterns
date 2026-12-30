@@ -199,6 +199,13 @@
   font-size: 40px;
   font-weight: 700;
 }
+.min-space {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .min-finger {
   fill: #fff;
   stroke: var(--ink);
