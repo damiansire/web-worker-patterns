@@ -98,7 +98,8 @@ export async function playLevel(
   if (mark !== null) play.leaveMark(mark);
   play.mood('won');
   if (!back) play.cheer();
-  await play.goodbye(level.goodbye, level.encore.label, level.code);
+  // Whoever comes back was already told where the code is.
+  await play.goodbye(level.goodbye, level.encore.label, back ? undefined : level.code);
 }
 
 /** One more, and how it went beside the last one. */

@@ -152,7 +152,7 @@ No test notices a missing demo or a missing drawing: look at the lesson on scree
 - **GSAP**: Moves the SVG scenes of the game
 - **@jsverse/transloco**: Runtime i18n for the text of the lessons (ES)
 - **highlight.js**: Syntax highlighting for code blocks
-- **Vitest**: Unit tests (<!-- METRICS:TESTS -->917<!-- /METRICS:TESTS --> tests across the pure domain logic, the services and the themes)
+- **Vitest**: Unit tests (<!-- METRICS:TESTS -->918<!-- /METRICS:TESTS --> tests across the pure domain logic, the services and the themes)
 - **dependency-cruiser**: Enforces the `core/ ⇏ themes/` boundary
 - **Web Workers API**: Dedicated Workers, SharedWorker, Transferable Objects, SharedArrayBuffer + Atomics, OffscreenCanvas
 

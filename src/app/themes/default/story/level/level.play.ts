@@ -87,8 +87,8 @@ export interface PlayHost {
   hatchOpens: () => void;
   /** The level is over: everybody in the room is happy. */
   cheer: () => void;
-  /** Whoever wanted the code of the level has it on the screen already. */
-  codeIsOpen: () => boolean;
+  /** Whoever wanted the code of the level found it by themselves. */
+  sawCode: () => boolean;
   /** Main says where the code is: its button calls for it, and he points at it. */
   pointAtCode: () => void;
   /** How the level went the last time it was played to the end, or null if it isn't known. */
@@ -250,7 +250,7 @@ export class LevelPlay {
   /**
    * The last line. From here you go on, or play it again: the button can say what it would be. Both
    * are there from its first word, and what comes after it holds nobody: with `code`, once there was
-   * time to read the line, main says where the code is, unless somebody opened it before.
+   * time to read the line, main says where the code is, unless it was opened before.
    */
   async goodbye(text: string, label = AGAIN.label, code?: string): Promise<void> {
     this.told.set(true);
@@ -267,13 +267,13 @@ export class LevelPlay {
    */
   private async tellsOfCode(last: string, code: string): Promise<void> {
     await this.say('main', last);
-    if (this.host.codeIsOpen()) return;
+    if (this.host.sawCode()) return;
     this.show('main', code);
     this.reading.set(true);
     await this.pace.quiet(STILL_TAPPING_MS);
     this.alive();
     this.reading.set(false);
-    if (!this.host.codeIsOpen()) this.host.pointAtCode();
+    if (!this.host.sawCode()) this.host.pointAtCode();
   }
 
   /** Something the player can do. After `ms` the level goes on without it. */

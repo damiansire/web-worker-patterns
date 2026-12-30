@@ -83,7 +83,7 @@ function playWith(
     iceBreaks: () => undefined,
     hatchOpens: () => undefined,
     cheer: () => undefined,
-    codeIsOpen: () => false,
+    sawCode: () => false,
     pointAtCode: () => undefined,
     last: null,
     leaveMark: () => undefined,
@@ -411,9 +411,19 @@ describe('LevelPlay', () => {
     });
 
     it('a quien ya abrió el código no se le dice dónde está', async () => {
-      const { play, pointAtCode } = endWith({ codeIsOpen: () => true });
+      const { play, pointAtCode } = endWith({ sawCode: () => true });
       await vi.advanceTimersByTimeAsync(60_000);
       expect(play.line()?.text).toBe(LAST);
+      expect(pointAtCode).not.toHaveBeenCalled();
+    });
+
+    it('ni se le señala a quien lo abre mientras main lo dice', async () => {
+      let saw = false;
+      const { play, pointAtCode } = endWith({ sawCode: () => saw });
+      await vi.advanceTimersByTimeAsync(readingMs(LAST) + 500);
+      saw = true;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(play.line()?.text).toBe(CODE);
       expect(pointAtCode).not.toHaveBeenCalled();
     });
 

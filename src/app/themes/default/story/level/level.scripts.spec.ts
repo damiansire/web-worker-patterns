@@ -246,7 +246,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     iceBreaks: () => events.push('ice breaks'),
     hatchOpens: () => events.push('hatch'),
     cheer: () => events.push('cheer'),
-    codeIsOpen: () => false,
+    sawCode: () => false,
     pointAtCode: () => events.push('code'),
     last: player.last ?? null,
     leaveMark: (mark) => marks.push(mark),
@@ -387,10 +387,10 @@ describe('los guiones de los niveles', () => {
     '%s: al volver con todo ganado, main dice lo del final y se puede jugar otra vez',
     async (id) => {
       const back = await playThrough(id, { stars: ['saw', 'fixed', 'knows'], stays: true });
-      expect(back.texts).toEqual([back.goodbye, back.code]);
-      expect(back.events.slice(-2)).toEqual(['code', 'ask again']);
-      // Nothing happens again, and nobody celebrates it: at most, who moves each thing is already there.
-      expect(back.events.slice(0, -2)).toEqual(id === 'fan' ? WHOSE : []);
+      expect(back.texts).toEqual([back.goodbye]);
+      // Nothing happens again, and nobody celebrates it nor says where the code is: at most, who moves
+      // each thing is already there.
+      expect(back.events).toEqual([...(id === 'fan' ? WHOSE : []), 'ask again']);
       expect(back.won).toEqual([]);
     },
   );
