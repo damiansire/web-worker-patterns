@@ -469,7 +469,7 @@ await check('final · «Una cosa más» traba la página copiando, y pregunta po
   return `copiar trabó ${copy}ms`;
 });
 
-await check('final · «Armalo vos» se abre desde arriba, aunque hubiera que bajar', async (page) => {
+await check('final · «Armalo vos» se abre desde arriba, y al volver se ve qué tocar', async (page) => {
   await page.setViewportSize({ width: 375, height: 553 });
   await openExample(page, 'final');
   await page.getByRole('button', { name: /^Armalo vos/ }).click({ timeout: 40_000 });
@@ -482,6 +482,10 @@ await check('final · «Armalo vos» se abre desde arriba, aunque hubiera que ba
     null,
     { timeout: 5_000 },
   );
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await page.waitForTimeout(300);
+  const way = await page.getByRole('link', { name: 'Averiguar' }).boundingBox();
+  assert(way.y + way.height <= 553, `«Averiguar» quedó en ${Math.round(way.y)}, abajo de todo`);
 });
 
 await check(
