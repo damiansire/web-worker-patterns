@@ -23,6 +23,12 @@
     margin: 0;
   }
 }
+/* With one more line, it would get to the helmet of the worker. */
+.six-board:has(.six-best) {
+  top: calc(var(--u) * 12);
+  gap: 0.45em;
+  padding-block: 0.7em 0.9em;
+}
 @keyframes six-board {
   from {
     transform: translateY(-120%);
