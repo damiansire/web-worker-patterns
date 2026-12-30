@@ -1,17 +1,19 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
+  input,
+  output,
   viewChild,
 } from '@angular/core';
 import { seeded } from '../scene/scene.physics';
 
 const COLORS = ['#f3c24f', '#fcdcbd', '#c9b8ec', '#cfe3b2', '#d6e5f6', '#e5534b'];
 /** All of it is on the floor by then: it is over while the last line is being read. */
-export const CONFETTI_MS = 2200;
+const CONFETTI_MS = 2200;
 
 /** The bits of paper, always the same ones: when each one starts, where it goes and how it turns. */
 const BITS = Array.from({ length: 36 }, (_, i) => ({
@@ -48,16 +50,47 @@ const BITS = Array.from({ length: 36 }, (_, i) => ({
   `,
 })
 export class LevelConfetti {
+  /** The level stopped: it stays in the air, and goes on from there. */
+  readonly paused = input(false);
+  /** There is none left. */
+  readonly over = output<void>();
+
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
   constructor() {
-    const left = inject(DestroyRef);
-    afterNextRender(() => left.onDestroy(rain(this.canvas().nativeElement)));
+    let falls: ((on: boolean) => void) | undefined;
+    effect(() => {
+      falls ??= rain(this.canvas().nativeElement, () => this.over.emit());
+      falls(!this.paused());
+    });
+    inject(DestroyRef).onDestroy(() => falls?.(false));
   }
 }
 
-/** Lets it all fall, frame by frame. Returns how to stop it. */
-function rain(canvas: HTMLCanvasElement): () => void {
+/** Lets it all fall, frame by frame. Returns how to stop it, and how to go on. */
+function rain(canvas: HTMLCanvasElement, over: () => void): (on: boolean) => void {
+  let draw: ((ms: number) => void) | undefined;
+  let frame = 0;
+  let last = 0;
+  let fallen = 0;
+  const step = (now: number) => {
+    // Not before this: with everything else in its place, it is measured only once.
+    draw ??= drawer(canvas);
+    if (last) fallen += now - last;
+    last = now;
+    draw(fallen);
+    if (fallen < CONFETTI_MS) frame = requestAnimationFrame(step);
+    else over();
+  };
+  return (on) => {
+    cancelAnimationFrame(frame);
+    last = 0;
+    if (on) frame = requestAnimationFrame(step);
+  };
+}
+
+/** How to draw it as it is some time after it started. */
+function drawer(canvas: HTMLCanvasElement): (ms: number) => void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => undefined;
   // No sharper than this: it never stands still.
@@ -72,14 +105,11 @@ function rain(canvas: HTMLCanvasElement): () => void {
   ctx.lineWidth = Math.max(1, unit * 1.6) * dots;
   ctx.lineJoin = 'round';
 
-  let frame = 0;
-  let start = 0;
-  const draw = (now: number) => {
-    start ||= now;
+  return (ms) => {
     ctx.resetTransform();
     ctx.clearRect(0, 0, width, height);
     for (const { color, size, wait, takes, x, drift, turn } of BITS) {
-      const part = (now - start - wait) / takes;
+      const part = (ms - wait) / takes;
       if (part < 0 || part > 1) continue;
       const long = big * size;
       const high = long * 0.62;
@@ -95,8 +125,5 @@ function rain(canvas: HTMLCanvasElement): () => void {
       ctx.fill();
       ctx.stroke();
     }
-    if (now - start < CONFETTI_MS) frame = requestAnimationFrame(draw);
   };
-  frame = requestAnimationFrame(draw);
-  return () => cancelAnimationFrame(frame);
 }
