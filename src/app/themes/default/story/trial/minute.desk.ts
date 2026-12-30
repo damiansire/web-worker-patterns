@@ -12,7 +12,7 @@ export type Part = 'heart' | 'field' | 'photo';
 /** What somebody does on the page. */
 export type Touch =
   | { kind: 'heart' }
-  /** `label` is drawn on the card, and `letters` go to the field. */
+  /** `label` is drawn on the card, and `letters` go to the field. A space has nothing to read on it. */
   | { kind: 'key'; label: string; letters: string }
   /** Where there is nothing to press. */
   | { kind: 'poke' };
@@ -40,7 +40,7 @@ export const BLANK: PageView = { likes: 0, typed: '', fixed: 0, asked: false };
 export const PHOTOS: readonly Picture[] = ['beach', 'camp', 'cake'];
 
 const HEART: Touch = { kind: 'heart' };
-const key = (letters: string): Touch => ({ kind: 'key', label: letters.trim(), letters });
+export const key = (letters: string): Touch => ({ kind: 'key', label: letters.trim(), letters });
 
 /**
  * Everything the visitor does, in order. They write "hola"; the page stops answering halfway

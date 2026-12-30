@@ -364,6 +364,11 @@ await check(
     assert(ms > 1_500 && ms < 3_000, `la traba duró ${ms}ms`);
     assert(/Tocaste \d+ veces/.test(told), `con la página trabada la toqué, y main dijo «${told}»`);
     await page.getByRole('link', { name: /^Seguir:/ }).waitFor({ timeout: 30_000 });
+
+    // What is typed gets to the field as it is, spaces and all.
+    await page.locator('.min-field').click();
+    await page.keyboard.type('eh, probando');
+    await page.locator('.min-typed', { hasText: 'eh, probando' }).waitFor({ timeout: 5_000 });
     return `traba de ${ms}ms · ${told}`;
   },
 );

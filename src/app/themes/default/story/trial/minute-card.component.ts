@@ -31,7 +31,11 @@ import { Card, TAPS } from './minute.desk';
       }
       @case ('key') {
         <svg viewBox="-34 -34 68 68">
-          <text class="min-letter" y="13" text-anchor="middle">{{ letter() }}</text>
+          @if (letter()) {
+            <text class="min-letter" y="13" text-anchor="middle">{{ letter() }}</text>
+          } @else {
+            <path class="min-space" d="M-16 2V13H16V2" />
+          }
         </svg>
       }
       @case ('poke') {

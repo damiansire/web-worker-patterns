@@ -1,3 +1,4 @@
+import { key } from './minute.desk';
 import * as words from './minute.words';
 
 const LINES = [
@@ -24,5 +25,10 @@ describe('un minuto: lo que se lee', () => {
     const huge = { id: 1, kind: 'huge', picture: 'beach' } as const;
     expect(words.labelOf(huge, 3)).toBe('Arreglar una foto, main en la playa: 3 de 14');
     expect(words.labelOf({ ...huge, kind: 'answer' }, 0)).toContain('arreglada');
+  });
+
+  it('un espacio no tiene letra, pero se dice', () => {
+    expect(words.labelOf({ id: 1, ...key('z') }, 0)).toBe('La letra z');
+    expect(words.labelOf({ id: 1, ...key(' ') }, 0)).toBe('Un espacio');
   });
 });
