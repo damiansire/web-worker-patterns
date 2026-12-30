@@ -49,14 +49,15 @@ describe('las poses', () => {
       }
   });
 
-  it('señala con el brazo arriba, al lado de la cara y sin estirarse de más', () => {
+  it('señala con el brazo arriba, al lado de la corona y sin estirarse de más', () => {
     const [, hand] = handsOf('main', POINT);
     const { shoulders, shoulderY, reach } = BUILD.main;
     expect(Math.hypot(hand.x - shoulders[1], hand.y - shoulderY)).toBeLessThan(reach);
-    expect(hand.y).toBeLessThan(shoulderY - 60);
-    // Past his body, that is where it could be told apart, and short of the window of the page.
-    expect(hand.x).toBeGreaterThan(100);
-    expect(hand.x).toBeLessThan(135);
+    // Over his head, that is where he isn't so wide, and past his crown: it can be told apart.
+    expect(hand.y).toBeLessThan(-198);
+    expect(hand.x).toBeGreaterThan(80);
+    // And all of it short of the window of the page, that on a phone lying down starts at 126.
+    expect(hand.x).toBeLessThan(100);
   });
 
   it('con el peso baja', () => {
