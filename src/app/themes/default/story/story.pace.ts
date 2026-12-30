@@ -14,6 +14,8 @@ export interface Pace {
   wait(ms: number): Promise<void>;
   /** Resolves when `text` had time to be read, or before, if the player says so (`skip`). */
   read(text: string): Promise<void>;
+  /** Resolves once `ms` go by without a `skip`: whoever was going on with taps is done with them. */
+  quiet(ms: number): Promise<void>;
   /** The line was already read: go on. Not one that nobody could have seen yet. */
   skip(): void;
   pause(): void;
@@ -32,7 +34,7 @@ interface Waiting {
   left: number;
   since: number;
   timer: ReturnType<typeof setTimeout> | 0;
-  reading: boolean;
+  what: 'time' | 'reading' | 'quiet';
   done: () => void;
 }
 
@@ -48,19 +50,28 @@ export function createPace(now: () => number = () => performance.now()): Pace {
     w.since = now();
     w.timer = setTimeout(() => finish(w), w.left);
   };
-  const hold = (ms: number, reading: boolean) =>
+  const startOver = (w: Waiting) => {
+    clearTimeout(w.timer);
+    w.left = w.all;
+    if (!paused) run(w);
+  };
+  const hold = (ms: number, what: Waiting['what']) =>
     new Promise<void>((done) => {
       const at = now();
-      const w: Waiting = { born: at, all: ms, left: ms, since: at, timer: 0, reading, done };
+      const w: Waiting = { born: at, all: ms, left: ms, since: at, timer: 0, what, done };
       waiting.add(w);
       if (!paused) run(w);
     });
 
   return {
-    wait: (ms) => hold(ms, false),
-    read: (text) => hold(readingMs(text), true),
+    wait: (ms) => hold(ms, 'time'),
+    read: (text) => hold(readingMs(text), 'reading'),
+    quiet: (ms) => hold(ms, 'quiet'),
     skip() {
-      for (const w of [...waiting]) if (w.reading && now() - w.born >= SEEN_MS) finish(w);
+      for (const w of [...waiting]) {
+        if (w.what === 'reading' && now() - w.born >= SEEN_MS) finish(w);
+        if (w.what === 'quiet') startOver(w);
+      }
     },
     pause() {
       if (paused) return;
@@ -74,7 +85,7 @@ export function createPace(now: () => number = () => performance.now()): Pace {
       if (!paused) return;
       paused = false;
       for (const w of waiting) {
-        if (again && w.reading) w.left = w.all;
+        if (again && w.what === 'reading') w.left = w.all;
         run(w);
       }
     },

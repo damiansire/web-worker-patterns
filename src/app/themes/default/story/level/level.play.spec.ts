@@ -379,12 +379,27 @@ describe('LevelPlay', () => {
       await vi.advanceTimersByTimeAsync(readingMs(LAST));
       expect(play.line()?.text).toBe(CODE);
       expect(play.before()?.text).toBe(LAST);
-      expect(pointAtCode).toHaveBeenCalledOnce();
       // And there it stays, with the very same buttons.
       await vi.advanceTimersByTimeAsync(60_000);
       expect(play.line()?.text).toBe(CODE);
+      expect(pointAtCode).toHaveBeenCalledOnce();
       expect(play.reading()).toBe(false);
       expect(play.choices()).toBe(buttons);
+    });
+
+    it('quien venía tocando el globo no abre el código sin querer: contesta cuando para', async () => {
+      const { play, pointAtCode } = endWith();
+      // One touch a second, on the same spot.
+      for (let taps = 0; taps < 8; taps++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(play.reading(), 'the touch is still for the bubble').toBe(true);
+        play.skip();
+      }
+      expect(play.line()?.text).toBe(CODE);
+      expect(pointAtCode).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(play.reading()).toBe(false);
+      expect(pointAtCode).toHaveBeenCalledOnce();
     });
 
     it('quien ya leyó la adelanta con un toque, como a las demás', async () => {
