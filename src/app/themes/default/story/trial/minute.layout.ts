@@ -163,7 +163,7 @@ function low(w: number, h: number): DeskLayout {
     x: from + (w - from) * 0.36,
     y: under + 6 * k + (size * HUGE_H) / 2,
   };
-  const noteX = card.x + 116 * k;
+  const noteX = card.x + 122 * k;
   return {
     shape: 'low',
     k,
@@ -175,7 +175,8 @@ function low(w: number, h: number): DeskLayout {
     row,
     step: Math.min(rowSize * 1.4, (w - 12 - pad - rowSize / 2 - row.x) / (IN_ROW - 1)),
     rowSize,
-    note: { x: (noteX + w - 12) / 2, y: under + 60 * k, w: w - 12 - noteX, h: 108 * k },
+    // Right under the row: lower, the arm that brings the photo would go over it.
+    note: { x: (noteX + w - 12) / 2, y: under + 55 * k, w: w - 12 - noteX, h: 108 * k },
     hand: { x: card.x + 104 * k, y: card.y + 124 * k },
   };
 }

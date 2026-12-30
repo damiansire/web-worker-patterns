@@ -5,6 +5,7 @@
  */
 .min {
   --line: max(2px, calc(var(--k, 1px) * 2.6));
+  --wood: #f0dcb6;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 8px;
@@ -69,7 +70,7 @@
 
 /* ─── The desk ─── */
 .min-wood {
-  fill: #f0dcb6;
+  fill: var(--wood);
 }
 .min-edge {
   fill: none;
@@ -299,6 +300,12 @@
   line-height: 1.25;
   text-align: right;
   text-wrap: balance;
+  // Some table around the letters: they are read over the arm, or over the photo.
+  text-shadow:
+    1.5px 1.5px var(--wood),
+    -1.5px 1.5px var(--wood),
+    1.5px -1.5px var(--wood),
+    -1.5px -1.5px var(--wood);
   pointer-events: none;
 }
 [data-shape='tall'] .min-note {
