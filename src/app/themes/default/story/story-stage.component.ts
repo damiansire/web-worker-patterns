@@ -261,6 +261,7 @@ const NAMES = 3;
                         type="button"
                         class="lv-opens"
                         aria-label="Ver el código"
+                        [disabled]="play()?.reading()"
                         (click)="openCode()"
                       >
                         <ng-container [ngTemplateOutlet]="brackets" />{{ piece.text }}</button
