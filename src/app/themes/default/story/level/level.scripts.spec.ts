@@ -339,9 +339,11 @@ describe('los guiones de los niveles', () => {
   );
 
   it.each(SCENES)('%s: al ganar se festeja una vez, y ya se puede seguir', async (id) => {
-    const { events, texts, goodbye } = await playThrough(id);
+    const { events } = await playThrough(id, { stays: true });
     expect(events.filter((e) => e === 'cheer')).toHaveLength(1);
-    expect(events.slice(events.indexOf('cheer') + 1)).toEqual(['ask again']);
+    expect(events.slice(events.indexOf('cheer') + 1)).toEqual(['code', 'ask again']);
+    // Whoever is in a hurry doesn't have to see it.
+    const { texts, goodbye } = await playThrough(id);
     expect(texts.at(-1)).toBe(goodbye);
   });
 

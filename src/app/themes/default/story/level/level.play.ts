@@ -780,9 +780,13 @@ export class LevelPlay {
     this.host.mood(mood);
   }
 
+  /** Once the way on is drawn: on a slow phone, all of it in the same frame is a long one. */
   cheer(): void {
-    this.alive();
-    this.host.cheer();
+    void this.run(async () => {
+      await painted();
+      this.alive();
+      this.host.cheer();
+    });
   }
 
   pause(): void {
