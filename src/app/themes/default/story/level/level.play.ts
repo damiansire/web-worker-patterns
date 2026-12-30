@@ -124,8 +124,8 @@ export interface PlayHost {
   hatchOpens: () => void;
   /** The level is over: everybody in the room is happy. */
   cheer: () => void;
-  /** Whoever wanted the code of the level has it on the screen already. */
-  codeIsOpen: () => boolean;
+  /** Whoever wanted the code of the level found it by themselves. */
+  sawCode: () => boolean;
   /** Main says where the code is: its button calls for it, and he points at it. */
   pointAtCode: () => void;
   /** How the level went the last time it was played to the end, or null if it isn't known. */
@@ -329,7 +329,7 @@ export class LevelPlay {
   /**
    * The last line. From here you go on, or play again: what main has to say about that comes after
    * it, with the buttons already there. Nobody has to wait for him. With `code`, once there was time
-   * to read it, main says where the code is unless somebody opened it before.
+   * to read it, main says where the code is, unless it was opened before.
    */
   async goodbye(text: string, { label, way, star, tells }: Next, code?: string): Promise<void> {
     this.told.set(true);
@@ -349,20 +349,20 @@ export class LevelPlay {
   private async tellsAfter(last: string, tells?: string, code?: string): Promise<void> {
     await this.say('main', last);
     if (tells) {
-      if (code && !this.host.codeIsOpen()) {
+      if (code && !this.host.sawCode()) {
         await this.say('main', tells);
       } else {
         this.show('main', tells);
         return;
       }
     }
-    if (!code || this.host.codeIsOpen()) return;
+    if (!code || this.host.sawCode()) return;
     this.show('main', code);
     this.reading.set(true);
     await this.pace.quiet(STILL_TAPPING_MS);
     this.alive();
     this.reading.set(false);
-    if (!this.host.codeIsOpen()) this.host.pointAtCode();
+    if (!this.host.sawCode()) this.host.pointAtCode();
   }
 
   /** The player did something, even if it wasn't what he waits for: he doesn't call them yet. */

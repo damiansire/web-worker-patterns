@@ -642,6 +642,8 @@ export class StoryStageComponent {
   protected readonly code = signal(false);
   /** Main said where it is, and nobody has asked for it yet. */
   protected readonly codeIsNew = signal(false);
+  /** It was opened once, in any go at this level: whoever did it knows where it is. */
+  private sawCode = false;
 
   /** The cut of a box, on its button. */
   protected readonly cutInto = (pieces: number) => {
@@ -799,7 +801,7 @@ export class StoryStageComponent {
       iceBreaks: () => this.audio?.cue({ kind: 'ice' }),
       hatchOpens: () => this.audio?.cue({ kind: 'hatch' }),
       cheer: () => this.cheer(),
-      codeIsOpen: () => this.code(),
+      sawCode: () => this.sawCode,
       pointAtCode: () => this.codeIsNew.set(true),
       last,
       leaveMark: (mark) => this.progress.leaveMark(id, mark, way === 'hard'),
@@ -909,7 +911,9 @@ export class StoryStageComponent {
     if (!on && this.sideEl()?.nativeElement.contains(document.activeElement))
       this.codeEl().nativeElement.focus({ preventScroll: true });
     this.code.set(on);
-    if (on) this.codeIsNew.set(false);
+    if (!on) return;
+    this.codeIsNew.set(false);
+    this.sawCode = true;
   }
 
   protected toggleCode(): void {
