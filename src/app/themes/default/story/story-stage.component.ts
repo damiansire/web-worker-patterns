@@ -50,6 +50,7 @@ import type { Mark } from './story.save';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from './story.audio';
 import { handFor } from './story.hand';
 import { Level, ScriptedScene } from './story.levels';
+import { createTapRow } from './story.row';
 import { LEVEL_THINGS, tells, ThingId } from './story.signs';
 import {
   countStars,
@@ -664,6 +665,8 @@ export class StoryStageComponent {
   private rematches = 0;
   /** The last button was pressed with the keyboard: the focus follows the talk. */
   private byKeyboard = false;
+  /** When the buttons there are came up. */
+  private cameAt = 0;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -684,6 +687,7 @@ export class StoryStageComponent {
       const resized = new ResizeObserver(() => this.arrange());
       resized.observe(this.rootEl().nativeElement);
       resized.observe(set);
+      this.keepsThePlace(set);
       const inSight = new IntersectionObserver((seen) =>
         this.outOfSight.set(!seen[seen.length - 1].isIntersecting),
       );
@@ -745,6 +749,7 @@ export class StoryStageComponent {
     // With the keyboard, the focus goes to the new buttons: the one it was on is gone.
     effect(() => {
       if (this.play()?.choices().length || this.play()?.told()) {
+        this.cameAt = performance.now();
         untracked(() => this.focusAnswer());
       }
     });
@@ -1076,6 +1081,22 @@ export class StoryStageComponent {
     }
     if (choices.length < 2) return '.lv-act';
     return choices.some((c) => c.thing) ? '.lv-page .pg' : '.lv-actions';
+  }
+
+  /** The buttons come up where others were: whoever is still pressing there doesn't press them. */
+  private keepsThePlace(set: HTMLElement): void {
+    const row = createTapRow();
+    set.addEventListener('pointerdown', (tap) => row.tap(tap), true);
+    set.addEventListener(
+      'click',
+      (click) => {
+        if (!click.detail) row.tap(click); // with the keyboard, it is all there is
+        if (row.isFor(this.cameAt) || !(click.target as Element).closest('.lv-act')) return;
+        click.preventDefault();
+        click.stopPropagation();
+      },
+      true,
+    );
   }
 
   private focusAnswer(): void {
