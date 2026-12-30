@@ -589,6 +589,8 @@ Reglas del juego que son tests, no prosa:
   la primera (ahí o en la revancha) y ganaste la difícil. Ninguna se gana por mirar ni premia ser rápido:
   sin tocar a main se juntan igual. Se guardan por su nombre, y quien tenía estrellas de antes de esta
   regla conserva la misma cantidad (`story.stars.spec.ts`).
+- Una pregunta no se contesta sin querer: con más de una respuesta, los botones toman el toque recién
+  cuando se la pudo leer, y con el teclado el foco va al grupo y no a la primera (`level.play.spec.ts`).
 - Errar queda guardado: irse y volver no hace que la respuesta siguiente sea la primera
   (`level.scripts.spec.ts`).
 - Los cuatro guiones se juegan enteros en un test (`level.scripts.spec.ts`): esperan a quien juega para

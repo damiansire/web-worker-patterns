@@ -421,6 +421,39 @@ describe('LevelPlay', () => {
     expect(play.choices()).toHaveLength(1);
   });
 
+  it('una pregunta recién puesta no se contesta con el toque que era para lo de antes', async () => {
+    const { play } = playWith();
+    const given: string[] = [];
+    const ask = () =>
+      void play.ask(AGAIN, { id: 'worker', label: 'Un worker' }).then((id) => given.push(id));
+    ask();
+    expect(play.unread()).toBe(true);
+    expect(play.choose('worker')).toBe(false); // the second one of a double tap
+    await vi.advanceTimersByTimeAsync(400);
+    expect(play.choose('worker')).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(play.unread()).toBe(false);
+    expect(play.choose('worker')).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(given).toEqual(['worker']);
+
+    // With only one there is nothing to choose, and nobody has to wait for it.
+    void play.ask(AGAIN);
+    expect(play.unread()).toBe(false);
+    expect(play.choose(AGAIN.id)).toBe(true);
+  });
+
+  it('en pausa, ese rato tampoco corre', async () => {
+    const { play } = playWith();
+    void play.ask(AGAIN, { id: 'worker', label: 'Un worker' });
+    play.pause();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(play.unread()).toBe(true);
+    play.resume();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(play.unread()).toBe(false);
+  });
+
   it('una respuesta vale lo que está en juego: errar saca sólo lo de la primera vez', () => {
     const { play, won } = playWith();
     play.playsFor(['solved', 'first']);

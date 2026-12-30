@@ -75,7 +75,7 @@ const FINGER =
   host: { '(click)': 'pick($event)' },
   imports: [LevelFace, LevelStrip, NgTemplateOutlet, Photo],
   template: `
-    <section class="pg" aria-label="Tu página">
+    <section class="pg" aria-label="Tu página" tabindex="-1">
       <p class="top">
         <i></i><i></i><i></i> <b>{{ title() ?? 'tu página' }}</b>
         @if (ring(); as ms) {
