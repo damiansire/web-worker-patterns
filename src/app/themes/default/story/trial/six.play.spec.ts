@@ -192,6 +192,31 @@ describe('a round of "Seis cajas"', () => {
     expect(play.line()?.text).toBe(THE_RULE);
   });
 
+  it('under the list of levels the party waits, and so does what main says', async () => {
+    const { play, scene } = rehearse();
+    void play.start();
+    for (let i = 0; i < 400 && play.phase() !== 'ready'; i++) {
+      await vi.advanceTimersByTimeAsync(200);
+      const job = play.job();
+      if (play.phase() === 'choose' && job) play.give(bestFor(job)[0]);
+    }
+    play.pause();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(play.phase()).toBe('ready');
+    expect(scene.cheer).not.toHaveBeenCalled();
+    play.resume(true);
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(scene.cheer).toHaveBeenCalledOnce();
+    expect(play.phase()).toBe('over');
+    const { text } = play.line()!;
+    play.pause();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(play.line()?.text).toBe(text);
+    play.resume(true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(play.line()?.text).toBe(THE_RULE);
+  });
+
   it('with none in its place there is no party, and main tells what to do next time', async () => {
     const { play, scene, playRound } = rehearse();
     // The very worst: the big ones on main, and the small ones on a trip.
