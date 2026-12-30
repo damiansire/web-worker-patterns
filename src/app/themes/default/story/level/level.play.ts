@@ -3,7 +3,6 @@ import { afterNextPaint } from '../../../../core/domain/thread-demo';
 import { ChoreOrder, ChoreReport } from '../../../../core/domain/workers/chores.worker.logic';
 import { Picture } from '../../../../core/domain/workers/photo.pictures';
 import {
-  MIN_PASSES,
   PhotoJob,
   PhotoOrder,
   PhotoReport,
@@ -180,6 +179,8 @@ const UNREAD_MS = 450;
 const FLUSH_MS = 60;
 /** The bars start a little before the job. */
 const LEAD_MS = 150;
+/** A worker is at a photo from another day for longer than main was: he may get less of a busy PC. */
+const KEPT_MS = 4500;
 /** Whoever goes on with the talk by touching the bubble does it more often than this. */
 const STILL_TAPPING_MS = 1300;
 
@@ -420,8 +421,7 @@ export class LevelPlay {
       this.alive();
       if (!this.sheets().includes(sheet)) return; // another one came in its place
       const worker = this.hires(photo);
-      const job = { picture: photo, passes: Array<number>(STRIPS).fill(MIN_PASSES) };
-      await this.asks(worker, { job, canvas: this.host.page.lend(sheet.id) }, sheet);
+      await this.asks(worker, this.orderFor(sheet, KEPT_MS), sheet);
       this.fires(worker);
     });
   }
