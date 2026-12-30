@@ -21,7 +21,7 @@ import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
 import { MINUTE_ID } from '../story.levels';
 import { MinuteCardComponent } from './minute-card.component';
 import { MinutePageComponent, PageTouch } from './minute-page.component';
-import { Card, Part, PHOTOS } from './minute.desk';
+import { Card, key, Part, PHOTOS } from './minute.desk';
 import type { At } from './minute.layout';
 import { MinutePlay } from './minute.play';
 import { MinuteStage } from './minute.stage';
@@ -194,6 +194,8 @@ export class MinuteComponent {
 
   /** Whoever plays with the keyboard keeps the focus on the card that is next. */
   private byKeyboard = false;
+  /** The last key was a letter, and nobody did a card since. */
+  private writing = false;
   /** The hand shows what to do. */
   protected readonly calling = signal(false);
   protected readonly talking = signal(false);
@@ -281,6 +283,7 @@ export class MinuteComponent {
 
   protected tap(card: Card, { detail }: MouseEvent): void {
     this.byKeyboard = !detail;
+    this.writing = false;
     this.play.tap(card.id);
   }
 
@@ -302,17 +305,25 @@ export class MinuteComponent {
 
   /** There is a field on the page, with its cursor: whatever is typed goes there, as any touch. */
   protected type(event: KeyboardEvent): void {
-    const { key, target, repeat, ctrlKey, metaKey, altKey } = event;
+    const { key: typed, repeat, ctrlKey, metaKey, altKey } = event;
+    const target = event.target as Element;
     // With the list of levels over the screen, no key is for what is under it.
     if (this.stageEl().nativeElement.closest('[inert]')) return;
-    if (key === 'Enter' || (key === ' ' && !repeat)) {
-      // On a button of the page it is a touch, and main also has to know when it was made.
-      if ((target as Element).closest('.min-page')) this.works.noteTouch(event);
+    // On a button a space presses it, once. After a letter, it is one more.
+    const space = typed === ' ';
+    if (typed === 'Enter' || (space && target.closest('button, a'))) {
+      // On one of the page it is a touch, and main also has to know when it was made.
+      if (target.closest('.min-page') && !(space && repeat)) this.works.noteTouch(event);
       return;
     }
-    if (key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey) return;
+    if (typed.length !== 1 || ctrlKey || metaKey || altKey) return;
+    if (space) {
+      if (!this.writing) return; // it was for a card that is already gone
+      event.preventDefault(); // it would move the page
+    }
+    this.writing = true;
     this.works.noteTouch(event);
-    this.play.touch({ kind: 'key', label: key, letters: key }, this.middleOf('field'));
+    this.play.touch(key(typed), this.middleOf('field'));
   }
 
   protected again(): void {

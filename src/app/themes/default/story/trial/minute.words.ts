@@ -37,7 +37,7 @@ export function labelOf(card: Card, taps: number): string {
     case 'heart':
       return 'Un corazón';
     case 'key':
-      return `La letra ${card.label}`;
+      return card.label ? `La letra ${card.label}` : 'Un espacio';
     case 'poke':
       return 'Un toque en la página';
     case 'huge':

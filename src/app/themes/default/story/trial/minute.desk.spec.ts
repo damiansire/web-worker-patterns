@@ -1,6 +1,7 @@
 import {
   BLANK,
   donePage,
+  key,
   lastTyped,
   NewCard,
   partOf,
@@ -51,6 +52,10 @@ describe('un minuto: la mesa', () => {
     expect(partOf({ kind: 'heart' })).toBe('heart');
     expect(partOf(visitAt(1))).toBe('field');
     expect(partOf({ kind: 'answer' })).toBe('photo');
+  });
+
+  it('lo que escribís llega igual al campo, con sus espacios', () => {
+    expect(pageAfter([...'eh, probando'].map(key)).typed).toBe('eh, probando');
   });
 
   it('del campo se ve el final de lo escrito, como en cualquier otro', () => {
