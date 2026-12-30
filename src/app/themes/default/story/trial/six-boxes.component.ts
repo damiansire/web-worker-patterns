@@ -14,6 +14,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { afterNextPaint } from '../../../../core/domain/thread-demo';
 import { ThemeService } from '../../../../theming/theme.service';
 import { HAND } from '../../primitives/hand.art';
 import type { View } from '../level/level.layout';
@@ -456,6 +457,9 @@ export class SixBoxesComponent {
       resize.observe(stage);
       this.works.start();
       void this.play.start();
+      afterNextPaint(() => {
+        if (!destroyRef.destroyed) this.stage.openOther();
+      });
       destroyRef.onDestroy(() => {
         resize.disconnect();
         this.play.stop();
