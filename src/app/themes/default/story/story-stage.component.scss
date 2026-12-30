@@ -185,26 +185,15 @@
     }
   }
 }
-/* Main says where it is: it beats once, like a heart, and the beat goes a little further than the
-   button. The dot stays until it is opened: there is something in there. */
+/* Main says where it is: it lights up and beats once, like a heart. No further than the gap there is
+   to the one next to it. The dot stays until it is opened: there is something in there. */
 .lv-code-btn.is-new {
   position: relative;
-  animation: lv-code-beats 0.9s ease-in-out;
+  animation: lv-code-beats 1s ease-in-out;
 
-  &::before,
   &::after {
     content: '';
     position: absolute;
-  }
-  &::before {
-    inset: -2px;
-    border: 3px solid var(--ink);
-    border-radius: 10px;
-    opacity: 0;
-    pointer-events: none;
-    animation: lv-code-rings 0.9s 0.1s ease-out;
-  }
-  &::after {
     top: -4px;
     right: -5px;
     width: max(14px, 0.8em);
@@ -215,27 +204,19 @@
   }
 }
 @keyframes lv-code-beats {
-  18% {
-    transform: scale(1.2);
-  }
-  36% {
-    transform: scale(0.98);
-  }
-  54% {
+  16% {
+    background: #f3c24f;
     transform: scale(1.12);
   }
-  80% {
-    transform: none;
+  32% {
+    transform: scale(0.99);
   }
-}
-@keyframes lv-code-rings {
-  from {
-    opacity: 0.75;
-    transform: none;
+  48% {
+    transform: scale(1.09);
   }
-  to {
-    opacity: 0;
-    transform: scale(1.7, 2.1);
+  70% {
+    background: #f3c24f;
+    transform: none;
   }
 }
 
@@ -629,7 +610,6 @@
   .lv-stars .is-new,
   .lv-missing,
   .lv-code-btn.is-new,
-  .lv-code-btn.is-new::before,
   .lv[data-panel] .lv-side {
     animation: none;
   }
