@@ -10,6 +10,8 @@
   gap: 10px;
   min-height: 100%;
   color: var(--ink);
+  /* What moves past its edge for a moment brings no scrollbar: it would push the whole room. */
+  contain: layout;
 }
 .lv-head {
   grid-area: head;
