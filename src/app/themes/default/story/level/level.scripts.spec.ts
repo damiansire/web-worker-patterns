@@ -275,7 +275,7 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     if (play.compositor() === 'out') cameOut ??= line?.text ?? '';
     const ids = play.choices().map((c) => c.id);
     if (play.told()) again = play.choices()[0]?.label ?? again;
-    if (ids.length) {
+    if (ids.length && !play.unread()) {
       asked.push(ids);
       stakes.push(play.stakes());
       events.push(`ask ${ids.join('/')}`);
