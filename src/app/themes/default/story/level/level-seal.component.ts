@@ -3,10 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -43,15 +45,23 @@ export class LevelSeal {
   readonly words = input.required<readonly [string, string]>();
   /** It has just been won: it falls. If not, it is there already. */
   readonly falls = input(false);
+  /** The level stopped: it stays in the air, and goes on from there. */
+  readonly paused = input(false);
   /** It hit the room. */
   readonly landed = output<void>();
 
   private readonly stamp = viewChild.required<ElementRef<HTMLElement>>('stamp');
   private readonly destroyRef = inject(DestroyRef);
+  private readonly falling = signal<Animation | null>(null);
 
   constructor() {
     afterNextRender(() => {
       if (this.falls()) void this.fall();
+    });
+    effect(() => {
+      const falling = this.falling();
+      if (this.paused()) falling?.pause();
+      else if (falling?.playState === 'paused') falling.play();
     });
   }
 
@@ -72,11 +82,13 @@ export class LevelSeal {
       },
     );
     this.destroyRef.onDestroy(() => falling.cancel());
+    this.falling.set(falling);
     try {
       await falling.finished;
     } catch {
       return; // the level was left
     }
+    this.falling.set(null);
     this.landed.emit();
     falling.cancel();
     stamp.animate(
