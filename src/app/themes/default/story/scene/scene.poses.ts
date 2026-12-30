@@ -54,8 +54,11 @@ export const GIVE: Pose = {
 /** Main reaches out for it. Low: over his arm there may be the window of the page. */
 export const TAKE: Pose = { arms: [mirror(MAIN_ARM), [30, 22, 52, 34, 56, 34]], lean: 4 };
 
-/** Main shows where something is, up there at our right: his arm up, next to his face. */
-export const POINT: Pose = { arms: [mirror(MAIN_ARM), [34, -4, 42, -50, 34, -98]], lean: 3 };
+/**
+ * Main shows where something is, up there at our right: his arm up, next to his crown. Close to him:
+ * on a phone lying down, the window of the page is right there.
+ */
+export const POINT: Pose = { arms: [mirror(MAIN_ARM), [28, -4, 34, -56, 8, -112]], lean: 3 };
 
 /** The middle of what he carries on his head. */
 export const CARRY_X = 4;
