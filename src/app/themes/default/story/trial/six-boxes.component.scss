@@ -133,6 +133,7 @@
 }
 .six-room--worker {
   left: var(--other-at);
+  background: #f0e9fa; // his wall, for the moment before he is drawn
 }
 /* Each room has only its own, and here nothing hangs from a cord. */
 .six

@@ -49,9 +49,12 @@ interface Pos {
 export class SixStage implements SixScene {
   private parts!: StageParts;
   private main!: Scene;
-  private worker!: Scene;
+  /** The worker's room, once it is open. */
+  private other: Scene | null = null;
   private calm = false;
   private at!: Layout;
+  /** What the last arrangement was for. */
+  private arranged = '';
   private readonly pos: Pos = { x: 0, y: 0, r: 0, s: 1, o: 0 };
   /** The job of the box of the player: it is in use until somebody has it. */
   private job: Job | null = null;
@@ -83,12 +86,28 @@ export class SixStage implements SixScene {
   mount(parts: StageParts, calm: boolean, view: View): void {
     this.parts = parts;
     this.calm = calm;
-    const { mainRoom, workerRoom } = parts;
-    this.main = createScene(mainRoom, calm, { juggles: false });
-    this.worker = createScene(workerRoom, calm, { juggles: false, workerIn: true });
-    for (const room of [this.main, this.worker]) room.onCue((cue) => this.cues?.(cue));
+    this.main = createScene(parts.mainRoom, calm, { juggles: false });
+    this.main.onCue((cue) => this.cues?.(cue));
     this.arrange(view);
     gsap.ticker.add(this.tick);
+  }
+
+  /**
+   * The worker's room, once main's is on the screen: the two in one go held the page while it changed.
+   * Whoever needs him sooner opens it.
+   */
+  openOther(): Scene {
+    if (this.other) return this.other;
+    const other = createScene(this.parts.workerRoom, this.calm, { juggles: false, workerIn: true });
+    other.onCue((cue) => this.cues?.(cue));
+    const { clientWidth: w, clientHeight: h } = this.parts.stage;
+    if (this.at) other.frame(roomsOf(this.at, w, h).other);
+    this.other = other;
+    return other;
+  }
+
+  private get worker(): Scene {
+    return this.openOther();
   }
 
   destroy(): void {
@@ -99,7 +118,7 @@ export class SixStage implements SixScene {
       if (svg) gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
     }
     this.main?.destroy();
-    this.worker?.destroy();
+    this.other?.destroy();
   }
 
   onCue(listener: (cue: SceneCue) => void): void {
@@ -129,6 +148,10 @@ export class SixStage implements SixScene {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
     if (!w || !h) return;
+    // Whoever watches its size starts by telling the one it already had.
+    const arranged = [view, w, h, stage.offsetTop].join();
+    if (arranged === this.arranged) return;
+    this.arranged = arranged;
     const at = layoutFor(view, w, h);
     this.at = at;
     const rooms = roomsOf(at, w, h);
@@ -143,7 +166,7 @@ export class SixStage implements SixScene {
     body.parentElement?.classList.toggle('is-small', at.small);
     body.parentElement?.classList.toggle('is-flat', at.flat);
     this.main.frame(rooms.main);
-    this.worker.frame(rooms.other);
+    this.other?.frame(rooms.other);
     const box = [-at.x0 / at.k, -at.y0 / at.k, w / at.k, h / at.k];
     for (const svg of [back, front])
       svg.setAttribute('viewBox', box.map((n) => n.toFixed(2)).join(' '));
