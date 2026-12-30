@@ -103,6 +103,9 @@
 .lv-stars.is-cheering default-level-star svg {
   animation: lv-star-hop 0.55s calc(var(--i) * 0.13s) 2 ease-in-out;
 }
+.lv.is-paused .lv-stars default-level-star svg {
+  animation-play-state: paused;
+}
 @keyframes lv-star-hop {
   35% {
     transform: translateY(-26%) rotate(-14deg) scale(1.2);

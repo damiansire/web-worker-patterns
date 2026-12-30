@@ -682,7 +682,8 @@
   }
 }
 /* The room goes quiet: what is read now are the signs, and what he tells. */
-.lv.is-asking :is(.jh-scene, .lv-page, .lv-compositor, .lv-bars, .lv-stage > .in-slow) {
+.lv.is-asking
+  :is(.jh-scene, default-level-confetti, .lv-page, .lv-compositor, .lv-bars, .lv-stage > .in-slow) {
   filter: brightness(0.87);
 }
 
