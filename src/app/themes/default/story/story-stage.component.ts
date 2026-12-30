@@ -301,6 +301,7 @@ const NAMES = 3;
             class="lv-seal"
             [words]="seal.words"
             [falls]="seal.fresh && !calm"
+            [paused]="play()?.paused() ?? false"
             (landed)="sealLands()"
           />
         }
