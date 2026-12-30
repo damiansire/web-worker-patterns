@@ -137,7 +137,8 @@ export async function playLevel(
 async function isOver(play: LevelPlay, level: LevelScript, back = false): Promise<void> {
   play.mood('won');
   if (!back) play.cheer();
-  await play.goodbye(level.goodbye, whatIsNext(play, level), level.code);
+  // Whoever comes back was already told where the code is.
+  await play.goodbye(level.goodbye, whatIsNext(play, level), back ? undefined : level.code);
 }
 
 /** One more box, and one answer. Whoever misses it again is as welcome to the next one. */
