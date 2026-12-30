@@ -536,6 +536,7 @@
     /* Taller if there is room left, once the scene is whole and the rest (375px) has its own. */
     height: clamp(9.4em, 100dvh - 375px - 100cqw * 482 / 564, 12.5em);
     font-size: clamp(14px, 4.1cqw, 21px);
+    scroll-margin-bottom: 80px; /* the buttons */
   }
   .lv-bars {
     flex: none;
@@ -661,6 +662,11 @@
       padding: 3px 0.7em;
       font-size: 14px;
       line-height: 1.25;
+    }
+    /* Not everything fits: whoever goes down to "tu página" takes along what is being said. */
+    .lv-talk:not([inert]) {
+      position: sticky;
+      top: 4px;
     }
   }
 }

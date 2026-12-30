@@ -1078,6 +1078,23 @@ await check('niveles · en un teléfono bajo, nada tapa el botón que hay que to
   }
 });
 
+await check(
+  'niveles · en un teléfono bajo, la pregunta baja con quien va a tocar tu página',
+  async (page) => {
+    await page.setViewportSize({ width: 375, height: 553 });
+    await openExample(page, '16-compositor-vs-main');
+    await page.locator('.lv-actions button', { hasText: 'No sé' }).waitFor({ timeout: 30_000 });
+    const [down, hidden] = await page.evaluate(() => {
+      const main = document.querySelector('.lv').closest('main');
+      main.scrollTo(0, main.scrollHeight);
+      const { top } = main.getBoundingClientRect();
+      return [main.scrollTop, top - document.querySelector('.lv-bubble').getBoundingClientRect().top];
+    });
+    assert(down > 50, 'ahí ya entra todo: esta prueba no mira nada');
+    assert(hidden <= 0, `la pregunta queda ${Math.round(hidden)} px arriba de la pantalla`);
+  },
+);
+
 await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo movía', async (page) => {
   await openExample(page, '16-compositor-vs-main');
   const level = await playerOf(page);
@@ -1459,7 +1476,7 @@ await check('app · arranca con localStorage bloqueado', async (page) => {
 await browser.close();
 site.close();
 
-const EXPECTED_CHECKS = 44;
+const EXPECTED_CHECKS = 45;
 if (results.length < EXPECTED_CHECKS) {
   console.error(`\n✗ e2e-demos: corrieron ${results.length} casos, esperaba ${EXPECTED_CHECKS}.`);
   process.exit(1);
