@@ -174,8 +174,21 @@ export class StoryFinaleComponent {
 
   /** Back to what main was asking or, for whoever came straight to the strips, to the start. */
   protected leaveStrips(): void {
-    if (this.building()) void this.router.navigate(['/t', this.themeId()]);
-    else this.show('why');
+    if (this.building()) {
+      void this.router.navigate(['/t', this.themeId()]);
+      return;
+    }
+    this.show('why');
+    this.showWays();
+  }
+
+  /** The ways on come under it all: on a low phone, out of sight. */
+  private showWays(): void {
+    const { nativeElement } = this.stage();
+    afterNextRender(
+      () => nativeElement.querySelector('.fi-go a')?.scrollIntoView({ block: 'nearest' }),
+      { injector: this.injector },
+    );
   }
 
   private async oneMoreThing(): Promise<void> {
@@ -199,14 +212,7 @@ export class StoryFinaleComponent {
       this.arrived.set(true);
       await frame();
       this.act.set('why');
-      // The way to find out comes under it all: on a low phone, out of sight.
-      afterNextRender(
-        () =>
-          this.stage()
-            .nativeElement.querySelector('.fi-go a')
-            ?.scrollIntoView({ block: 'nearest' }),
-        { injector: this.injector },
-      );
+      this.showWays();
     } finally {
       worker.terminate();
     }
