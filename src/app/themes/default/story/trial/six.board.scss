@@ -1,6 +1,7 @@
 /* "Seis cajas", once the round is over. Its place on each kind of screen is in `six-boxes.component.scss`. */
 /* ─── How it went: a board that comes down from the ceiling ─── */
 .six-board {
+  container-type: inline-size;
   position: absolute;
   z-index: 7;
   top: calc(var(--u) * 24);
@@ -177,6 +178,16 @@
     line-height: 1.2;
     text-align: center;
     text-wrap: balance;
+  }
+  // In a narrow board the name of the level is only heard.
+  @container (max-width: 400px) {
+    .six-where {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
   }
   .six-again {
     background: var(--pp-well);

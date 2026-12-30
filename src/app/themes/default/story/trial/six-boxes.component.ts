@@ -252,9 +252,11 @@ const readSound = () => {
                 }
               </ol>
               <p class="six-go">
-                <a #onward class="pp-btn pp-btn--pop six-next" [routerLink]="nextLink()">{{
-                  next().label
-                }}</a>
+                <a #onward class="pp-btn pp-btn--pop six-next" [routerLink]="nextLink()">
+                  <span
+                    >{{ onwards()[0] }}<span class="six-where">{{ onwards()[1] }}</span></span
+                  >
+                </a>
                 <button type="button" class="pp-btn pp-btn--pop six-again" (click)="newRound()">
                   Otra vuelta
                 </button>
@@ -316,6 +318,8 @@ export class SixBoxesComponent {
   protected readonly play = new SixPlay(this.stage, this.works, this.progress);
 
   protected readonly next = computed(() => this.progress.nextStep(SIX_ID));
+  /** What to do and, if the board has room for it, in which level. */
+  protected readonly onwards = computed(() => this.next().label.split(/(?=: )/));
   protected readonly nextLink = computed(() => {
     const { id } = this.next();
     return id ? ['/t', this.themeId(), 'example', id] : ['/t', this.themeId()];

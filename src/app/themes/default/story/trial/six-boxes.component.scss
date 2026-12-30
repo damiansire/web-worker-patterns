@@ -784,6 +784,10 @@
     padding: 0.4em 0.4em 0.7em;
     font-size: clamp(12.5px, calc(var(--u) * 34), 13.5px);
   }
+  .six-go .pp-btn {
+    padding-inline: 0.8em;
+    font-size: 1em;
+  }
   .six-well {
     line-height: 1.1;
   }
