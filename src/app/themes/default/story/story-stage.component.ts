@@ -471,6 +471,7 @@ export class StoryStageComponent {
   private readonly mainKeyEl = viewChild.required<ElementRef<HTMLElement>>('mainKey');
   private readonly sideEl = viewChild<ElementRef<HTMLElement>>('side');
   private readonly page = viewChild.required(LevelPage);
+  private readonly pageEl = viewChild.required(LevelPage, { read: ElementRef<HTMLElement> });
   private readonly askButton = viewChild(AskButton);
   private readonly starEls = viewChildren(LevelStar, { read: ElementRef<HTMLElement> });
 
@@ -687,6 +688,12 @@ export class StoryStageComponent {
     effect(() => {
       const at = this.line()?.who === 'compositor' ? COMPOSITOR_AT : null;
       this.stage?.look(at);
+    });
+    // On a low phone what has to be touched is under the buttons: the screen goes down to it.
+    effect(() => {
+      if (!this.picks().length) return;
+      const behavior = this.calm ? 'auto' : 'smooth';
+      this.pageEl().nativeElement.scrollIntoView({ block: 'nearest', behavior });
     });
     // With the keyboard, the focus goes to the new buttons: the one it was on is gone.
     effect(() => {
