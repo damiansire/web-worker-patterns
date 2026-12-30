@@ -93,6 +93,8 @@ export class SixPlay {
   readonly score = computed(() => scoreOf(this.given()));
   /** The best one before this round. */
   readonly best = signal<Round | null>(null);
+  /** Nobody can see it: what main says waits, and so does the party that comes by itself. */
+  readonly paused = signal(false);
 
   private pace = createPace();
   /** Each round is a life: what was left of the previous one doesn't go on. */
@@ -140,6 +142,17 @@ export class SixPlay {
       default:
         return this.say(words.NOT_YET);
     }
+  }
+
+  pause(): void {
+    this.paused.set(true);
+    this.pace.pause();
+  }
+
+  /** With `again`, the line that was being read gets all its time back. */
+  resume(again = false): void {
+    this.paused.set(false);
+    this.pace.resume(again);
   }
 
   stop(): void {

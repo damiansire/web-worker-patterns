@@ -21,6 +21,7 @@ import { LevelFace } from '../level/level-face.component';
 import { StoryProgress } from '../story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
 import { SIX_ID } from '../story.levels';
+import { underList, waitsUnseen } from '../story.wait';
 import { SixArtComponent } from './six-art.component';
 import { SixPageComponent } from './six-page.component';
 import { bestFor, Given, Place, PLACES, wellPlaced } from './six.deal';
@@ -326,6 +327,8 @@ export class SixBoxesComponent {
   /** Chosen with a tap: the next tap says where. */
   protected readonly picked = signal(false);
   private byKeyboard = false;
+  /** The tab is behind another one. */
+  private readonly hidden = signal(document.hidden);
   /** Nobody grabbed a box yet: a hand shows how. */
   private readonly learned = signal(false);
 
@@ -382,6 +385,12 @@ export class SixBoxesComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The party comes by itself if nobody presses the button: not with nobody watching.
+    const covered = underList();
+    waitsUnseen(
+      signal(this.play),
+      computed(() => covered() || this.hidden()),
+    );
     effect(() => {
       if (this.play.phase() === 'over' && this.byKeyboard) {
         afterNextRender(() => this.onward()?.nativeElement.focus(), { injector: this.injector });
@@ -536,6 +545,7 @@ export class SixBoxesComponent {
 
   /** Nobody is watching: the music waits. */
   protected hush(): void {
+    this.hidden.set(document.hidden);
     this.audio?.hold(document.hidden);
   }
 
