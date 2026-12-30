@@ -470,6 +470,8 @@
 /* ═══ Tall ═══ */
 .lv[data-view='tall'] {
   .lv-set {
+    /* All the drawing if there is room for it, once the rest (590px) has had its own. */
+    --stage: clamp(220px, min(100cqw * 482 / 564, max(38dvh, 100dvh - 590px)), 900px);
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -524,8 +526,7 @@
   }
   .lv-stage {
     flex: none;
-    /* All the drawing if there is room for it, once the rest (590px) has had its own. */
-    height: clamp(220px, min(100cqw * 482 / 564, max(38dvh, 100dvh - 590px)), 900px);
+    height: var(--stage);
   }
   /* On the wall, that is always free between the scissors and the door: the title has no room for it. */
   .lv-ask {
@@ -646,11 +647,17 @@
   }
 }
 
-/* And upright it grows over the bars, that have nothing new to say: the buttons stay where they are. */
-@media (min-height: 721px) {
+/* And upright it grows over the bars, that have nothing new to say. The buttons stay where they are,
+   and it gets no further than them: with the room, the talk and the rest (208px) in their place. On a
+   low screen there is nowhere to grow. */
+@media (min-height: 780px), (min-height: 721px) and (max-width: 440px) {
   .lv[data-view='tall'][data-scene='prologue'] {
     .lv-page {
-      --more: calc(var(--fs-body) * 5.9);
+      --big: clamp(
+        var(--tall),
+        100dvh - 208px - 4.4 * var(--talk) - var(--stage),
+        var(--tall) + 5.9 * var(--fs-body)
+      );
     }
     &.is-won .lv-page {
       transition: 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
@@ -659,8 +666,8 @@
     &.is-sealed .lv-page {
       position: relative;
       z-index: 2;
-      height: calc(var(--tall) + var(--more));
-      margin-bottom: calc(var(--more) * -1);
+      height: var(--big);
+      margin-bottom: calc(var(--tall) - var(--big));
     }
     /* Not even at its round corners. */
     &.is-sealed .lv-bars {
