@@ -207,8 +207,8 @@
 /* ─── Empezar de cero: al fondo, lejos de lo que se juega, y a la vista aunque la lista siga ─── */
 .sh-reset {
   position: sticky;
-  /* Over the padding of the list, too. */
-  bottom: -14px;
+  /* Over the padding of the list, too, and a pixel more: rounded, a line of what goes under it was seen. */
+  bottom: -15px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
