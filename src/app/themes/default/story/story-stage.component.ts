@@ -27,7 +27,7 @@ import { AskButton } from './ask-button.component';
 import { LevelBars } from './level/level-bars.component';
 import { LevelCode } from './level/level-code.component';
 import { LevelCompositor } from './level/level-compositor.component';
-import { CONFETTI_MS, LevelConfetti } from './level/level-confetti.component';
+import { LevelConfetti } from './level/level-confetti.component';
 import { LevelFace } from './level/level-face.component';
 import { whoActs } from './level/level.light';
 import { LevelPage } from './level/level-page.component';
@@ -129,6 +129,7 @@ const NAMES = 3;
       [attr.data-scene]="scene()"
       [attr.data-lit]="lit()"
       [class.is-asking]="asking()"
+      [class.is-paused]="play()?.paused()"
     >
       <header class="lv-head pp-bar">
         <h1 class="lv-title">{{ level().title }}</h1>
@@ -300,7 +301,10 @@ const NAMES = 3;
             </div>
           </div>
           @if (cheering()) {
-            <default-level-confetti />
+            <default-level-confetti
+              [paused]="play()?.paused() ?? false"
+              (over)="cheering.set(false)"
+            />
           }
           @if (scene() === 'fan') {
             <default-level-compositor
@@ -720,11 +724,6 @@ export class StoryStageComponent {
     effect(() => {
       const play = this.play();
       if (play) play.elsewhere = this.code();
-    });
-    effect((onCleanup) => {
-      if (!this.cheering()) return;
-      const timer = setTimeout(() => this.cheering.set(false), CONFETTI_MS);
-      onCleanup(() => clearTimeout(timer));
     });
     // Main shows where the code is until somebody opens it. Asked about something else, he tells that.
     effect(() => {
