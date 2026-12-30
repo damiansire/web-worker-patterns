@@ -568,13 +568,28 @@ await check('niveles · al ganar nada cambia de lugar, y el código lo abre quie
   const level = await playerOf(page);
   const room = page.locator('.lv-stage');
   const played = await room.boundingBox();
+  // What sticks out of the screen brings a scrollbar, and with it everything moves. Here there are
+  // none to be seen, but in a window of Windows they take their room.
+  await page.evaluate(() => {
+    const screen = document.querySelector('.sh-main');
+    window.__out = 0;
+    const look = () => {
+      const { scrollWidth, clientWidth, scrollHeight, clientHeight } = screen;
+      const out = Math.max(scrollWidth - clientWidth, scrollHeight - clientHeight);
+      window.__out = Math.max(window.__out, out);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await level.press('Un worker');
   const goOn = page.getByRole('link', { name: /^Seguir:/ });
   await goOn.waitFor({ timeout: 30_000 });
   const first = await goOn.boundingBox();
   await page.waitForTimeout(2_500); // everybody celebrates meanwhile
   await level.says('Tocá');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(2_500); // and the button of the code calls for you
+  const out = await page.evaluate(() => window.__out);
+  assert(!out, `algo se salió ${out} px de la pantalla: con barras, todo se corre`);
   const [won, last] = [await room.boundingBox(), await goOn.boundingBox()];
   assert(won.width === played.width, `la escena pasó de ${played.width} a ${won.width} px`);
   const moved = Math.round(Math.hypot(last.x - first.x, last.y - first.y));
