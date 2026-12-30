@@ -667,6 +667,12 @@ export class StoryStageComponent {
       if (!this.play()?.paused()) untracked(() => this.away.set(false));
     });
     effect(() => this.hush());
+    // What was fixed gets bigger as soon as the level is won. On a phone, it grows from how it was.
+    effect(() => {
+      if (!this.seal()?.fresh || this.calm || untracked(this.view) !== 'tall') return;
+      const grow = untracked(this.page).grows();
+      afterNextRender(grow, { injector: this.injector });
+    });
     // Main shows where the code is until somebody opens it. Asked about something else, he tells that.
     effect(() => {
       const shows = this.codeIsNew() && !this.asking();

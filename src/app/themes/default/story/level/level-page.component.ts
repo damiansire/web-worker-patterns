@@ -43,6 +43,8 @@ const LINES_IN_A_BAR = 3;
 const TURN_MS = 4000;
 /** What the ring takes besides the job: the two frames before it, and what comes right after. */
 const AROUND_MS = 90;
+/** How the photo gets bigger, once the level is won. */
+const GROWS: KeyframeAnimationOptions = { duration: 450, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' };
 /** A finger that points, for the hint. */
 const FINGER =
   'M9 17V4.6a2.6 2.6 0 0 1 5.2 0V13l5.6 1.5c1.6.4 2.5 1.7 2.3 3.3l-.9 6.2c-.3 1.9-1.5 3-3.4 3h-5.6c-1.3 0-2.3-.5-3.1-1.5L4 19.2c-.8-1-.6-2.2.3-3 .9-.7 2-.6 2.9.2Z';
@@ -499,6 +501,28 @@ export class LevelPage implements PageParts {
     });
     this.worked = null;
     return done;
+  }
+
+  /**
+   * It is about to be taller, all at once, and the photo in it bigger. What this gives is to be called
+   * right after: it makes them grow from how they were. Sized again on every frame, it was too much
+   * for a phone with everybody jumping.
+   */
+  grows(): () => void {
+    const card = this.host.nativeElement.querySelector<HTMLElement>('.pg')!;
+    const photo = card.querySelector<HTMLElement>('.sheet');
+    const [low, small] = [card, photo].map((what) => what?.getBoundingClientRect());
+    return () => {
+      const more = card.offsetHeight - low!.height;
+      if (!photo || !small || more < 1) return;
+      const { left, top, width } = photo.getBoundingClientRect();
+      const { borderRadius } = getComputedStyle(card);
+      const cut = (px: number) => ({ clipPath: `inset(0 0 ${px}px round ${borderRadius})` });
+      card.animate([cut(more), cut(0)], GROWS);
+      const from = `translate(${small.left - left}px, ${small.top - top}px) scale(${small.width / width})`;
+      const transformOrigin = '0 0';
+      photo.animate([{ transform: from, transformOrigin }, { transformOrigin }], GROWS);
+    };
   }
 
   // ── The title ──
