@@ -176,7 +176,9 @@ export class MinuteStage implements MinuteScene {
     gsap.set(this.violet, { x: w + OUT * at.k, y: at.card.y, rotation: -90, scale: HAND * at.k });
     for (const card of this.order) this.toPlace(card, 0);
     this.scene?.frame(frameFor(w, h, room.spot));
-    if (this.threads) this.placeThreads();
+    if (!this.threads) return;
+    this.placeThreads();
+    this.sway();
   }
 
   private drawDesk(): void {
@@ -492,30 +494,34 @@ export class MinuteStage implements MinuteScene {
     this.placeThreads();
     this.cues?.({ kind: 'catch' });
     if (this.calm) return;
-    gsap.from(this.violet, {
-      x: this.size.w + OUT * this.at.k,
-      duration: 0.7,
-      ease: 'back.out(1.2)',
-      onComplete: () => this.sway(),
-    });
+    // Not `from`: with it GSAP reads the hand again, and its `svgOrigin` moves each time.
+    const { x: to } = this.yarnAt();
+    const onComplete = () => this.sway();
+    gsap.fromTo(
+      this.violet,
+      { x: this.size.w + OUT * this.at.k },
+      { x: to, duration: 0.7, ease: 'back.out(1.2)', onComplete },
+    );
     gsap.from(this.threads, { opacity: 0, duration: 0.4 });
   }
 
   private placeThreads(): void {
-    const { violet, room, at } = this;
+    const { violet, room } = this;
     gsap.killTweensOf(violet);
-    const scale = HAND * at.k;
-    // It comes lying down: what is up in the drawing goes to the left.
-    gsap.set(violet, {
-      x: room.yarn.x - BALL.y * scale,
-      y: room.yarn.y + BALL.x * scale,
-      rotation: -90,
-    });
+    gsap.set(violet, { ...this.yarnAt(), rotation: -90 });
     this.threads?.setAttribute('visibility', room.his ? 'visible' : 'hidden');
+  }
+
+  /** The violet wrist, with its ball in place. It comes lying down: up in the drawing is to the left. */
+  private yarnAt(): At {
+    const { yarn } = this.room;
+    const scale = HAND * this.at.k;
+    return { x: yarn.x - BALL.y * scale, y: yarn.y + BALL.x * scale };
   }
 
   /** It is alive: it doesn't hold still. */
   private sway(): void {
+    if (this.calm) return;
     const y = 5 * this.at.k;
     gsap.to(this.violet, {
       y: `+=${y}`,

@@ -369,6 +369,14 @@ await check(
     await page.locator('.min-field').click();
     await page.keyboard.type('eh, probando');
     await page.locator('.min-typed', { hasText: 'eh, probando' }).waitFor({ timeout: 5_000 });
+    // The violet hand is still there in another window. It was left out of it, and of the next round.
+    await page.waitForTimeout(1_000);
+    await page.setViewportSize({ width: 1100, height: 640 });
+    await page.waitForTimeout(300);
+    const [stage, yarn] = await Promise.all(
+      ['.min-stage', '.min-yarn--worker .min-ball'].map((s) => page.locator(s).boundingBox()),
+    );
+    assert(yarn.x + yarn.width < stage.x + stage.width, 'la mano violeta quedó afuera');
     return `traba de ${ms}ms · ${told}`;
   },
 );
