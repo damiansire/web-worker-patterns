@@ -32,6 +32,8 @@ describe('next step', () => {
     expect(nextStep('16-compositor-vs-main', player(last)).label).toBe('Seguir: Seis cajas');
     const skipped = LEVEL_IDS.filter((id) => id !== '01-setinterval-counter');
     expect(nextStep('16-compositor-vs-main', player(skipped)).id).toBe('01-setinterval-counter');
+    // Whoever went straight to the last one, by the small door of the home.
+    expect(nextStep(SIX_ID, player([SIX_ID])).id).toBe(MINUTE_ID);
   });
 
   it('la portada manda a lo que quedó por la mitad', () => {
