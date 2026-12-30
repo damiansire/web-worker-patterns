@@ -327,6 +327,8 @@ export class LevelPage implements PageParts {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private lit = 0;
+  /** How many the worker has lit, for a browser where he can't paint them himself. */
+  private hisLit = 0;
   private everyMs = 0;
   private timer = 0;
   private frame = 0;
@@ -378,6 +380,7 @@ export class LevelPage implements PageParts {
     clearInterval(this.timer);
     this.lit = 0;
     this.paintMain();
+    this.paintHis(0);
     if (this.worked) {
       // In the middle of a job he would get to this too late: another one comes in his place.
       this.worker?.terminate();
@@ -414,6 +417,7 @@ export class LevelPage implements PageParts {
     this.lit = 0;
     this.everyMs = TICK_MS;
     this.paintMain();
+    this.paintHis(0);
     this.order({ type: 'start', everyMs: TICK_MS });
     this.runMain();
   }
@@ -463,7 +467,7 @@ export class LevelPage implements PageParts {
         if (data.type === 'ready') return resolve(true);
         if (data.type === 'no-page') return this.denied?.(data.reason);
         if (data.type === 'worked') return this.worked?.(true);
-        if (!this.paints) this.light(canvas, data.n, 'worker');
+        this.paintHis(data.n);
         this.tick.emit({ lane: 'worker', at: data.at - performance.timeOrigin });
       };
     });
@@ -475,7 +479,7 @@ export class LevelPage implements PageParts {
     this.resized = new ResizeObserver(() => {
       this.paintMain();
       if (this.paints) this.order({ type: 'resize', size: this.sizeOf(canvas) });
-      else this.light(canvas, 0, 'worker');
+      else this.paintHis();
     });
     this.resized.observe(canvas);
     return ready;
@@ -497,6 +501,14 @@ export class LevelPage implements PageParts {
   private paintMain(): void {
     const canvas = this.mainLamps()?.nativeElement;
     if (canvas) this.light(canvas, this.lit, 'main');
+  }
+
+  /** With no canvas of his own, main paints for him what he tells. */
+  private paintHis(lit = this.hisLit): void {
+    this.hisLit = lit;
+    const canvas = this.workerLamps()?.nativeElement;
+    // Before he comes nobody knows, and a canvas that was painted can't be handed over.
+    if (canvas && this.worker && !this.paints) this.light(canvas, lit, 'worker');
   }
 
   private light(canvas: HTMLCanvasElement, lit: number, lane: Lane): void {
