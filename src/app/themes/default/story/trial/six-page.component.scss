@@ -317,9 +317,30 @@
   }
 }
 
-@container (max-height: 130px) {
+/* As low as it gets on the smallest phones: the button goes next to the title, and the list has room for
+   its three names. */
+@container (min-aspect-ratio: 8/5) and (max-height: 130px) {
+  .top {
+    padding-block: 0.1em;
+    font-size: 0.88em;
+  }
+  .body {
+    grid-template: 'sky sky act' 1fr 'photo list total' 1.7fr / 1.25fr 1.05fr 1fr;
+  }
+  .has-two {
+    grid-template: 'sky sky sky act' 1fr 'photo photo2 list total' 1.7fr / 0.9fr 0.9fr 1.25fr 1.15fr;
+  }
+  .has-two:not(:has(.list)) {
+    grid-template: 'sky sky act' 1fr 'photo photo2 total' 1.7fr / 1fr 1fr 1fr;
+  }
+  .has-two:not(:has(.total)) {
+    grid-template: 'sky sky act' 1fr 'photo photo2 list' 1.7fr / 1fr 1fr 1.1fr;
+  }
   .title {
-    font-size: 1.12em;
+    font-size: 1.2em;
+  }
+  .list {
+    line-height: 1.15;
   }
 }
 @container (max-width: 230px) {
