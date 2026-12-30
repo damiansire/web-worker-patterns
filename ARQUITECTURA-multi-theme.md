@@ -444,6 +444,7 @@ se toca. Está en la portada, en «Conocé a main» y en los niveles (`story.sig
 La última estrella de cada nivel es para quien acierta a la primera. Errar no cierra nada: se ve qué
 pasa, se vuelve a preguntar y el nivel termina igual, y main guarda la estrella para **la revancha**
 (`rematch`, en cada guion): otra caja, una sola respuesta, a un toque del final y las veces que haga falta.
+Quien no lo tocó llega al mismo final, y ahí main le pide la primera estrella.
 
 Un nivel terminado se vuelve a jugar con «Otra vez…», y es otra versión, más corta (`encore`, en cada
 guion), que al final se compara con la vez pasada (`level.marks.ts`). Para rever la primera con todo

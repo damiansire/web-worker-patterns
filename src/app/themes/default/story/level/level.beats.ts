@@ -76,6 +76,15 @@ const REMATCH: Next = { label: 'Revancha', way: 'rematch', star: true };
 const KEPT = 'Te guardé una estrella: ¿vamos a la revancha?';
 const STILL_KEPT = 'Te la sigo guardando. ¿Va otra?';
 
+/** What there is to play next: whatever star is missing, or the short one for whoever has them all. */
+function whatIsNext(play: LevelPlay, { missing, encore }: LevelScript): Next {
+  if (!play.has('saw')) {
+    return { label: AGAIN.label, way: 'touch', star: true, tells: missing, byTouch: true };
+  }
+  if (!play.has('knows')) return { ...REMATCH, tells: KEPT };
+  return { label: encore.label, way: 'encore' };
+}
+
 /**
  * Plays a level. Whoever had already fixed it goes straight to what is missing. `go` counts the
  * rematches that came before this one.
@@ -89,37 +98,35 @@ export async function playLevel(
   if (way === 'encore') return playAgain(play, level.encore, level.goodbye);
   if (level.page) play.lay(level.page);
   if (way === 'rematch') return playRematch(play, level, go);
-  const known = way === 'missing' && play.has('fixed');
-  let chose = known && play.has('knows');
+  if (way === 'touch') {
+    await level.happens(play, true);
+    play.mood('won');
+    return play.goodbye(level.goodbye, whatIsNext(play, level));
+  }
+  const back = way === 'missing' && play.has('fixed');
+  const asks = !back || !play.has('knows');
   // Whoever had got to the end knows what that box was: the last star is for another one.
-  if (known && !chose && play.last) return playRematch(play, level, go);
-  if (known && play.has('saw')) level.known?.(play);
-  if (!known) {
+  if (back && asks && play.last) return playRematch(play, level, go);
+  if (back && play.has('saw')) level.known?.(play);
+  if (!back) {
     await level.opening?.(play);
     await level.happens(play, false);
     await level.solved(play);
-    // Whoever never touched main has something to decide, too.
-    play.playsFor('knows');
-    await level.chooses(play);
-    chose = true;
+  } else if (!asks && !play.has('saw')) {
+    // It is all there is left to do: main asks for it right away.
+    play.show('main', level.missing);
+    await play.ask({ ...AGAIN, star: true, byTouch: true });
+    await level.happens(play, true);
   }
-  while (!chose || !play.has('saw')) {
-    if (!play.has('saw')) {
-      play.show('main', level.missing);
-      await play.ask({ ...AGAIN, star: true, byTouch: true });
-      await level.happens(play, true);
-      continue;
-    }
+  if (asks) {
     play.playsFor('knows');
     await level.chooses(play);
-    chose = true;
   }
   const mark = level.mark();
   if (mark !== null) play.leaveMark(mark);
   play.mood('won');
   play.showCode();
-  const all: Next = { label: level.encore.label, way: 'encore' };
-  await play.goodbye(level.goodbye, play.has('knows') ? all : { ...REMATCH, tells: KEPT });
+  await play.goodbye(level.goodbye, whatIsNext(play, level));
 }
 
 /** One more box, and one answer. Whoever misses it again is as welcome to the next one. */
@@ -128,9 +135,8 @@ async function playRematch(play: LevelPlay, level: LevelScript, go: number): Pro
   play.playsFor('knows');
   await level.rematch(play, go);
   play.mood('won');
-  if (play.has('knows')) {
-    await play.goodbye(level.goodbye, { label: level.encore.label, way: 'encore' });
-  } else await play.goodbye(STILL_KEPT, REMATCH);
+  if (play.has('knows')) await play.goodbye(level.goodbye, whatIsNext(play, level));
+  else await play.goodbye(STILL_KEPT, REMATCH);
 }
 
 /** One more, and how it went beside the last one. */

@@ -50,6 +50,8 @@ interface Player {
   knocks: boolean;
   /** Stars from other days. */
   stars: StarId[];
+  /** Reads all there is to read at the end before pressing anything. */
+  patient: boolean;
   /** The first worker breaks: from the start, or with the order of this number. */
   workerBreaks: boolean | number;
   /** Another touch comes when main has just finished. */
@@ -68,7 +70,7 @@ interface Player {
   pick: string;
   /** Who gets the box when there are three to choose from. */
   who: string;
-  /** Whole, one more box, or the short one for whoever has it all; and how it went the last time. */
+  /** Whole, just the box, one more, or the short one for whoever has it all; and how it went the last time. */
   way: Way;
   last: Mark | null;
   /** How many rematches there were before. */
@@ -263,7 +265,8 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     if (play.compositor() === 'out') cameOut ??= line?.text ?? '';
     const ids = play.choices().map((c) => c.id);
     if (play.told()) again = play.choices()[0]?.label ?? again;
-    if (ids.length && (knocks || ids[0] !== 'knock')) {
+    const reads = player.patient && play.told() && play.reading();
+    if (ids.length && !reads && (knocks || ids[0] !== 'knock')) {
       asked.push(ids);
       events.push(`ask ${ids.join('/')}`);
       if (ids.length === 1) play.choose(ids[0]);
@@ -454,21 +457,57 @@ describe('los guiones de los niveles', () => {
     },
   );
 
-  it('sin tocar a main te pregunta igual, y la primera estrella la pide al final', async () => {
-    const { won, texts, missing } = await playThrough('prologue', { taps: [0, 2], early: false });
-    expect(texts).toContain('Volví. Con la caja puesta no me tocaste.');
-    expect(texts).toContain(missing);
-    expect(won).toEqual(['fixed', 'knows', 'saw']);
-  });
+  it.each([
+    ['prologue', 'Volví. Con la caja puesta no me tocaste.'],
+    ['queue', 'La bandeja quedó vacía: nadie tuvo que esperarme.'],
+  ] as const)(
+    '%s: sin tocar a main se llega igual al final, y recién ahí pide la primera estrella',
+    async (id, told) => {
+      const { won, texts, events, goodbye, missing, again, restarted } = await playThrough(id, {
+        taps: [0],
+        tapsInPieces: 0,
+        early: false,
+        gaveUp: true,
+        patient: true,
+      });
+      expect(texts).toContain(told);
+      expect(won).toEqual(['fixed', 'knows']);
+      expect(events).toContain('code');
+      expect(texts.slice(-2)).toEqual([goodbye, missing]);
+      expect([again, restarted]).toEqual(['Otra vez', 'touch']);
+    },
+  );
+
+  it.each(['prologue', 'queue'] as const)(
+    '%s: esa vuelta es sólo la caja, y con tocar alcanza',
+    async (id) => {
+      const { won, asked, texts, goodbye, restarted } = await playThrough(id, {
+        way: 'touch',
+        stars: ['fixed', 'knows'],
+        taps: [2],
+      });
+      expect(asked).toEqual([['again']]); // what comes after it: the box falls by itself
+      expect(won).toEqual(['saw']);
+      expect(texts.at(-1)).toBe(goodbye);
+      expect(restarted).toBe('encore');
+      // With the last question missed as well, first this one and then the rematch.
+      const more = await playThrough(id, { way: 'touch', stars: ['fixed'], taps: [2] });
+      expect(more.restarted).toBe('rematch');
+    },
+  );
 
   it('quien no llega a tocarlo tampoco la segunda vez se la lleva: ya lo vio', async () => {
-    const { won, texts } = await playThrough('prologue', { taps: [0] });
+    const { won, texts } = await playThrough('prologue', {
+      way: 'touch',
+      stars: ['fixed', 'knows'],
+      taps: [0],
+    });
     expect(texts).toContain('Volví. Ya lo viste dos veces: la estrella es tuya.');
-    expect(won).toEqual(['fixed', 'knows', 'saw']);
+    expect(won).toEqual(['saw']);
   });
 
   it('a quien lo tocó antes de que cayera la caja no le dice que no lo tocó', async () => {
-    const { texts } = await playThrough('prologue', { taps: [0, 2] });
+    const { texts } = await playThrough('prologue', { taps: [0] });
     expect(texts).toContain('Volví. Me tocaste antes de la caja, y te contesté.');
   });
 
@@ -480,16 +519,16 @@ describe('los guiones de los niveles', () => {
   });
 
   it('en la fila, a quien no quiere tocar no se lo encierra: ve el resto igual', async () => {
-    const { won, asked } = await playThrough('queue', {
-      taps: [0, 0, 2],
-      gaveUp: true,
-      tapsInPieces: 0,
-    });
+    const never = { taps: [0], gaveUp: true, tapsInPieces: 0 };
+    const { won, asked } = await playThrough('queue', never);
     expect(asked.slice(0, 3)).toEqual([['drop'], ['again', 'skip'], ['4', '25', '100']]);
-    // The first star is for touching: it is asked for at the end, and there is no way around it.
-    expect(won).toEqual(['fixed', 'knows', 'saw']);
-    const never = await playThrough('queue', { taps: [0, 0, 2], gaveUp: true });
-    expect(never.won, 'he touched while it was in pieces').toEqual(['saw', 'fixed', 'knows']);
+    expect(won).toEqual(['fixed', 'knows']);
+    // The first star is for touching, and going back for it doesn't lock anybody in, either.
+    const back = await playThrough('queue', { ...never, stars: ['fixed', 'knows'], way: 'touch' });
+    expect(back.asked).toEqual([['again', 'skip'], ['again']]);
+    expect([back.won, back.restarted]).toEqual([[], 'touch']);
+    const cutting = await playThrough('queue', { ...never, tapsInPieces: 3 });
+    expect(cutting.won, 'he has the box in pieces, too').toEqual(['saw', 'fixed', 'knows']);
   });
 
   it('si los pedazos son muy largos la raya se pasa, y quedan los cortes más finos', async () => {
@@ -545,9 +584,10 @@ describe('los guiones de los niveles', () => {
   });
 
   it('un toque de cuando main ya terminó no se cuenta como si lo hubiera hecho esperar', async () => {
-    const { texts } = await playThrough('prologue', { taps: [0, 2], late: true, early: false });
+    const { texts } = await playThrough('prologue', { taps: [0], late: true, early: false });
     expect(texts).toContain('Volví. Con la caja puesta no me tocaste.');
-    expect(texts).toContain('Volví. Me tocaste 2 veces y no te contesté.');
+    const { texts: two } = await playThrough('prologue', { taps: [2], late: true });
+    expect(two).toContain('Volví. Me tocaste 2 veces y no te contesté.');
   });
 
   it('los toques que esperaron vuelven como pelotas, y main las levanta: ninguno se pierde', async () => {

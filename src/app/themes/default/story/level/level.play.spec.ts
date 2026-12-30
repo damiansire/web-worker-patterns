@@ -338,6 +338,19 @@ describe('LevelPlay', () => {
     expect(play.choices()).toHaveLength(1);
   });
 
+  it('al final, tocarlo vale como el botón recién cuando él lo pidió', async () => {
+    const { play, waits } = playWith();
+    void play.goodbye('Listo.', { ...ENCORE, tells: 'Empezá a tocarme.', byTouch: true });
+    play.touch(performance.now());
+    expect(play.choices()).toHaveLength(1); // his last line is still being read
+    expect(waits()).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(play.line()?.text).toBe('Empezá a tocarme.');
+    expect(waits()).toBe(true);
+    play.touch(performance.now());
+    expect(play.choices()).toHaveLength(0);
+  });
+
   it('empezar a tocar es la misma respuesta que el botón, y ese toque main lo contesta', async () => {
     const { play, go } = playWith((p) => p.touch(performance.now() - 300));
     let answer = '';

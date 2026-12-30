@@ -53,10 +53,11 @@ export interface Choice {
 export const AGAIN: Choice = { id: 'again', label: 'Otra vez', icon: 'again' };
 
 /**
- * How a level is played: from what is missing, whole again, one more box for whoever missed the last
- * one (the rematch), or the short one for whoever has it all.
+ * How a level is played: from what is missing, whole again, the box on main for whoever never touched
+ * him (`touch`), one more box for whoever missed the last one (the rematch), or the short one for
+ * whoever has it all.
  */
-export type Way = 'missing' | 'whole' | 'rematch' | 'encore';
+export type Way = 'missing' | 'whole' | 'touch' | 'rematch' | 'encore';
 
 /** What there is to play once a level is over. */
 export interface Next {
@@ -67,6 +68,8 @@ export interface Next {
   star?: boolean;
   /** What main says of it, once his last line has been read. */
   tells?: string;
+  /** From then on, touching main brings it too. */
+  byTouch?: boolean;
 }
 
 /** What is in a heavy box: a photo to fix, or a list to sort, that is one single call. */
@@ -272,14 +275,17 @@ export class LevelPlay {
    * The last line. From here you go on, or play again: what main has to say about that comes after
    * it, with the buttons already there. Nobody has to wait for him.
    */
-  async goodbye(text: string, { label, way, star, tells }: Next): Promise<void> {
+  async goodbye(text: string, { label, way, star, tells, byTouch }: Next): Promise<void> {
     this.told.set(true);
     this.show('main', text);
     if (tells) {
       this.reading.set(true);
-      void this.pace.read(text).then(() => this.show('main', tells));
+      void this.pace.read(text).then(() => {
+        this.show('main', tells);
+        if (byTouch) this.scene.listen(true);
+      });
     }
-    await this.ask({ ...AGAIN, label, star });
+    await this.ask({ ...AGAIN, label, star, byTouch });
     this.host.restart(way);
   }
 
@@ -751,7 +757,8 @@ export class LevelPlay {
       return;
     }
     const same = this.choices().find((choice) => choice.byTouch);
-    if (same) this.choose(same.id);
+    // With his last line still up he hasn't said it yet: that touch isn't an answer.
+    if (same && !this.reading()) this.choose(same.id);
     this.answered++;
     if (!this.rounds().length) this.open();
     const { jobs, taps, ticks } = this.rounds()[this.rounds().length - 1];
