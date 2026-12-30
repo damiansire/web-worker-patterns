@@ -574,6 +574,22 @@ describe('LevelPlay', () => {
       expect(pointAtCode).toHaveBeenCalledOnce();
     });
 
+    it('la fiesta empieza con los botones ya puestos, y no alcanza a quien ya se fue', async () => {
+      const cheer = vi.fn();
+      const { play } = endWith({ cheer });
+      play.cheer();
+      expect(play.choices()).toHaveLength(1);
+      expect(cheer).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(cheer).toHaveBeenCalledOnce();
+
+      const left = endWith({ cheer });
+      left.play.cheer();
+      left.play.choose(AGAIN.id);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(cheer).toHaveBeenCalledOnce();
+    });
+
     it('quien ya leyó la adelanta con un toque, como a las demás', async () => {
       const { play } = endWith();
       await vi.advanceTimersByTimeAsync(400);
