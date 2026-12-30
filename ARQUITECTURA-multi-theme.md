@@ -474,7 +474,8 @@ El último es «Seis cajas» (`trial/six.*`): seis trabajos de la misma página,
 cada uno a quien corresponda: main, el worker, la tijera o la basura. Lo que pasa después es de verdad y está
 medido. Cada vuelta trae otra página, y la mejor queda guardada para compararla con la próxima. Es el final del
 juego: la página despega, main cuenta cuántas veces lo tocaron y lo trabaron en toda la partida, y se puede
-dar otra vuelta. No hace falta tener las doce estrellas.
+dar otra vuelta. No hace falta tener las doce estrellas. A quien llegó directo, por la puerta chica, el otro
+botón lo lleva a los niveles que no jugó.
 
 Para quien quiere más hay dos pantallas (`story-finale`), que también están en la lista. En «Una cosa más…»
 main se traba de verdad copiando miles de cositas para el worker (se mide en el aparato, con tope de tiempo y de

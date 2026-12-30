@@ -22,6 +22,7 @@ import { LevelFace } from '../level/level-face.component';
 import { StoryProgress } from '../story-progress.service';
 import { createLevelAudio, LevelAudio, SOUND_KEY } from '../story.audio';
 import { farewell } from '../story.finale';
+import { SIX_ID } from '../story.levels';
 import { ONE_MORE_ID } from '../story.next-step';
 import { underList, waitsUnseen } from '../story.wait';
 import { SixArtComponent } from './six-art.component';
@@ -258,8 +259,8 @@ const readSound = () => {
                 </button>
                 <a
                   class="pp-btn pp-btn--pop six-next"
-                  [routerLink]="['/t', themeId(), 'example', oneMoreId]"
-                  >Una cosa más…</a
+                  [routerLink]="['/t', themeId(), 'example', next().id]"
+                  >{{ next().label }}</a
                 >
               </p>
             </section>
@@ -285,7 +286,6 @@ const readSound = () => {
 })
 export class SixBoxesComponent {
   protected readonly themeId = inject(ThemeService).activeId;
-  protected readonly oneMoreId = ONE_MORE_ID;
   private readonly progress = inject(StoryProgress);
   private readonly injector = inject(Injector);
   /** They came through the small door of the home, that says so. */
@@ -366,6 +366,12 @@ export class SixBoxesComponent {
     }));
   });
   protected readonly results = computed(() => results(this.play.score()));
+  /** Whoever came straight here has the other levels to play before one more thing. */
+  protected readonly next = computed(() =>
+    this.progress.levelsDone()
+      ? { id: ONE_MORE_ID, label: 'Una cosa más…' }
+      : this.progress.nextStep(SIX_ID),
+  );
   protected readonly record = computed(() => record(this.play.score(), this.play.best()));
   /** In the order they came down, not in the one they were finished. */
   protected readonly given = computed(() =>
