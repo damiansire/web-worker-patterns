@@ -177,6 +177,8 @@ export type Load = Box | BlockLabel;
 
 const GRAVITY = 2400;
 const FLOOR_Y = MAIN_AT.y;
+/** What a frame has to be from the last one that was drawn: at 60, 90 or 100 a second, it always is. */
+const BETWEEN_FRAMES_MS = 9.5;
 const HAND_Y = -60; // altura de las manos de main sobre sus pies
 /** Hanging, its foot is right above the crown. */
 const BLOCK_HANGING = MAIN_AT.y - 286;
@@ -194,7 +196,7 @@ const POKE_BODY = ['¡jiji!', '¡boing!', '¡cosquillas!'];
 /** Many touches in a row. He is answering them, so he can't say he is busy. */
 const POKE_ANGRY = ['¡de a uno!', '¡uff!', '¡ya va, ya va!'];
 const POKE_WORKER = ['¡a la orden!', '¡boing!', '¡ups!'];
-const WORKER_BREATH = { scaleY: 1.03, scaleX: 0.988, duration: 0.9 };
+const WORKER_BREATH = { y: 1.03, x: 0.988, duration: 0.9 };
 /** How much shorter and wider the weight makes them. */
 const SQUAT = 0.12;
 
@@ -424,10 +426,14 @@ export function createScene(
   });
 
   // ── Vida ──
-  const breathes = (body: SVGGElement, breath: gsap.TweenVars) =>
-    gsap.to(body, { ...breath, svgOrigin: '0 0', ease: 'sine.inOut', yoyo: true, repeat: -1 });
+  const breaths: { body: SVGGElement; size: { x: number; y: number } }[] = [];
+  const breathes = (body: SVGGElement, breath: { x: number; y: number; duration: number }) => {
+    const size = { x: 1, y: 1 };
+    gsap.to(size, { ...breath, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    breaths.push({ body, size }); // drawn with everything else, in `tick`
+  };
   if (!calm) {
-    breathes(main.body, { scaleY: 1.022, scaleX: 0.99, duration: 1.1 });
+    breathes(main.body, { y: 1.022, x: 0.99, duration: 1.1 });
     breathes(worker.body, WORKER_BREATH);
     const blink = () => {
       const lids = [...(faceLocked ? [] : main.lids), ...(workerBusy ? [] : worker.lids)];
@@ -1014,6 +1020,9 @@ export function createScene(
       `translate(0 ${(6 * m.squat).toFixed(2)}) rotate(${(r.crown.x * (1 - 0.8 * m.squat) + 9 * m.near).toFixed(2)} 0 4) scale(1 ${(1 - 0.3 * m.squat).toFixed(3)})`,
     );
     placeHeld(main.held, carryY('main', m.squat), mainSize);
+    for (const { body, size } of breaths) {
+      body.setAttribute('transform', `scale(${size.x.toFixed(4)} ${size.y.toFixed(4)})`);
+    }
     const shadow = clamp(1 - alto / 320, 0.4, 1);
     main.contact.setAttribute(
       'transform',
@@ -1043,6 +1052,16 @@ export function createScene(
     balls.step(dt);
   };
 
+  // A fast screen gets one drawing every two or more of its frames: twice as many cost twice as much,
+  // and nobody can tell. The time of the frame is exact, so they are always the same number.
+  let drawnAt = -Infinity;
+  const onFrame = () => {
+    const at = Number(document.timeline.currentTime);
+    if (at - drawnAt < BETWEEN_FRAMES_MS) return;
+    drawnAt = at;
+    tick();
+  };
+
   // Primer cuadro ya ubicado, después el ticker. Fuera de pantalla, la vida se pausa.
   tick();
   let running = false;
@@ -1053,13 +1072,13 @@ export function createScene(
     if (running || destroyed || paused || !inSight) return;
     running = true;
     lastNow = performance.now();
-    gsap.ticker.add(tick);
+    gsap.ticker.add(onFrame);
     gsap.globalTimeline.resume();
   };
   const stop = () => {
     if (!running) return;
     running = false;
-    gsap.ticker.remove(tick);
+    gsap.ticker.remove(onFrame);
     gsap.globalTimeline.pause();
   };
   const pause = (on: boolean) => {
@@ -1852,7 +1871,7 @@ export function createScene(
       mainPose.removeEventListener('touchstart', noScroll);
       stopWork();
       for (const t of [blinkCall, reaction, workerTl, entering]) t?.kill();
-      gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
+      gsap.killTweensOf([...svg.querySelectorAll('*'), ...breaths.map(({ size }) => size)]);
       host.innerHTML = '';
     },
   };
