@@ -6,6 +6,8 @@ import { Answer, ANSWER_W, Box, boxSize, drawAnswer, drawBox, LOCK_Y } from './s
 import { createScissors, cutLines, cutWidth, Strips, stripsShape } from './scene.cut';
 import {
   clamp,
+  createFrameGate,
+  frameTime,
   HAND_X,
   MAX_STEP,
   Point,
@@ -177,8 +179,6 @@ export type Load = Box | BlockLabel;
 
 const GRAVITY = 2400;
 const FLOOR_Y = MAIN_AT.y;
-/** What a frame has to be from the last one that was drawn: at 60, 90 or 100 a second, it always is. */
-const BETWEEN_FRAMES_MS = 9.5;
 const HAND_Y = -60; // altura de las manos de main sobre sus pies
 /** Hanging, its foot is right above the crown. */
 const BLOCK_HANGING = MAIN_AT.y - 286;
@@ -1054,11 +1054,10 @@ export function createScene(
 
   // A fast screen gets one drawing every two or more of its frames: twice as many cost twice as much,
   // and nobody can tell. The time of the frame is exact, so they are always the same number.
-  let drawnAt = -Infinity;
+  const shouldDraw = createFrameGate();
   const onFrame = () => {
-    const at = Number(document.timeline.currentTime);
-    if (at - drawnAt < BETWEEN_FRAMES_MS) return;
-    drawnAt = at;
+    const at = frameTime(document.timeline?.currentTime, performance.now());
+    if (!shouldDraw(at)) return;
     tick();
   };
 

@@ -1,6 +1,9 @@
 import {
   AIR,
+  BETWEEN_FRAMES_MS,
+  createFrameGate,
   flight,
+  frameTime,
   HAND_X,
   handFor,
   jugglePoint,
@@ -120,5 +123,45 @@ describe('scene physics', () => {
         });
       });
     }
+  });
+});
+
+describe('frame pacing gate', () => {
+  const drawsIn = (hz: number, frames = 120) => {
+    const shouldDraw = createFrameGate();
+    let drawn = 0;
+    for (let i = 0; i < frames; i++) {
+      if (shouldDraw((i * 1000) / hz)) drawn += 1;
+    }
+    return drawn;
+  };
+
+  it('draws the first frame and enforces the exact gap threshold', () => {
+    const shouldDraw = createFrameGate(BETWEEN_FRAMES_MS);
+    expect(shouldDraw(0)).toBe(true);
+    expect(shouldDraw(BETWEEN_FRAMES_MS - 0.01)).toBe(false);
+    expect(shouldDraw(BETWEEN_FRAMES_MS)).toBe(true);
+    expect(shouldDraw(BETWEEN_FRAMES_MS + 5)).toBe(false);
+    expect(shouldDraw(BETWEEN_FRAMES_MS * 2)).toBe(true);
+  });
+
+  it('draws every frame at 60, 90, and 100 Hz without skipping', () => {
+    expect(drawsIn(60)).toBe(120);
+    expect(drawsIn(90)).toBe(120);
+    expect(drawsIn(100)).toBe(120);
+  });
+
+  it('halves draws at 120 and 144 Hz, and thirds them at 240 Hz', () => {
+    expect(drawsIn(120)).toBe(60);
+    expect(drawsIn(144)).toBe(60);
+    expect(drawsIn(240)).toBe(40);
+  });
+
+  it('falls back when document.timeline.currentTime is null or undefined', () => {
+    expect(frameTime(null, 42)).toBe(42);
+    expect(frameTime(undefined, 99)).toBe(99);
+    expect(frameTime(NaN, 12)).toBe(12);
+    expect(frameTime(16.67, 999)).toBe(16.67);
+    expect(frameTime(0, 999)).toBe(0);
   });
 });

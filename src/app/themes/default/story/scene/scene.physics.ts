@@ -137,3 +137,22 @@ export function spread(spots: readonly Point[], gap: number): Point[] {
   }
   return placed;
 }
+
+/** What a frame has to be from the last one that was drawn: at 60, 90 or 100 a second, it always is. */
+export const BETWEEN_FRAMES_MS = 9.5;
+
+/** Exact timeline timestamp when available, otherwise falls back so a paused or null timeline never freezes drawing. */
+export function frameTime(raw: CSSNumberish | null | undefined, fallback: number): number {
+  const n = typeof raw === 'number' ? raw : raw == null ? NaN : Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** Decides whether a frame at `atMs` should draw, keeping at least `minGapMs` between drawn frames. */
+export function createFrameGate(minGapMs = BETWEEN_FRAMES_MS): (atMs: number) => boolean {
+  let drawnAt = -Infinity;
+  return (atMs: number) => {
+    if (atMs - drawnAt < minGapMs) return false;
+    drawnAt = atMs;
+    return true;
+  };
+}
