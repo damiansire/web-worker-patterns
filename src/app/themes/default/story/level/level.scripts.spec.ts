@@ -327,7 +327,6 @@ async function playThrough(id: ScriptedScene, player: Partial<Player> = {}) {
     bravo: level.bravo,
     code: level.code,
     goodbye: level.goodbye,
-    missing: level.missing,
   };
 }
 
@@ -349,9 +348,9 @@ describe('los guiones de los niveles', () => {
   });
 
   it.each(SCENES)('%s: acertar a la primera da dos estrellas, y queda la difícil', async (id) => {
-    const { won, texts, goodbye, again, restarted } = await playThrough(id);
+    const { won, texts, bravo, again, restarted } = await playThrough(id);
     expect(won).toEqual(['solved', 'first']);
-    expect(texts.at(-1)).toBe(goodbye);
+    expect(texts.at(-1)).toBe(bravo);
     expect(again).toMatch(/^La difícil: ./);
     expect(restarted).toBe('hard');
   });
@@ -404,7 +403,7 @@ describe('los guiones de los niveles', () => {
 
   it.each(SCENES)('%s: el código no se abre solo: al final main dice dónde está', async (id) => {
     const { events, texts, bravo, code } = await playThrough(id, { stays: true });
-    expect(texts.slice(-2)).toEqual([bravo, code]);
+    expect(texts.slice(-3)).toEqual([bravo, expect.stringMatching(/^Queda la difícil: /), code]);
     expect(events.filter((e) => e === 'code')).toHaveLength(1);
     expect(events.slice(-2)).toEqual(['code', 'ask again']);
     expect(pieces(code).filter(({ opens }) => opens)).toHaveLength(1);
@@ -434,14 +433,14 @@ describe('los guiones de los niveles', () => {
   it.each(SCENES)(
     '%s: errar no cierra nada: pasa de verdad, se vuelve a preguntar y queda la revancha',
     async (id) => {
-      const { won, asked, texts, goodbye, again, restarted, events } = await playThrough(id, {
+      const { won, asked, texts, bravo, again, restarted, events } = await playThrough(id, {
         mistakes: 2,
       });
       expect(asked.filter((ids) => ids.includes(RIGHT[id]))).toHaveLength(3);
-      // It is solved, and it ends the same, with its code and all.
+      // It is solved, and it ends the same: code is only mentioned if you stay.
       expect(won).toEqual(['solved']);
-      expect(events).toContain('code');
-      expect(texts.at(-1)).toBe(goodbye);
+      expect(events).not.toContain('code');
+      expect(texts.at(-1)).toBe(bravo);
       expect([again, restarted]).toEqual(['Revancha', 'rematch']);
     },
   );
@@ -501,7 +500,7 @@ describe('los guiones de los niveles', () => {
     '%s: al volver con todo ganado, el sello sigue ahí y se puede jugar otra vez',
     async (id) => {
       const back = await playThrough(id, { stars: ALL, stays: true });
-      expect(back.texts).toEqual([back.goodbye]);
+      expect(back.texts).toEqual([BACK]);
       expect(back.again).toMatch(/^Otra vez, ./);
       expect(back.seal).toMatchObject({ fresh: false });
       // Nothing happens again, and nobody celebrates it nor says where the code is. It is all as it was

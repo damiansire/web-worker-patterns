@@ -45,7 +45,8 @@ const PARTS: Readonly<Record<Part, string>> = {
           <b>{{ view().likes }}</b>
         </button>
         <p class="min-field">
-          <span class="min-typed">{{ typed() }}</span><i></i>
+          <span class="min-typed">{{ typed() }}</span
+          ><i></i>
         </p>
       </div>
       <div class="min-photos">
