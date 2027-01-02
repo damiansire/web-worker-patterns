@@ -1987,7 +1987,7 @@ export function createScene(
       mainPose.removeEventListener('touchstart', noScroll);
       stopWork();
       idle.stop();
-      for (const t of [blinkCall, reaction, workerTl, entering, showing, looking]) t?.kill();
+      for (const t of [blinkCall, reaction, workerTl, entering, looking]) t?.kill();
       gsap.killTweensOf(Array.from(svg.querySelectorAll('*')));
       host.innerHTML = '';
     },

@@ -559,7 +559,7 @@ describe('LevelPlay', () => {
       const restart = vi.fn((): void => play.end());
       const { play } = playWith(undefined, undefined, { pointAtCode, restart, ...screen });
       before?.(play);
-      void play.goodbye(LAST, 'Otra vez', CODE);
+      void play.goodbye(LAST, ONCE_MORE, CODE);
       return { play, pointAtCode, restart };
     };
 
