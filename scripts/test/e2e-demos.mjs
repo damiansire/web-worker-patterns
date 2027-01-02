@@ -1180,6 +1180,8 @@ await check('16 · el aro ya gira cuando main se traba, y ahí sale quién lo mo
       .waitFor({ timeout: 30_000 });
   await stars(1); // it wasn't the first answer, and there is a rematch for that
   await level.press('Revancha');
+  // A button appearing on the same spot ignores rapid taps for 700 ms (story.row.ts).
+  await page.waitForTimeout(750);
   await level.press('El compositor, con CSS');
   await level.says('Siguió latiendo sin mí');
   await stars(2);
